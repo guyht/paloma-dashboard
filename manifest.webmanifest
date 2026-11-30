@@ -1,0 +1,16 @@
+{
+  "name": "Anchor Watch",
+  "short_name": "Anchor Watch",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#060a11",
+  "theme_color": "#060a11",
+  "start_url": ".",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

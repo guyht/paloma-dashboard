@@ -1,0 +1,39 @@
+# Anchor Watch for Signal K
+
+A static Signal K webapp for a chart, anchor watch, instruments and energy history. The chart supports synchronized map and satellite views. Select the two installed raster sources in Setup. Navigation, depth and weather information is advisory.
+
+## Install on another boat
+
+1. Unpack the supplied archive in an empty directory with `tar -xzf anchor-watch-paloma-1.0.0.tgz`. Edit `package/boat.json` for the destination boat. Use the Signal K Data Browser to identify paths, sources and units.
+2. From that directory run `npm pack ./package --pack-destination .` to package the configured edition. Keep your edited source and archive on the destination boat.
+3. On the Signal K host, copy the archive to `~/.signalk/local-packages/` (create that directory if necessary). From `~/.signalk`, run `npm install --save ./local-packages/anchor-watch-paloma-1.0.0.tgz` during a maintenance window. This installs a webapp with the package ID `anchor-watch-paloma`. Check for an existing installation of that name before proceeding.
+4. Restart Signal K for first-time webapp discovery when operationally appropriate. Open `/anchor-watch-paloma/` on the server's HTTPS origin. The default server is the page's own host. Use Setup to select charts. Confirm position, heading and depth against the boat instruments.
+
+For development, use Node 24, run `npm test`, then serve this directory with `python3 -m http.server 8080 --bind 127.0.0.1`. Static preview shows missing readings until connected to Signal K. To make a release from this source, use `npm pack`.
+
+## Configure instruments with an AI
+
+Edit **boat.json**. **boat.schema.json** is the complete machine-readable contract and is validated before the dashboard connects. One item represents an instrument or subsystem everywhere it appears. Set its `enabled` flag and edit its named `signals`. The dashboard supplies the layouts.
+
+For example, set `items.depth.enabled` to true and bind `items.depth.signals.depth` to `{"path":"environment.depth.belowKeel","source":"nmea0183.sounder"}` only if the server reports exactly that identity. Set `source` to null to use the server-selected reading. Enter relative paths under vessels.self. Keep every item and signal key, including disabled ones. Reload after editing. Unknown keys and invalid path syntax produce a startup error.
+
+| Item | Expected data |
+| --- | --- |
+| navigation | Position object in degrees, heading/course/variation in radians, speeds in m/s, trip distance in metres, attitude object and pilot state. Device GPS is separately selected in Setup. |
+| geometry | Signal K length and draft objects, beam, bow-roller height and chain length in metres. |
+| wind | Apparent and true wind speeds in m/s and angles in radians. |
+| depth | Below-keel sounding in metres and water temperature in kelvin. Using another depth reference makes derived depths incorrect. |
+| climate | Inside/outside temperature in kelvin and humidity as a fraction. |
+| battery | Primary SOC and its monitor's fresh power, optional secondary SOC and its monitor power, bank voltage and current. SOC is a fraction, signed power is watts. Use the same monitor for each SOC/power pair. |
+| solar | System watts/amps, three controller slots, states and daily yields in joules. Missing controller coverage leaves totals incomplete. |
+| energy | DC consumption, inverter, engine and charger power in watts, charger voltage/current in V/A. Bind to the accounting definitions in energy.js. |
+| engine | Engine speed in revolutions/s, used by the sailing calculations. |
+| watermaker, generator, fuel | Optional reported tracking state, hours, litres, session objects and fuel estimate object. Session totals use amountLitres and complete/running flags. Fuel estimate uses remaining and capacity in litres. |
+
+Start with the four enabled standard groups. Enable optional groups once their signal meanings have been verified. Do not embed passwords, Signal K tokens, server addresses or live inventories in the public example. Preserve missing-data and freshness checks when adapting bindings.
+
+## Server capabilities
+
+Live values use Signal K v1 REST and WebSocket deltas. Charts use the v2 chart catalogue. The optional CHS fallback and OpenWaters tide predictions use external providers. Anchor commands and watch geometry expect the compatible Hoeken anchor-alarm plugin, recorded tracks expect the track API, and history uses the signalk-to-influxdb2 provider. These integrations require separate setup. Missing capabilities can leave panels empty. Energy reporting currently uses Panama time (UTC−5) and a 23:00–07:00 night interval. Equipment tracking in this edition is read-only.
+
+The package contains no OpenPlotter patches, service configuration, credentials or Git history.

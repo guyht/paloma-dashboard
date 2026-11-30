@@ -1,0 +1,346 @@
+{
+  "$schema": "./boat.schema.json",
+  "version": 1,
+  "items": {
+    "navigation": {
+      "enabled": true,
+      "signals": {
+        "pos": {
+          "path": "navigation.position",
+          "source": null
+        },
+        "hdg": {
+          "path": "navigation.headingTrue",
+          "source": null
+        },
+        "hdgM": {
+          "path": "navigation.headingMagnetic",
+          "source": null
+        },
+        "magVar": {
+          "path": "navigation.magneticVariation",
+          "source": null
+        },
+        "sog": {
+          "path": "navigation.speedOverGround",
+          "source": null
+        },
+        "cog": {
+          "path": "navigation.courseOverGroundTrue",
+          "source": null
+        },
+        "stw": {
+          "path": "navigation.speedThroughWater",
+          "source": null
+        },
+        "tripLog": {
+          "path": "navigation.trip.log",
+          "source": null
+        },
+        "att": {
+          "path": "navigation.attitude",
+          "source": null
+        },
+        "rudder": {
+          "path": "steering.rudderAngle",
+          "source": null
+        },
+        "apState": {
+          "path": "steering.autopilot.state",
+          "source": null
+        }
+      }
+    },
+    "geometry": {
+      "enabled": true,
+      "signals": {
+        "draft": {
+          "path": "design.draft",
+          "source": null
+        },
+        "bowHeight": {
+          "path": "design.bowAnchorRollerHeight",
+          "source": null
+        },
+        "length": {
+          "path": "design.length",
+          "source": null
+        },
+        "beam": {
+          "path": "design.beam",
+          "source": null
+        },
+        "chainLength": {
+          "path": "design.totalAnchorChainLength",
+          "source": null
+        },
+        "airHeight": {
+          "path": "design.airHeight",
+          "source": null
+        }
+      }
+    },
+    "wind": {
+      "enabled": true,
+      "signals": {
+        "windSpd": {
+          "path": "environment.wind.speedApparent",
+          "source": null
+        },
+        "windAng": {
+          "path": "environment.wind.angleApparent",
+          "source": null
+        },
+        "trueWind": {
+          "path": "environment.wind.speedTrue",
+          "source": null
+        },
+        "trueWindAngle": {
+          "path": "environment.wind.angleTrueWater",
+          "source": null
+        },
+        "trueWindDirection": {
+          "path": "environment.wind.directionTrue",
+          "source": null
+        }
+      }
+    },
+    "depth": {
+      "enabled": true,
+      "signals": {
+        "depth": {
+          "path": "environment.depth.belowKeel",
+          "source": null
+        },
+        "wtemp": {
+          "path": "environment.water.temperature",
+          "source": null
+        }
+      }
+    },
+    "climate": {
+      "enabled": false,
+      "signals": {
+        "itemp": {
+          "path": "environment.inside.temperature",
+          "source": null
+        },
+        "hum": {
+          "path": "environment.inside.humidity",
+          "source": null
+        },
+        "otemp": {
+          "path": "environment.outside.temperature",
+          "source": null
+        },
+        "ohum": {
+          "path": "environment.outside.humidity",
+          "source": null
+        }
+      }
+    },
+    "battery": {
+      "enabled": false,
+      "signals": {
+        "soc": {
+          "path": "electrical.batteries.house.capacity.stateOfCharge",
+          "source": null
+        },
+        "shuntPower": {
+          "path": "electrical.batteries.house.power",
+          "source": null
+        },
+        "epochSoc": {
+          "path": "electrical.batteries.secondary.capacity.stateOfCharge",
+          "source": null
+        },
+        "volt": {
+          "path": "electrical.batteries.house.voltage",
+          "source": null
+        },
+        "amps": {
+          "path": "electrical.batteries.house.current",
+          "source": null
+        },
+        "power": {
+          "path": "electrical.batteries.secondary.power",
+          "source": null
+        }
+      }
+    },
+    "solar": {
+      "enabled": false,
+      "signals": {
+        "solarW": {
+          "path": "electrical.venus.totalPanelPower",
+          "source": null
+        },
+        "solarA": {
+          "path": "electrical.venus.totalPanelCurrent",
+          "source": null
+        },
+        "s1": {
+          "path": "electrical.solar.port.panelPower",
+          "source": null
+        },
+        "s1a": {
+          "path": "electrical.solar.port.current",
+          "source": null
+        },
+        "s1st": {
+          "path": "electrical.solar.port.controllerMode",
+          "source": null
+        },
+        "y1": {
+          "path": "electrical.solar.port.yieldToday",
+          "source": null
+        },
+        "py1": {
+          "path": "electrical.solar.port.yieldYesterday",
+          "source": null
+        },
+        "s2": {
+          "path": "electrical.solar.starboard.panelPower",
+          "source": null
+        },
+        "s2a": {
+          "path": "electrical.solar.starboard.current",
+          "source": null
+        },
+        "s2st": {
+          "path": "electrical.solar.starboard.controllerMode",
+          "source": null
+        },
+        "y2": {
+          "path": "electrical.solar.starboard.yieldToday",
+          "source": null
+        },
+        "py2": {
+          "path": "electrical.solar.starboard.yieldYesterday",
+          "source": null
+        },
+        "s3": {
+          "path": "electrical.solar.davits.panelPower",
+          "source": null
+        },
+        "s3a": {
+          "path": "electrical.solar.davits.current",
+          "source": null
+        },
+        "s3st": {
+          "path": "electrical.solar.davits.controllerMode",
+          "source": null
+        },
+        "y3": {
+          "path": "electrical.solar.davits.yieldToday",
+          "source": null
+        },
+        "py3": {
+          "path": "electrical.solar.davits.yieldYesterday",
+          "source": null
+        }
+      }
+    },
+    "energy": {
+      "enabled": false,
+      "signals": {
+        "loadW": {
+          "path": "electrical.venus.dcPower",
+          "source": null
+        },
+        "inverterW": {
+          "path": "electrical.inverters.house.power",
+          "source": null
+        },
+        "engineChargeW": {
+          "path": "electrical.alternators.engine.power",
+          "source": null
+        },
+        "charger1W": {
+          "path": "electrical.chargers.main.power",
+          "source": null
+        },
+        "charger2W": {
+          "path": "electrical.chargers.auxiliary.power",
+          "source": null
+        },
+        "charger1V": {
+          "path": "electrical.chargers.main.dc.voltage",
+          "source": null
+        },
+        "charger1A": {
+          "path": "electrical.chargers.main.dc.current",
+          "source": null
+        },
+        "charger2V": {
+          "path": "electrical.chargers.auxiliary.dc.voltage",
+          "source": null
+        },
+        "charger2A": {
+          "path": "electrical.chargers.auxiliary.dc.current",
+          "source": null
+        }
+      }
+    },
+    "engine": {
+      "enabled": false,
+      "signals": {
+        "rpm": {
+          "path": "propulsion.main.revolutions",
+          "source": null
+        }
+      }
+    },
+    "watermaker": {
+      "enabled": false,
+      "signals": {
+        "wmState": {
+          "path": "tanks.freshWater.watermaker.state",
+          "source": null
+        },
+        "wmHours": {
+          "path": "tanks.freshWater.watermaker.runTimeHours",
+          "source": null
+        },
+        "wmLitres": {
+          "path": "tanks.freshWater.watermaker.totalProduced",
+          "source": null
+        },
+        "wmSession": {
+          "path": "tanks.freshWater.watermaker.session",
+          "source": null
+        }
+      }
+    },
+    "generator": {
+      "enabled": false,
+      "signals": {
+        "genState": {
+          "path": "propulsion.generator.state",
+          "source": null
+        },
+        "genHours": {
+          "path": "propulsion.generator.runTimeHours",
+          "source": null
+        },
+        "genFuel": {
+          "path": "propulsion.generator.fuelUsed",
+          "source": null
+        },
+        "genSession": {
+          "path": "propulsion.generator.session",
+          "source": null
+        }
+      }
+    },
+    "fuel": {
+      "enabled": false,
+      "signals": {
+        "fuelEstimate": {
+          "path": "tanks.fuel.main.estimate",
+          "source": null
+        }
+      }
+    }
+  }
+}

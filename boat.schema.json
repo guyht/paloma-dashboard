@@ -1,0 +1,592 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "items"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "navigation",
+        "geometry",
+        "wind",
+        "depth",
+        "climate",
+        "battery",
+        "solar",
+        "energy",
+        "engine",
+        "watermaker",
+        "generator",
+        "fuel"
+      ],
+      "properties": {
+        "navigation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "enabled",
+            "signals"
+          ],
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "signals": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "pos",
+                "hdg",
+                "hdgM",
+                "magVar",
+                "sog",
+                "cog",
+                "stw",
+                "tripLog",
+                "att",
+                "rudder",
+                "apState"
+              ],
+              "properties": {
+                "pos": {
+                  "$ref": "#/$defs/signal"
+                },
+                "hdg": {
+                  "$ref": "#/$defs/signal"
+                },
+                "hdgM": {
+                  "$ref": "#/$defs/signal"
+                },
+                "magVar": {
+                  "$ref": "#/$defs/signal"
+                },
+                "sog": {
+                  "$ref": "#/$defs/signal"
+                },
+                "cog": {
+                  "$ref": "#/$defs/signal"
+                },
+                "stw": {
+                  "$ref": "#/$defs/signal"
+                },
+                "tripLog": {
+                  "$ref": "#/$defs/signal"
+                },
+                "att": {
+                  "$ref": "#/$defs/signal"
+                },
+                "rudder": {
+                  "$ref": "#/$defs/signal"
+                },
+                "apState": {
+                  "$ref": "#/$defs/signal"
+                }
+              }
+            }
+          }
+        },
+        "geometry": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "enabled",
+            "signals"
+          ],
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "signals": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "draft",
+                "bowHeight",
+                "length",
+                "beam",
+                "chainLength",
+                "airHeight"
+              ],
+              "properties": {
+                "draft": {
+                  "$ref": "#/$defs/signal"
+                },
+                "bowHeight": {
+                  "$ref": "#/$defs/signal"
+                },
+                "length": {
+                  "$ref": "#/$defs/signal"
+                },
+                "beam": {
+                  "$ref": "#/$defs/signal"
+                },
+                "chainLength": {
+                  "$ref": "#/$defs/signal"
+                },
+                "airHeight": {
+                  "$ref": "#/$defs/signal"
+                }
+              }
+            }
+          }
+        },
+        "wind": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "enabled",
+            "signals"
+          ],
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "signals": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "windSpd",
+                "windAng",
+                "trueWind",
+                "trueWindAngle",
+                "trueWindDirection"
+              ],
+              "properties": {
+                "windSpd": {
+                  "$ref": "#/$defs/signal"
+                },
+                "windAng": {
+                  "$ref": "#/$defs/signal"
+                },
+                "trueWind": {
+                  "$ref": "#/$defs/signal"
+                },
+                "trueWindAngle": {
+                  "$ref": "#/$defs/signal"
+                },
+                "trueWindDirection": {
+                  "$ref": "#/$defs/signal"
+                }
+              }
+            }
+          }
+        },
+        "depth": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "enabled",
+            "signals"
+          ],
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "signals": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "depth",
+                "wtemp"
+              ],
+              "properties": {
+                "depth": {
+                  "$ref": "#/$defs/signal"
+                },
+                "wtemp": {
+                  "$ref": "#/$defs/signal"
+                }
+              }
+            }
+          }
+        },
+        "climate": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "enabled",
+            "signals"
+          ],
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "signals": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "itemp",
+                "hum",
+                "otemp",
+                "ohum"
+              ],
+              "properties": {
+                "itemp": {
+                  "$ref": "#/$defs/signal"
+                },
+                "hum": {
+                  "$ref": "#/$defs/signal"
+                },
+                "otemp": {
+                  "$ref": "#/$defs/signal"
+                },
+                "ohum": {
+                  "$ref": "#/$defs/signal"
+                }
+              }
+            }
+          }
+        },
+        "battery": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "enabled",
+            "signals"
+          ],
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "signals": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "soc",
+                "shuntPower",
+                "epochSoc",
+                "volt",
+                "amps",
+                "power"
+              ],
+              "properties": {
+                "soc": {
+                  "$ref": "#/$defs/signal"
+                },
+                "shuntPower": {
+                  "$ref": "#/$defs/signal"
+                },
+                "epochSoc": {
+                  "$ref": "#/$defs/signal"
+                },
+                "volt": {
+                  "$ref": "#/$defs/signal"
+                },
+                "amps": {
+                  "$ref": "#/$defs/signal"
+                },
+                "power": {
+                  "$ref": "#/$defs/signal"
+                }
+              }
+            }
+          }
+        },
+        "solar": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "enabled",
+            "signals"
+          ],
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "signals": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "solarW",
+                "solarA",
+                "s1",
+                "s1a",
+                "s1st",
+                "y1",
+                "py1",
+                "s2",
+                "s2a",
+                "s2st",
+                "y2",
+                "py2",
+                "s3",
+                "s3a",
+                "s3st",
+                "y3",
+                "py3"
+              ],
+              "properties": {
+                "solarW": {
+                  "$ref": "#/$defs/signal"
+                },
+                "solarA": {
+                  "$ref": "#/$defs/signal"
+                },
+                "s1": {
+                  "$ref": "#/$defs/signal"
+                },
+                "s1a": {
+                  "$ref": "#/$defs/signal"
+                },
+                "s1st": {
+                  "$ref": "#/$defs/signal"
+                },
+                "y1": {
+                  "$ref": "#/$defs/signal"
+                },
+                "py1": {
+                  "$ref": "#/$defs/signal"
+                },
+                "s2": {
+                  "$ref": "#/$defs/signal"
+                },
+                "s2a": {
+                  "$ref": "#/$defs/signal"
+                },
+                "s2st": {
+                  "$ref": "#/$defs/signal"
+                },
+                "y2": {
+                  "$ref": "#/$defs/signal"
+                },
+                "py2": {
+                  "$ref": "#/$defs/signal"
+                },
+                "s3": {
+                  "$ref": "#/$defs/signal"
+                },
+                "s3a": {
+                  "$ref": "#/$defs/signal"
+                },
+                "s3st": {
+                  "$ref": "#/$defs/signal"
+                },
+                "y3": {
+                  "$ref": "#/$defs/signal"
+                },
+                "py3": {
+                  "$ref": "#/$defs/signal"
+                }
+              }
+            }
+          }
+        },
+        "energy": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "enabled",
+            "signals"
+          ],
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "signals": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "loadW",
+                "inverterW",
+                "engineChargeW",
+                "charger1W",
+                "charger2W",
+                "charger1V",
+                "charger1A",
+                "charger2V",
+                "charger2A"
+              ],
+              "properties": {
+                "loadW": {
+                  "$ref": "#/$defs/signal"
+                },
+                "inverterW": {
+                  "$ref": "#/$defs/signal"
+                },
+                "engineChargeW": {
+                  "$ref": "#/$defs/signal"
+                },
+                "charger1W": {
+                  "$ref": "#/$defs/signal"
+                },
+                "charger2W": {
+                  "$ref": "#/$defs/signal"
+                },
+                "charger1V": {
+                  "$ref": "#/$defs/signal"
+                },
+                "charger1A": {
+                  "$ref": "#/$defs/signal"
+                },
+                "charger2V": {
+                  "$ref": "#/$defs/signal"
+                },
+                "charger2A": {
+                  "$ref": "#/$defs/signal"
+                }
+              }
+            }
+          }
+        },
+        "engine": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "enabled",
+            "signals"
+          ],
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "signals": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "rpm"
+              ],
+              "properties": {
+                "rpm": {
+                  "$ref": "#/$defs/signal"
+                }
+              }
+            }
+          }
+        },
+        "watermaker": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "enabled",
+            "signals"
+          ],
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "signals": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "wmState",
+                "wmHours",
+                "wmLitres",
+                "wmSession"
+              ],
+              "properties": {
+                "wmState": {
+                  "$ref": "#/$defs/signal"
+                },
+                "wmHours": {
+                  "$ref": "#/$defs/signal"
+                },
+                "wmLitres": {
+                  "$ref": "#/$defs/signal"
+                },
+                "wmSession": {
+                  "$ref": "#/$defs/signal"
+                }
+              }
+            }
+          }
+        },
+        "generator": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "enabled",
+            "signals"
+          ],
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "signals": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "genState",
+                "genHours",
+                "genFuel",
+                "genSession"
+              ],
+              "properties": {
+                "genState": {
+                  "$ref": "#/$defs/signal"
+                },
+                "genHours": {
+                  "$ref": "#/$defs/signal"
+                },
+                "genFuel": {
+                  "$ref": "#/$defs/signal"
+                },
+                "genSession": {
+                  "$ref": "#/$defs/signal"
+                }
+              }
+            }
+          }
+        },
+        "fuel": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "enabled",
+            "signals"
+          ],
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "signals": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "fuelEstimate"
+              ],
+              "properties": {
+                "fuelEstimate": {
+                  "$ref": "#/$defs/signal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "$schema": {
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "signal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "source"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)+$"
+        },
+        "source": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

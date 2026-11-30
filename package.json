@@ -1,0 +1,40 @@
+{
+  "name": "anchor-watch-paloma",
+  "version": "1.0.0",
+  "description": "Configurable Signal K anchor watch and instrument dashboard",
+  "keywords": [
+    "signalk-webapp"
+  ],
+  "license": "MIT",
+  "signalk": {
+    "appIcon": "icon.svg",
+    "displayName": "Anchor Watch"
+  },
+  "files": [
+    "ais.js",
+    "anchor-map-ui.js",
+    "anchor-overlays.js",
+    "anchor.js",
+    "anchoring.js",
+    "app.js",
+    "bindings.js",
+    "boat.json",
+    "boat.schema.json",
+    "chart-sources.js",
+    "charts.js",
+    "device-cache.js",
+    "energy.js",
+    "icon.svg",
+    "index.html",
+    "manifest.webmanifest",
+    "styles.css",
+    "sw.js",
+    "tides.js",
+    "tracks.js",
+    "startup.js",
+    "tests/profile.test.cjs"
+  ],
+  "scripts": {
+    "test": "node --test tests/*.test.cjs"
+  }
+}

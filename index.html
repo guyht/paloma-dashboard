@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#060a11">
+<title>Anchor Watch</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app" class="app night">
+
+<header class="fx ac jb noshrink posrel">
+  <div class="fx ac gap12 hdrid"><div class="px fs14 fw7" id="appTitle">ANCHOR//WATCH</div><div class="lbl" id="boatName">VESSEL</div></div>
+  <div class="pgdots"><button class="pdot on" aria-label="anchor watch page"></button><button class="pdot" aria-label="energy page"></button><button class="pdot" aria-label="boat info page"></button></div>
+  <div class="fx ac gap10 hdrctl">
+    <button class="chip" id="gpsChip" type="button" title="Switch boat and device GPS source">GPS …</button>
+    <div class="chip" id="connChip">◌ CONNECTING</div>
+    <div class="mono fs16 fw5" id="clock">--:--</div>
+    <button class="tbtn" id="themeBtn">☼ AUTO</button>
+    <button class="tbtn" id="setBtn">⚙ SETUP</button>
+  </div>
+</header>
+
+<main class="f1 posrel ohide" style="min-height:0">
+<div class="pages" id="pages">
+<section class="page" id="chartPage">
+
+  <section id="chartPanel" class="panel col f1 posrel ohide">
+    <div id="chartToolbar" class="chart-toolbar-shell noshrink">
+      <div class="pbar" role="group" aria-label="Chart controls">
+        <div class="chart-camera" role="group" aria-label="Chart camera">
+        <button class="tbtn" id="ctrBtn" type="button" aria-label="Center on boat">Center</button>
+        <button class="tbtn" id="zoomOut" type="button" aria-label="Zoom out">&minus;</button>
+        <button class="tbtn" id="zoomIn" type="button" aria-label="Zoom in">+</button>
+        </div>
+        <button class="tbtn" id="chartToolsBtn" type="button" aria-expanded="false" aria-controls="chartTools"><svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8l9-5 9 5-9 5z M3 12l9 5 9-5 M3 16l9 5 9-5"/></svg>Layers</button>
+        <button class="tbtn" id="rteBtn" aria-controls="rteScrim" aria-expanded="false" type="button"><svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 17l4-10 6 10 4-10 M3 17h4v4H3z M17 3h4v4h-4z"/></svg>Routes</button>
+        <button class="tbtn" id="chartMeasureBtn" aria-controls="measurePanel" aria-pressed="false" type="button" hidden><svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 16L16 3l5 5L8 21z M8 11l3 3 M12 7l3 3"/></svg>Measure</button>
+        <button class="tbtn" id="chartInstrumentsBtn" aria-controls="instrumentsDrawer" aria-expanded="false" type="button" hidden><svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 17a9 9 0 1 1 18 0v2H3z M12 15l5-6 M5 13h2 M12 6v2"/></svg>Instruments</button>
+        <button class="tbtn" id="chartCompactBtn" type="button" aria-pressed="false" title="Show gauges with a compact chart">Gauges</button>
+        <button class="tbtn" id="chartPanelBtn" type="button" aria-controls="chartReadings" aria-expanded="false">Readings</button>
+        <button class="tbtn" id="mobileChartToolsBtn" type="button" aria-expanded="false" aria-controls="mobileChartTools" hidden>Tools</button>
+        <button class="tbtn" id="gaugeBtn" type="button" aria-pressed="false">Full chart</button>
+      </div>
+    </div>
+    <div class="nav-state-row chart-status noshrink">
+      <div class="chip alrm nav-alarm" id="alarmChip" role="alert" hidden>⚠ ANCHOR ALARM</div>
+      <span id="anchorStatus" role="status">Anchor: UNKNOWN</span>
+      <span id="chartSourceStatus" role="status">Loading SignalK charts…</span>
+      <span id="chartWarning" role="status" hidden></span>
+      <span id="anchorMessage" role="status"></span>
+    </div>
+    <div class="f1 fx jc ac posrel" style="min-height:0" id="chartWrap">
+      <div id="chartToolRail" class="chart-tools" role="group" aria-label="Chart tools" hidden></div>
+      <aside id="instrumentsDrawer" class="chart-tools" aria-labelledby="instrumentsTitle" hidden>
+        <div class="chart-tools-heading"><strong id="instrumentsTitle">Instruments</strong><button class="tbtn" id="instrumentsClose" type="button">Close</button></div>
+      </aside>
+      <div id="mobileChartTools" class="chart-tools" role="group" aria-label="Chart tools" hidden></div>
+      <section id="chartTools" class="chart-tools" aria-label="Chart layers" hidden>
+        <div class="chart-tools-heading"><strong>Chart layers</strong><button class="tbtn" id="chartToolsClose" type="button">Close</button></div>
+        <div class="chart-source-row"><label for="chartSource">Chart source</label><select id="chartSource" aria-label="Chart source"></select></div>
+        <div id="layerSourceDetails"></div>
+        <div class="chart-layer-buttons" role="group" aria-label="Chart overlays">
+          <button class="tbtn" data-instrument="wind" id="windRoseBtn" type="button" aria-pressed="false">Wind rose</button>
+          <button class="tbtn" data-instrument="depth" id="tideToggle" type="button" aria-pressed="false" aria-controls="tidePanel">Tide</button>
+        </div>
+      </section>
+      <aside id="tidePanel" class="tide-panel" hidden aria-label="Predicted tide depth envelope"></aside>
+      <aside id="anchorAnalysis" class="anchor-analysis" hidden aria-label="Advisory anchor analysis">
+        <div class="analysis-heading"><span class="lbl">ANCHOR OBSERVATIONS</span><button id="analysisCollapse" class="tbtn" aria-expanded="true">MINIMIZE</button><button id="analysisRefresh" class="tbtn">REFRESH</button></div>
+        <section id="windRoseSection" hidden>
+          <div id="windRoseInfo" class="analysis-text"></div>
+          <div class="rose-legend"><span>2–5</span><span>5–10</span><span>10–15</span><span>15–20</span><span>20–30</span><span>30+ kn</span></div>
+          <div id="windRoseInspect" class="analysis-text">Tap or hover a petal for wind FROM direction and speed bands. Petals show time, not distance.</div>
+        </section>
+        <section id="anchorFitSection" hidden>
+          <div id="fitInfo" class="analysis-text"></div><div id="fitScope" class="analysis-text"></div><div id="fitValidity" class="analysis-text"></div>
+          <details id="fitGeometryDetails"><summary>Deployed rode &amp; GPS geometry</summary>
+            <form id="fitGeometryForm" class="fit-geometry">
+              <label><input id="fitKnown" type="checkbox"> GPS-to-bow offset known</label>
+              <label>Bow forward of GPS (m)<input id="fitForward" type="number" min="-50" max="50" step="0.1" inputmode="decimal"></label>
+              <label>Bow starboard of GPS (m)<input id="fitStarboard" type="number" min="-50" max="50" step="0.1" inputmode="decimal"></label>
+              <label>Rode actually deployed (m)<input id="fitRode" type="number" min="0.1" max="1000" step="0.1" inputmode="decimal"></label>
+              <button class="tbtn" id="fitGeometrySave" type="submit">SAVE &amp; RECALCULATE</button>
+            </form>
+          </details>
+          <label class="analysis-resize"><input id="fitResize" type="checkbox" disabled> Include proposed circular watch radius</label>
+          <button class="tbtn" id="fitReview" disabled>REVIEW CORRECTION</button>
+        </section>
+        <div id="anchorOverlayMessage" class="analysis-text" role="status"></div>
+      </aside>
+      <!-- viewBox is set from the element's real pixel size in JS (syncVB), so
+           the map fills the panel at any aspect instead of letterboxing -->
+      <div id="comparisonLabels" hidden><span id="primarySourceLabel"></span><span id="comparisonSourceLabel"></span></div>
+      <div class="map-sources" role="group" aria-label="Basemap controls">
+          <button class="tbtn" id="chartToggle" type="button" title="Switch between two configured charts">⇄ SATELLITE</button>
+        <button class="tbtn" id="compareCharts" aria-pressed="false" hidden>Side by side</button>
+      </div>
+      <svg id="chart" viewBox="0 0 800 800" style="width:100%;height:100%" preserveAspectRatio="xMidYMid meet">
+        <svg id="primaryPane" width="100%" height="100%" overflow="hidden"><g id="panG">
+          <g id="tileG"></g>
+          <g id="wmsG"></g>
+          <g id="chartOverlays"><g id="ringG"></g>
+          <circle class="zone" id="zoneF" cx="400" cy="400" r="0"></circle>
+          <circle class="zoneL" id="zoneL" cx="400" cy="400" r="0"></circle><path class="zone" id="zoneShapeF" display="none"></path><path class="zoneL" id="zoneShapeL" display="none"></path>
+          <g id="trkG"></g>
+          <g id="windRoseG"></g><g id="anchorFitG" pointer-events="none"></g>
+          <g id="resG"></g>
+          <g id="measureG" aria-hidden="true"></g>
+          <g id="llG"></g>
+          <g id="predG"></g>
+          <g id="aisG" aria-label="AIS targets"></g>
+          <g id="markG" display="none"><path class="markX" d="M-9 -9 L9 9 M9 -9 L-9 9"></path><circle class="markC" r="13"></circle></g>
+          <g id="ancG" transform="translate(400 400)"><circle class="anchor-disk" r="13"></circle><path class="anc" d="M0 -9 V9 M-6 -3 H6 M-8 4 Q0 12 8 4 M0 -9 a3 3 0 1 1 .1 0"></path></g>
+          <g id="boatG" transform="translate(400 400)" display="none" pointer-events="none" role="img" aria-label="Your boat">
+            <circle class="boat-stale-ring" r="14"></circle>
+            <path class="boat-casing direction-casing" d="M0 -16 9 11 0 6 -9 11Z"></path>
+            <circle class="boat-casing position-casing" r="6"></circle>
+            <path class="boat boat-direction" d="M0 -16 9 11 0 6 -9 11Z"></path>
+            <circle class="boat boat-no-heading" r="6"></circle>
+          </g>
+          </g>
+        </g></svg>
+        <svg id="comparisonPane" x="50%" width="50%" height="100%" overflow="hidden" display="none">
+          <g id="comparisonPan"><g id="comparisonTiles"></g><use href="#chartOverlays"></use></g>
+          <path d="M0 0V10000" stroke="currentColor" stroke-width="2"/>
+        </svg>
+      </svg>
+      <button id="watchSummary" class="watch-summary" type="button" aria-controls="chartReadings" aria-expanded="false">
+        <span id="watchSummaryTitle">Anchor watch</span><strong id="watchSummaryValue">—</strong>
+        <span class="watch-chevron" aria-hidden="true">⌃</span>
+      </button>
+      <div id="chartScale" role="img" aria-label="Chart distance scale"><span></span></div>
+      <div id="activeLegBadge" class="chart-nav-chip" hidden></div>
+      <div id="measurePanel" class="chart-nav-chip" hidden><span role="status" id="measureResult"></span><button id="measureDone" class="tbtn" type="button">Done</button></div>
+      <aside id="aisInspect" class="ais-inspect" hidden aria-labelledby="aisInspectTitle">
+        <div class="ais-inspect-heading">
+          <h2 id="aisInspectTitle"></h2>
+          <button class="tbtn" type="button" id="aisInspectClose" aria-label="Close AIS details">✕</button>
+        </div>
+        <div id="aisInspectMeta"></div>
+        <dl>
+          <div><dt>Range</dt><dd id="aisInspectRange">—</dd></div>
+          <div><dt>Bearing true</dt><dd id="aisInspectBearing">—</dd></div>
+          <div><dt>SOG</dt><dd id="aisInspectSpeed">—</dd></div>
+          <div><dt>COG true</dt><dd id="aisInspectCourse">—</dd></div>
+        </dl>
+      </aside>
+      <span class="cmenu cmenu2" id="menuWrap" hidden>
+        <button class="cmenub" id="menuBtn">⚓ SET ANCHOR HERE</button>
+        <button class="cmenub" id="menuMarkBtn">⊹ SET MARK HERE</button>
+      </span>
+    </div>
+    <div id="chartReadings" class="chart-readings noshrink">
+      <div class="chart-readings-heading">
+        <button class="tbtn tab" id="modeBtn" type="button">⚓ ANCHOR</button>
+        <span id="chartLbl" class="lbl">ANCHOR WATCH</span>
+        <span id="trackLbl" class="lbl">TRACK</span>
+        <span id="tracksStatus" role="status">Tracks: loading…</span>
+      </div>
+    <div class="ctl noshrink" id="ctlAnchor">
+      <div class="col"><div class="lbl">DISTANCE</div><div class="dnum ok" id="distNum">—<span class="unit" id="distUnit"> m</span></div></div>
+      <div class="col gap8"><div class="lbl" id="radLbl">ALARM RADIUS</div><div class="fx ac gap8"><input id="radSlider" class="slider" type="range" min="1" max="100" step="1"><button class="tbtn" id="anchorApply" disabled>APPLY</button></div></div>
+      <div class="col gap8"><div class="lbl" id="winLbl">TRACK</div><input id="winSlider" class="slider" type="range" min="0" max="100" step="1"></div>
+      <div class="f1"></div>
+      <span id="alarmBtns" class="fx ac gap10" hidden>
+        <button class="btn warn" id="snoozeBtn">SNOOZE THIS DEVICE 5MIN</button>
+        <button class="btn warn" id="muteBtn">MUTE THIS DEVICE</button>
+      </span>
+      <button class="btn" id="ancBtn">DROP ANCHOR</button>
+    </div>
+
+    <!-- underway: the anchor sliders make no sense moving, so the same strip
+         carries the numbers you actually steer by. Heading, true wind direction
+         and angle, and cross-track all came off it: the chart already draws the
+         boat's heading and the laylines, and over a full-screen map the strip
+         has to stay narrow enough to be a caption, not a second dashboard. -->
+    <div class="ctl noshrink uwstrip" id="ctlUnderway" hidden>
+      <div class="uwgrp">
+        <div data-instrument="navigation" class="uwi"><span class="lbl">SOG</span><span class="uwv" id="uwSog">—</span><span class="unit">kn</span></div>
+        <div data-instrument="navigation" class="uwi"><span class="lbl">COG</span><span class="uwv" id="uwCog">—</span></div>
+        <div data-instrument="wind" class="uwi"><span class="lbl">TWS</span><span class="uwv" id="uwTws">—</span><span class="unit">kn</span></div>
+      </div>
+      <div class="uwgrp" id="uwMarkGrp">
+        <div class="uwi"><span class="lbl">DTW</span><span class="uwv" id="uwDtw">—</span></div>
+        <div class="uwi"><span class="lbl">BRG</span><span class="uwv" id="uwBrg">—</span></div>
+        <div class="uwi"><span class="lbl">ETA</span><span class="uwv" id="uwEta">—</span></div>
+      </div>
+      <div class="uwgrp">
+        <div data-instrument="depth" class="uwi"><span class="lbl">DEPTH</span><span class="uwv" id="uwDepth">—</span><span class="unit">m</span></div>
+        <div data-instrument="depth" class="uwi"><span class="lbl">SEA</span><span class="uwv" id="uwSea">—</span><span class="unit">°C</span></div>
+      </div>
+      <div class="f1"></div>
+      <button class="btn off" id="uwClearMark" hidden>CLEAR MARK</button>
+      <button class="btn" id="uwAncBtn">DROP ANCHOR</button>
+    </div>
+
+    <!-- route editing: long-press adds a point, tap one to select, drag to move -->
+    <div class="ctl noshrink" id="ctlEdit" hidden>
+      <div class="col"><div class="lbl">EDITING</div><div class="mono fs16 fw6" id="edName">ROUTE</div></div>
+      <div class="col"><div class="lbl">POINTS</div><div class="mono fs16 fw6" id="edInfo">0</div></div>
+      <div class="lbl" id="edHint" style="max-width:280px;line-height:1.5">Long-press the chart to add a point. Tap a point to select it, drag to move.</div>
+      <div class="f1"></div>
+      <button class="btn off" id="edDelPt" hidden>DELETE POINT</button>
+      <button class="btn off" id="edCancel">CANCEL</button>
+      <button class="btn" id="edSave">SAVE ROUTE</button>
+    </div>
+    </div>
+  </section>
+
+  <section class="gauges" id="gaugesCol">
+    <div data-instrument="wind" class="card span2 posrel">
+      <div class="fx ac jb"><div class="lbl">WIND</div><button class="tbtn" id="gustBtn">RST GUST</button></div>
+      <div class="fx ac gap16 f1" style="min-height:0">
+        <div class="posrel noshrink" style="height:100%;max-height:190px;aspect-ratio:1">
+          <svg viewBox="0 0 200 200" style="width:100%;height:100%">
+            <circle class="wring" cx="100" cy="100" r="88"></circle>
+            <g id="ticksG"></g>
+            <text class="card4" x="100" y="10" text-anchor="middle">N</text>
+            <text class="card4" x="196" y="104" text-anchor="middle">E</text>
+            <text class="card4" x="100" y="200" text-anchor="middle">S</text>
+            <text class="card4" x="4" y="104" text-anchor="middle">W</text>
+            <g id="trueNeedle" display="none"><path class="true-needle" d="M100 34 L106 52 L100 47 L94 52 Z"></path></g>
+            <g id="needle"><path class="needle" d="M100 16 L108 46 L100 40 L92 46 Z"></path></g>
+          </svg>
+          <div class="ov wind-readings">
+            <div class="mono fw6 wind-apparent" id="windSpd">—</div><div class="lbl wind-apparent">KN APPARENT</div>
+            <div class="mono fw6 wind-true" id="trueWindSpd">—</div><div class="lbl wind-true">KN TRUE</div>
+          </div>
+        </div>
+        <div class="col gap8 f1" style="min-height:0;height:100%">
+          <div class="grow wind-apparent"><span class="lbl">APP DIR</span><span class="midnum" id="dirTxt">—</span></div>
+          <div class="grow wind-true"><span class="lbl">TRUE DIR</span><span class="midnum" id="trueDirTxt">—</span></div>
+          <div class="grow"><span class="lbl">MAX GUST</span><span class="midnum" style="color:var(--am)"><span id="gustTxt">—</span> <span class="unit">kn</span></span></div>
+          <div class="col" style="margin-top:auto;gap:2px">
+            <div class="lbl" style="font-size:8px">MAX GUST / HR · 12H · DIR ↑</div>
+            <svg id="gustChart" viewBox="0 0 240 78" style="width:100%;height:64px"></svg>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div data-instrument="depth" class="card">
+      <div class="lbl">DEPTH · BELOW KEEL</div>
+      <div class="fx ac jb mt8"><span class="bignum" id="depthTxt">—</span><span class="unit">m</span></div>
+      <!-- Below-keel sounding; true/bow depths require reported vessel geometry. -->
+      <div class="dsub">
+        <span class="col"><span class="lbl">TRUE</span><span class="mono fw6" id="dTrue">—</span></span>
+        <span class="col"><span class="lbl">KEEL</span><span class="mono fw6" id="dKeel">—</span></span>
+        <span class="col"><span class="lbl">BOW</span><span class="mono fw6" id="dBow">—</span></span>
+      </div>
+      <div class="lbl" style="font-size:8px;margin-top:6px">DEPTH / HR · 24H</div>
+      <svg id="depthChart" viewBox="0 0 240 56" style="width:100%;height:46px;margin-top:2px"></svg>
+      <div class="grow" style="margin-top:auto"><span class="lbl">WATER TEMP</span><span class="midnum nowrap"><span id="wtempTxt">—</span> <span class="unit">°C</span></span></div>
+    </div>
+
+    <div class="card" data-instrument="battery" id="houseGauge">
+      <div class="lbl">HOUSE BATTERY</div>
+      <div class="fx gap16 f1 mt8" style="min-height:0">
+        <div class="batt noshrink">
+          <div class="battnub"></div>
+          <div class="fx f1" style="gap:5px;min-height:36px">
+            <div class="battbody">
+              <div class="vbarfill" id="socBar" style="height:0%"></div>
+              <div class="batttick" style="bottom:25%"></div>
+              <div class="batttick" style="bottom:50%"></div>
+              <div class="batttick" style="bottom:75%"></div>
+            </div>
+            <div class="battscale"><span style="top:0">100</span><span style="top:50%">50</span><span style="top:100%">0</span></div>
+          </div>
+          <div class="mono fw6 fs16" id="socTxt" style="width:32px;text-align:center;margin-top:6px">—</div>
+          <div class="lbl" style="font-size:8px;width:32px;text-align:center">SOC</div>
+        </div>
+        <div class="col gap8 f1" style="border-left:1px solid var(--line);padding-left:14px;justify-content:center">
+          <div class="grow"><span class="lbl">VOLTS</span><span class="midnum nowrap" id="voltTxt">—</span></div>
+          <div class="grow"><span class="lbl">AMPS</span><span class="midnum nowrap" id="ampsTxt">—</span></div>
+          <div class="lbl" id="ampLbl" style="text-align:right"></div>
+        </div>
+      </div>
+      <div class="lbl" style="font-size:8px;margin-top:4px">SHUNT SOC / HR · 24H</div>
+      <svg id="socChart" viewBox="0 0 240 56" style="width:100%;height:42px;margin-top:2px"></svg>
+      <div class="grow soc-reference"><span class="lbl">SECONDARY SOC</span><span class="mono" id="epochSocTxt">—</span></div>
+      <div class="grow" style="margin-top:5px"><span class="lbl">NET POWER</span><span class="mono fs14 fw6" id="housePowerTxt">—</span></div>
+    </div>
+
+    <div class="card" data-instrument="solar" id="solarGauge">
+      <!-- wraps rather than clipping: "397 W (30.3 A)" does not fit beside the
+           label and charge state on a narrow card -->
+      <div class="fx ac jb gap8" style="flex-wrap:wrap"><span class="lbl">SOLAR</span><span class="midnum nowrap"><span id="totW">—</span> <span class="unit">W</span><span class="unit" id="totA" style="font-size:12px"></span></span></div>
+      <div class="lbl" id="mpptSt" style="font-size:8px;line-height:1.5;margin-top:6px"></div>
+      <div class="grow mt8"><span class="lbl">TODAY</span><span class="mono fs14 fw6" id="ydayTxt">—</span></div>
+      <div class="col gap8" style="margin-top:auto">
+        <div class="grow"><span class="lbl" style="width:54px">ARRAY 1</span><span class="mono fs14 fw6 nowrap"><span id="s1w">—</span> W<span class="sub" id="s1a"></span></span></div>
+        <div class="grow"><span class="lbl" style="width:54px">ARRAY 2</span><span class="mono fs14 fw6 nowrap"><span id="s2w">—</span> W<span class="sub" id="s2a"></span></span></div>
+        <div class="grow"><span class="lbl" style="width:54px">ARRAY 3</span><span class="mono fs14 fw6 nowrap"><span id="s3w">—</span> W<span class="sub" id="s3a"></span></span></div>
+      </div>
+    </div>
+
+    <div data-instrument="climate" class="card air-card">
+      <div class="fx ac jb"><span class="lbl">AIR</span><span class="sensor-note" id="goveeStatus">Waiting for sensors</span></div>
+      <div class="air-reading"><span class="lbl">INSIDE</span><span><b id="itempTxt">—</b> °C <span class="sub">/</span> <b id="humTxt">—</b>%</span></div>
+      <div class="air-reading"><span class="lbl">OUTSIDE</span><span><b id="otempTxt">—</b> °C <span class="sub">/</span> <b id="ohumTxt">—</b>%</span></div>
+      <div class="barbg" hidden><div class="barfill" id="humBar"></div></div>
+    </div>
+
+  </section>
+</section>
+
+<!-- ===== combined energy, equipment and history ===== -->
+<section class="page" id="energyPage">
+  <section class="energy-page f1">
+    <div class="energy-heading">
+      <div class="lbl">HOUSE ENERGY <span class="sub">· PANAMA TIME</span></div>
+      <div class="energy-window"><button class="tbtn tab on" id="tw24h">24H</button><button class="tbtn tab" id="tw3d">3D</button><button class="tbtn tab" id="tw7d">7D</button><span class="chip" id="histAge">NO HISTORY</span><button class="tbtn" id="histRefresh" aria-label="Refresh history">⟳</button></div>
+    </div>
+    <p id="noEnergyItems" hidden>Enable battery, solar, climate or equipment in boat.json to display readings here.</p>
+    <div class="equipment-strip">
+      <div class="equipment-panel" data-instrument="watermaker" id="wmPanel">
+        <div class="equipment-title"><span class="lbl">WATERMAKER TRACKING</span><span id="wmToggle">UNKNOWN</span></div>
+        <div class="equipment-numbers"><span>Hours <b id="wmHoursTxt">—</b></span><span>Total water <b id="wmLitresTxt">—</b></span></div>
+        <div class="equipment-session"><span id="wmSessionLabel">Session water</span> <b id="wmSessionTxt">—</b></div>
+        <div class="sensor-note" id="wmNote" role="status">Waiting for fresh state</div>
+      </div>
+      <div class="equipment-panel" data-instrument="generator" id="genPanel">
+        <div class="equipment-title"><span class="lbl">GENERATOR</span><span class="chip" id="genStatus">UNKNOWN</span></div>
+        <div class="equipment-numbers"><span>Hours <b id="genHoursTxt">—</b></span><span>Total fuel <b id="genFuelTxt">—</b></span></div>
+        <div class="equipment-session"><span id="genSessionLabel">Session fuel</span> <b id="genSessionTxt">—</b></div>
+        <div class="sensor-note">Reported generator tracking</div>
+      </div>
+      <div class="equipment-panel fuel-panel" data-instrument="fuel" id="fuelPanel">
+        <div class="equipment-title"><span class="lbl">FUEL ESTIMATE</span></div>
+        <div class="fuel-remaining"><strong id="fuelRemainingTxt">—</strong><span id="fuelPercentTxt">—</span></div>
+        <div class="fuel-level-track"><span id="fuelLevelBar"></span></div>
+        <div class="sensor-note" id="fuelEstimateNote">Awaiting fuel estimate</div>
+      </div>
+    </div>
+
+    <div class="energy-overview">
+      <div data-instrument="battery" class="card energy-house">
+        <div class="fx ac jb"><span class="lbl">HOUSE · BANK</span><span class="chip" id="bankChip">NO DATA</span></div>
+        <div class="energy-house-values">
+          <div class="energy-soc"><div class="energy-battery"><div class="vbarfill" id="bankBar"></div></div><span class="dnum" id="bankSocTxt">—</span></div>
+          <div class="energy-electrical"><span id="bankVoltTxt">—</span><span id="bankAmpTxt">—</span><strong id="bankPowerTxt">—</strong></div>
+        </div>
+        <div class="soc-reference"><span>SECONDARY SOC <b id="bankEpochSocTxt">—</b></span><span>Bank voltage, current and power</span></div>
+        <div class="sensor-note">Signed net battery power; + charging / − draw</div>
+      </div>
+      <div data-instrument="energy" class="card energy-forecast">
+        <div class="fx ac jb"><span class="lbl">ESTIMATED EOD BALANCE</span><span class="energy-balance" id="eodBalance">—</span></div>
+        <div class="balance-track"><span class="balance-mid"></span><span class="balance-marker" id="balanceMarker" hidden></span></div>
+        <div class="balance-labels"><span>Behind</span><span>Meets typical use</span><span>Ahead</span></div>
+        <div class="forecast-description" id="eodReason">Loading energy history…</div>
+        <div class="energy-current"><span>Solar now <b class="chg" id="energySolarW">—</b></span><span>Consumption <b class="drw" id="energyLoadW">—</b></span><span id="energyToday">—</span></div>
+      </div>
+      <div data-instrument="energy" class="card energy-averages">
+        <div class="lbl">AVERAGE CONSUMPTION <span class="sub">KWH / DAY</span></div>
+        <table class="consumption-table"><thead><tr><th>Period</th><th>Day</th><th>Night</th><th>Total</th></tr></thead><tbody>
+          <tr><th>Previous day</th><td id="avgOneDay">—</td><td id="avgOneNight">—</td><td id="avgOneTotal">—</td></tr>
+          <tr><th>Previous 7 days</th><td id="avgSevenDay">—</td><td id="avgSevenNight">—</td><td id="avgSevenTotal">—</td></tr>
+        </tbody></table>
+        <div class="sensor-note">Night 23:00–07:00 · <span id="avgOneCoverage">—</span> / <span id="avgSevenCoverage">—</span></div>
+      </div>
+    </div>
+    <div class="energy-charts">
+      <div data-instrument="energy" class="card chartbox chart-daily"><div class="lbl">PRODUCTION VS CONSUMPTION · KWH / DAY</div><svg id="trSolDay"></svg><details class="energy-help"><summary>Recorded / coverage?</summary><div>DC-side energy. Gen/shore is measured charger DC output, not rated generator power. Recorded kWh uses measured intervals only; coverage is the percentage of time measured, not confidence. Gaps are not zero. Consumption includes DC loads plus inverter DC draw and losses. Surplus charges the bank. Epoch net: + charging / − discharging.</div></details></div>
+      <div data-instrument="battery" class="card chartbox chart-battery"><div class="lbl">HOUSE BANK · PRIMARY / SECONDARY SOC / VOLTAGE</div><svg id="trBatt"></svg></div>
+      <div data-instrument="energy solar" class="card chartbox"><div class="lbl">SOLAR / HOUSE CONSUMPTION · W</div><svg id="trSolHr"></svg></div>
+      <div data-instrument="climate" class="card chartbox"><div class="lbl">INSIDE / OUTSIDE / WATER · °C</div><svg id="trCabin"></svg></div>
+      <div data-instrument="climate" class="card chartbox"><div class="lbl">INSIDE / OUTSIDE HUMIDITY · %</div><svg id="trHumidity"></svg></div>
+    </div>
+  </section>
+</section>
+
+<!-- ===== vessel geometry reported by SignalK ===== -->
+<section class="page" id="vesselPage">
+  <section class="col f1" style="min-height:0;gap:12px;overflow:auto">
+    <div class="card">
+      <div class="lbl">VESSEL</div>
+      <svg id="vesselSketch" viewBox="0 0 800 370" role="img" aria-label="Illustrative sailing yacht profile and deck plan; dimensions reported by SignalK">
+        <defs><pattern id="deckHatch" width="7" height="7" patternUnits="userSpaceOnUse"><path d="M0 0V7" stroke="currentColor" opacity=".08"/></pattern></defs>
+        <g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+          <path d="M78 190 Q170 205 688 180 L730 164 Q702 210 650 215 L145 215 Q101 211 78 190Z" fill="var(--panel)" stroke-width="3"/>
+          <path d="M180 190 L218 166 L296 164 L320 176 L436 177 L454 190M215 166L222 155L276 155L294 164"/>
+          <path d="M365 192 L365 24 M365 44 L190 171 L355 171Z M375 48 L680 171 L379 171Z" fill="var(--cy)" fill-opacity=".07"/>
+          <path d="M376 49L690 167 M365 24L138 191 M351 215L368 249L422 249L443 215 M173 215L166 244L178 244L191 215"/>
+          <path d="M90 188L95 177L706 158 M95 177V190 M150 179V194 M213 180V192 M275 179V188 M447 174V187 M512 169V185 M578 166V181 M644 163V178 M706 158V172" opacity=".5"/>
+          <path d="M80 222H731" stroke="var(--cy)" stroke-dasharray="8 5"/>
+          <path d="M80 261V278M730 222V278M80 272H730M80 272L89 268M80 272L89 276M730 272L721 268M730 272L721 276" stroke="var(--sub)"/>
+          <path d="M254 322 C330 286 536 286 704 322 C536 358 330 358 254 322Z" fill="url(#deckHatch)"/>
+          <path d="M319 304L319 339L425 339L425 304Z M442 305L442 338L522 336L522 308Z M548 312L548 331L577 330L577 314Z M605 316L605 327L629 325L629 318Z"/>
+          <circle cx="354" cy="322" r="12"/><path d="M373 303V341 M742 290V353 M736 290H748 M736 353H748" stroke="var(--sub)"/>
+        </g>
+        <g data-instrument="geometry" class="vessel-dimension" fill="var(--sub)"><text x="405" y="291" text-anchor="middle" id="sketchLength">LOA —</text><text x="758" y="326" id="sketchBeam">—</text><text x="78" y="321">DECK</text><text x="78" y="345" style="font-size:10px">ILLUSTRATIVE</text></g>
+      </svg>
+      <div class="sensor-note">Illustrative sailing profile · dimensions from SignalK. Exact make/model is owner-supplied below.</div>
+      <form id="vesselProfile" class="vessel-profile">
+        <label>Make<input id="vesselMake" autocomplete="off" maxlength="80" placeholder="Not supplied"></label>
+        <label>Model<input id="vesselModel" autocomplete="off" maxlength="80" placeholder="Not supplied"></label>
+        <label>Year<input id="vesselYear" type="number" min="1850" max="2100" placeholder="—"></label>
+        <button id="vesselProfileSave" class="tbtn" type="submit">SAVE DETAILS</button>
+        <span id="vesselProfileNote" class="sensor-note">Owner details are saved on this device.</span>
+      </form>
+      <div class="vessel-facts"><div class="rowline mt8"><span class="lbl">NAME</span><span class="mono fs14 fw6" id="boatIdentity">VESSEL</span></div>
+      <div class="rowline"><span class="lbl">MMSI</span><span class="mono fs14 fw6" id="boatMmsi">—</span></div>
+      <div data-instrument="geometry" class="rowline"><span class="lbl">LENGTH OVERALL</span><span class="mono fs14 fw6" id="boatLength">—</span></div>
+      <div data-instrument="geometry" class="rowline"><span class="lbl">BEAM</span><span class="mono fs14 fw6" id="boatBeam">—</span></div>
+      <div data-instrument="geometry" class="rowline"><span class="lbl">DRAFT</span><span class="mono fs14 fw6" id="boatDraft">—</span></div>
+      <div data-instrument="geometry" class="rowline"><span class="lbl">AIR DRAFT</span><span class="mono fs14 fw6" id="boatAirDraft">—</span></div>
+      <div data-instrument="geometry" class="rowline"><span class="lbl">WATERLINE LENGTH</span><span class="mono fs14 fw6" id="boatWaterline">—</span></div>
+      <div class="rowline"><span class="lbl">VESSEL TYPE</span><span class="mono fs14 fw6" id="boatType">—</span></div>
+      <div class="rowline"><span class="lbl">CALL SIGN</span><span class="mono fs14 fw6" id="boatCallsign">—</span></div>
+      </div><div class="note">Dimensions and identity from SignalK. Missing details remain unavailable.</div>
+    </div>
+    <div data-instrument="geometry" class="card">
+      <div class="lbl">DEPTH &amp; ANCHOR GEOMETRY</div>
+      <div class="rowline mt8"><span class="lbl">BOW ROLLER ABOVE WATER</span><span class="mono fs14 fw6" id="boatBow">—</span></div>
+      <div class="rowline"><span class="lbl">CHAIN LENGTH</span><span class="mono fs14 fw6" id="boatChain">—</span></div>
+      <div class="note">Main depth is <b>below keel</b>. TRUE adds the reported draft; BOW also adds the reported bow roller height. Missing geometry suppresses the derived reading. Depth and anchor-watch output are advisory.</div>
+    </div>
+
+  </section>
+</section>
+</div>
+</main>
+
+<dialog id="fitReviewDialog" class="fuel-dialog">
+  <h2>Review anchor correction</h2><p id="fitReviewDescription"></p>
+  <p class="sensor-note">The proposed boundary is drawn on the chart. Review it before applying. This does not change deployed chain. Never use a correction to dismiss a dragging anchor.</p>
+  <div class="fuel-dialog-actions"><button id="fitReviewCancel" class="tbtn">CANCEL</button><button id="fitReviewApply" class="tbtn">APPLY CORRECTION</button></div>
+</dialog>
+<div id="rteScrim" class="scrim" hidden>
+  <div class="panel sheet">
+    <div class="fx ac jb">
+      <div class="lbl">ROUTES &amp; WAYPOINTS · SIGNALK RESOURCES</div>
+      <button class="tbtn" id="rteClose">CLOSE</button>
+    </div>
+    <div class="note m0" id="rteAuth"></div>
+    <div class="fx ac gap8" style="flex-wrap:wrap">
+      <button class="btn" id="measureBtn" type="button">Measure distance &amp; bearing</button>
+      <button class="btn off" id="rteStopNav" hidden>STOP NAVIGATING</button>
+    </div>
+    <details id="rteTools"><summary>Tools · route builder &amp; edits</summary>
+      <div class="fx ac gap8" style="flex-wrap:wrap">
+        <button class="btn" id="rteNew">＋ NEW ROUTE</button>
+        <button class="btn" id="wptFromMark">＋ WAYPOINT FROM MARK</button>
+      </div>
+    </details>
+    <div class="hr m0"></div>
+    <div class="col gap8" id="rteList" style="max-height:46vh;overflow:auto"></div>
+  </div>
+</div>
+
+<div id="scrim" class="scrim" hidden>
+  <div class="panel sheet">
+    <div class="fx ac jb">
+      <div class="fx ac gap8">
+        <button class="tbtn tab on" id="tabSetBtn">SETUP</button>
+        <button class="tbtn tab" id="tabDbgBtn">SIGNALK DEBUG</button>
+      </div>
+      <button class="tbtn" id="closeSet">CLOSE</button>
+    </div>
+
+    <div id="tabSet" class="col gap12">
+      <div class="field"><label class="lbl" for="fHost">SIGNALK SERVER (HOST:PORT)</label><input type="text" id="fHost" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+      <div class="field"><label class="lbl" for="fBoat">BOAT NAME</label><input type="text" id="fBoat"></div>
+      <div class="field"><label class="lbl" for="chartPairA">QUICK CHART A</label><select id="chartPairA"></select></div>
+      <div class="field"><label class="lbl" for="chartPairB">QUICK CHART B</label><select id="chartPairB"></select></div>
+      <div class="note m0">Chart shortcut switches between these two sources. AIS remains on. Each SignalK server has its own pair.</div>
+      <div class="field"><label class="lbl" for="fTack">DEFAULT TACKING ANGLE (° OFF TRUE WIND)</label><input type="text" id="fTack" inputmode="decimal"></div>
+      <div class="note m0">Used for laylines until enough real upwind sailing has been recorded in that wind band. What has been learned so far is in the SIGNALK DEBUG tab.</div>
+      <div class="hr m0"></div>
+      <div class="rowline"><span class="lbl">SIGNALK WRITE ACCESS</span><span class="mono fs12" id="pairState">—</span></div>
+      <button class="btn" id="pairBtn">PAIR WITH SIGNALK</button>
+      <div class="note m0" id="pairNote">Reading works without this. Creating or editing routes and waypoints, and activating a course, need write access — approve the request under Security → Access Requests in the SignalK admin UI.</div>
+      <div class="hr m0"></div>
+      <div class="rowline"><span class="lbl">CHART TILES ON THE BOAT</span><span class="mono fs14" id="srvTileInfo">—</span></div>
+      <div class="note m0" id="srvTileNote">SignalK local/proxied tiles use the Pi’s chart storage. The separate device cache needs an active service worker; check its status below.</div>
+      <div class="hr m0"></div>
+      <div class="rowline"><span class="lbl">CHART TILES ON THIS DEVICE</span><span class="mono fs14" id="tileInfo">—</span></div>
+      <div class="note m0" id="deviceCacheStatus" role="status">Checking device cache…</div>
+      <button class="tbtn" id="retryDeviceCache">RETRY DEVICE CACHE</button>
+      <button class="btn danger" id="clrTiles">CLEAR CHART CACHE</button>
+      <div class="note m0">Only tiles retained on this device are available away from the boat. Zero tiles means no saved chart area. With device caching active, visited readable tiles are saved.</div>
+      <div class="hr m0"></div>
+      <div class="rowline"><span class="lbl">SIGNALK TRACK SNAPSHOT ON THIS DEVICE</span><span class="mono fs14" id="trkInfo">—</span></div>
+      <button class="btn danger" id="clrTrk">CLEAR DEVICE TRACK CACHE</button>
+      <div class="note" id="gpsNote"></div>
+    </div>
+
+    <div id="tabDbg" class="col gap12" hidden>
+      <div class="rowline"><span class="lbl">STREAM</span><span class="mono fs12 wrapv" id="dbgConn">—</span></div>
+      <div class="rowline"><span class="lbl">IPAD GPS</span><span class="mono fs12" id="dbgGps">—</span></div>
+      <table class="dbg">
+        <thead><tr><th>SIGNAL</th><th>SIGNALK PATH (TAP TO EDIT)</th><th>VALUE</th><th>AGE</th></tr></thead>
+        <tbody id="dbgRows"></tbody>
+      </table>
+      <div class="fx ac jb"><span class="lbl">PERFORMANCE</span><button class="tbtn" id="perfReset">RESET COUNTERS</button></div>
+      <table class="dbg"><tbody id="dbgPerf"></tbody></table>
+      <div class="fx ac jb"><span class="lbl">LEARNED TACKING ANGLES</span><button class="tbtn" id="clrPolar">RESET</button></div>
+      <table class="dbg"><thead><tr><th>TRUE WIND</th><th>ANGLE USED</th><th>SAMPLES</th><th>SPREAD OBSERVED</th></tr></thead>
+        <tbody id="dbgPolar"></tbody></table>
+      <div class="lbl">OTHER RECEIVED PATHS (NOT MAPPED)</div>
+      <pre class="mono other" id="dbgOther">—</pre>
+    </div>
+  </div>
+</div>
+
+</div>
+
+
+<script src="bindings.js"></script>
+<script src="energy.js"></script>
+<script src="charts.js"></script>
+
+<script src="chart-sources.js"></script>
+<script src="tracks.js"></script>
+<script src="anchor.js"></script>
+<script src="tides.js"></script>
+<script src="anchoring.js"></script>
+<script src="anchor-overlays.js"></script>
+<script src="anchor-map-ui.js"></script>
+<script src="device-cache.js"></script>
+<script src="ais.js"></script>
+<script type="module" src="startup.js"></script>
+</body>
+</html>

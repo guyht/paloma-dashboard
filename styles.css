@@ -1,0 +1,922 @@
+/* Anchor Watch */
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;-webkit-text-size-adjust:100%}
+button{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+svg{-webkit-touch-callout:none;user-select:none}
+/* iOS pops its copy/paste callout on any long press, which collides with the
+   chart's own long-press menu. Selection is meaningless in a kiosk dashboard,
+   so suppress it app-wide — note iOS needs the -webkit- prefixed properties,
+   the unprefixed user-select alone does not stop the callout — and hand it
+   back only to the fields where typing and copying are the point. */
+.app{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+input,textarea,select,.other,.note,.dbg td.val{-webkit-touch-callout:default;
+  -webkit-user-select:text;user-select:text}
+[hidden]{display:none!important}
+
+/* inset:0 alone resolves against the LARGE viewport in mobile Safari, so with the
+   dynamic URL bar showing, the bottom of the app — the .ctl strip, DROP ANCHOR —
+   sits behind the toolbar. Standalone (Add to Home Screen) does not do this,
+   which is why the iPad never showed it. 100dvh tracks the small viewport;
+   browsers without dvh ignore the line and fall back to inset:0. */
+.app{position:fixed;inset:0;height:100dvh;display:flex;flex-direction:column;gap:12px;
+  padding:calc(14px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+  background:var(--bg);color:var(--ink);font-family:'Space Grotesk',sans-serif;transition:background .4s,color .4s;
+  --bg:#edefe8;--panel:#ffffff;--ink:#151b26;--sub:#69738a;--line:#dcdfd4;--grid:#e4e7dc;
+  --cy:#0a9e96;--am:#d97e0b;--red:#dc3d27;--glow:rgba(10,158,150,.10);
+  --ovl:rgba(255,255,255,.82)}
+.app.night{--bg:#060a11;--panel:#0c121c;--ink:#e6ebf4;--sub:#76829a;--line:#1a2334;--grid:#111a29;
+  --cy:#38e2d4;--am:#ffb02e;--red:#ff5544;--glow:rgba(56,226,212,.08);
+  /* --panel, thinned: what floats on the map in full screen reads as a pane
+     over the chart rather than a hole cut in it */
+  --ovl:rgba(12,18,28,.78)}
+
+/* atomics */
+.fx{display:flex}.col{display:flex;flex-direction:column}
+.ac{align-items:center}.jc{justify-content:center}.jb{justify-content:space-between}
+.f1{flex:1;min-width:0;min-height:0}
+.gap8{gap:8px}.gap10{gap:10px}.gap12{gap:12px}.gap16{gap:16px}
+.posrel{position:relative}.posabs{position:absolute}.ohide{overflow:hidden}.noshrink{flex-shrink:0}
+.mt8{margin-top:8px}.m0{margin:0}
+.fs14{font-size:14px}.fs16{font-size:16px}.fs20{font-size:20px}
+.fw5{font-weight:500}.fw6{font-weight:600}.fw7{font-weight:700}
+.nowrap{white-space:nowrap}
+
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;min-height:0}
+.px{font-family:'Silkscreen',monospace;letter-spacing:.5px}
+.mono{font-family:'Chivo Mono',monospace}
+.sub{color:var(--sub)}
+.lbl{font-family:'Silkscreen',monospace;font-size:10px;color:var(--sub);letter-spacing:1px}
+.chip{font-family:'Silkscreen',monospace;font-size:10px;padding:5px 9px;border-radius:6px;border:1px solid var(--line);color:var(--sub)}
+.chip.live{color:var(--cy);border-color:var(--cy)}
+.chip.warn{color:var(--am);border-color:var(--am)}
+.chip.alrm{color:#fff;background:var(--red);border-color:var(--red);animation:blink 1s steps(2) infinite}
+#gpsChip{cursor:pointer;-webkit-tap-highlight-color:transparent}
+@keyframes blink{50%{opacity:.45}}
+.tbtn{font-family:'Silkscreen',monospace;font-size:10px;padding:6px 10px;border-radius:6px;border:1px solid var(--line);background:none;color:var(--ink);cursor:pointer}
+.btn{font-family:'Silkscreen',monospace;font-size:11px;padding:10px 14px;border-radius:8px;border:1px solid var(--cy);background:var(--glow);color:var(--cy);cursor:pointer;white-space:nowrap}
+.btn.warn{border-color:var(--am);color:var(--am);background:none}
+.btn.off{border-color:var(--line);color:var(--sub);background:none}
+.btn.danger{border-color:var(--red);color:var(--red);background:none}
+
+/* swipeable pages */
+.pages{display:flex;height:100%;gap:16px;will-change:transform;transition:transform .28s ease}
+.pages.drag{transition:none}
+.page{flex:0 0 100%;min-width:0;display:flex;gap:12px;min-height:0}
+.pgdots{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;gap:9px;z-index:3}
+.pdot{width:9px;height:9px;border-radius:50%;border:1px solid var(--sub);background:none;padding:0;cursor:pointer}
+.pdot.on{background:var(--cy);border-color:var(--cy)}
+
+/* chart */
+/* Range rings and the crosshair. --grid is a hair off --panel by design, which
+   made these invisible on an empty chart and completely gone over the chart
+   imagery. Dashed and dim in --sub instead: legible against both polarities of
+   chart underneath, still obviously an overlay rather than something charted. */
+.ring{fill:none;stroke:var(--sub);stroke-width:1;opacity:.5;stroke-dasharray:3 7}
+#panG{--boundary:#72f4dc;--boundary-pattern:8 5}
+#panG[data-watch-level="warning"]{--boundary:#ffd982;--boundary-pattern:9 3 2 3}
+#panG[data-watch-level="alarm"]{--boundary:#ff937f;--boundary-pattern:3 3}
+.zone{fill:var(--boundary);fill-opacity:.035;stroke:#142736;stroke-width:4}
+.zoneL{fill:none;stroke:var(--boundary);stroke-width:2;stroke-dasharray:var(--boundary-pattern)}
+#chartScale{position:absolute;right:10px;bottom:10px;pointer-events:none;color:#fff;background:#102236e6;padding:2px 5px 4px;border-radius:3px;font:600 10px/1.15 'Chivo Mono',monospace;text-align:center}
+.mapfs #chartPage[data-controls="phone"] #chartScale{bottom:var(--chart-status-edge,10px)}
+#chartScale span{display:block;box-sizing:border-box;border:solid currentColor;border-width:0 1px 2px;padding-bottom:1px;white-space:nowrap}
+.boat-casing{fill:none;stroke:#f2ffff;stroke-width:5;stroke-linejoin:round}
+.trk{fill:none;stroke-linejoin:round;stroke-linecap:round} /* stroke + width set per age bucket in JS */
+/* Fixed contrast survives both pale ENC tiles and satellite imagery. The
+   neutral round shape marks position without inventing a bow direction. */
+.boat{fill:#5ff6ed;stroke:#102236;stroke-width:2;stroke-linejoin:round}
+.boat-stale-ring{display:none;fill:none;stroke:#f5c277;stroke-width:1.5;stroke-dasharray:3 3}
+#boatG[data-position="stale"] .boat-stale-ring{display:block}
+#boatG[data-position="stale"] .boat{fill:#f5c277}
+.position-casing,.boat-no-heading,[data-heading="unknown"] .direction-casing,[data-heading="unknown"] .boat-direction{display:none}
+[data-heading="unknown"] .boat-no-heading,[data-heading="unknown"] .position-casing{display:block}
+.anchor-disk{fill:#102636;stroke:#f0fffb;stroke-width:1.5}
+.anc{fill:none;stroke:#7ff7e0;stroke-width:2.5;stroke-linecap:round}
+/* Both chart layers are tiles now, which changes where opacity has to live.
+   How much the chart is dimmed is a property of the LAYER: set per tile, two
+   stacked zoom levels multiply out to a ghost of the coarse one's labels
+   showing through the sharp one. On the group it composites once, and an
+   opaque tile hides the interim tile underneath it as it should.
+   Per-tile opacity is left free for the fade-in: a tile is created with an
+   inline opacity:0 and has it cleared when it loads, so it fades up instead of
+   popping in — the same 'tile transition' OpenLayers does, and the difference
+   between a chart that assembles itself and one that flickers. */
+.tile,.wms{transition:opacity .18s linear}
+#wmsG{opacity:.92}
+.night #wmsG{opacity:.45}
+.night .wms{filter:invert(.92) hue-rotate(180deg) saturate(.8)}
+/* SignalK sources have their own palettes (including satellite imagery).
+   Preserve native colour and opacity in both UI themes. The retired dark
+   MBTiles brightness/inversion filter destroys ordinary raster charts. */
+.tile{filter:none}
+#tileG,.night #tileG{opacity:1}
+
+.ais-target{cursor:pointer;outline:none}
+.ais-hit{fill:transparent;pointer-events:all}
+.ais-halo{fill:none;stroke:#eefcff;stroke-width:1.5;opacity:0;pointer-events:none;filter:drop-shadow(0 0 1px #102236)}
+.aisT{fill:#ffcf80;stroke:#182737;stroke-width:1.5;stroke-linejoin:round}
+.ais-target[data-status="unknown"] .aisT,.ais-target[data-status="stale"] .aisT{fill:none;stroke:#e4edf5;filter:drop-shadow(0 0 1px #102236)}
+.aisV{stroke:#ffcf80;stroke-width:1.5;stroke-dasharray:5 5;pointer-events:none}
+.ais-vector-halo{stroke:#122336;stroke-width:3.5;stroke-dasharray:5 5;pointer-events:none}
+.aisL{font:600 12px 'Space Grotesk',sans-serif;fill:#fff;paint-order:stroke;stroke:#162234;stroke-width:3px;stroke-linejoin:round;pointer-events:none}
+.ais-target[aria-pressed="true"] .ais-halo,.ais-target:focus-visible .ais-halo{opacity:1}
+.ais-inspect{position:absolute;right:10px;bottom:10px;z-index:6;width:min(300px,calc(100% - 20px));max-height:calc(100% - 20px);overflow:auto;padding:4px 12px 10px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;box-shadow:0 5px 18px #10223660}
+.ais-inspect-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ais-inspect h2{margin:0;font-size:18px;line-height:1.15;overflow-wrap:anywhere}
+.ais-inspect dt{color:var(--sub);font-size:11px}
+.ais-inspect .tbtn{flex:none;min-width:44px;min-height:44px;padding:4px 8px;border-color:transparent;font:500 16px/1 sans-serif}
+#aisInspectMeta{font-size:12px;color:var(--sub);line-height:1.35;margin:0 0 10px;overflow-wrap:anywhere}
+.ais-inspect dl{display:grid;grid-template-columns:1fr 1fr;column-gap:12px;margin:0}
+.ais-inspect dl>div{padding:7px 0;border-top:1px solid var(--line)}
+.ais-inspect dd{font-family:'Chivo Mono',monospace;font-size:15px;margin:2px 0 0}
+#chart{touch-action:none}
+.cmenu{position:absolute;z-index:5;font-family:'Silkscreen',monospace;font-size:11px;padding:10px 14px;border-radius:8px;border:1px solid var(--cy);background:var(--panel);color:var(--cy);cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.3);white-space:nowrap}
+/* long-press menu now offers two actions, so it is a container of buttons */
+.cmenu2{padding:0;display:flex;flex-direction:column;overflow:hidden}
+.cmenub{font-family:'Silkscreen',monospace;font-size:11px;padding:10px 14px;border:0;background:none;color:var(--cy);cursor:pointer;white-space:nowrap;text-align:left}
+.cmenub+.cmenub{border-top:1px solid var(--line)}
+
+/* SignalK routes + waypoints (shared with Freeboard and the plotter) */
+.rte{fill:none;stroke:#596e7a;stroke-width:1.6;stroke-dasharray:5 5;opacity:.8;stroke-linejoin:round}
+.rte.on{stroke:#68efd6;stroke-width:3;stroke-dasharray:none;opacity:1}
+.rte-casing{fill:none;stroke:#142736;stroke-width:5;stroke-linejoin:round}
+.rtept{fill:var(--panel);stroke:var(--sub);stroke-width:1.5}
+.rte.on+.rtept,.rteptOn{fill:var(--panel);stroke:var(--cy);stroke-width:2}
+.wpt{fill:none;stroke:var(--sub);stroke-width:2}
+.wpt.on{stroke:var(--cy);stroke-width:2.5}
+.restxt,.legtxt{
+  font:600 12px/1 'Space Grotesk',sans-serif;fill:#fff;
+  paint-order:stroke;stroke:#142736;stroke-width:3px;stroke-linejoin:round
+}
+.restxt.on{fill:#9cffe9}
+.legtxt{font:500 10px/1 'Chivo Mono',monospace}
+/* the point being dragged while editing */
+.edpt{fill:var(--am);stroke:var(--panel);stroke-width:2}
+.edln{fill:none;stroke:var(--am);stroke-width:2;stroke-dasharray:6 5}
+
+/* laylines: starboard tack cyan, port amber, matching the TWA readout */
+.llS{fill:none;stroke:var(--cy);stroke-width:2;stroke-dasharray:10 8;opacity:.9}
+.llP{fill:none;stroke:var(--am);stroke-width:2;stroke-dasharray:10 8;opacity:.9}
+.llNow{stroke-dasharray:none;stroke-width:2.5;opacity:1}
+.llPt{fill:none;stroke:var(--ink);stroke-width:2}
+
+/* the 10-minute dead-reckoning vector, in the boat's own cyan — amber on this
+   chart already means "somewhere you are going", i.e. a mark or an AIS target */
+.pred{fill:none;stroke:var(--cy);stroke-width:2;stroke-dasharray:9 6;stroke-linecap:round;opacity:.9}
+.predT{stroke:var(--cy);stroke-width:2;opacity:.85}
+.lltxt{font-family:'Silkscreen',monospace;font-size:10px;letter-spacing:1px;
+  paint-order:stroke;stroke:var(--panel);stroke-width:3px}
+
+/* a mark to steer to: distinct from the anchor, which is a place to stay put */
+.markX{fill:none;stroke:var(--am);stroke-width:2.5}
+.markC{fill:none;stroke:var(--am);stroke-width:1.5;stroke-dasharray:4 4;opacity:.8}
+
+/* underway data strip: replaces the anchor sliders when moving */
+.uwstrip{gap:26px;align-items:stretch}
+.uwgrp{display:flex;gap:18px;align-items:center;padding-right:26px;border-right:1px solid var(--line)}
+.uwi{display:flex;flex-direction:column;gap:2px;min-width:0}
+.uwi .unit{font-size:10px;line-height:1}
+.uwv{font-family:'Chivo Mono',monospace;font-weight:600;font-size:23px;line-height:1.05;color:var(--ink);white-space:nowrap}
+.uwv.cy{color:var(--cy)}.uwv.am{color:var(--am)}
+
+/* collapsed gauge column */
+.gaugerail{display:flex;flex-direction:column;gap:14px;align-items:center;width:74px;flex-shrink:0;padding-top:2px}
+.gaugerail[hidden]{display:none}
+.grail{display:flex;flex-direction:column;align-items:center;gap:2px;width:100%}
+.grail .mono{font-size:17px;line-height:1}
+
+.ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
+.dnum{font-family:'Chivo Mono',monospace;font-size:40px;font-weight:600;line-height:1}
+.dnum.ok{color:var(--cy)}.dnum.warn{color:var(--am)}.dnum.bad{color:var(--red)}
+.unit{font-size:14px;color:var(--sub);font-weight:500}
+.slider{width:150px;accent-color:var(--cy)}
+.ctl{display:flex;align-items:center;gap:18px;padding:12px 16px;border-top:1px solid var(--line);flex-wrap:wrap}
+/* a panel's own title bar, and the alarm chip that floats in its top corner —
+   both were inline styles until full screen needed to move them */
+.pbar{padding:12px 16px 0}
+#chartWrap{padding:4px}
+.alrmpos{top:12px;right:16px;font-size:12px;padding:8px 12px}
+
+/* environment page card grid */
+.envgrid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:12px;min-height:0}
+.windgrid{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:8px;margin-top:8px;min-height:0}
+.wbox{border:1px solid var(--line);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:4px;min-width:0;min-height:0;overflow:hidden}
+.zsel{font-family:'Silkscreen',monospace;font-size:10px;letter-spacing:.5px;padding:5px 8px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--cy);max-width:65%;min-width:0}
+
+/* gauges */
+.gauges{width:clamp(330px,36vw,436px);flex-shrink:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1.05fr 1.25fr 1fr;gap:12px;min-height:0}
+.gauges>.card{min-width:0}
+.gauges.eg{grid-template-columns:1fr;grid-template-rows:1fr 1fr 1.1fr}
+.tnum{font-family:'Chivo Mono',monospace;font-size:9px;fill:var(--sub)}
+.span2{grid-column:span 2}
+.bignum{font-family:'Chivo Mono',monospace;font-weight:600;font-size:44px;line-height:1;color:var(--ink)}
+.midnum{font-family:'Chivo Mono',monospace;font-weight:500;font-size:20px;color:var(--ink)}
+/* The three derived depths under the sounding. Deliberately quiet: the big
+   number is still the reading, and these are only what it means. Fixed thirds
+   rather than flex so the columns do not shuffle sideways as digits change. */
+.dsub{display:grid;grid-template-columns:repeat(3,1fr);gap:0 8px;margin-top:7px}
+.dsub .col{gap:1px;min-width:0}
+.dsub .lbl{font-size:8px;letter-spacing:.5px;white-space:nowrap}
+.dsub .mono{font-size:15px;line-height:1.1;color:var(--ink)}
+.dsub .drw{color:var(--am)}
+.dsub .bad{color:var(--red)}
+.rpmnum{font-size:44px;line-height:1}
+.tick{stroke:var(--sub);stroke-width:1.5}
+.tickM{stroke:var(--ink);stroke-width:2.5}
+.wring{fill:none;stroke:var(--grid);stroke-width:2}
+.card4{font-family:'Silkscreen',monospace;font-size:11px;fill:var(--sub)}
+.needle{fill:var(--cy)}
+.true-needle{fill:var(--am);stroke:var(--bg);stroke-width:1}
+.wind-apparent{color:var(--cy)}
+.wind-true{color:var(--am)}
+.wind-readings .mono{font-size:27px;line-height:1.1}
+.wind-readings .lbl{font-size:7px;letter-spacing:1px}
+.wind-readings #trueWindSpd{margin-top:7px}
+.grow{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.barbg{height:14px;border-radius:3px;background:var(--grid);overflow:hidden;flex:1;position:relative}
+.barfill{height:100%;background:repeating-linear-gradient(90deg,var(--cy) 0 8px,transparent 8px 11px);transition:width .8s}
+.barfill.amb{background:repeating-linear-gradient(90deg,var(--am) 0 8px,transparent 8px 11px)}
+.barfill.red{background:repeating-linear-gradient(90deg,var(--red) 0 8px,transparent 8px 11px)}
+.vbarfill{position:absolute;bottom:0;left:0;width:100%;background:repeating-linear-gradient(0deg,var(--cy) 0 7px,transparent 7px 10px);transition:height .8s}
+.vbarfill.amb{background:repeating-linear-gradient(0deg,var(--am) 0 7px,transparent 7px 10px)}
+.vbarfill.red{background:repeating-linear-gradient(0deg,var(--red) 0 7px,transparent 7px 10px)}
+/* battery gauge: silhouette bar + 0-100 scale column */
+.batt{display:flex;flex-direction:column;height:100%;min-height:0}
+.battnub{width:12px;height:5px;margin-left:10px;background:var(--sub);border-radius:3px 3px 0 0;flex-shrink:0}
+.battbody{width:32px;border:1.5px solid var(--sub);border-radius:0 0 5px 5px;border-top-width:2px;position:relative;overflow:hidden;background:var(--grid)}
+.batttick{position:absolute;left:0;right:0;height:2px;background:var(--panel)}
+.battscale{position:relative;width:16px;font-family:'Chivo Mono',monospace;font-size:8px;color:var(--sub)}
+.battscale span{position:absolute;left:0;transform:translateY(-50%);line-height:1}
+.ctxt{font-family:'Chivo Mono',monospace;font-size:9px;fill:var(--sub)}
+.chg{color:var(--cy)}.drw{color:var(--am)}
+
+/* battery bank page. The summary strip is the hero: about a third of the page,
+   with the largest type on it. Everything inside a per-battery card below is a
+   step down from it so the eye lands on the bank first. */
+.bankcard{flex:0 0 32%;min-height:150px;padding:12px 18px}
+.bankrow{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:12px;align-items:center;min-width:0}
+.bankrow>.col{min-width:0;gap:2px}
+.bankcard .lbl{font-size:11px}
+/* Sized off BOTH axes: the strip is five columns wide, so scaling on height
+   alone overflows them on a narrow viewport (the charge figure ran into the
+   bank current at iPad-portrait width). */
+.bankcard .dnum{font-size:clamp(38px,min(8vh,6vw),72px)}
+.bankcard .midnum{font-size:clamp(18px,min(3.4vh,2.4vw),30px)}
+.bankbatt{flex-direction:row;align-items:flex-end;gap:4px;height:auto;margin-right:4px}
+.bankbatt .battbody{width:36px;height:clamp(44px,11vh,104px)}
+.bsep{border-left:1px solid var(--line);padding-left:14px}
+.battgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;min-height:0}
+.battcard{padding:12px 14px}
+.battcard .lbl{font-size:9px}
+.battcard .dnum{font-size:clamp(20px,3.2vh,28px)}
+.battcard .midnum{font-size:15px}
+.battcard .fs14{font-size:12px}
+.battcard .cbal{height:10px}
+.battcard .cellrow{grid-template-columns:12px 1fr 46px;gap:8px}
+.battcard .cellrow .cv{font-size:11px}
+.battcard .tpill{padding:4px 8px}
+.batt.lg .battbody{width:42px}
+.batt.lg .battnub{width:16px;height:6px;margin-left:13px}
+.batt.lg .battscale{width:18px;font-size:8px}
+/* what the pack is: manufacturer mark plus the spec lines, sized to read as a
+   caption under the model in the card header, never competing with the SOC */
+.binfo{display:flex;align-items:center;gap:9px;min-width:0}
+.rmark{display:flex;align-items:center;gap:5px;flex-shrink:0;
+  border:1px solid var(--line);border-radius:5px;padding:3px 7px}
+.rmark .rdot{width:7px;height:7px;border-radius:50%;border:2px solid var(--am);flex-shrink:0}
+.rmark span{font-family:'Silkscreen',monospace;font-size:9px;letter-spacing:1.5px;color:var(--ink)}
+.bspec{display:flex;flex-direction:column;gap:1px;min-width:0}
+.bspec span{font-family:'Chivo Mono',monospace;font-size:10px;color:var(--sub);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* cell balance: a diverging bar centred on the pack mean. Absolute LiFePO4 cell
+   voltage is uninformative (every cell sits at ~3.20 V on the curve's flat
+   part) — deviation from the pack mean is what shows a cell going bad.
+   Laid out 2x2: four full-width rows cost height the pack specs use better. */
+.cellgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px}
+.cellrow{display:grid;grid-template-columns:14px 1fr 52px;align-items:center;gap:9px}
+.cellrow .cno{font-family:'Silkscreen',monospace;font-size:9px;color:var(--sub)}
+.cellrow .cv{font-family:'Chivo Mono',monospace;font-size:12px;font-weight:600;text-align:right}
+.cbal{position:relative;height:13px;border-radius:3px;background:var(--grid);overflow:hidden}
+.cbal .mid{position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--sub);opacity:.55}
+.cbal .dev{position:absolute;top:0;bottom:0;transition:left .6s,width .6s;
+  background:repeating-linear-gradient(90deg,var(--cy) 0 6px,transparent 6px 9px)}
+.cbal .dev.amb{background:repeating-linear-gradient(90deg,var(--am) 0 6px,transparent 6px 9px)}
+.cbal .dev.red{background:repeating-linear-gradient(90deg,var(--red) 0 6px,transparent 6px 9px)}
+.tstrip{display:flex;gap:8px;align-items:center}
+.tpill{flex:1;border:1px solid var(--line);border-radius:6px;padding:5px 8px;display:flex;
+  align-items:baseline;justify-content:space-between;gap:6px;min-width:0}
+/* two tiers of "not current": grey = a few updates missed, grey-red = overdue
+   far enough to treat the source as gone (thresholds per source in app.js) */
+.stale{color:var(--sub)!important;opacity:.6}
+.stale .unit,.stale+.unit{opacity:.6}
+.vstale{color:var(--red)!important;opacity:.5}
+.vstale .unit,.vstale+.unit{opacity:.6}
+.hr{border-top:1px solid var(--line);margin:10px 0}
+
+/* boat info page. The drawing is a technical elevation, so it is all stroke and
+   no fill: hull and spars in --ink, the rig hairline, sails and waterline in
+   --cy, dimensions in --sub. The profile is tall and narrow (20.5 m of boat
+   over 12.75 m of hull), which is why the panel is a fixed slice of the page
+   rather than an even split — the spec cards want the rest. */
+.boatpanel{flex:0 0 36%;min-width:250px}
+/* Explicit slices rather than intrinsic SVG heights: both views then meet
+   inside a box of known size, so neither can overflow the panel, and stacked
+   at a common width they land on the same scale. */
+.bviews{display:flex;flex-direction:column;gap:8px}
+.bviewP{flex:1 1 74%;min-height:0}
+.bviewD{flex:1 1 26%;min-height:0}
+.bhull{fill:none;stroke:var(--ink);stroke-width:1.6;stroke-linejoin:round}
+.bmast{stroke:var(--ink);stroke-width:2.4;stroke-linecap:round}
+.brig{stroke:var(--sub);stroke-width:.9}
+.bsail{fill:var(--cy);fill-opacity:.07;stroke:var(--cy);stroke-width:1.2;stroke-linejoin:round}
+.bwl{stroke:var(--cy);stroke-width:1;stroke-dasharray:6 5;opacity:.7}
+.btdx{fill:var(--am);stroke:none}
+.bdiml{fill:none;stroke:var(--sub);stroke-width:.9;opacity:.75}
+.bdim{font-family:'Silkscreen',monospace;font-size:9px;fill:var(--sub);letter-spacing:.5px}
+/* the spec cards: denser than the battery cards they borrow their grid from.
+   Six cards make three rows, where .battgrid's own page has one — so the rows
+   have to be told to share the height instead of each taking what it wants. */
+/* min-content, not 0, as the row minimum: with six cards over three rows a flat
+   1fr silently clips the tallest card's last row, and a spec sheet quietly
+   dropping a spec is the one failure mode that matters here. */
+.boatspecs{grid-auto-rows:minmax(min-content,1fr);overflow:auto}
+/* Two overrides that both exist to stop a spec being silently swallowed, which
+   is the one failure mode that matters on a page whose entire job is numbers:
+   .card carries min-height:0 for the gauge pages, which lets a grid row shrink
+   a card below its own content; and the card is a flex column, so its rows are
+   shrinkable too and the grid measures the card as shorter than it is. */
+.boatspecs .card{padding:14px 16px;gap:1px;justify-content:space-between;
+  min-height:min-content}
+.boatspecs .card>*{flex-shrink:0}
+/* A spec sheet has fewer rows than there is card to put them in, so the rows
+   are spaced to fill it rather than huddling at the top — this is read from
+   across the cabin like everything else here. */
+.boatspecs .rowline{padding:6px 0;border-bottom:1px solid var(--grid)}
+.boatspecs .rowline:last-of-type{border-bottom:0}
+.boatspecs .lbl{font-size:9px}
+.boatspecs .note{font-size:11px;line-height:1.45;margin-top:8px}
+.cyv{color:var(--cy)}
+
+/* settings sheet */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:20}
+.sheet{width:min(620px,94vw);max-height:88vh;overflow:auto;padding:18px;display:flex;flex-direction:column;gap:14px}
+.field{display:flex;flex-direction:column;gap:6px}
+.field input[type=text],.field select{font-family:'Chivo Mono',monospace;font-size:14px;padding:9px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.rowline{display:flex;align-items:center;justify-content:space-between;gap:10px}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
+.note{font-size:12px;color:var(--sub);line-height:1.55}
+.fs12{font-size:12px}
+.wrapv{word-break:break-all;text-align:right}
+.tab.on{color:var(--cy);border-color:var(--cy)}
+/* manual-refresh feedback: spin while fetching, then tick or cross briefly */
+@keyframes spinpulse{50%{opacity:.35}}
+.tbtn.spin{color:var(--cy);border-color:var(--cy);animation:spinpulse .9s ease-in-out infinite}
+.tbtn.bad{color:var(--am);border-color:var(--am)}
+
+/* debug table */
+.dbg{width:100%;border-collapse:collapse;font-family:'Chivo Mono',monospace;font-size:11px}
+.dbg th{font-family:'Silkscreen',monospace;font-size:9px;color:var(--sub);text-align:left;padding:4px 6px;border-bottom:1px solid var(--line);letter-spacing:1px}
+.dbg td{padding:3px 6px;border-bottom:1px solid var(--line);vertical-align:middle;color:var(--ink)}
+.dbg td.lblc{font-family:'Silkscreen',monospace;font-size:9px;color:var(--sub);letter-spacing:.5px;white-space:nowrap}
+.dbg td.val{max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dbg td.age{white-space:nowrap;color:var(--sub)}
+.dbg input{width:100%;min-width:180px;font-family:'Chivo Mono',monospace;font-size:11px;padding:4px 6px;border:1px solid transparent;background:none;color:var(--ink);border-radius:4px}
+.dbg input:focus{border-color:var(--cy);background:var(--bg);outline:none}
+.other{font-size:11px;line-height:1.7;color:var(--sub);white-space:pre-wrap;word-break:break-all;margin:0}
+
+/* portrait iPad */
+@media (orientation:portrait){
+  .page{flex-direction:column}
+  .pgdots{display:none}
+  .battgrid{grid-template-columns:1fr;grid-auto-rows:minmax(300px,auto);overflow:auto}
+  /* stacked, the cards scroll — the strip takes its natural height instead of
+     a third of a page it no longer shares */
+  .bankcard{flex:0 0 auto}
+  /* reflowed to two columns, the column rules land in arbitrary places — drop
+     them and let the grid gap do the separating */
+  .bankrow{grid-template-columns:1fr 1fr;gap:12px 18px}
+  .bankrow .bsep{border-left:0;padding-left:0}
+  .gauges{width:100%;flex:0 0 auto;grid-template-rows:180px 235px 190px}
+  .gauges.eg{grid-template-rows:140px 140px 170px}
+  .envgrid{grid-template-columns:1fr;grid-template-rows:none;grid-auto-rows:minmax(230px,auto);overflow:auto}
+  .app{gap:10px}
+
+  /* Boat page. .page went to a column, so the panel's flex-basis is now a share
+     of HEIGHT — and a full-width short panel renders the profile as a thumbnail
+     between two empty margins, because it is far taller than it is long. Give
+     it real height and put the two views side by side instead of stacked.
+     Two spec columns stay: 1024 px of portrait width is plenty for them, and
+     one column strands each value a hand's width from its label. */
+  .boatpanel{flex:0 0 auto;height:min(52vh,600px)}
+  .bviews{flex-direction:row;gap:14px;align-items:center}
+  .bviewP{flex:1 1 44%}
+  .bviewD{flex:1 1 56%}
+  /* An explicit floor, not auto: the grid has a definite height here, so auto
+     rows get divided into equal thirds and the seven-row RIG card overflows
+     into the one below it — align-content:start did not stop that either.
+     280px clears the tallest card (265px), and the grid scrolls past it. */
+  .boatspecs{grid-template-columns:1fr 1fr;grid-auto-rows:minmax(280px,auto);
+    align-content:start;overflow:auto}
+}
+
+/* Cards whose whole body scrolls, not just their last section — the marine
+   forecast (a day with warnings plus a long synopsis squeezed everything above
+   the extended outlook into an unreadable sliver) and the weather card (the
+   rain chart and sun/moon line were unreachable on a short card).
+   touch-action/overscroll keep the flick from turning into a page swipe. */
+.fcscroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;
+  touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+
+/* ==========================================================================
+   PHONE
+   The rest of this file assumes one device: an iPad in landscape, where every
+   page fits the viewport exactly once and nothing scrolls. A phone is a quarter
+   of that width, so it breaks the central assumption:
+   A PAGE SCROLLS VERTICALLY. Everything else here follows from that.
+
+   Safe with the horizontal page swipe: the gesture in app.js already does axis
+   detection — it engages only at |dx| > 12 && |dx| > |dy|*2 and abandons once
+   |dy| > 16 — so a vertical flick falls through to native scrolling untouched.
+
+   ONE block for both orientations. max-width alone misses a phone on its side
+   (844x390), and giving landscape the iPad's two-column layout instead does not
+   work: squeezed into ~300px of height the gauge cards draw on top of their own
+   contents, because they are built around a definite height they no longer get.
+   A phone gets the stacked scrolling layout whichever way up it is.
+
+   Sits after the iPad-portrait block above so it wins at equal specificity.
+   ========================================================================== */
+
+@media (max-width:500px), (max-height:500px) and (orientation:landscape){
+  .app{gap:8px;
+    padding:calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left))}
+
+  /* ---- header: ~580px of content into ~358px ----
+     Two rows, explicitly: [title | dots] then the chips and buttons across the
+     full width. Letting hdrctl share row 1 wraps it onto a third row and costs
+     88px of an 844px screen. */
+  header{flex-wrap:wrap;gap:6px 8px}
+  #appTitle{font-size:11px}
+  #boatName{display:none}          /* the boat's name is on the chart anyway */
+  .hdrid{flex:1 1 auto;gap:8px;order:1}
+  .hdrctl{order:3;flex:1 0 100%;justify-content:space-between;flex-wrap:nowrap;gap:6px}
+  header .chip{font-size:9px;padding:4px 6px;max-width:112px;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  header .tbtn{font-size:9px;padding:5px 7px;flex-shrink:0}
+  #clock{display:none}             /* iOS draws its own, directly above this */
+  /* The iPad-portrait block hides the dots. On a phone they are the only thing
+     saying four more pages exist, so bring them back — statically, since the
+     absolute centering above assumes a single-line header. */
+  .pgdots{display:flex;position:static;transform:none;order:2;flex:0 0 auto;
+    margin-left:auto}
+
+  /* ---- the structural change ---- */
+  .page{flex-direction:column;overflow-y:auto;overflow-x:hidden;
+    overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+  .page>*{flex:0 0 auto}           /* every child takes the height it needs */
+  /* ...except the chart, which needs a definite height or the gauges below
+     squeeze it to nothing — it is the whole point of the app. clamp() so a
+     phone on its side (62vh of 390 = 242px) still gets a usable map. */
+  .page>.panel{height:clamp(200px,62vh,520px)}
+
+  /* ---- grids ----
+     Rows keep a definite minimum: these cards are built around one (mini-charts
+     at height:100%, absolutely-positioned .ov overlays), and on pure auto rows
+     their contents draw on top of each other. The page scrolls, so tall is fine. */
+  .gauges{width:100%;grid-template-columns:1fr 1fr;
+    grid-template-rows:none;grid-auto-rows:minmax(150px,auto)}
+  .gauges.eg{grid-template-columns:1fr;grid-template-rows:none;grid-auto-rows:minmax(170px,auto)}
+  /* the page scrolls now, so these must NOT — a scroll container inside a
+     scroll container is how a flick ends up moving the wrong thing */
+  .envgrid{grid-template-columns:1fr;grid-template-rows:none;
+    grid-auto-rows:minmax(210px,auto);overflow:visible}
+  .battgrid{grid-template-columns:1fr;grid-auto-rows:auto;overflow:visible}
+  .cellgrid{gap:6px 12px}
+  .bankcard{min-height:0;padding:10px 12px}
+  .bankrow{grid-template-columns:1fr 1fr;gap:10px 12px}
+  .gaugerail{flex-direction:row;width:100%;justify-content:space-around;
+    align-items:center;padding:8px 0;gap:8px}
+  /* A phone is portrait, so it inherits the side-by-side views from the block
+     above — which at 390 px wide leaves both of them postage stamps. Stack
+     them again; here the panel is wider than it is tall by far less. */
+  .bviews{flex-direction:column;gap:6px}
+  .bviewP{flex:1 1 72%}
+  .bviewD{flex:1 1 28%}
+  .boatspecs{grid-auto-rows:auto}
+
+  /* ---- toolbars and control strips ---- */
+  /* space-between scatters the items across two lines once the bar wraps */
+  .pbar{flex-wrap:wrap;gap:6px;justify-content:flex-start}
+  .pbar .gap8{flex-wrap:wrap;gap:6px;flex:1 1 auto;justify-content:flex-end}
+  .pbar .tbtn{font-size:9px;padding:5px 8px}
+  #chartLbl,#trackLbl{display:none}   /* the slider below is labelled already */
+  .ctl{gap:10px 14px;padding:10px 12px}
+  /* The 150px sliders overflow two-up. Note the flex has to go on the COLUMN
+     wrapper, not the slider: inside a flex-direction:column parent a
+     flex-basis on the slider itself sets its HEIGHT, not its width. */
+  .ctl>.col{flex:1 1 150px;min-width:0}
+  .ctl .slider{width:100%;min-width:0}
+  .uwstrip{flex-wrap:wrap;gap:10px 14px}
+  .uwgrp{gap:12px;padding-right:0;border-right:0}
+  /* .grow puts a label and its value on one line, which needs ~100px. In a
+     narrow card that is what pushes the number past the edge — let it stack. */
+  .grow{flex-wrap:wrap;gap:0 8px}
+
+  /* ---- type ---- */
+  .bignum{font-size:30px}
+  .dnum{font-size:28px}
+  .midnum{font-size:16px}
+  .dsub .mono{font-size:13px}
+  .dsub .lbl{font-size:7px;letter-spacing:.3px}
+  .uwv{font-size:18px}
+  .rpmnum{font-size:30px}
+  .bankcard .dnum{font-size:clamp(26px,7vw,40px)}
+  .bankcard .midnum{font-size:clamp(14px,3.4vw,20px)}
+  .bankcard .lbl{font-size:10px}
+  .aisL{font-size:11px}
+  .restxt{font-size:10px}
+
+  /* ---- settings sheet ---- */
+  .sheet{width:100%;max-height:92vh;padding:14px}
+  /* the debug table is four columns wide; keep it inside the sheet rather than
+     letting it push a horizontal scrollbar onto the whole page */
+  .dbg input{min-width:0}
+  .dbg td.val{max-width:64px}
+  .dbg th,.dbg td{padding:3px 4px}
+}
+
+/* Paloma: three solar controllers and a single Epoch bank. */
+#mpptSt{overflow-wrap:anywhere}
+.rowline{display:flex;justify-content:space-between;gap:16px;padding:6px 0}
+#houseGauge .midnum{font-size:16px}
+#houseGauge .lbl{font-size:8px;letter-spacing:.5px}
+#houseGauge>.fx{gap:8px}
+#solarGauge{min-height:190px}
+
+/* The house-energy page: equipment, live readings and a fixed graph deck. */
+.energy-page{display:grid;grid-template-rows:auto auto auto minmax(0,1fr);gap:9px;min-height:0;width:100%}
+.energy-heading,.energy-window,.equipment-title{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.energy-window{justify-content:flex-end}
+.energy-window .chip{font-size:8px;padding:4px 6px}
+.equipment-strip{display:grid;grid-template-columns:1fr 1fr 1.1fr;gap:9px}
+.equipment-panel{border:1px solid var(--line);border-radius:9px;background:var(--panel);padding:7px 12px;min-width:0}
+.equipment-title .chip{font-size:9px;padding:3px 7px}
+.equipment-numbers{display:flex;gap:18px;justify-content:flex-start;margin:5px 0;font-size:11px;color:var(--sub)}
+.equipment-numbers b{font-family:'Chivo Mono',monospace;font-size:12px;color:var(--ink);font-weight:500}
+.sensor-note{font-size:10px;line-height:1.35;color:var(--sub)}
+.tracking-switch{font:11px 'Chivo Mono',monospace;border:1px solid var(--sub);border-radius:20px;padding:4px 14px;background:var(--grid);color:var(--ink);cursor:pointer;min-width:68px}
+.tracking-switch.on{border-color:var(--cy);color:var(--cy);background:var(--glow)}
+.tracking-switch:disabled{cursor:wait;opacity:.5}
+.energy-overview{display:grid;grid-template-columns:1fr 1.45fr 1.2fr;gap:9px;min-width:0}
+.energy-overview>.card{padding:10px 12px;gap:6px;min-width:0}
+.energy-overview .lbl{font-size:8px;line-height:1.5;letter-spacing:.7px}
+.energy-house-values{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:1}
+.energy-soc{display:flex;align-items:center;gap:12px}
+.energy-soc .dnum{font-size:clamp(28px,3.8vw,52px);white-space:nowrap}
+.energy-battery{position:relative;width:22px;height:58px;border:1px solid var(--sub);border-radius:3px;overflow:hidden;flex-shrink:0;background:var(--grid)}
+.energy-electrical{display:flex;flex-direction:column;gap:4px;align-items:flex-end;white-space:nowrap;font:12px 'Chivo Mono',monospace}
+.energy-balance{font:600 clamp(19px,2vw,28px) 'Chivo Mono',monospace;white-space:nowrap}
+.balance-track{height:12px;position:relative;background:linear-gradient(90deg,var(--am),var(--grid) 50%,var(--cy));border-radius:8px;margin:4px 4px 0;opacity:.85}
+.balance-mid{position:absolute;left:50%;height:20px;top:-4px;width:1px;background:var(--ink)}
+.balance-marker{position:absolute;top:-4px;width:6px;height:20px;transform:translateX(-50%);background:var(--ink);border-radius:3px}
+.balance-labels{display:flex;justify-content:space-between;font-size:9px;color:var(--sub)}
+.forecast-description{font-size:10px;line-height:1.3;color:var(--sub);min-height:24px}
+.energy-current{display:flex;flex-wrap:wrap;gap:3px 12px;font-size:11px;margin-top:auto}
+.energy-current b{font:12px 'Chivo Mono',monospace}
+#energyToday{font-size:10px;color:var(--sub)}
+.consumption-table{width:100%;border-collapse:collapse;line-height:1.6}
+.consumption-table th{font-size:10px;color:var(--sub);font-weight:400;text-align:left;white-space:nowrap}
+.consumption-table td{text-align:right;font:12px 'Chivo Mono',monospace;padding:4px 3px}
+.consumption-table thead th{text-align:right}
+.consumption-table thead th:first-child{text-align:left}
+.consumption-table td:last-child{color:var(--am);font-weight:600}
+.energy-charts{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:1fr 1fr;gap:9px;min-height:0}
+.energy-charts>.chartbox{grid-column:span 2;min-width:0;min-height:0;padding:9px 10px 4px;overflow:hidden;gap:1px}
+.energy-charts>.chart-daily,.energy-charts>.chart-battery{grid-column:span 3}
+.chartbox>.lbl{font-size:9px;line-height:1.35;flex-shrink:0}
+.chartbox>svg{display:block;width:100%;flex:1;min-height:0;overflow:hidden}
+.chartbox svg:focus-visible{outline:1px solid var(--cy);outline-offset:0}
+.air-reading{display:flex;justify-content:space-between;align-items:center;gap:7px;margin-top:16px;font:12px 'Chivo Mono',monospace;white-space:nowrap}
+.air-reading b{font-size:17px;font-weight:500}
+.air-card .sensor-note{font-size:9px;text-align:right}
+@media (min-width:601px) and (max-width:1000px){
+ .energy-overview{grid-template-columns:1fr 1.5fr}
+ .energy-averages{grid-column:span 2}
+ .energy-averages .consumption-table{line-height:1.1}
+ .energy-averages .sensor-note{font-size:9px}
+ .energy-charts{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,minmax(100px,1fr))}
+ .energy-charts>.chartbox,.energy-charts>.chart-daily,.energy-charts>.chart-battery{grid-column:span 1}
+ .energy-charts>.chartbox:last-child{grid-column:span 2}
+ .energy-heading>.lbl{font-size:9px}
+}
+@media (max-width:600px),(max-height:500px) and (orientation:landscape){
+ #energyPage{overflow-y:auto}
+ .energy-page{display:flex;flex-direction:column;gap:10px;flex:none!important;min-height:min-content}
+ .energy-heading{flex-wrap:wrap;gap:8px}
+ .energy-heading>.lbl{font-size:10px}
+ .energy-window{width:100%;justify-content:space-between}
+ .equipment-strip,.energy-overview{grid-template-columns:1fr}
+ .equipment-panel{padding:10px 12px}
+ .tracking-switch{min-height:38px}
+ .energy-overview>.card{padding:12px;min-height:130px}
+ .energy-soc .dnum{font-size:42px}
+ .energy-balance{font-size:26px}
+ .energy-charts{display:flex;flex-direction:column;gap:10px;flex:none;min-height:0}
+ .energy-charts>.chartbox{height:235px;min-height:235px;flex:none}
+ .chartbox>svg{height:200px;flex:none}
+ .equipment-numbers{justify-content:space-between;gap:9px}
+ .energy-averages{grid-column:auto}
+ .air-reading{font-size:11px;white-space:normal}
+ .air-reading b{font-size:14px}
+}
+
+/* Chart choice belongs to the map; status never claims a complete offline area. */
+.chart-source-row{display:flex;align-items:center;gap:8px;padding:8px 16px 4px;min-width:0;flex-wrap:wrap}
+#chartSource{font:500 11px 'Chivo Mono',monospace;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:5px 8px;min-width:0;max-width:100%;flex:0 1 230px}
+#chartSourceStatus{font-size:10px;color:var(--sub);line-height:1.4;flex:1 1 180px;min-width:0;overflow-wrap:anywhere}
+@media(max-width:500px){.chart-source-row{padding:6px 10px 2px;gap:5px}#chartSource{font-size:10px;flex:1 1 180px}#chartSourceStatus{flex-basis:100%;font-size:9px}}
+
+.nav-state-row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;flex-basis:100%;font-size:10px;line-height:1.4;color:var(--sub);min-width:0}
+.nav-state-row a{color:var(--cy);cursor:pointer;text-decoration:none}
+#anchorMessage{flex-basis:100%;overflow-wrap:anywhere;color:var(--sub)}
+#anchorApply:disabled,.btn:disabled,.tbtn:disabled{opacity:.5;cursor:default}
+#radSlider{min-width:0;max-width:100%}
+@media(max-width:500px){.nav-state-row{font-size:9px;gap:3px 8px}#anchorApply{font-size:9px;padding:4px}.ctl .btn.warn{font-size:8px;padding:5px}}
+
+.nav-alarm{flex-basis:100%;font-size:11px;padding:6px 10px;white-space:normal;max-width:100%;overflow-wrap:anywhere}
+
+/* Fresh running equipment and shared, manually calibrated diesel estimate. */
+.equipment-panel.running{border-color:var(--cy);background:color-mix(in srgb,var(--cy) 9%,var(--panel));box-shadow:inset 3px 0 0 var(--cy)}
+.equipment-panel.running .equipment-title>.lbl,.equipment-panel.running .chip{color:var(--cy)}
+.equipment-numbers{flex-wrap:wrap;gap:3px 14px}
+.equipment-session{display:flex;align-items:baseline;gap:8px;margin:4px 0;color:var(--sub);font-size:11px}
+.equipment-session b{font:500 12px 'Chivo Mono',monospace;color:var(--ink)}
+.fuel-panel .equipment-title .tbtn{padding:4px 7px;font-size:9px;min-height:28px;white-space:nowrap}
+.fuel-remaining{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:4px 0;font-family:'Chivo Mono',monospace}
+.fuel-remaining strong{font-size:23px;font-weight:500}.fuel-remaining>span{font-size:15px;color:var(--sub)}
+.fuel-level-track{height:4px;border-radius:3px;background:var(--grid);overflow:hidden;margin:5px 0}.fuel-level-track>span{display:block;height:100%;background:var(--cy)}
+.fuel-dialog{max-width:min(420px,calc(100vw - 32px));width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);padding:22px;font:14px 'Space Grotesk',sans-serif}
+.fuel-dialog::backdrop{background:#0009}.fuel-dialog h2{font-size:18px;margin:0 0 12px}.fuel-dialog p{line-height:1.5}.fuel-dialog label{display:block;margin:14px 0 6px}
+.fuel-dialog input{box-sizing:border-box;width:100%;min-height:44px;background:var(--bg);border:1px solid var(--sub);border-radius:5px;padding:8px;color:var(--ink);font:18px 'Chivo Mono',monospace}
+.fuel-dialog-actions{display:flex;justify-content:flex-end;gap:12px;margin-top:18px}.fuel-dialog-actions button{min-height:44px}#fuelSetMessage{min-height:20px;font-size:12px;color:var(--cy)}
+@media (min-width:601px) and (max-width:1000px){.equipment-strip{grid-template-columns:1fr 1fr}.fuel-panel{grid-column:span 2}}
+@media (max-width:600px),(max-height:500px) and (orientation:landscape){.equipment-strip{grid-template-columns:1fr}.fuel-panel{grid-column:auto}}
+
+/* Advisory chart overlays: separate observation geometry from the live watch. */
+.pbar{flex-wrap:wrap;gap:6px}.pbar>.gap8{flex-wrap:wrap;justify-content:flex-end}.pbar .tbtn{white-space:nowrap}
+#chartToggle{max-width:180px;overflow:hidden;text-overflow:ellipsis}
+.anchor-analysis{position:absolute;z-index:5;right:10px;bottom:10px;width:min(330px,calc(100% - 20px));max-height:52%;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:10px;box-sizing:border-box;box-shadow:0 5px 20px #0005}
+.analysis-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}.analysis-heading .lbl{font-size:8px}.analysis-heading .tbtn{font-size:8px;padding:4px 7px}
+.analysis-text{font:10px/1.45 'Chivo Mono',monospace;margin:6px 0;color:var(--sub)}#anchorOverlayMessage{color:var(--am)}
+.rose-legend{display:flex;flex-wrap:wrap;gap:5px;font:8px 'Chivo Mono',monospace}.rose-legend span:before{content:'';display:inline-block;width:7px;height:7px;margin-right:3px;background:#64d9e8}.rose-legend span:nth-child(2):before{background:#49c1ac}.rose-legend span:nth-child(3):before{background:#ffc247}.rose-legend span:nth-child(4):before{background:#ff924c}.rose-legend span:nth-child(5):before{background:#f16b77}.rose-legend span:nth-child(6):before{background:#d891ed}
+.rose-back{fill:var(--panel);fill-opacity:.65;stroke:var(--sub);stroke-opacity:.4}.rose-grid{fill:none;stroke:var(--sub);stroke-width:.6;stroke-opacity:.45}.rose-label{font:9px 'Chivo Mono',monospace;fill:var(--ink);paint-order:stroke;stroke:var(--panel);stroke-width:2px}
+#windRoseG [data-sector]{pointer-events:auto;cursor:crosshair}#windRoseG [data-sector]:focus{outline:none;stroke:var(--ink);stroke-width:2px}
+.fit-envelope{fill:none;stroke:var(--am);stroke-width:1.5;stroke-dasharray:6 5}.fit-uncertainty{fill:var(--am);fill-opacity:.2;stroke:var(--am);stroke-width:1}.fit-line{fill:none;stroke:var(--am);stroke-width:2}.fit-label{font:9px 'Chivo Mono',monospace;fill:var(--am);paint-order:stroke;stroke:var(--panel);stroke-width:3px}.fit-observation{fill:var(--am);opacity:.6}.fit-proposed-zone{fill:var(--cy);fill-opacity:.06;stroke:var(--cy);stroke-width:2;stroke-dasharray:3 4}
+#anchorFitSection details{font-size:11px;color:var(--sub);margin:8px 0}.fit-geometry{display:grid;gap:7px;margin:9px 0}.fit-geometry label{display:flex;align-items:center;justify-content:space-between;gap:8px}.fit-geometry input[type=number]{width:75px;min-height:32px;padding:4px;background:var(--bg);border:1px solid var(--line);color:var(--ink);font:12px 'Chivo Mono',monospace}.fit-geometry input[type=checkbox]{width:18px;height:18px}.analysis-resize{display:flex;gap:6px;font-size:10px;margin:8px 0;align-items:center}#fitReview{width:100%;font-size:10px}
+.tide-attribution{font-size:9px;color:var(--sub);flex:none;max-height:65px;overflow:auto}.tide-attribution div{padding-top:4px;line-height:1.4}
+.field select{width:100%;box-sizing:border-box;min-height:40px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:5px;padding:8px;font-size:13px}
+@media(max-width:600px){.anchor-analysis{width:min(300px,calc(100% - 16px));right:8px;bottom:8px;max-height:40%;padding:8px}.pbar{padding:8px 10px 0}.pbar>.gap8{justify-content:flex-start}#chartToggle{max-width:145px}.fit-geometry input[type=number]{min-height:38px}#windRoseG{opacity:.9}}
+
+.anchor-analysis.minimized{width:auto;max-width:calc(100% - 20px)}.anchor-analysis.minimized>section,.anchor-analysis.minimized>#anchorOverlayMessage{display:none}
+
+.nav-state-row:not(:has(> :not([hidden]))){display:none}
+#tideToggle[aria-pressed="true"]{color:var(--cy);border-color:var(--cy)}
+.tide-panel{position:absolute;z-index:3;left:8px;top:12px;width:94px;max-height:calc(100% - 24px);overflow:auto;
+  padding:10px 8px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:9px;
+  box-shadow:0 2px 8px #0003;line-height:1.25}
+.tide-panel>.lbl{font-size:8px;letter-spacing:1px}
+.tide-reading{display:flex;flex-direction:column;gap:3px;padding:10px 0}
+.tide-reading .lbl{font-size:8px;letter-spacing:1px}
+.tide-reading b{font:600 19px 'Chivo Mono',monospace;white-space:nowrap}
+.tide-reading small{font-size:10px;font-weight:400}
+.tide-reading time{font:11px 'Chivo Mono',monospace;color:var(--sub)}
+.tide-now{border-block:1px solid var(--line);color:var(--cy)}
+.tide-now .lbl{color:var(--cy)}
+.tide-provenance,.tide-panel details{font-size:9px;color:var(--sub);overflow-wrap:anywhere}
+.tide-panel details{margin-top:8px}
+#vesselPage>.col{max-width:1100px;margin:0 auto;width:100%}
+#vesselSketch{width:100%;max-height:340px;flex:0 0 auto;color:var(--ink)}
+.vessel-dimension{font:12px 'Chivo Mono',monospace}
+.vessel-profile{display:flex;flex-wrap:wrap;align-items:end;gap:10px;margin:16px 0}
+.vessel-profile label{display:flex;flex-direction:column;gap:5px;flex:1 1 130px;font-size:11px;color:var(--sub)}
+.vessel-profile input{width:100%;min-width:0;padding:8px;border:1px solid var(--line);border-radius:5px;background:var(--panel);color:var(--ink);font:13px 'Chivo Mono',monospace}
+.vessel-profile .sensor-note{flex-basis:100%}
+.vessel-equipment{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;margin-top:15px}
+.vessel-equipment .lbl{font-size:9px;letter-spacing:1px}
+.vessel-equipment p{font-size:13px;margin:6px 0;line-height:1.5}
+@media(max-width:600px){.tide-panel{width:78px;padding:8px 6px}.tide-reading b{font-size:16px}.vessel-equipment{grid-template-columns:1fr 1fr}.vessel-equipment p{font-size:12px}}
+
+#vesselPage>.col>.card{flex:0 0 auto}
+.vessel-facts{display:grid;grid-template-columns:1fr 1fr;column-gap:28px}
+.vessel-facts .rowline{border-bottom:1px solid var(--grid);min-width:0}
+.vessel-facts .rowline .lbl{font-size:9px;letter-spacing:1px}
+#vesselSketch{max-height:280px}
+@media(max-width:600px){.vessel-facts{grid-template-columns:1fr}}
+
+.chart-daily{position:relative}
+.energy-help{flex:0 0 auto;font-size:10px;line-height:1.4;color:var(--sub)}
+.energy-help summary{cursor:pointer;width:fit-content;padding:3px 0}
+.energy-help>div{position:absolute;left:8px;right:8px;bottom:25px;z-index:8;padding:10px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:6px;box-shadow:0 2px 8px #0003}
+@media(max-width:600px){.chart-daily>svg{flex:1;min-height:0;height:auto}}
+
+/* SOC source comparison remains compact and wraps on narrow screens. */
+.soc-reference{display:flex;align-items:center;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;font-size:11px;color:var(--sub);margin-top:5px}
+
+/* Read-only camera and chart navigation. */
+.chart-nav-chip{position:absolute;z-index:3;left:10px;max-width:calc(100% - 20px);padding:6px 10px;background:var(--panel);border:1px solid var(--line);border-radius:8px;color:var(--ink);font-size:12px;overflow-wrap:anywhere}
+#activeLegBadge{top:10px;max-width:min(72%,340px);pointer-events:none}
+#tidePanel:not([hidden]) ~ #activeLegBadge{left:112px;max-width:min(calc(100% - 125px),340px)}
+#measurePanel{bottom:10px;display:flex;align-items:center;gap:10px}
+#measurePanel[hidden],#activeLegBadge[hidden]{display:none}
+#measurePanel .tbtn,#rteScrim .tbtn,#rteScrim .btn,#rteTools summary{min-height:44px}
+#rteTools summary{display:flex;align-items:center;cursor:pointer;color:var(--cy)}
+#rteTools summary:before{content:'+';width:22px}
+#rteTools[open] summary:before{content:'−'}
+#rteScrim .resrow{flex-wrap:wrap}
+#rteScrim .resrow>.fx{flex-wrap:wrap}
+#measureG{pointer-events:none}
+#measureG line,#measureG circle{stroke:#f9de77;stroke-width:3;paint-order:stroke}
+#measureG circle{fill:#122b36}
+#measureG line{stroke-dasharray:7 4;filter:drop-shadow(0 1px 1px #000)}
+#resG .route-preview{stroke:var(--cy);stroke-width:4;stroke-dasharray:3 5;opacity:1}
+#resG .active-leg{stroke:var(--am);stroke-width:4;stroke-dasharray:10 4;filter:drop-shadow(0 1px 1px #000)}
+
+.wpt.wpt-preview:not(.on){stroke:var(--cy);stroke-width:3;stroke-dasharray:2 2;fill:var(--panel)}
+
+/* In immersive mode the controls and status sit over the chart. */
+#chartPanel{min-width:0;min-height:0}
+.chart-toolbar-shell{position:relative;z-index:6;background:var(--panel);border-bottom:1px solid var(--line)}
+#chartPage .pbar{padding:7px 9px;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:5px 6px}
+#chartPage .pbar .tbtn,.chart-tools .tbtn,.chart-readings-heading .tbtn,#chartSource{
+  min-width:44px;min-height:44px;font:600 13px/1.1 'Space Grotesk',sans-serif;color:var(--ink);background:var(--panel);padding:6px 9px}
+#chartPage .pbar #zoomIn,#chartPage .pbar #zoomOut{font-size:21px}
+#chartPage .pbar .tbtn[aria-pressed="true"],#chartPage .pbar .tbtn[aria-expanded="true"],.chart-tools .tbtn[aria-pressed="true"]{
+  border-color:var(--cy);background:var(--glow)}
+#chartPage .pbar .tbtn:focus-visible,.chart-tools :is(.tbtn,select):focus-visible,.chart-readings .tbtn:focus-visible{
+  outline:2px solid var(--cy);outline-offset:-3px}
+.chart-tools{position:absolute;left:8px;top:4px;z-index:7;width:min(400px,calc(100% - 16px));max-height:min(310px,57dvh);overflow:auto;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;box-shadow:0 5px 18px #0005}
+.chart-tools-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.chart-tools .chart-source-row{padding:4px 0 8px}
+.chart-tools #chartSource{flex:1 1 190px}
+.chart-layer-buttons{display:flex;gap:6px;flex-wrap:wrap}
+.chart-status{flex-basis:auto;padding:4px 9px;border-bottom:1px solid var(--line)}
+.chart-status #chartSourceStatus{flex:1 1 110px}
+.chart-status #anchorMessage:empty{display:none}
+.chart-readings{max-height:44dvh;overflow:auto;overscroll-behavior:contain;background:var(--panel)}
+.chart-readings-heading{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;padding:5px 9px;border-top:1px solid var(--line);font-size:11px;color:var(--sub)}
+.chart-readings :is(.tbtn,.btn){min-height:44px}
+#gpsChip,#connChip{line-height:1.2;white-space:nowrap}
+#gpsChip{position:relative;background:none}
+#gpsChip::after{content:"";position:absolute;inset-block:calc((100% - 44px) / 2);inset-inline:0}
+#gaugeBtn{margin-inline-start:auto}
+#chartWrap:has(#aisInspect:not([hidden])) .anchor-analysis{top:8px;bottom:auto}
+#chartPage[data-chart-layout="compact"] #chartPanel{flex:0 1 44%}
+#chartPage[data-chart-layout="compact"] #gaugesCol{flex:1;width:auto;min-width:0}
+.app.mapfs{gap:0;padding:0}
+.app.mapfs>header{display:none}
+#chartPage[data-chart-layout="full"]{gap:0;overflow:hidden}
+#chartPage[data-chart-layout="full"] #chartPanel{flex:1;height:auto}
+.app.mapfs #chartPanel{border:0;border-radius:0}
+.app.mapfs #chartWrap{padding:0;--chart-control-edge:calc(58px + env(safe-area-inset-top));--chart-status-edge:calc(80px + env(safe-area-inset-bottom))}
+.app.mapfs #chartToolbar{position:absolute;z-index:8;inset:env(safe-area-inset-top) env(safe-area-inset-right) auto env(safe-area-inset-left);background:transparent;border:0;pointer-events:none}
+.app.mapfs #chartToolbar .tbtn{pointer-events:auto;background:var(--panel)}
+.app.mapfs #chartToolbar .tbtn:is([aria-pressed="true"],[aria-expanded="true"]){box-shadow:inset 0 -3px var(--cy)}
+.app.mapfs .chart-status{position:absolute;z-index:7;inset:auto env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);background:var(--panel);border:0;border-top:1px solid var(--line);width:fit-content}
+.app.mapfs #chartPanel:has(#chartReadings:not([hidden])) .chart-status{position:static;order:1;width:auto;padding-bottom:calc(4px + env(safe-area-inset-bottom))}
+.app.mapfs #chartPanel:has(#chartReadings:not([hidden])) #chartWrap{--chart-status-edge:10px}
+.app.mapfs #chartWrap>.chart-tools,.app.mapfs :is(#activeLegBadge,#tidePanel){top:var(--chart-control-edge)}
+.app.mapfs :is(.ais-inspect,#measurePanel,.anchor-analysis){bottom:var(--chart-status-edge)}
+.app.mapfs .ais-inspect{max-height:calc(100% - var(--chart-control-edge) - var(--chart-status-edge))}
+@media(max-width:600px),(max-height:500px) and (orientation:landscape){
+  #chartPage:not([data-chart-layout="full"]) #chartPanel{height:auto;flex:0 0 auto}
+  #chartPage:not([data-chart-layout="full"]) #chartWrap{min-height:max(180px,38dvh)!important}
+  #chartPage[data-chart-layout="compact"] #chartWrap{min-height:max(160px,32dvh)!important}
+  #chartPage[data-chart-layout="compact"] #gaugesCol{flex:none;width:100%}
+  #chartWrap{--chart-control-edge:58px}
+  #chartWrap>.chart-toolbar-shell{position:absolute;z-index:8;inset:5px 5px auto;background:transparent;border:0;pointer-events:none}
+  #chartPage .pbar{gap:4px;padding:0;flex-wrap:nowrap}
+  #chartPage .pbar .tbtn{white-space:nowrap;font-size:12px;padding-inline:7px;pointer-events:auto;border-color:var(--sub);box-shadow:0 1px 3px #0006}
+  #chartPage .pbar .tbtn:is([aria-pressed="true"],[aria-expanded="true"]){border-color:var(--cy);background:var(--panel);box-shadow:inset 0 -3px var(--cy),0 1px 3px #0006}
+  #mobileChartTools{left:auto;right:5px;width:min(240px,calc(100% - 10px));grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  #mobileChartTools:not([hidden]){display:grid}
+  #chartWrap>.chart-tools{top:var(--chart-control-edge);max-height:calc(100% - var(--chart-control-edge) - 4px)}
+  #activeLegBadge,#tidePanel,#chartWrap:has(#aisInspect:not([hidden])) .anchor-analysis{top:var(--chart-control-edge)}
+  #tidePanel,#chartWrap:has(#aisInspect:not([hidden])) .anchor-analysis{max-height:calc(100% - var(--chart-control-edge) - 8px)}
+  .ais-inspect{max-height:calc(100% - var(--chart-control-edge) - 10px)}
+  .app.mapfs #chartWrap>#chartToolbar{inset:calc(5px + env(safe-area-inset-top)) calc(5px + env(safe-area-inset-right)) auto calc(5px + env(safe-area-inset-left))}
+}
+@media(prefers-reduced-motion:reduce){.nav-alarm{animation:none}}
+
+/* Watch details stay within reach while the chart occupies the whole panel. */
+.watch-summary,#layerSourceDetails,#chartWarning{display:none}
+@media (min-width:601px) and (min-height:501px), (min-width:601px) and (orientation:portrait){
+  #chartWrap{padding:0}
+  .watch-summary{
+    position:absolute;bottom:12px;left:12px;z-index:4;display:grid;
+    grid-template-columns:1fr auto;align-items:center;gap:2px 12px;
+    min-height:48px;padding:8px 12px;text-align:left;color:var(--ink);
+    background:var(--panel);border:1px solid var(--sub);border-radius:10px;
+    box-shadow:0 2px 8px #08151e40;cursor:pointer;font:600 12px/1.15 'Space Grotesk',sans-serif
+  }
+  #watchSummaryTitle{color:var(--sub)}
+  #watchSummaryValue{grid-row:2;font-size:16px;font-variant-numeric:tabular-nums}
+  .watch-chevron{grid-column:2;grid-row:1 / 3;color:var(--cy);font-size:18px}
+  .watch-summary[aria-expanded="true"] .watch-chevron{transform:rotate(180deg)}
+  #chartWrap:has(#measurePanel:not([hidden]),#anchorAnalysis:not([hidden])) .watch-summary{bottom: auto;top:65px;left:auto;right:12px}
+  #chartWarning:not([hidden]),#layerSourceDetails{display:block}
+  #layerSourceDetails{margin:0 0 12px;font:500 12px/1.4 'Space Grotesk',sans-serif;color:var(--sub)}
+  #chartPanel .chart-status:not(:has(> :not([hidden]))){display:none}
+  #chartPanel .chart-status,.app.mapfs #chartPanel:has(#chartReadings:not([hidden])) .chart-status{
+    position:absolute;inset:10px auto auto 50%;transform:translateX(-50%);z-index:9;
+    width:max-content;max-width:calc(100% - 220px);max-height:25%;overflow:auto;
+    padding:6px 10px;border:1px solid var(--line);border-radius:8px;box-shadow:0 2px 8px #08151e40;
+    background:var(--panel);color:var(--ink);font:600 12px/1.35 'Space Grotesk',sans-serif
+  }
+  #chartPage[data-controls="rail"] #chartPanel .chart-status{inset:auto auto 12px 50%;max-width:calc(100% - 390px)}
+  #chartPanel .chart-status:has(.nav-alarm:not([hidden])):not(:has(span:not([hidden]))){
+    background:none;padding:0;border:0
+  }
+  #chartPage[data-chart-layout="compact"] .chart-status{top:64px;max-width:calc(100% - 24px)}
+  #chartReadings{max-height:38dvh}
+}
+
+.chart-camera{display:contents}
+.tool-icon{display:none}
+#chartPage:is([data-controls="dashboard"],[data-controls="rail"]){
+  --tool-edge:12px;
+  --drawer-left:var(--tool-edge);
+  --drawer-top:64px
+}
+#chartPage[data-controls="rail"]{--drawer-left:98px;--drawer-top:12px}
+#chartPage:not([data-controls="phone"]) #chartToolbar{
+  position:absolute;inset:var(--tool-edge);z-index:8;background:transparent;border:0;pointer-events:none
+}
+#chartPage:not([data-controls="phone"]) #chartToolbar .pbar{padding:0;justify-content:space-between;background:none}
+#chartPage:not([data-controls="phone"]) #chartToolbar .tbtn,
+#chartToolRail .tbtn{pointer-events:auto;background:var(--panel);box-shadow:0 2px 6px #0003}
+#chartPage:not([data-controls="phone"]) .chart-camera{
+  position:absolute;right:0;bottom:36px;display:flex;flex-direction:column;
+  background:var(--panel);border:1px solid var(--line);border-radius:9px;overflow:hidden;box-shadow:0 2px 8px #0004
+}
+#chartPage:not([data-controls="phone"]) #chartToolbar .chart-camera .tbtn{
+  width:56px;border:0;border-radius:0;box-shadow:none;padding:4px
+}
+#chartPage:not([data-controls="phone"]) #chartToolbar .chart-camera .tbtn+.tbtn{border-top:1px solid var(--line)}
+#chartPage:not([data-controls="phone"]) #ctrBtn{display:grid;justify-items:center;align-content:center;gap:2px;font-size:11px}
+#chartPage:not([data-controls="phone"]) #ctrBtn::before{
+  content:"";width:18px;height:18px;background:currentColor;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Ccircle cx='12' cy='12' r='7'/%3E%3Cpath d='M12 1v5m0 12v5M1 12h5m12 0h5'/%3E%3Ccircle cx='12' cy='12' r='2' fill='black'/%3E%3C/svg%3E") center/contain no-repeat
+}
+#chartPage:not([data-controls="phone"]) #chartWrap>:is(#chartTools,#mobileChartTools,#instrumentsDrawer,#rteScrim){
+  position:absolute;inset:var(--drawer-top) auto auto var(--drawer-left);z-index:8;
+  width:min(var(--drawer-width,360px),calc(100% - var(--drawer-left) - 78px));
+  max-height:calc(100% - var(--drawer-top) - 78px);overflow:auto;overscroll-behavior:contain
+}
+#chartPage:not([data-controls="phone"]) #mobileChartTools:not([hidden]){
+  width:min(250px,calc(100% - 90px));display:grid;grid-template-columns:1fr 1fr;gap:6px
+}
+#chartPage[data-controls="rail"] #chartToolRail{
+  display:grid;inset:12px auto auto 12px;width:76px;padding:4px;gap:3px;max-height:calc(100% - 96px)
+}
+#chartToolRail .tbtn{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+  height:58px;padding:3px 0;border:1px solid transparent;box-shadow:none;font-size:11px
+}
+#chartToolRail .tbtn:is([aria-expanded="true"],[aria-pressed="true"]){border-color:var(--cy);color:var(--cy)}
+#chartToolRail .tool-icon{display:block;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#chartPage:not([data-controls="phone"]) #rteScrim{
+  display:block;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 5px 18px #0005
+}
+#chartWrap>#rteScrim .sheet{width:100%;max-height:none;border:0;box-shadow:none;padding:12px}
+#chartWrap>#rteScrim #rteList{max-height:none!important;overflow:visible!important}
+#chartPage[data-controls="rail"] #chartWrap>#instrumentsDrawer{--drawer-width:430px;max-height:min(78dvh,calc(100% - 90px))}
+#instrumentsDrawer .chart-tools-heading{position:sticky;top:-10px;z-index:1;padding:4px 0 8px;background:var(--panel)}
+#instrumentsDrawer #gaugesCol{width:100%;grid-template-rows:170px 225px 165px;gap:8px}
+#chartPage:not([data-controls="phone"]) #measurePanel{inset:var(--drawer-top) auto auto var(--drawer-left)}
+
+/* Reserve the same edges for optional navigation overlays in both chart modes. */
+#chartPage:not([data-controls="phone"]) :is(#activeLegBadge,#tidePanel){
+  top:var(--drawer-top);left:var(--drawer-left)
+}
+#chartPage:not([data-controls="phone"]) #tidePanel{
+  max-height:calc(100% - var(--drawer-top) - 78px)
+}
+#chartPage:not([data-controls="phone"]) #tidePanel:not([hidden]) ~ #activeLegBadge{
+  left:calc(var(--drawer-left) + 102px);max-width:min(340px,calc(100% - var(--drawer-left) - 250px))
+}
+#chartPage:not([data-controls="phone"]) :is(.anchor-analysis,.ais-inspect){
+  right:82px;max-width:calc(100% - 100px)
+}
+
+.map-sources{position:absolute;z-index:4;right:8px;top:50%;transform:translateY(-50%);display:grid;gap:3px}
+.map-sources .tbtn{min-height:44px;max-width:116px;background:var(--panel);font:600 12px 'Space Grotesk',sans-serif}
+.map-sources .tbtn[aria-pressed="true"]{border-color:var(--cy);color:var(--cy)}
+
+#comparisonLabels:not([hidden]){position:absolute;inset:auto 0 20%;z-index:2;display:grid;grid-template-columns:1fr 1fr;justify-items:center;pointer-events:none}
+#comparisonLabels span{max-width:94%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:var(--ovl);color:var(--ink);border-radius:4px;padding:3px 6px;font-size:11px}
+
+.instrument-off{display:none!important}
+
+.energy-page:has(#noEnergyItems:not([hidden])) .energy-window{display:none}

@@ -2,8 +2,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const config = require('../boat.json');
-const schema = require('../boat.schema.json');
+const config = require('../public/boat.json');
+const schema = require('../public/boat.schema.json');
 
 test('profile covers exactly the supported items and bindings', () => {
   assert.deepEqual(Object.keys(config.items), schema.properties.items.required);
@@ -18,7 +18,7 @@ test('profile covers exactly the supported items and bindings', () => {
 
 test('disabled, wrong-source and ambiguous readings do not satisfy a pinned binding', () => {
   const ctx = vm.createContext({BoatProfile:{bindings:{depth:{path:'navigation.example',source:'fixture.depth'}}}});
-  vm.runInContext(fs.readFileSync(require.resolve('../bindings.js'),'utf8'),ctx);
+  vm.runInContext(fs.readFileSync(require.resolve('../public/bindings.js'),'utf8'),ctx);
   assert.equal(ctx.Paloma.accept('solarW','fixture.depth'),false);
   assert.equal(ctx.Paloma.accept('depth','other'),false);
   assert.equal(ctx.Paloma.accept('depth','fixture.depth'),true);

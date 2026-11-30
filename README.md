@@ -2,18 +2,22 @@
 
 A static Signal K webapp for a chart, anchor watch, instruments and energy history. The chart supports synchronized map and satellite views. Select the two installed raster sources in Setup. Navigation, depth and weather information is advisory.
 
-## Install on another boat
+## Signal K App Store
 
-1. Unpack the supplied archive in an empty directory with `tar -xzf anchor-watch-paloma-1.0.0.tgz`. Edit `package/boat.json` for the destination boat. Use the Signal K Data Browser to identify paths, sources and units.
+Search for `anchor-watch-paloma` under available webapps in the server’s App Store. Install it, restart Signal K when convenient, and open Anchor Watch from the webapps list. The bundled profile enables navigation, geometry, wind and depth. For a custom profile, keep a private copy of your configuration because package upgrades can replace installed files.
+
+## Install a customized archive
+
+1. Unpack the supplied archive in an empty directory with `tar -xzf anchor-watch-paloma-1.0.0.tgz`. Edit `package/public/boat.json` for the destination boat. Use the Signal K Data Browser to identify paths, sources and units.
 2. From that directory run `npm pack ./package --pack-destination .` to package the configured edition. Keep your edited source and archive on the destination boat.
 3. On the Signal K host, copy the archive to `~/.signalk/local-packages/` (create that directory if necessary). From `~/.signalk`, run `npm install --save ./local-packages/anchor-watch-paloma-1.0.0.tgz` during a maintenance window. This installs a webapp with the package ID `anchor-watch-paloma`. Check for an existing installation of that name before proceeding.
 4. Restart Signal K for first-time webapp discovery when operationally appropriate. Open `/anchor-watch-paloma/` on the server's HTTPS origin. The default server is the page's own host. Use Setup to select charts. Confirm position, heading and depth against the boat instruments.
 
-For development, use Node 24, run `npm test`, then serve this directory with `python3 -m http.server 8080 --bind 127.0.0.1`. Static preview shows missing readings until connected to Signal K. To make a release from this source, use `npm pack`.
+For development, use Node 24, run `npm test`, then serve this directory with `python3 -m http.server 8080 --directory public --bind 127.0.0.1`. Static preview shows missing readings until connected to Signal K. To make a release from this source, use `npm pack`.
 
 ## Configure instruments with an AI
 
-Edit **boat.json**. **boat.schema.json** is the complete machine-readable contract and is validated before the dashboard connects. One item represents an instrument or subsystem everywhere it appears. Set its `enabled` flag and edit its named `signals`. The dashboard supplies the layouts.
+Edit **public/boat.json**. **public/boat.schema.json** is the complete machine-readable contract and is validated before the dashboard connects. One item represents an instrument or subsystem everywhere it appears. Set its `enabled` flag and edit its named `signals`. The dashboard supplies the layouts.
 
 For example, set `items.depth.enabled` to true and bind `items.depth.signals.depth` to `{"path":"environment.depth.belowKeel","source":"nmea0183.sounder"}` only if the server reports exactly that identity. Set `source` to null to use the server-selected reading. Enter relative paths under vessels.self. Keep every item and signal key, including disabled ones. Reload after editing. Unknown keys and invalid path syntax produce a startup error.
 

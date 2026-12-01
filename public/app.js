@@ -316,7 +316,7 @@ function previewAuthority() {
   var notification = snap.notification;
   return { snapshot: snap, identity: streamIdentityKnown && selfCtx ? JSON.stringify([skUrl(''), selfCtx]) : null,
     usable: anchorWatch.usable() && S.sockState === 'OPEN' && !document.hidden && curPage === 0 &&
-      cfg.mapMode !== 'underway' && !measure.on && !ED.on && !$('sceneDialog').open && !$('chartStage').classList.contains('chart-blocked'),
+      cfg.mapMode !== 'underway' && !measure.on && !ED.on && !chart3D && !$('chartStage').classList.contains('chart-blocked'),
     fix: !!(fix && fix.t <= Date.now() && boatFix()),
     notification: notification && !/disabled|lost|unavailable|stale/i.test(notification.message) ? notification.state : null };
 }
@@ -1624,8 +1624,10 @@ function createPane(id) {
   return { host: host, style: window.PalomaStyle && PalomaStyle.create(host, changed),
     renderer: window.PalomaRaster && PalomaRaster.create(host, changed) };
 }
+var chart3D = null, chart3DComparison = false;
 var primaryRaster = createPane('primaryRaster'), secondaryRaster = createPane('comparisonRaster');
 function suspendPane(pane) {
+  if (pane === primaryRaster && chart3D) stopChart3D(false);
   if (pane.style) pane.style.suspend();
   pane.kind = null;
   if (pane.renderer) pane.renderer.suspend();
@@ -1740,7 +1742,6 @@ function activateMapChart() {
     }
     wmsLayer.ready = chs;
   }
-  $('exploreChart').hidden = !(chart && chart.available && window.PalomaStyle?.supports(chart));
   refreshChartPicker(); sendChartCacheRules(); scheduleRender();
 }
 function restoreChartCatalogue() {
@@ -1778,7 +1779,7 @@ function loadChartLayer() {
 function renderChartStatus(a, covered) {
   var chart = selectedMapChart(), status = $('chartSourceStatus'), text;
   var warning = '';
-  $('exploreChart').disabled = !a || covered === 'webgl';
+  $('exploreChart').disabled = !chart3D && (!a || !activePrimaryMap() || ED.on || !!manualAnchor.draft);
   if (mapCharts.selected === '__chs__') text = 'CHS Canada · ' + (chartCache ? 'Pi cache' : 'direct') + ' + device cache';
   else if (chart && chart.available && chart.kind === 'style') text = 'Styled chart · offline regions unavailable';
   else if (chart && chart.available) text = (chart.serverCached ? 'Pi tiles' : 'Direct source') + (chart.cacheable ? ' + device cache' : ' · session only');
@@ -1831,20 +1832,57 @@ $('chartSource').addEventListener('change', function () {
   mapCharts.selected = $('chartSource').value;
   saveChartCatalogue(); activateMapChart();
 });
+function activePrimaryMap() {
+  return (primaryRaster.kind === 'style' ? primaryRaster.style : primaryRaster.renderer)?.activeMap();
+}
+function stopChart3D(remember = true) {
+  if (!chart3D) return;
+  var session = chart3D; chart3D = null;
+  var camera;
+  try { camera = session.clear(remember); } catch (_) { /* A lost GL context can already have disposed the pane. */ }
+  if (remember && camera) {
+    var start = camera.start, end = camera.end;
+    if (Math.abs(start.lon - end.lon) > 1e-7 || Math.abs(start.lat - end.lat) > 1e-7 ||
+        Math.abs(start.zoom - end.zoom) > 1e-7) {
+      view.browse = { lon: clamp(end.lon, -180, 180), lat: clamp(end.lat, -85.05112878, 85.05112878) };
+      view.follow = false;
+      cfg.zoom = clamp(cfg.zoom * Math.pow(2, end.zoom - start.zoom), ZOOM_MIN, ZOOM_MAX);
+      updateCamera(centerRef());
+    }
+  }
+  $('sceneControls').hidden = true;
+  $('chartStage').removeAttribute('data-chart-3d');
+  $('chart').inert = false;
+  primaryRaster.host.setAttribute('aria-hidden','true');
+  $('exploreChart').setAttribute('aria-pressed','false');
+  $('exploreChart').textContent = '3D';
+  $('chartSource').disabled = false;
+  if (chart3DComparison) { chart3DComparison = false; setComparison(true); refreshChartPair(); }
+  scheduleRender(true);
+}
 $('exploreChart').addEventListener('click', function () {
-  var chart = selectedMapChart(), a = centerRef();
-  if (!chart || !a || !PalomaStyle.supports(chart)) return;
-  var center = viewCenter(a);
-  PalomaStyle.explore(chart, { lon: center.lon, lat: center.lat, zoom: idealTileZ(a.lat, chartPpm()) - 1 },
-    function () {
-      var vessels = [], own = liveCameraPosition();
-      if (own) vessels.push({ id: 'own', lon: own.lon, lat: own.lat, own: true, label: cfg.posSrc === 'sk' ? 'Boat GPS' : 'Device GPS' });
-      if (cfg.ais) Object.keys(AIS).forEach(function (id) {
-        var v = AIS[id], state = PalomaAIS.state(v, Date.now(), S.sockState === 'OPEN');
-        if (state) vessels.push({ id: id, lon: v.lon, lat: v.lat, stale: state.status === 'stale', label: v.name || v.label });
-      });
-      return vessels;
-    }, measureText);
+  if (chart3D) { stopChart3D(); return; }
+  var map = activePrimaryMap();
+  if (!map || !centerRef() || ED.on || manualAnchor.draft || !window.PalomaStyle) return;
+  cancelChartGesture(); closeMenu(false); closeAis(false);
+  if (measure.on) finishMeasure();
+  closeChartSurface(false);
+  chart3DComparison = comparingCharts;
+  if (comparingCharts) setComparison(false);
+  $('chartStage').setAttribute('data-chart-3d','true');
+  try { chart3D = PalomaStyle.mountRelief(map, measureText); }
+  catch {
+    $('chartStage').removeAttribute('data-chart-3d');
+    if (chart3DComparison) { chart3DComparison = false; setComparison(true); refreshChartPair(); }
+    return;
+  }
+  $('chart').inert = true;
+  primaryRaster.host.removeAttribute('aria-hidden');
+  $('chartSource').disabled = true;
+  $('sceneControls').hidden = false;
+  $('exploreChart').setAttribute('aria-pressed','true');
+  $('exploreChart').textContent = '2D';
+  scheduleRender(true);
 });
 if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('controllerchange', sendChartCacheRules);
 
@@ -2039,8 +2077,12 @@ function render(mapOnly) {
     (comparisonBlocked && !stage.classList.contains('comparison-blocked'));
   stage.classList.toggle('chart-blocked', blocked);
   var coordinateToolsUnavailable = blocked || !a;
-  ['chartMeasureBtn','mapActionsBtn','chartWeatherBtn','zoomIn','zoomOut'].forEach(function(id) { $(id).disabled = coordinateToolsUnavailable; });
+  ['chartMeasureBtn','mapActionsBtn','chartWeatherBtn'].forEach(function(id) { $(id).disabled = coordinateToolsUnavailable || !!chart3D; });
+  ['zoomIn','zoomOut'].forEach(function(id) { $(id).disabled = coordinateToolsUnavailable; });
+  if (chart3D) { el.ctrBtn.textContent = 'Center'; el.ctrBtn.setAttribute('aria-label','Center on boat'); el.ctrBtn.setAttribute('aria-pressed','false'); }
+  $('rteBtn').disabled = !!chart3D;
   if (blocked) {
+    if (chart3D) stopChart3D(false);
     if (measure.on) finishMeasure();
     window.PalomaWeather?.close(false);
   }
@@ -3596,7 +3638,7 @@ document.addEventListener('keydown', function (e) {
   else closeChartSurface(true);
 });
 document.addEventListener('pointerdown', function (e) {
-  if (e.target.closest('#sceneDialog') || (chartSurface !== 'tools' && chartSurface !== 'layers')) return;
+  if (e.target.closest('#sceneControls') || (chartSurface !== 'tools' && chartSurface !== 'layers')) return;
   if (!e.target.closest('#chartToolbar,#mobileChartTools,#chartTools')) {
     var panel = chartSurface === 'tools' ? quickTools : $('chartTools');
     closeChartSurface(panel.contains(document.activeElement));
@@ -3755,9 +3797,13 @@ document.addEventListener('keydown', function (e) {
 document.addEventListener('visibilitychange', function () { if (document.hidden && manualAnchor.draft) stopAnchorPreview(false); });
 var trackSliderTimer;
 $('winSlider').addEventListener('input', function (e) { cfg.windowMin = winFromSlider(+e.target.value); saveCfg();clearTimeout(trackSliderTimer);trackSliderTimer=setTimeout(fetchRecordedTracks,250);render(); });
-$('zoomIn').addEventListener('click', function () { applyZoom(1.6); saveCfg(); });
-$('zoomOut').addEventListener('click', function () { applyZoom(1 / 1.6); saveCfg(); });
-$('ctrBtn').addEventListener('click', followBoat);
+$('zoomIn').addEventListener('click', function () { if (chart3D) chart3D.map.zoomIn(); else { applyZoom(1.6); saveCfg(); } });
+$('zoomOut').addEventListener('click', function () { if (chart3D) chart3D.map.zoomOut(); else { applyZoom(1 / 1.6); saveCfg(); } });
+$('ctrBtn').addEventListener('click', function () {
+  if (!chart3D) { followBoat(); return; }
+  var position = liveCameraPosition();
+  if (position) chart3D.map.jumpTo({center:[position.lon, position.lat]});
+});
 
 $('gpsChip').addEventListener('click', function () {
   cfg.posSrc = cfg.posSrc === 'sk' ? 'ipad' : 'sk';
@@ -3798,6 +3844,7 @@ function pageX(dx) {
 function setPage(i, initializing) {
   var next = clamp(i, 0, PAGE_N - 1);
   if (next !== curPage) {
+    if (chart3D) stopChart3D();
     window.PalomaWeather?.close(false);
     LS.set('aw.shared.page', pagesEl.children[next].id);
     if (chartSurface) closeChartSurface(false);

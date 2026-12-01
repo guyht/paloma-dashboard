@@ -488,6 +488,48 @@ test('one Tools palette keeps Layers and Routes reachable across chart layouts',
   }
 });
 
+test('3D toggles the already visible chart canvas without opening a dialog', async t => {
+  const { page } = await setup(t);
+  const canvas = page.locator('#primaryRaster canvas');
+  await page.waitForSelector('#primaryRaster[data-coverage="complete"]');
+  const original = await canvas.elementHandle();
+  await page.evaluate(() => {
+    const mount = PalomaStyle.mountRelief;
+    PalomaStyle.mountRelief = (map, ...args) => {
+      const center = map.getCenter();
+      window.flatFixture = { map, before: [center.lng, center.lat, map.getZoom()] };
+      return mount(map, ...args);
+    };
+  });
+  await page.locator('#exploreChart').click({ timeout: 3500 });
+  await page.waitForSelector('#chartStage[data-chart-3d="true"]');
+  assert.equal(await page.locator('dialog[open]').count(), 0);
+  assert.equal(await canvas.evaluate((el, other) => el === other, original), true);
+  await page.locator('#exploreChart').click();
+  await page.waitForSelector('#chartStage:not([data-chart-3d])');
+  assert.equal(await canvas.evaluate((el, other) => el === other, original), true);
+  assert.ok(await page.evaluate(() => {
+    const { map, before } = flatFixture, center = map.getCenter();
+    return map.getPitch() === 0 && [center.lng, center.lat, map.getZoom()].every((v, i) => Math.abs(v - before[i]) < 1e-8);
+  }), 'round trip keeps the original flat camera at the same geography and scale');
+});
+
+test('3D and Full chart remain reachable on narrow and landscape phones', async t => {
+  const { page } = await setup(t);
+  for (const viewport of [{ width: 320, height: 640 }, { width: 667, height: 375 }]) {
+    await page.setViewportSize(viewport);
+    await page.waitForSelector('#primaryRaster[data-coverage="complete"]');
+    const toggle = page.locator('#exploreChart'), full = page.locator('#gaugeBtn');
+    const a = await toggle.boundingBox(), b = await full.boundingBox();
+    assert.ok(a.x >= 0 && a.x + a.width <= viewport.width && b.x >= 0 && b.x + b.width <= viewport.width);
+    assert.ok(Math.abs(a.y - b.y) < 4, 'both primary controls stay in the same row');
+    await toggle.click({ timeout: 5000 });
+    await page.waitForSelector('#chartStage[data-chart-3d]');
+    await toggle.click({ timeout: 5000 });
+    await page.waitForSelector('#chartStage:not([data-chart-3d])');
+  }
+});
+
 test('local vector tiles render and the terrain explorer measures chart coordinates', async t => {
   const { page } = await setup(t);
   await page.waitForSelector('#boatG[data-position="fresh"]');
@@ -503,14 +545,12 @@ test('local vector tiles render and the terrain explorer measures chart coordina
   }
   assert.ok(blue > shot.width * shot.height / 4, 'vector polygon painted in style color');
   await page.locator('#exploreChart').click();
-  await page.waitForFunction(() => document.querySelector('#sceneDialog output').textContent.includes('Terrain from chart'));
-  await page.locator('.scene-vessel.own').click();
-  assert.equal(await page.locator('#sceneDialog output').innerText(), 'Boat GPS');
+  await page.waitForFunction(() => document.querySelector('#sceneControls output').textContent.includes('Terrain from chart'));
   await page.locator('#sceneMeasure').click();
-  const map = page.locator('.scene-map');
+  const map = page.locator('#primaryRaster .maplibregl-canvas');
   await map.click({ position: { x: 150, y: 160 } });
   await map.click({ position: { x: 250, y: 190 } });
-  const result = page.locator('#sceneDialog output');
+  const result = page.locator('#sceneControls output');
   const before = await result.innerText();
   assert.match(before, /true$/);
   await map.click({ position: { x: 300, y: 210 } });
@@ -532,8 +572,9 @@ test('local vector tiles render and the terrain explorer measures chart coordina
   await page.locator('#sceneMeasure').click();
   await page.locator('#sceneMeasureClear').click();
   assert.equal(await points.count(), 0);
-  await page.locator('#sceneDialog form button').click();
-  assert.equal(await page.locator('#exploreChart').evaluate(el => el === document.activeElement), true);
+  await page.locator('#exploreChart').click();
+  if (!(await page.locator('#chartToolsBtn').isVisible())) await page.locator('#mobileChartToolsBtn').click();
+  await page.locator('#chartToolsBtn').click();
   await page.selectOption('#chartSource', chartIds[0]);
   await page.waitForSelector('#primaryRaster[data-renderer="maplibre"][data-coverage="complete"]');
 });
@@ -547,33 +588,29 @@ test('selected raster drapes over one signed land and seabed terrain mesh', asyn
   await page.locator('#mobileChartToolsBtn').click();
   await page.locator('#chartToolsBtn').click();
   await page.selectOption('#chartSource', chartIds[0]);
+  await page.evaluate(() => {
+    const mount = PalomaStyle.mountRelief;
+    PalomaStyle.mountRelief = (...args) => (window.reliefFixture = mount(...args));
+  });
   await page.locator('#exploreChart').click({ timeout: 3500 });
-  await page.waitForFunction(() => /Land and seabed/.test(document.querySelector('#sceneDialog output').textContent));
-  assert.equal(await page.locator('#sceneDialog .scene-vessel').count(), 0);
-  assert.match(await page.locator('#sceneDialog').innerText(), /Planning only/);
-  const screenshot = PNG.sync.read(await page.locator('.scene-map').screenshot());
+  await page.waitForFunction(() => /Land and seabed relief/.test(document.querySelector('#sceneControls output').textContent));
+  assert.ok(await page.locator('#chart').evaluate(svg => svg.inert));
+  assert.match(await page.locator('#sceneControls').innerText(), /Planning only/);
+  const screenshot = PNG.sync.read(await page.locator('#primaryRaster').screenshot());
   let chartPixels = 0;
   for (let k = 0; k < screenshot.data.length; k += 4) {
     if (water[0].every((channel, i) => Math.abs(screenshot.data[k + i] - channel) < 4)) chartPixels++;
   }
   assert.ok(chartPixels > screenshot.width * screenshot.height / 4, 'original chart colors draped on relief');
-  await page.locator('#sceneDialog form button').click();
-  await page.locator('.scene-map canvas').waitFor({ state: 'detached' });
-  const elevations = await page.evaluate(async id => {
-    const chart = { kind: 'raster', url: location.origin + '/signalk/chart-tiles/' + id + '/{z}/{x}/{y}.png?v=1',
-      minzoom: 0, maxzoom: 20, scheme: 'xyz', bounds: null };
-    const map = PalomaStyle.explore(chart, { lon: 0, lat: 0, zoom: 1 }, () => [], () => '');
-    try {
-      await new Promise((resolve, reject) => {
-        map.once('idle', resolve);
-        setTimeout(() => reject(new Error('signed fixture did not load')), 20000);
-      });
-      const actual = [-45, 45].map(lon => map.queryTerrainElevation([lon, 0]));
-      map.jumpTo({ center: [0, 80], zoom: 8 });
-      return [actual, document.querySelector('#sceneDialog output').textContent];
-    } finally { document.querySelector('#sceneDialog').close(); }
-  }, chartIds[0]);
-  assert.deepEqual(elevations, [[-80, 75], 'Outside land and seabed data coverage']);
+  const actual = await page.evaluate(() => [-45, 45].map(lon => reliefFixture.map.queryTerrainElevation([lon, 0])));
+  assert.deepEqual(actual, [-80, 75]);
+  await page.evaluate(() => reliefFixture.map.jumpTo({ center: [0, 80], zoom: 8 }));
+  await page.getByText('Outside land and seabed data coverage').waitFor();
+  await page.locator('#exploreChart').click();
+  await page.waitForFunction(() => {
+    const map = reliefFixture.map, center = map.getCenter();
+    return Math.abs(center.lng) < 1e-5 && Math.abs(center.lat - 80) < 1e-5 && Math.abs(map.getZoom() - 8) < 1e-5 && map.getPitch() === 0 && !map.getTerrain();
+  });
   await page.waitForSelector('#primaryRaster[data-coverage="complete"]');
 });
 
@@ -812,7 +849,7 @@ test('the 3D planning view mirrors an active watch alarm', async t => {
   await page.selectOption('#chartSource','styled');
   await page.locator('#exploreChart').click();
   app.anchorAlarm();
-  await page.locator('#sceneDialog .scene-anchor-status').filter({ hasText:'Dragging' }).waitFor();
-  await page.locator('#sceneDialog form button').click();
+  await page.locator('#sceneControls .scene-anchor-status').filter({ hasText:'Dragging' }).waitFor();
+  await page.locator('#exploreChart').click();
   await page.locator('#alarmChip').filter({hasText:'Dragging'}).waitFor();
 });

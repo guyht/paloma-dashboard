@@ -930,17 +930,15 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
 .feedback-form{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);width:min(90vw,400px);display:grid;gap:8px;padding:12px;background:var(--panel);border:1px solid var(--sub);border-radius:6px}
 .feedback-form textarea{font:inherit;min-height:5em}
 
-#sceneDialog[open] { display:grid; grid-template-rows:auto auto minmax(0,1fr) auto; width:95vw; height:90dvh; padding:0; background:#0c1d28; color:#f2f8fb; border:1px solid #435966; }
-#sceneDialog::backdrop { background:#081219cc; }
-#sceneDialog header { grid-row:1;display:flex; align-items:center; gap:.65rem; padding:.65rem; }
-#sceneDialog header strong { margin-right:auto; }
-#sceneDialog footer { grid-row:4;padding:.65rem; }
-.scene-warning { margin:0 0 .3rem; color:#ffcf80; }
-.scene-map {grid-row:3;position:relative; min-height:0; }
-.scene-vessel,.scene-endpoint { width:16px; height:16px; border:2px solid white; border-radius:50%; background:#c35219; padding:0; }
-.scene-vessel.own { background:#157ac0; }
-.scene-vessel.stale { background:#797c7c; border-style:dashed; }
-.scene-endpoint { display:grid; place-items:center; background:#212d36; color:white; font:11px sans-serif; }
+#chartStage[data-chart-3d] #chart { visibility:hidden; pointer-events:none; }
+#chartStage[data-chart-3d] #primaryRaster { pointer-events:auto; }
+#chartWrap:has(#chartStage[data-chart-3d]) :is(.map-sources,#comparisonLabels,#tidePanel,#activeLegBadge,#anchorPreviewBtn,#watchSummary) { display:none; }
+#sceneControls { position:absolute; z-index:3; bottom:8px; left:8px; max-width:calc(100% - 16px); padding:.45rem; background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:7px; font-size:12px; }
+#sceneControls small,#sceneControls output { display:block; }
+#sceneControls .scene-anchor-status { color:#ffcf80; margin:.2rem 0; }
+#sceneControls .tbtn { padding:.25rem .4rem; }
+#chartStage[data-chart-3d] .maplibregl-ctrl-top-right { top:50px; }
+.scene-endpoint { width:22px; height:22px; border:2px solid white; border-radius:50%; display:grid; place-items:center; background:#212d36; color:white; font:12px sans-serif; cursor:grab; }
 
 #offlineRegions summary { cursor:pointer; font-weight:600; }
 #offlineRegions label { display:flex; align-items:center; gap:.5rem; }
@@ -980,10 +978,8 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
 
 #chartWrap:has(.chart-blocked) .map-sources,#chartWrap:has(.weather-drawer:not([hidden])) .map-sources{display:none}
 
-#sceneDialog{font:14px/1.4 system-ui,sans-serif}
-#sceneDialog .scene-anchor-status{grid-row:2}
 #sceneRulerTools:not([hidden]){display:flex;gap:.35rem;flex-wrap:wrap;margin:.35rem 0}
-#sceneDialog .tbtn{min-height:40px}
+#sceneControls .tbtn{min-height:40px}
 
 #chartWrap:has(#anchorPreviewPanel:not([hidden])) .map-sources{display:none}
 

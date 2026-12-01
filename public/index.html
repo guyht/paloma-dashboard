@@ -42,6 +42,7 @@
         <button class="tbtn" id="zoomOut" type="button" aria-label="Zoom out">&minus;</button>
         <button class="tbtn" id="zoomIn" type="button" aria-label="Zoom in">+</button>
         </div>
+        <button class="tbtn" id="exploreChart" type="button" aria-pressed="false" title="Toggle 3D relief on the current chart" disabled>3D</button>
         <button class="tbtn" id="mobileChartToolsBtn" type="button" aria-expanded="false" aria-controls="mobileChartTools">Tools <span aria-hidden="true">▾</span></button>
         <button class="tbtn" id="gaugeBtn" type="button" aria-pressed="false">Full chart</button>
       </div>
@@ -72,7 +73,6 @@
         <div class="chart-tools-heading"><strong>Chart layers</strong><button class="tbtn" id="chartToolsClose" type="button">Close</button></div>
         <div class="chart-source-row"><label for="chartSource">Chart source</label><select id="chartSource" aria-label="Chart source"></select></div>
         <div id="layerSourceDetails"></div>
-        <button type="button" id="exploreChart" class="tbtn" hidden>Explore in 3D</button>
         <div class="chart-layer-buttons" role="group" aria-label="Chart overlays">
           <button class="tbtn" data-instrument="wind" id="windRoseBtn" type="button" aria-pressed="false">Wind rose</button>
           <button class="tbtn" data-instrument="depth" id="tideToggle" type="button" aria-pressed="false" aria-controls="tidePanel">Tide</button>
@@ -130,6 +130,21 @@
         <button class="tbtn" id="compareCharts" aria-pressed="false" hidden>Side by side</button>
       </div>
       <div id="chartStage">
+        <section id="sceneControls" aria-label="3D chart planning controls" hidden>
+          <strong>3D relief · Planning only, not for navigation</strong>
+          <small id="sceneReliefCredit"></small>
+          <p class="scene-anchor-status" role="alert" hidden></p>
+          <div role="group" aria-label="3D tools">
+            <button id="sceneOverview" class="tbtn" type="button" hidden>Regional view</button>
+            <button id="sceneMeasure" class="tbtn" type="button" aria-pressed="false">Measure</button>
+          </div>
+          <div id="sceneRulerTools" role="group" aria-label="Ruler endpoints" hidden>
+            <button id="sceneEndpointA" class="tbtn" type="button">Set A at center</button>
+            <button id="sceneEndpointB" class="tbtn" type="button">Set B at center</button>
+            <button id="sceneMeasureClear" class="tbtn" type="button">Clear ruler</button>
+          </div>
+          <output aria-live="polite"></output>
+        </section>
         <div class="raster-pane" id="primaryRaster" aria-hidden="true" hidden></div>
         <div class="raster-pane" id="comparisonRaster" aria-hidden="true" hidden></div>
       <svg id="chart" tabindex="0" aria-label="Chart. Press Shift plus F10 for map actions." viewBox="0 0 800 800" style="width:100%;height:100%" preserveAspectRatio="xMidYMid meet">
@@ -413,16 +428,5 @@
 <script src="device-cache.js"></script>
 <script src="ais.js"></script>
 <script type="module" src="startup.js"></script>
-<dialog id="sceneDialog" aria-labelledby="sceneTitle">
-  <header><strong id="sceneTitle">3D chart</strong><button id="sceneOverview" class="tbtn" type="button" hidden>Regional view</button><button id="sceneMeasure" class="tbtn" type="button" aria-pressed="false">Measure</button><form method="dialog"><button class="tbtn">Close</button></form></header>
-  <p class="scene-anchor-status" role="alert" hidden></p>
-  <div class="scene-map"></div><footer><p class="scene-warning" role="alert" hidden>Chart resources unavailable · coverage incomplete</p><p>Planning only · not for navigation</p>
-    <div id="sceneRulerTools" role="group" aria-label="Ruler endpoints" hidden>
-      <button id="sceneEndpointA" class="tbtn" type="button">Set A at center</button>
-      <button id="sceneEndpointB" class="tbtn" type="button">Set B at center</button>
-      <button id="sceneMeasureClear" class="tbtn" type="button">Clear ruler</button>
-    </div>
-    <output aria-live="polite"></output></footer>
-</dialog>
 </body>
 </html>

@@ -1,12 +1,10 @@
 import { attachWeatherMap, detachWeatherMap, isWeatherLayer } from './weather'
-import { Map as ChartMap, Marker, MercatorCoordinate, NavigationControl, type StyleSpecification, type RasterDEMSourceSpecification } from 'maplibre-gl'
+import { Map as ChartMap, Marker, MercatorCoordinate, NavigationControl, type StyleSpecification, type RasterDEMSourceSpecification, type TerrainSpecification } from 'maplibre-gl'
 
 type Camera = { lon: number; lat: number; zoom: number }
 type Point = { lon: number; lat: number }
 type Bounds = [number, number, number, number]
-type Chart = { kind: 'style' | 'raster'; url: string; scheme?: 'xyz' | 'tms'; minzoom?: number; maxzoom?: number; bounds?: Bounds | null }
 type ReliefConfig = { tiles: string; encoding: 'terrarium' | 'mapbox'; minzoom: number; maxzoom: number; bounds: Bounds; attribution: string }
-type Vessel = Point & { id: string; label: string; own: boolean; stale: boolean }
 
 function prepareStyle(style: StyleSpecification, base: string, flat: boolean) {
   // MapLibre resolves relative resources against the page. Signal K can serve
@@ -53,41 +51,21 @@ function reliefSource(): RasterDEMSourceSpecification | undefined {
   } catch { return }
 }
 
-function rasterStyle(chart: Chart): StyleSpecification | undefined {
-  const tiles = new URL(chart.url)
-  const safeQuery = /^(v|g|version|style|format|scale|transparent|request|service|layers|styles|crs|srs|width|height)$/i
-  if (!/^https?:$/.test(tiles.protocol) || tiles.username || tiles.password || tiles.hash ||
-      [...tiles.searchParams.keys()].some(key => !safeQuery.test(key))) return
-  const url = tiles.href.replace(/%7B/gi, '{').replace(/%7D/gi, '}')
-  if (!/{z}/.test(url) || !/{x}/.test(url) || !/{-?y}/.test(url)) return
-  const scheme = url.includes('{-y}') ? 'tms' : chart.scheme
-  return { version: 8, sources: { chart: { type: 'raster', tiles: [url.replaceAll('{-y}', '{y}')],
-    scheme, tileSize: 256, minzoom: chart.minzoom, maxzoom: chart.maxzoom, bounds: chart.bounds || undefined } },
-    layers: [{ id: 'chart', type: 'raster', source: 'chart', paint: { 'raster-fade-duration': 0 } }] }
-}
-
-function supports(chart: Chart) {
-  try { return chart.kind === 'style' || Boolean(rasterStyle(chart)) } catch { return false }
-}
-
-function openMap(host: HTMLElement, url: string | StyleSpecification, camera: Camera, interactive: boolean, relief?: RasterDEMSourceSpecification) {
-  return new ChartMap({
+const styleTerrain = new WeakMap<ChartMap, TerrainSpecification>()
+function openMap(host: HTMLElement, url: string, camera: Camera) {
+  let nativeTerrain: TerrainSpecification | undefined
+  const map = new ChartMap({
     container: host, style: url, transformStyle: (_, style) => {
-      prepareStyle(style, typeof url === 'string' ? url : location.href, !interactive)
-      if (relief) {
-        let source = 'paloma-signed-relief'
-        while (Object.hasOwn(style.sources, source)) source += '-local'
-        style.sources[source] = relief
-        style.terrain = { source, exaggeration: 1 }
-      }
-      return style
+      nativeTerrain = style.terrain
+      return prepareStyle(style, url, true)
     },
-    center: [camera.lon, camera.lat], zoom: camera.zoom, bearing: 0, pitch: interactive ? 55 : 0,
-    minZoom: -2, maxZoom: 24, maxPitch: interactive ? 75 : 0, renderWorldCopies: false,
-    ...(interactive ? { transformRequest: (resource: string) => ({ url: resource, referrerPolicy: 'no-referrer' as const }) } : {}),
-    interactive, attributionControl: { compact: true }, trackResize: interactive,
-    ...(interactive ? {} : { transformConstrain: (center, zoom) => ({ center, zoom }) })
+    center: [camera.lon, camera.lat], zoom: camera.zoom, bearing: 0, pitch: 0,
+    minZoom: -2, maxZoom: 24, maxPitch: 0, renderWorldCopies: false,
+    interactive: false, attributionControl: { compact: true }, trackResize: false,
+    transformConstrain: (center, zoom) => ({ center, zoom })
   })
+  map.once('load', () => { if (nativeTerrain) styleTerrain.set(map, nativeTerrain) })
+  return map
 }
 
 class StylePane {
@@ -95,6 +73,8 @@ class StylePane {
   private url = ''
   private status = 'loading'
   private size = ''
+
+  activeMap() { return this.map && this.status === 'complete' ? this.map : undefined }
 
   constructor(private host: HTMLElement, private changed: () => void) {}
 
@@ -114,14 +94,14 @@ class StylePane {
       this.url = url
       this.status = 'loading'
       try {
-        const map = this.map = openMap(this.host, url, camera, false)
+        const map = this.map = openMap(this.host, url, camera)
         map.getCanvas().removeAttribute('tabindex')
         map.on('idle', () => {
           if (this.map === map && this.status === 'loading') { this.status = 'complete'; this.changed() }
         })
         map.once('load', () => { if(this.map === map && this.host.id === 'primaryRaster') attachWeatherMap(map) })
         map.on('error', (event) => {
-          if (this.map === map && this.status !== 'webgl' && !isWeatherLayer((event as typeof event & {sourceId?:string}).sourceId)) { this.status = 'failed'; this.changed() }
+          if (this.map === map && this.status !== 'webgl' && !isWeatherLayer((event as typeof event & {sourceId?:string}).sourceId) && !((event as typeof event & {sourceId?:string}).sourceId || '').startsWith('paloma-signed-relief')) { this.status = 'failed'; this.changed() }
         })
         map.on('webglcontextlost', () => {
           if (this.map === map) { this.status = 'webgl'; this.changed() }
@@ -136,7 +116,7 @@ class StylePane {
       const size = this.host.clientWidth + '/' + this.host.clientHeight
       if (size !== this.size) { map.resize(); this.size = size }
       const center = map.getCenter()
-      if (Math.abs(center.lng - camera.lon) > 1e-8 || Math.abs(center.lat - camera.lat) > 1e-8 || Math.abs(map.getZoom() - camera.zoom) > 1e-8) {
+      if (!this.host.closest('[data-chart-3d]') && (Math.abs(center.lng - camera.lon) > 1e-8 || Math.abs(center.lat - camera.lat) > 1e-8 || Math.abs(map.getZoom() - camera.zoom) > 1e-8)) {
         this.status = 'loading'
         map.jumpTo({ center: [camera.lon, camera.lat], zoom: camera.zoom })
       }
@@ -145,30 +125,34 @@ class StylePane {
   }
 }
 
-function explore(chart: Chart, camera: Camera, vessels: () => Vessel[], distance: (a: Point, b: Point) => string) {
-  const style = chart.kind === 'style' ? chart.url : rasterStyle(chart)
-  if (!style) return
+function mountRelief(map: ChartMap, distance: (a: Point, b: Point) => string) {
+  const host = map.getContainer()
+  const panel = document.querySelector<HTMLElement>('#sceneControls')!
+  const status = panel.querySelector<HTMLOutputElement>('output')!
+  const measure = panel.querySelector<HTMLButtonElement>('#sceneMeasure')!
+  const tools = panel.querySelector<HTMLElement>('#sceneRulerTools')!
+  const centerButtons = ['A', 'B'].map(id => panel.querySelector<HTMLButtonElement>('#sceneEndpoint' + id)!)
+  const clearButton = panel.querySelector<HTMLButtonElement>('#sceneMeasureClear')!
   const relief = reliefSource()
-  const dialog = document.querySelector<HTMLDialogElement>('#sceneDialog')!
-  const status = dialog.querySelector<HTMLOutputElement>('output')!
-  const host = dialog.querySelector<HTMLElement>('.scene-map')!
-  const measure = dialog.querySelector<HTMLButtonElement>('#sceneMeasure')!
-  const tools = dialog.querySelector<HTMLElement>('#sceneRulerTools')!
-  const centerButtons = ['A', 'B'].map(id => dialog.querySelector<HTMLButtonElement>('#sceneEndpoint' + id)!)
-  const clearButton = dialog.querySelector<HTMLButtonElement>('#sceneMeasureClear')!
-  const warning = dialog.querySelector<HTMLElement>('.scene-warning')!
-  warning.hidden = true
-  measure.disabled = true
-  tools.hidden = true
-  dialog.showModal()
-  status.textContent = 'Loading chart…'
-  let map: ChartMap
-  const startCamera = relief ? { ...camera, zoom: Math.min(camera.zoom, relief.maxzoom! + 1) } : camera
-  try { map = openMap(host, style, startCamera, true, relief) }
-  catch { status.textContent = '3D requires WebGL. Close to return to the chart.'; return }
-  measure.disabled = false
-  map.addControl(new NavigationControl({ visualizePitch: true }))
-  const overview = dialog.querySelector<HTMLButtonElement>('#sceneOverview')!
+  let terrainSource: string | undefined
+  if (relief) {
+    terrainSource = 'paloma-signed-relief'
+    while (map.getSource(terrainSource)) terrainSource += '-local'
+  }
+  const priorMaxPitch = map.getMaxPitch(), priorPitch = map.getPitch(), priorBearing = map.getBearing()
+  const canvas = map.getCanvas(), canvasContainer = map.getCanvasContainer()
+  const previousTabIndex = canvas.getAttribute('tabindex')
+  const handlers = [map.dragPan, map.dragRotate, map.scrollZoom, map.touchZoomRotate, map.touchPitch, map.doubleClickZoom, map.keyboard]
+  const hadHandlers = handlers.map(handler => handler.isEnabled())
+  const position = () => {
+    const center = map.getCenter()
+    return { lon: center.lng, lat: center.lat, zoom: map.getZoom() }
+  }
+  const start = position()
+  const controls = new NavigationControl({ visualizePitch: true })
+  const credit = panel.querySelector<HTMLElement>('#sceneReliefCredit')!
+  credit.textContent = relief ? (new DOMParser().parseFromString(relief.attribution || '', 'text/html').body.textContent || '') : ''
+  const overview = panel.querySelector<HTMLButtonElement>('#sceneOverview')!
   overview.hidden = !relief
   overview.onclick = () => {
     const b = relief?.bounds
@@ -177,7 +161,6 @@ function explore(chart: Chart, camera: Camera, vessels: () => Vessel[], distance
     const framed = map.cameraForBounds(extent, { padding: Math.min(45, host.clientWidth / 12), bearing: 0 })
     if (framed) map.easeTo({ ...framed, zoom: Math.max(relief.minzoom! + .4, framed.zoom ?? 0), pitch: 55, duration: 550 })
   }
-  const markers = new Map<string, Marker>()
   let measuring = false
   const endpoints: [Marker?, Marker?] = []
   const loadedRelief = new Set<string>()
@@ -204,30 +187,9 @@ function explore(chart: Chart, camera: Camera, vessels: () => Vessel[], distance
     })
     if (!hasRelief) return 'Land and seabed data unavailable'
     if (reliefFailed) return 'Land and seabed relief · some tiles unavailable'
-    return 'Land and seabed relief · vessel overlays shown only on the main chart'
+    return 'Land and seabed relief · vessel overlays shown in 2D'
   }
   const showSummary = () => { if (!measuring) status.textContent = summary() }
-  function refresh() {
-    // Native DOM markers follow the mesh. Do not draw a surface vessel on the seabed.
-    if (relief) return
-    const current = new Set<string>()
-    for (const vessel of vessels()) {
-      current.add(vessel.id)
-      let marker = markers.get(vessel.id)
-      if (!marker) {
-        const el = document.createElement('button')
-        el.className = vessel.own ? 'scene-vessel own' : 'scene-vessel'
-        el.addEventListener('click', e => { if (!measuring) { e.stopPropagation(); status.textContent = el.title } })
-        marker = new Marker({ element: el }).setLngLat([vessel.lon, vessel.lat]).addTo(map)
-        markers.set(vessel.id, marker)
-      }
-      marker.setLngLat([vessel.lon, vessel.lat])
-      marker.getElement().title = vessel.label + (vessel.stale ? ' · stale' : '')
-      marker.getElement().setAttribute('aria-label', marker.getElement().title)
-      marker.getElement().classList.toggle('stale', vessel.stale)
-    }
-    for (const [id, marker] of markers) if (!current.has(id)) { marker.remove(); markers.delete(id) }
-  }
   function reportMeasure() {
     clearButton.disabled = !endpoints.some(Boolean)
     if (!measuring) return
@@ -272,35 +234,59 @@ function explore(chart: Chart, camera: Camera, vessels: () => Vessel[], distance
     clearMeasure()
     centerButtons[0].focus()
   }, { signal: listeners.signal })
-  map.on('sourcedata', event => {
+  const onSource = map.on('sourcedata', event => {
     if (!relief || event.sourceId !== map.getTerrain()?.source || !event.coord || !event.tile?.dem) return
     const { z, x, y } = event.coord.canonical
     loadedRelief.add(z + '/' + x + '/' + y)
     if (loadedRelief.size > 1024) loadedRelief.delete(loadedRelief.values().next().value!)
   })
-  map.on('idle', showSummary)
-  map.on('moveend', showSummary)
-  map.on('error', event => {
-    warning.hidden = false
+  const onIdle = map.on('idle', showSummary)
+  const onMove = map.on('moveend', showSummary)
+  const onError = map.on('error', event => {
     if (relief && 'sourceId' in event && event.sourceId === map.getTerrain()?.source) reliefFailed = true
     if (relief && reliefFailed) showSummary()
   })
-  map.on('webglcontextlost', () => { warning.hidden = false; status.textContent = '3D unavailable · close to return to chart' })
-  map.on('click', event => {
+  const onClick = map.on('click', event => {
     if (!measuring || (endpoints[0] && endpoints[1])) return
     place(endpoints[0] ? 1 : 0, [event.lngLat.lng, event.lngLat.lat])
   })
-  refresh()
-  const interval = window.setInterval(refresh, 1000)
-  dialog.addEventListener('close', () => {
-    clearInterval(interval)
-    listeners.abort()
-    measuring = false
-    for (const marker of markers.values()) marker.remove()
-    clearMeasure()
-    map.remove()
-  }, { once: true })
-  return map
+  if (relief && terrainSource) {
+    map.addSource(terrainSource, relief)
+    map.setTerrain({ source: terrainSource, exaggeration: 1 })
+  } else if (styleTerrain.has(map)) map.setTerrain(styleTerrain.get(map)!)
+  canvas.setAttribute('tabindex', '0')
+  canvasContainer.classList.add('maplibregl-interactive')
+  handlers.forEach(handler => handler.enable())
+  map.setMaxPitch(75)
+  map.jumpTo({ pitch: 55 })
+  map.addControl(controls, 'top-right')
+  status.textContent = relief ? 'Loading land and seabed data…' : summary()
+  const result = {
+    map,
+    clear(restoreCamera = true) {
+      map.stop()
+      const end = position()
+      listeners.abort()
+      ;[onSource, onIdle, onMove, onError, onClick].forEach(sub => sub.unsubscribe())
+      measuring = false
+      tools.hidden = true
+      clearMeasure()
+      overview.onclick = null
+      map.removeControl(controls)
+      handlers.forEach((handler, idx) => { if (!hadHandlers[idx]) handler.disable() })
+      canvasContainer.classList.remove('maplibregl-interactive')
+      if (previousTabIndex === null) canvas.removeAttribute('tabindex')
+      else canvas.setAttribute('tabindex', previousTabIndex)
+      if (restoreCamera) {
+        map.setTerrain(null)
+        if (terrainSource && map.getSource(terrainSource)) map.removeSource(terrainSource)
+        map.jumpTo({ pitch: priorPitch, bearing: priorBearing })
+        map.setMaxPitch(priorMaxPitch)
+      }
+      return { start, end }
+    }
+  }
+  return result
 }
 
-Object.assign(window, { PalomaStyle: { create: (host: HTMLElement, changed: () => void) => new StylePane(host, changed), explore, supports } })
+Object.assign(window, { PalomaStyle: { create: (host: HTMLElement, changed: () => void) => new StylePane(host, changed), mountRelief } })

@@ -63,6 +63,8 @@ class RasterPane {
   private height = 0
   private camera?: Camera
 
+  activeMap() { return this.loaded ? this.map : undefined }
+
   constructor(private host: HTMLElement, private changed: () => void) {}
 
   suspend() {
@@ -165,7 +167,7 @@ class RasterPane {
         this.height = this.host.clientHeight
         map.resize()
       }
-      if (!this.camera || camera.lon !== this.camera.lon || camera.lat !== this.camera.lat || camera.zoom !== this.camera.zoom) {
+      if (!this.host.closest('[data-chart-3d]') && (!this.camera || camera.lon !== this.camera.lon || camera.lat !== this.camera.lat || camera.zoom !== this.camera.zoom)) {
         this.camera = camera
         map.jumpTo({ center: [camera.lon, camera.lat], zoom: camera.zoom })
       }

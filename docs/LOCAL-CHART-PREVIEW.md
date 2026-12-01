@@ -8,7 +8,7 @@ The signed regional terrain is real NOAA NCEI ETOPO 2022 (15 arc-second), with a
 
 1. In the integration checkout, build with `npm run build`.
 2. Set `PALOMA_RELIEF_DIR` to the generated directory containing `provenance.json` and z7–9 tiles, then run `node tools/chart-preview.mjs`.
-3. Browse to `http://127.0.0.1:4187/paloma-dashboard/`. Tools → Layers → Explore in 3D. Regional view frames the pack; zoom and tilt remain interactive.
+3. Browse to `http://127.0.0.1:4187/paloma-dashboard/`. Select **3D** in the chart toolbar. Regional view frames the pack; zoom and tilt remain interactive.
 4. To recreate the pack, download the official ETOPO 2022 15-arc-second public ERDDAP NetCDF subset containing the `latitude`, `longitude`, and `z` variables, covering 1.8–15° N and 85–73° W. Then run `python tools/build-relief-tiles.py input.nc OUTPUT_DIRECTORY` with NumPy, SciPy and Pillow available. The script verifies extents, signs and every tile’s quantization. Serve the tiles same-origin only and review licences before adding a new source.
 
 ## Go/no-go checks before work on the Pi

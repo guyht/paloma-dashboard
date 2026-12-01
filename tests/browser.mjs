@@ -893,6 +893,16 @@ test('Weather is visibly rendered in MapLibre, browsable by touch-width slider, 
   await page.waitForSelector('.weather-drawer[data-flow="static"]');
   await page.emulateMedia({reducedMotion:'no-preference'});
   await page.waitForSelector('.weather-drawer[data-flow="animated"]');
+  const dimensionToggle = page.locator('#exploreChart');
+  await dimensionToggle.tap();
+  await page.waitForSelector('#chartStage[data-chart-3d="true"]');
+  await page.waitForSelector('.weather-drawer[data-flow="terrain-paused"]');
+  assert.match(await drawer.innerText(), /Flow animation is paused in 3D/);
+  assert.equal(await drawer.getAttribute('data-frame'), first, 'the selected forecast frame stays put');
+  await dimensionToggle.tap();
+  await page.waitForSelector('#chartStage:not([data-chart-3d])');
+  await page.waitForSelector('.weather-drawer[data-flow="animated"]');
+  assert.equal(await drawer.getAttribute('data-frame'), first, 'returning to 2D resumes on the same forecast frame');
   await drawer.getByRole('button',{name:'Currents',exact:true}).click();
   await page.waitForSelector('.weather-drawer[data-flow="animated"]');
 

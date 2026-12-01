@@ -82,7 +82,7 @@ function openMap(host: HTMLElement, url: string | StyleSpecification, camera: Ca
       }
       return style
     },
-    center: [camera.lon, camera.lat], zoom: camera.zoom, bearing: 0, pitch: interactive ? 45 : 0,
+    center: [camera.lon, camera.lat], zoom: camera.zoom, bearing: 0, pitch: interactive ? 55 : 0,
     minZoom: -2, maxZoom: 24, maxPitch: interactive ? 75 : 0, renderWorldCopies: false,
     ...(interactive ? { transformRequest: (resource: string) => ({ url: resource, referrerPolicy: 'no-referrer' as const }) } : {}),
     interactive, attributionControl: { compact: true }, trackResize: interactive,
@@ -163,10 +163,17 @@ function explore(chart: Chart, camera: Camera, vessels: () => Vessel[], distance
   dialog.showModal()
   status.textContent = 'Loading chart…'
   let map: ChartMap
-  try { map = openMap(host, style, camera, true, relief) }
+  const startCamera = relief ? { ...camera, zoom: Math.min(camera.zoom, relief.maxzoom! + 1) } : camera
+  try { map = openMap(host, style, startCamera, true, relief) }
   catch { status.textContent = '3D requires WebGL. Close to return to the chart.'; return }
   measure.disabled = false
   map.addControl(new NavigationControl({ visualizePitch: true }))
+  const overview = dialog.querySelector<HTMLButtonElement>('#sceneOverview')!
+  overview.hidden = !relief
+  overview.onclick = () => {
+    const b = relief?.bounds
+    if (b) map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: Math.min(90, host.clientWidth / 9), pitch: 55, duration: 650 })
+  }
   const markers = new Map<string, Marker>()
   let measuring = false
   const endpoints: [Marker?, Marker?] = []

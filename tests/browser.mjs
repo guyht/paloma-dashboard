@@ -362,6 +362,7 @@ for (const kind of ['maplibre', 'maplibre-style']) test('context loss disables '
   if (kind === 'maplibre-style') {
     await page.waitForSelector('#primaryRaster[data-renderer="maplibre"][data-coverage="complete"]');
     await page.locator('#gaugeBtn').click();
+    await page.locator('#mobileChartToolsBtn').click();
     await page.locator('#chartToolsBtn').click();
     await page.selectOption('#chartSource', 'styled');
     await page.locator('#chartToolsClose').click();
@@ -518,6 +519,7 @@ test('selected raster drapes over one signed land and seabed terrain mesh', asyn
   const { page } = await setup(t, { relief });
   await page.waitForSelector('#boatG[data-position="fresh"]');
   await page.locator('#gaugeBtn').click();
+  await page.locator('#mobileChartToolsBtn').click();
   await page.locator('#chartToolsBtn').click();
   await page.selectOption('#chartSource', chartIds[0]);
   await page.locator('#exploreChart').click({ timeout: 3500 });
@@ -714,7 +716,8 @@ test('Weather is visibly rendered in MapLibre, browsable by touch-width slider, 
   const region = await page.locator('#primaryRaster').boundingBox();
   const clip = { x:region.x + 45, y:region.y + 106, width:120, height:48 };
   const before = await page.screenshot({clip});
-  await page.evaluate(() => window.PalomaWeather.open());
+  await page.locator('#mobileChartToolsBtn').click();
+  await page.getByRole('button',{name:'Weather',exact:true}).click();
   const drawer = page.locator('.weather-drawer');
   await drawer.locator('[role=status]').filter({hasText:'Simulated colors'}).waitFor();
   assert.match(await drawer.textContent(), /Synthetic preview/);
@@ -755,4 +758,17 @@ test('Weather is visibly rendered in MapLibre, browsable by touch-width slider, 
   await drawer.getByRole('button',{name:'Close',exact:true}).click();
   await drawer.waitFor({state:'hidden'});
   await page.waitForSelector('#primaryRaster[data-renderer="maplibre"] canvas.maplibregl-canvas');
+});
+
+test('the 3D planning view mirrors an active watch alarm', async t => {
+  const {page,anchorAlarm} = await setup(t,{anchor:{type:'circle',radius:40}});
+  await page.waitForSelector('#primaryRaster[data-coverage="complete"]');
+  await page.locator('#mobileChartToolsBtn').click();
+  await page.locator('#chartToolsBtn').click();
+  await page.selectOption('#chartSource','styled');
+  await page.locator('#exploreChart').click();
+  anchorAlarm();
+  await page.locator('#sceneDialog .scene-anchor-status').filter({ hasText:'Dragging' }).waitFor();
+  await page.locator('#sceneDialog form button').click();
+  await page.locator('#alarmChip').filter({hasText:'Dragging'}).waitFor();
 });

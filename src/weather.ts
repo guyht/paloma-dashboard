@@ -142,21 +142,23 @@ class WeatherPane {
     try { const saved=localStorage.getItem('paloma-weather-feed');if(saved){this.manifestUrl=weatherUrl(saved,location.href);this.custom=true} } catch {}
   }
 
-  open() {
+  open(returnTo?: HTMLElement) {
     const stage=document.getElementById('chartWrap')??document.body
     if(!this.panel.isConnected) stage.append(this.panel)
     if(this.visible) {this.close();return}
-    this.lastFocus=document.activeElement instanceof HTMLElement?document.activeElement:null
-    this.visible=true;this.panel.hidden=false
+    this.lastFocus=returnTo ?? (document.activeElement instanceof HTMLElement?document.activeElement:null)
+    this.visible=true;this.panel.hidden=false;this.panel.id='chartWeatherDrawer'
+    window.dispatchEvent(new CustomEvent('paloma-weather-change',{detail:true}))
     this.input.value=this.manifestUrl??''
     this.closeButton.focus({preventScroll:true})
     void this.load()
   }
-  close() {
+  close(restore=true) {
     if(!this.visible) return
     this.visible=false;this.panel.hidden=true;this.sourceForm.hidden=true;this.change.setAttribute('aria-expanded','false')
     this.stop();this.frameAbort?.abort();this.manifestAbort?.abort();this.pending=false;clearTimeout(this.panTimer)
-    this.clear();this.lastFocus?.focus({preventScroll:true});this.lastFocus=null
+    this.clear();if(restore)this.lastFocus?.focus({preventScroll:true});this.lastFocus=null
+    window.dispatchEvent(new CustomEvent('paloma-weather-change',{detail:false}))
   }
   setMap(map:MapLibre|null) {
     if(map===this.map) return
@@ -467,4 +469,4 @@ class WeatherPane {
 const pane=new WeatherPane()
 export function attachWeatherMap(map:MapLibre) {pane.setMap(map)}
 export function detachWeatherMap(map:MapLibre) {pane.detach(map)}
-Object.assign(window,{PalomaWeather:{open:()=>pane.open(),close:()=>pane.close(),configure:(options:{manifestUrl:string|null})=>pane.configure(options.manifestUrl)}})
+Object.assign(window,{PalomaWeather:{open:(returnTo?:HTMLElement)=>pane.open(returnTo),close:(restore?:boolean)=>pane.close(restore),configure:(options:{manifestUrl:string|null})=>pane.configure(options.manifestUrl)}})

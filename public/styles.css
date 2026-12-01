@@ -974,3 +974,8 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
 .anchor-preview-path{stroke:#ffca62;fill:none;stroke-width:2;stroke-dasharray:7 5}
 .anchor-preview-handle{stroke:#ffca62;fill:var(--panel);stroke-width:2;vector-effect:non-scaling-stroke}
 @media(max-width:759px){#anchorPreviewPanel{bottom:max(6px,env(safe-area-inset-bottom));max-height:52%;font-size:12px}}
+
+.scene-anchor-status[hidden]{display:none}
+.scene-anchor-status{margin:0;padding:.5rem .75rem;background:#9c1f28;color:#fff;font-weight:700;text-align:center}
+
+#chartWrap:has(.chart-blocked) .map-sources,#chartWrap:has(.weather-drawer:not([hidden])) .map-sources{display:none}

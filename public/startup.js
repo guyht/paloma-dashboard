@@ -38,6 +38,7 @@ try {
   }
   const visibleEnergy = document.querySelector('#energyPage [data-instrument]:not(.instrument-off)');
   document.querySelector('#noEnergyItems').hidden = Boolean(visibleEnergy);
+  await import('./build/dashboard.js');
   await import('./app.js');
 } catch (error) {
   const notice = document.createElement('p');

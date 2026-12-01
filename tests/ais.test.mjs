@@ -1,0 +1,54 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const context = vm.createContext({});
+if (fs.existsSync(new URL('../public/ais.js', import.meta.url))) vm.runInContext(fs.readFileSync(new URL('../public/ais.js', import.meta.url),'utf8'), context);
+const A = context.PalomaAIS;
+const now = Date.parse('2026-11-28T14:00:00.000Z');
+const update = (t, values) => [{ timestamp: new Date(t).toISOString(), values: Object.entries(values).map(([path,value]) => ({path,value})) }];
+const fix = (lat=10, lon=-80) => ({'navigation.position':{latitude:lat,longitude:lon}});
+const motion = (cog, sog) => ({'navigation.courseOverGroundTrue':cog,'navigation.speedOverGround':sog});
+test('measurement age is source time; older, future and invalid positions cannot overwrite a fix', () => {
+ const a = {};
+ A.ingest(a, update(now-120000, fix()), now);
+ A.ingest(a, update(now-180000, fix(20, -120)), now);
+ A.ingest(a, update(now+7000, fix(1, 1)), now);
+ A.ingest(a, [{timestamp:'bad',values:[{path:'navigation.position',value:{latitude:0,longitude:0}}]}], now);
+ assert.equal(a.lat,10);
+ assert.equal(A.state(a,now).age,120000);
+ assert.equal(A.state(a,now+60001).status,'stale');
+ assert.equal(A.state(a,now+480001),null);
+});
+test('null position and motion clear independently without accepting old data', () => {
+ const a = {};
+ A.ingest(a, update(now-2000,{...fix(),...motion(Math.PI/2,2)}),now);
+ assert.equal(A.state(a,now).status,'moving');
+ assert.equal(A.state(a,now).cog,90);
+ A.ingest(a,update(now-1000,motion(null,null)),now);
+ A.ingest(a,update(now-2000,motion(Math.PI/2,2)),now);
+ assert.equal(A.state(a,now).status,'unknown');
+ assert.equal(A.state(a,now).cog,null);
+ assert.equal(A.state(a,now).sog,null);
+ A.ingest(a,update(now,{'navigation.position':null}),now);
+ assert.equal(A.state(a,now),null);
+});
+test('motion freshness, connection loss and stationary status never fabricate motion', () => {
+ const a = {};
+ A.ingest(a,update(now-10000,{...fix(),...motion(0,0)}),now);
+ assert.equal(A.state(a,now).status,'stationary');
+ assert.equal(A.state(a,now).sog,0);
+ A.ingest(a,update(now,motion(null,1)),now);
+ assert.equal(A.state(a,now).status,'unknown');
+ assert.equal(A.state(a,now).cog,null);
+ A.ingest(a,update(now,motion(Math.PI,1)),now);
+ assert.equal(A.state(a,now,false).status,'stale');
+ assert.equal(A.state(a,now+60001).status,'unknown');
+ assert.equal(A.state(a,now+60001).sog,null);
+});
+test('valid north bearing is distinguished from unknown, including across dateline', () => {
+ assert.equal(A.relative(0,0,1,0).bearing,0);
+ assert.equal(A.relative(0,0,0,0).bearing,null);
+ assert.ok(A.relative(0,179.9,0,-179.9).metres<23000);
+ assert.equal(A.relative(null,0,1,0),null);
+});

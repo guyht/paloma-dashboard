@@ -1,0 +1,14 @@
+// Failure to register must be visible: zero tiles alone cannot explain it.
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const context={};vm.runInNewContext(fs.readFileSync(new URL('../public/device-cache.js',import.meta.url),'utf8'),context);
+const create=context.PalomaDeviceCache.create;
+function worker(registration={},controlled=false){return {controller:controlled?{}:null,addEventListener(){},async register(){return registration;}};}
+test('insecure origin explains HTTPS requirement',async()=>{const m=create({navigator:{serviceWorker:worker()},secure:false});await m.start();assert.equal(m.status().state,'insecure');assert.match(m.status().detail,/trusted HTTPS/i);});
+test('registration error retains actual SSL detail and retry recovers',async()=>{let fail=true;const sw=worker();sw.register=async()=>{if(fail)throw {name:'SecurityError',message:'An SSL certificate error occurred when fetching the script.'};sw.controller={};return {};};const m=create({navigator:{serviceWorker:sw},secure:true});await m.start();assert.equal(m.status().state,'error');assert.match(m.status().detail,/SecurityError.*SSL certificate/);fail=false;await m.start();assert.equal(m.status().state,'controlled');});
+test('registered without controller is distinct from registration failure',async()=>{const m=create({navigator:{serviceWorker:worker({active:{}})},secure:true});await m.start();assert.equal(m.status().state,'uncontrolled');assert.match(m.status().detail,/reload/i);});
+test('installing and waiting workers do not claim readiness',async()=>{for(const [registration,state]of [[{installing:{addEventListener(){}}},'installing'],[{waiting:{}},'waiting']]){const m=create({navigator:{serviceWorker:worker(registration)},secure:true});await m.start();assert.equal(m.status().state,state);}});
+test('controllerchange activates monitoring and duplicate starts share registration',async()=>{let change,calls=0,resolve;const sw={controller:null,addEventListener(type,fn){change=fn;},register(){calls++;return new Promise(r=>resolve=r);}};const states=[];const m=create({navigator:{serviceWorker:sw},secure:true,onChange:s=>states.push(s.state)});const a=m.start(),b=m.start();assert.equal(calls,1);resolve({active:{}});await Promise.all([a,b]);sw.controller={};change();assert.equal(m.status().state,'controlled');assert.ok(states.includes('controlled'));});
+test('a rejected shell installation is a failure, not reload-to-activate',async()=>{let statechange;const installing={state:'installing',addEventListener(type,fn){statechange=fn;}};const reg={installing,active:null,waiting:null};const m=create({navigator:{serviceWorker:worker(reg)},secure:true});await m.start();assert.equal(m.status().state,'installing');reg.installing=null;installing.state='redundant';statechange();assert.equal(m.status().state,'error');assert.match(m.status().detail,/install.*fail|fail.*install/i);});

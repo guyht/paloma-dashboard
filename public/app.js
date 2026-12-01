@@ -173,21 +173,25 @@ function lowerBound(arr, t) {
   return lo;
 }
 
-/* ---------- geo helpers (equirectangular, fine at anchor scales) ---------- */
+/* Chart coordinates use Web Mercator, scaled to ground metres at the
+ * reference latitude. Both raster engines and every SVG overlay share them. */
+function projectedWorldMetres(lat) {
+  return 2 * MERC_C * Math.cos(clamp(lat, -85.05112878, 85.05112878) * D2R);
+}
 function toXY(lat, lon, ref) {
-  return {
-    x: (lon - ref.lon) * 111320 * Math.cos(ref.lat * D2R),
-    y: (lat - ref.lat) * 111320
-  };
+  var world = projectedWorldMetres(ref.lat);
+  return { x: (lon - ref.lon) / 360 * world, y: (lat2ty(ref.lat, 0) - lat2ty(lat, 0)) * world };
 }
 function fromXY(mx, my, ref) {
-  return {
-    lat: ref.lat + my / 111320,
-    lon: ref.lon + mx / (111320 * Math.cos(ref.lat * D2R))
-  };
+  var world = projectedWorldMetres(ref.lat);
+  return { lat: ty2lat(lat2ty(ref.lat, 0) - my / world, 0), lon: ref.lon + mx / world * 360 };
+}
+// Keep the established local distance and bearing calculations independent of display projection.
+function localMetres(lat, lon, ref) {
+  return { x: (lon - ref.lon) * 111320 * Math.cos(ref.lat * D2R), y: (lat - ref.lat) * 111320 };
 }
 function distM(aLat, aLon, bLat, bLon) {
-  var p = toXY(bLat, bLon, { lat: aLat, lon: aLon });
+  var p = localMetres(bLat, bLon, { lat: aLat, lon: aLon });
   return Math.hypot(p.x, p.y);
 }
 
@@ -246,17 +250,6 @@ function stSuffix(lvl) { return lvl === 0 ? '' : lvl === 1 ? ' stale' : ' vstale
 function windKn() { var v = numOr(dVal('windSpd')); return v == null ? null : v * KN; }
 function windDeg() { var v = numOr(dVal('windAng')); return v == null ? null : ((v * R2D) % 360 + 360) % 360; }
 function depthM() { var v = numOr(dVal('depth')); return v; }
-
-/* Depth is below keel. Geometry is reported by SignalK; no brochure offsets. */
-/* A tenth of a foot means something in 20 ft of water, nothing in 130, and
- * nothing at all once the number has gone negative and the keel is in the mud.
- * The columns are narrow \u2014 measured at 43 px on a 1024-wide screen \u2014 and the
- * extra digit is exactly what overflows them, so it is spent only where it
- * earns its place. */
-function dsubTxt(f) {
-  if (f == null || f !== f) return '\u2014';
-  return f > 0 && f < 100 ? f.toFixed(1) : f.toFixed(0);
-}
 
 /* All three in metres, to match the big number, or null. Null propagates on
  * purpose: with no sounding these must read '—' and not the offsets alone,
@@ -825,7 +818,7 @@ function savePolar() { LS.set('aw.shared.polar', polar); polarDirty = false; }
 
 /* ---------- steering to a mark ---------- */
 function bearingTo(from, to) {
-  var d = toXY(to.lat, to.lon, from);
+  var d = localMetres(to.lat, to.lon, from);
   return ((Math.atan2(d.x, d.y) * R2D) % 360 + 360) % 360;
 }
 function fmtDist(m) {
@@ -835,16 +828,16 @@ function fmtDist(m) {
 }
 
 /* ---------- SignalK connection ---------- */
-var sock = null, reconnT = null, pathMap = {};
-
-function buildPathMap() {
-  pathMap = {};
-  PATH_DEFS.forEach(function (d) {
-    var p = pathFor(d.key);
-    if (!p) return;
-    (pathMap[p] = pathMap[p] || []).push(d.key);
-  });
-}
+var pathMap = window.PalomaStream.indexBindings(BoatProfile.bindings);
+var streamIdentityKnown = false;
+var transport = window.PalomaStream.createSignalKStream(pathMap.keys(), {
+  url: skWsUrl,
+  connecting: function () { streamIdentityKnown = false; S.sockState = 'CONNECTING'; resetNavReads(); },
+  opened: streamOpened,
+  message: receivePacket,
+  closed: function () { S.sockState = 'CLOSED'; resetNavReads(); scheduleRender(true); }
+});
+function connect() { transport.connect(); }
 
 function skWsUrl() {
   var proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
@@ -854,129 +847,91 @@ function skUrl(path) {
   return (location.protocol === 'https:' ? 'https://' : 'http://') + cfg.skHost + path;
 }
 
-function connect() {
-  if (sock) { try { sock.onclose = null; sock.close(); } catch (e) {} sock = null; }
-  clearTimeout(reconnT);
-  buildPathMap();
-  S.sockState = 'CONNECTING';
-  resetNavReads();
-  var s;
-  try { s = new WebSocket(skWsUrl()); } catch (e) { S.sockState = 'CLOSED'; reconnT = setTimeout(connect, 10000); return; }
-  sock = s;
-  var streamIdentityKnown = false;
-  s.onopen = function () {
-    if (sock !== s) return;
-    S.sockState = 'OPEN';
-    // A new stream has not confirmed any target yet. Don't carry movement from
-    // an old connection into the new one (which may be a different receiver).
-    AIS = Object.create(null); aisInfo = Object.create(null); aisRev++;
-    // Subscribe only to the enabled instrument bindings and core navigation services.
-    var subs = Object.keys(pathMap).map(function (p) { return { path: p, period: 1000 }; });
-
-    subs.push({ path: 'navigation.anchor.*', period: 1000 });
-    subs.push({ path: 'notifications.navigation.anchor', period: 1000 });
-    s.send(JSON.stringify({ context: 'vessels.self', subscribe: subs }));
-    // AIS: all vessels' position/course/speed (self is filtered out by context).
-    // 'name' is AIS static data, only retransmitted every few minutes, so it is
-    // subscribed here AND backfilled from the REST snapshot below.
-    s.send(JSON.stringify({ context: 'vessels.*', subscribe: [
-      { path: 'navigation.position', period: 5000 },
-      { path: 'navigation.courseOverGroundTrue', period: 5000 },
-      { path: 'navigation.speedOverGround', period: 5000 },
-      { path: 'name', period: 60000 }
-    ] }));
-    if(selfCtx)refreshPaloma();
-    anchorWatch.refresh();
-    fetchRecordedTracks();
-    aisNames();
-    // the pi is back, so ask again whether the chart cache came back with it
-    probeChartCache();
-    loadChartLayer();
-  };
-  s.onmessage = function (e) {
-    if (sock !== s) return;
-    var d; try { d = JSON.parse(e.data); } catch (x) { return; }
-    if (d.self && !d.updates) {   // hello message: remember own context for AIS filtering
-      var previousIdentity = selfCtx || LS.get(trackIdentityKey(), null);
-      selfCtx = d.self.indexOf('vessels.') === 0 ? d.self : 'vessels.' + d.self;
-      if (previousIdentity !== selfCtx) resetNavReads();
-      streamIdentityKnown = true;
-      if (previousIdentity && previousIdentity !== selfCtx) {
-        AIS = Object.create(null); aisInfo = Object.create(null); aisRev++;
-        forgetBoatFix(); anchorOverlays.reset();resetEquipmentReadings(); recordedTracks.reset(); anchorWatch.reset(); anchorWatch.refresh(); }
-      refreshPaloma(); loadResources(); loadCourse();
-      if (selfCtx !== 'vessels.self') { LS.set(trackIdentityKey(), selfCtx); fetchRecordedTracks(); }
-      return;
-    }
-    if (!d.updates) return;
-    var t = Date.now();
-    S.lastDelta = t;
-    PERF.deltas++;
-    (d.updates || []).forEach(function (u) { PERF.values += (u.values || []).length; });
-    if (typeof d.context === 'string' && d.context.indexOf('vessels.') === 0 && d.context !== 'vessels.self') {
-      // A wildcard vessel delta can beat a new stream's hello. It is not your
-      // boat unless it matches the confirmed context for this connection.
-      if (!streamIdentityKnown) return;
-      if (d.context !== selfCtx) { aisDelta(d, t); return; }
-    }
-    d.updates.forEach(function (u) {
-      (u.values || []).forEach(function (v) {
-        if (v.path.indexOf('navigation.anchor.') === 0 || v.path === 'notifications.navigation.anchor') {
-          anchorWatch.observe(v.path, v.value, Date.parse(u.timestamp), String(u.$source || (u.source && u.source.label) || ''));
-        }
-        var keys = pathMap[v.path];
-        if (!keys) { OTHER[v.path] = { v: v.value, t: t }; return; }
-        keys.forEach(function (k) {
-          var source = String(u.$source || (u.source && u.source.label) || '');
-          var stamp = Date.parse(u.timestamp);
-          if (!Paloma.accept(k, source) || !isFinite(stamp) || stamp > t + 5000 ||
-              (D[k] && stamp < D[k].t)) return;
-          D[k] = { v: v.value, t: stamp, received: t, source: source };
-          if (v.value == null) return;
-          if (k === 'windSpd') {
-            var kn = numOr(v.value);
-            if (kn != null) {
-              kn *= KN;
-              if (S.gust == null || kn > S.gust) S.gust = kn;
-              var bw = hourBucket(t);
-              if (kn > bw.g) { bw.g = kn; hbDirty = true; }
-            }
-          } else if (k === 'windAng') {
-            var wa = numOr(v.value);   // radians; vector-sum for the hourly mean direction
-            if (wa != null) { var ba = hourBucket(t); ba.sx += Math.sin(wa); ba.sy += Math.cos(wa); ba.n++; hbDirty = true; }
-          } else if (k === 'depth') {
-            var dm = numOr(v.value);
-            if (dm != null) { var bd = hourBucket(t); bd.ds += dm; bd.dn++; hbDirty = true; }
-          } else if (k === 'soc') {
-            // Record the primary SOC in the local hourly history.
-            var sv = bankSoc();
-            if (sv != null) { var bs = hourBucket(t); bs.ssS = (bs.ssS || 0) + sv; bs.ssN = (bs.ssN || 0) + 1; hbDirty = true; }
-          } else if (k === 'pos' && PalomaAIS.coordinate(v.value.latitude, v.value.longitude)) {
-            // ignore leftovers from the retired iPad-GPS exporter still cached
-            // on the server, so "boat GPS" really means the instruments
-            var sl = String(u.$source || (u.source && u.source.label) || '');
-            if (sl.indexOf('ipad-gps') === -1) S.skPos = { lat: v.value.latitude, lon: v.value.longitude, t: stamp };
-
+function streamOpened() {
+  S.sockState = 'OPEN';
+  AIS = Object.create(null); aisInfo = Object.create(null); aisRev++;
+  if(selfCtx)refreshPaloma();
+  anchorWatch.refresh();
+  fetchRecordedTracks();
+  aisNames();
+  // the pi is back, so ask again whether the chart cache came back with it
+  probeChartCache();
+  loadChartLayer();
+}
+function receivePacket(d) {
+  if (d.self && !d.updates) {   // hello message: remember own context for AIS filtering
+    var previousIdentity = selfCtx || LS.get(trackIdentityKey(), null);
+    selfCtx = d.self.indexOf('vessels.') === 0 ? d.self : 'vessels.' + d.self;
+    if (previousIdentity !== selfCtx) resetNavReads();
+    streamIdentityKnown = true;
+    if (previousIdentity && previousIdentity !== selfCtx) {
+      AIS = Object.create(null); aisInfo = Object.create(null); aisRev++;
+      forgetBoatFix(); anchorOverlays.reset();resetEquipmentReadings(); recordedTracks.reset(); anchorWatch.reset(); anchorWatch.refresh(); }
+    refreshPaloma(); loadResources(); loadCourse();
+    if (selfCtx !== 'vessels.self') { LS.set(trackIdentityKey(), selfCtx); fetchRecordedTracks(); }
+    return;
+  }
+  if (!d.updates) return;
+  var t = Date.now();
+  S.lastDelta = t;
+  PERF.deltas++;
+  (d.updates || []).forEach(function (u) { PERF.values += (u.values || []).length; });
+  if (typeof d.context === 'string' && d.context.indexOf('vessels.') === 0 && d.context !== 'vessels.self') {
+    // A wildcard vessel delta can beat a new stream's hello. It is not your
+    // boat unless it matches the confirmed context for this connection.
+    if (!streamIdentityKnown) return;
+    if (d.context !== selfCtx) { aisDelta(d, t); return; }
+  }
+  d.updates.forEach(function (u) {
+    (u.values || []).forEach(function (v) {
+      if (v.path.indexOf('navigation.anchor.') === 0 || v.path === 'notifications.navigation.anchor') {
+        anchorWatch.observe(v.path, v.value, Date.parse(u.timestamp), String(u.$source || (u.source && u.source.label) || ''));
+      }
+      var keys = pathMap.get(v.path);
+      if (!keys) { OTHER[v.path] = { v: v.value, t: t }; return; }
+      keys.forEach(function (k) {
+        var source = String(u.$source || (u.source && u.source.label) || '');
+        var stamp = Date.parse(u.timestamp);
+        if (!Paloma.accept(k, source) || !isFinite(stamp) || stamp > t + 5000 ||
+            (D[k] && stamp < D[k].t)) return;
+        D[k] = { v: v.value, t: stamp, received: t, source: source };
+        if (v.value == null) return;
+        if (k === 'windSpd') {
+          var kn = numOr(v.value);
+          if (kn != null) {
+            kn *= KN;
+            if (S.gust == null || kn > S.gust) S.gust = kn;
+            var bw = hourBucket(t);
+            if (kn > bw.g) { bw.g = kn; hbDirty = true; }
           }
-        });
+        } else if (k === 'windAng') {
+          var wa = numOr(v.value);   // radians; vector-sum for the hourly mean direction
+          if (wa != null) { var ba = hourBucket(t); ba.sx += Math.sin(wa); ba.sy += Math.cos(wa); ba.n++; hbDirty = true; }
+        } else if (k === 'depth') {
+          var dm = numOr(v.value);
+          if (dm != null) { var bd = hourBucket(t); bd.ds += dm; bd.dn++; hbDirty = true; }
+        } else if (k === 'soc') {
+          // Record the primary SOC in the local hourly history.
+          var sv = bankSoc();
+          if (sv != null) { var bs = hourBucket(t); bs.ssS = (bs.ssS || 0) + sv; bs.ssN = (bs.ssN || 0) + 1; hbDirty = true; }
+        } else if (k === 'pos' && PalomaAIS.coordinate(v.value.latitude, v.value.longitude)) {
+          // ignore leftovers from the retired iPad-GPS exporter still cached
+          // on the server, so "boat GPS" really means the instruments
+          var sl = String(u.$source || (u.source && u.source.label) || '');
+          if (sl.indexOf('ipad-gps') === -1) S.skPos = { lat: v.value.latitude, lon: v.value.longitude, t: stamp };
+
+        }
       });
     });
-  };
-  s.onerror = function () {};
-  s.onclose = function () {
-    if (sock !== s) return;
-    S.sockState = 'CLOSED';
-    resetNavReads();
-    scheduleRender(true);
-    sock = null; reconnT = setTimeout(connect, 10000);
-  };
+  });
 }
 
 /* Slow-changing values may predate the stream subscription. Never re-date them. */
 function refreshPaloma() {
-  var server = skUrl(''), identity = selfCtx;
+  var server = skUrl(''), identity = selfCtx, stream = transport.socket;
+  var before = Object.assign({}, D);
   return wxFetch(skUrl('/signalk/v1/api/vessels/self')).then(function (tree) {
-    if (server !== skUrl('') || identity !== selfCtx) return;
+    if (stream !== transport.socket || server !== skUrl('') || identity !== selfCtx) return;
     var now = Date.now();
     PATH_DEFS.forEach(function (entry) {
       var path = pathFor(entry.key);
@@ -984,7 +939,7 @@ function refreshPaloma() {
       var node = path.split('.').reduce(function (value, part) { return value && value[part]; }, tree);
       var selected = Paloma.snapshot(entry.key, node, now);
       if (selected && (!D[entry.key] || selected.t >= D[entry.key].t)) D[entry.key] = Object.assign(selected, { received: now });
-      else if (!selected && pathFor(entry.key)) delete D[entry.key];
+      else if (!selected && D[entry.key] === before[entry.key]) delete D[entry.key];
     });
     var pos = D.pos;
     if (pos && pos.v && now - pos.t < FIX_FRESH_MS && PalomaAIS.coordinate(pos.v.latitude, pos.v.longitude)) {
@@ -995,7 +950,7 @@ function refreshPaloma() {
     scheduleRender();
   }).catch(function () {});
 }
-setInterval(function () { if (sock && S.sockState === 'OPEN') refreshPaloma(); }, 60000);
+setInterval(function () { if (transport.socket && S.sockState === 'OPEN') refreshPaloma(); }, 60000);
 
 /* AIS static data (name, ship type) arrives over the stream only when the
  * target retransmits it — minutes for class A, far longer for class B — so a
@@ -1005,9 +960,9 @@ setInterval(function () { if (sock && S.sockState === 'OPEN') refreshPaloma(); }
 var aisRev = 0;     // bumped whenever a target moves or is named, to gate redraws
 var aisInfo = Object.create(null);   // context -> {name, type}; consulted when a target first appears
 function aisNames() {
-  var stream = sock;
+  var stream = transport.socket;
   wxFetch(skUrl('/signalk/v1/api/vessels')).then(function (j) {
-    if (stream !== sock) return;
+    if (stream !== transport.socket) return;
     for (var key in j) {
       var v = j[key];
       // the REST tree is keyed on the bare urn
@@ -1458,7 +1413,11 @@ var measure = { on: false, a: null, b: null };
 var resourcePreview = null, measureGlyph = '';
 function freezeCamera() {
   var a = centerRef();
-  if (a) { view.browse = viewCenter(a); view.follow = false; }
+  if (a) {
+    var p = viewCenter(a);
+    view.browse = { lon: clamp(p.lon, -180, 180), lat: clamp(p.lat, -85.05112878, 85.05112878) };
+    view.follow = false;
+  }
 }
 function liveCameraPosition() {
   // lastFixT is advanced by the display tick; posSrc disappears when source
@@ -1547,42 +1506,7 @@ function finishMeasure() {
 }
 function viewCenter(a) { return (view.mx || view.my) ? fromXY(view.mx, view.my, a) : a; }
 
-/* ---------- chart tiles: one engine, two sources ----------
- * The CHS ENC WMS (the chart proper) and the pi's own MBTiles store (the
- * offline fallback drawn underneath it) are both fetched as 256 px tiles on the
- * standard Web Mercator XYZ grid and drawn by the same code below.
- *
- * The WMS used to be fetched as ONE 1200 px image per zoom level, centred on
- * the boat. That is why the chart lagged the way it did, and every part of this
- * rewrite is aimed at one of those reasons — they are the same things
- * OpenLayers does, which is what Freeboard gets for free by being built on it:
- *
- *  - A FIXED GRID. Every request is now one of a fixed set of tile bboxes, so a
- *    tile fetched once is the same URL forever and something can cache it. The
- *    old bbox was "1.5 viewports around wherever the boat is", i.e. a brand new
- *    URL every time the view moved a few hundred metres — uncacheable by
- *    construction. (The server refuses to let the browser cache anyway; see the
- *    service worker, which is where the caching now happens.)
- *  - INTERIM TILES. A tile that has not arrived is never a hole: the levels
- *    below it stay on screen underneath, scaled up, until the sharp one lands.
- *    Zooming shows a soft chart at once and it sharpens in place. The old layer
- *    showed exactly one level and hid the rest, so a level that was still
- *    loading was a blank chart.
- *  - LOADING WHILE MOVING. Requests go out during the pan or pinch instead of
- *    waiting for it to end, prioritised by distance from the middle of the
- *    screen, a few at a time; anything still queued when the view moves on is
- *    dropped rather than fetched into a view nobody is looking at any more.
- *  - PROGRESSIVE PAINT. Sixteen small tiles appear as they arrive. Measured
- *    against the DFO server: a 256 px tile is ~0.4 s, the old 1200 px sheet
- *    ~1.2 s, and nothing at all was drawn until that 1.2 s was up.
- *
- * Tiles are Web Mercator, the map is equirectangular about centerRef(). Because
- * toXY() is linear in lat and lon, a tile's lat/lon-aligned bounds project to an
- * exactly axis-aligned rectangle — each tile is placed from its own corners, so
- * there is no cumulative projection error however far out you zoom. Panning
- * moves #panG, not the tiles, so a pan costs no per-tile work at all: placement
- * only depends on centerRef() and the scale.
- */
+/* The SVG raster engine remains available on devices without WebGL2. */
 var TILE_MARGIN = 0.12;   // fetch this far beyond the viewport, so a pan has cover
 var TILE_UNDER = 2;       // levels below the target kept loaded as the fill layer
 var TILE_QMS = 140;       // how often the wanted-tile queue is rebuilt while moving
@@ -1590,11 +1514,11 @@ var TILE_QMS = 140;       // how often the wanted-tile queue is rebuilt while mo
 /* --- Web Mercator XYZ grid --- */
 var MERC_C = 20037508.342789244;
 function idealTileZ(lat, ppm) {
-  return Math.log(156543.03392 * Math.cos(lat * D2R) * ppm) / Math.LN2;
+  return Math.log2(projectedWorldMetres(lat) * ppm / 256);
 }
 function lon2tx(lon, z) { return (lon + 180) / 360 * Math.pow(2, z); }
 function lat2ty(lat, z) {
-  var s = Math.sin(clamp(lat, -85.05, 85.05) * D2R);
+  var s = Math.sin(clamp(lat, -85.05112878, 85.05112878) * D2R);
   return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * Math.pow(2, z);
 }
 function tx2lon(x, z) { return x / Math.pow(2, z) * 360 - 180; }
@@ -1846,9 +1770,7 @@ var wmsLayer = mkTileLayer({
   min: 4, max: 19, conc: 4, maxTiles: 420,
   url: function (z, x, y) {
     // Through the pi's cache when it is there, straight to CHS when it is not.
-    // Tiles are keyed by z/x/y in this layer's own cache rather than by URL, so
-    // switching between the two mid-session costs nothing. The ?g= is the
-    // plugin's cache generation: the tiles it serves are marked permanently
+    // The ?g= is the plugin's cache generation: the tiles it serves are marked permanently
     // cacheable, and bumping that number is what makes every browser aboard
     // fetch them again after CHS reissues the charts.
     if (chartCache) return skUrl(CACHE_TILES + z + '/' + x + '/' + y + '?g=' + chartCache.generation);
@@ -1869,13 +1791,110 @@ var comparisonLayer = mkTileLayer({
   g: $('comparisonTiles'), cls: 'tile', min: 0, max: 15, conc: 4, maxTiles: 200,
   url: function (z, x, y) { return PalomaChartSources.tileURL(comparisonLayer.source, z, x, y); }
 });
+// MapLibre owns raster scheduling and painting. SVG continues to own inputs
+// and geographic overlays on both panes, including the non-WebGL fallback.
+function createPane(id) {
+  var host = $(id);
+  return { host: host, renderer: window.PalomaRaster && PalomaRaster.create(host, function () { scheduleRender(true); }) };
+}
+var primaryRaster = createPane('primaryRaster'), secondaryRaster = createPane('comparisonRaster');
+function suspendPane(pane) {
+  if (pane.renderer) pane.renderer.suspend();
+  pane.host.hidden = true;
+  delete pane.host.dataset.coverage;
+}
+// Some software GL drivers accept a hardware-performance context and still
+// miss most gesture frames. Measure actual animation frames, independently of
+// pointer event cadence, only while the user is actively moving the map.
+var preferSvgRaster = false, gestureRaf = 0, lastGestureInput = 0;
+function stopRasterMonitor() {
+  cancelAnimationFrame(gestureRaf);
+  gestureRaf = 0;
+}
+function monitorRasterGesture() {
+  if (preferSvgRaster || (primaryRaster.host.dataset.renderer !== 'maplibre' && secondaryRaster.host.dataset.renderer !== 'maplibre')) return;
+  lastGestureInput = performance.now();
+  if (gestureRaf) return;
+  var previous = 0, samples = [];
+  function sample(now) {
+    if (document.hidden || now - lastGestureInput > 200) { gestureRaf = 0; return; }
+    var elapsed = now - previous;
+    if (previous && elapsed > 0 && elapsed <= 250) {
+      samples.push(elapsed);
+      if (samples.length > 12) samples.shift();
+      if (samples.length === 12 && samples.filter(function (ms) { return ms > 40; }).length >= 9) {
+        preferSvgRaster = true;
+        gestureRaf = 0;
+        suspendPane(primaryRaster);
+        suspendPane(secondaryRaster);
+        scheduleRender(true);
+        return;
+      }
+    } else samples.length = 0;
+    previous = now;
+    gestureRaf = requestAnimationFrame(sample);
+  }
+  gestureRaf = requestAnimationFrame(sample);
+}
+function renderPane(pane, layer, a, ppm) {
+  if (!a || !layer.ready || curPage !== 0 || document.hidden) {
+    suspendPane(pane);
+    layer.queue.length = 0;
+    drawTiles(layer, null, ppm);
+    return '';
+  }
+  if (layer === wmsLayer) {
+    var cacheKey = chartCache ? 'pi-' + chartCache.generation : 'direct';
+    if (layer.cacheKey !== undefined && layer.cacheKey !== cacheKey) resetTileLayer(layer);
+    layer.cacheKey = cacheKey;
+  }
+  var center = viewCenter(a), key = layer.cls + '/' + layer.generation;
+  pane.host.classList.toggle('chs-raster', layer === wmsLayer);
+  var tileZoom = idealTileZ(a.lat, ppm), coverage;
+  // Below a source's minimum zoom MapLibre omits its layer. The original
+  // renderer can still downsample a manageable number of native tiles.
+  if (preferSvgRaster || Math.round(tileZoom) < layer.min) suspendPane(pane);
+  else if (pane.renderer) coverage = pane.renderer.update(
+    { key: key, min: layer.min, max: layer.max, bounds: layer.bounds, url: layer.url },
+    { lon: center.lon, lat: clamp(center.lat, -85.05112878, 85.05112878), zoom: tileZoom - 1 }
+  );
+  layer.g.style.display = coverage ? 'none' : '';
+  if (!coverage) {
+    pane.host.dataset.renderer = 'svg';
+    var complete = drawTiles(layer, a, ppm);
+    var z = tileZFor(layer, a, ppm), range = tileRange(a, ppm, z, 0);
+    var failed = Object.values(layer.cache).some(function (c) {
+      return c.bad && c.z === z && c.x >= range.x0 && c.x <= range.x1 && c.y >= range.y0 && c.y <= range.y1;
+    });
+    var tooMany = (range.x1 - range.x0 + 1) * (range.y1 - range.y0 + 1) > 200;
+    coverage = failed ? 'failed' : complete ? 'complete' : tooMany ? 'partial' : 'loading';
+  }
+  var bounds = layer.bounds || [-180, -85.05112878, 180, 85.05112878];
+  var sw = fromXY(view.mx - VB.cx / ppm, view.my - VB.cy / ppm, a);
+  var ne = fromXY(view.mx + VB.cx / ppm, view.my + VB.cy / ppm, a);
+  if (center.lon < bounds[0] || center.lat < bounds[1] || center.lon > bounds[2] || center.lat > bounds[3]) coverage = 'outside';
+  else if (coverage !== 'failed' && (sw.lon < bounds[0] || sw.lat < bounds[1] || ne.lon > bounds[2] || ne.lat > bounds[3])) coverage = 'partial';
+  pane.host.dataset.coverage = coverage;
+  return coverage;
+}
+document.addEventListener('visibilitychange', function () {
+  if (document.hidden) {
+    stopRasterMonitor();
+    [locLayer, wmsLayer, comparisonLayer].forEach(function (layer) { layer.queue.length = 0; });
+    suspendPane(primaryRaster);
+    suspendPane(secondaryRaster);
+  } else scheduleRender(true);
+});
+
 function setComparison(enabled) {
   comparingCharts = enabled;
+  $('chartStage').classList.toggle('comparing', enabled);
   $('primaryPane').setAttribute('width', enabled ? '50%' : '100%');
   $('comparisonPane').setAttribute('display', enabled ? 'inline' : 'none');
   $('compareCharts').setAttribute('aria-pressed', String(enabled));
   $('comparisonLabels').hidden = !enabled;
   if (!enabled) {
+    suspendPane(secondaryRaster);
     resetTileLayer(comparisonLayer);
     comparisonLayer.source = null;
   }
@@ -1977,7 +1996,7 @@ function loadChartLayer() {
     activateMapChart();
   }).then(function () { if (server === skUrl('')) { mapCharts.loading = false; scheduleRender(); } });
 }
-function renderChartStatus(a, ppm, covered) {
+function renderChartStatus(a, covered) {
   var chart = selectedMapChart(), status = $('chartSourceStatus'), text;
   var warning = '';
   if (mapCharts.selected === '__chs__') text = 'CHS Canada · ' + (chartCache ? 'Pi cache' : 'direct') + ' + device cache';
@@ -1987,19 +2006,10 @@ function renderChartStatus(a, ppm, covered) {
     if (!mapCharts.loading) warning = text;
   }
   if (mapCharts.offline && mapCharts.selected !== '__chs__') text += ' · saved catalogue';
-  if (a && locLayer.ready) {
-    var center = viewCenter(a), b = locLayer.bounds;
-    if (b && (center.lon < b[0] || center.lon > b[2] || center.lat < b[1] || center.lat > b[3])) {
-      warning = 'Outside chart coverage';
-      text += ' · outside chart coverage';
-    } else if (!covered) {
-      var range = tileRange(a, ppm, tileZFor(locLayer, a, ppm), 0), failed = Object.keys(locLayer.cache).some(function (key) {
-        var c = locLayer.cache[key]; return c.bad && c.x >= range.x0 && c.x <= range.x1 && c.y >= range.y0 && c.y <= range.y1;
-      });
-      if (failed) warning = 'Chart tiles unavailable';
-      text += failed ? ' · tiles unavailable' : ' · loading tiles';
-    }
-  }
+  if (covered === 'outside') { warning = 'Outside chart coverage'; text += ' · outside chart coverage'; }
+  if (covered === 'failed') { warning = 'Chart tiles unavailable'; text += ' · tiles unavailable'; }
+  if (covered === 'partial') { warning = 'Incomplete chart coverage'; text += ' · incomplete coverage'; }
+  if (covered === 'loading') text += ' · loading tiles';
   if (!a) text += ' · waiting for position';
   if (!navigator.serviceWorker || !navigator.serviceWorker.controller) text += ' · device cache not ready';
   if (!liveCameraPosition() && !S.posLost) {
@@ -2054,8 +2064,6 @@ function probeChartCache() {
   wxFetch(skUrl(CACHE_TILES + 'stats')).then(function (j) {
     if (!j || !j.ok) throw new Error('not there');
     chartCache = j;
-    // tiles already on screen stay exactly as they are — they are the same
-    // pictures, keyed the same way; only the next fetch changes route
     wmsLayer.conc = 6;
     LS.set('aw.shared.cc', { generation: j.generation });
   }).catch(function () {
@@ -2174,7 +2182,7 @@ var el = {};
  'modeBtn','gaugeBtn','gaugesCol','markG','llG','ringG','predG',
  'ctlAnchor','ctlUnderway','resG','ctlEdit','edName','edInfo','edHint','edDelPt','edSave','uwSog','uwCog','uwTws','uwMarkGrp',
  'uwDtw','uwBrg','uwEta','uwDepth','uwSea','uwClearMark','uwAncBtn',
- 'needle','trueNeedle','windSpd','trueWindSpd','dirTxt','trueDirTxt','gustTxt','gustChart','depthTxt','dTrue','dKeel','dBow','wtempTxt','depthChart','socBar','socTxt','socChart','voltTxt',
+ 'needle','trueNeedle','windSpd','trueWindSpd','dirTxt','trueDirTxt','gustTxt','gustChart','socBar','socTxt','socChart','voltTxt',
  'ampsTxt','ampLbl','housePowerTxt','mpptSt','totW','totA','ydayTxt','s1w','s1a','s2w','s2a','s3w','s3a',
  'itempTxt','humBar','humTxt','otempTxt','ohumTxt','goveeStatus',
  'epochSocTxt','bankEpochSocTxt','bankBar','bankSocTxt','bankAmpTxt','bankVoltTxt','bankPowerTxt','bankChip',
@@ -2223,18 +2231,16 @@ function render(mapOnly) {
   var ppm = chartPpm();
   renderNavChrome(a, ppm);
   renderRings(ppm);
-  // The WMS on top, the pi's own tiles underneath as the fallback — stood down
-  // whenever the WMS is covering the view, which with the interim levels it
-  // nearly always is once anything has loaded at all.
   var loadingFirstTrack=!recordedTracks.loadedAt&&!recordedTracks.error;
   locLayer.conc=loadingFirstTrack?2:6;wmsLayer.conc=loadingFirstTrack?2:chartCache?6:4;
-  drawTiles(wmsLayer, mapCharts.selected === '__chs__' ? a : null, ppm);
-  var covered = drawTiles(locLayer, mapCharts.selected === '__chs__' ? null : a, ppm);
-  renderChartStatus(a, ppm, covered);
+  var activeLayer = mapCharts.selected === '__chs__' ? wmsLayer : locLayer;
+  if (window.PalomaRaster) PalomaRaster.setConcurrency(activeLayer.conc);
+  var covered = renderPane(primaryRaster, activeLayer, a, ppm);
+  renderChartStatus(a, covered);
   el.panG.setAttribute('transform', 'translate(' + (-view.mx * ppm).toFixed(1) + ' ' + (view.my * ppm).toFixed(1) + ')');
   if (comparingCharts) {
-    var comparisonCovered = drawTiles(comparisonLayer, a, ppm);
-    var sourceLabel = comparisonLayer.source.name + (comparisonCovered ? '' : ' · incomplete coverage');
+    var comparisonCovered = renderPane(secondaryRaster, comparisonLayer, a, ppm);
+    var sourceLabel = comparisonLayer.source.name + (comparisonCovered === 'failed' ? ' · tiles unavailable' : comparisonCovered === 'complete' ? '' : ' · incomplete coverage');
     if ($('comparisonSourceLabel').textContent !== sourceLabel) $('comparisonSourceLabel').textContent = sourceLabel;
     $('comparisonPan').setAttribute('transform', el.panG.getAttribute('transform'));
   }
@@ -2358,20 +2364,11 @@ function renderGaugeCards(t) {
   stCls(el.trueDirTxt, staleLevel('trueWindDirection'));
   stCls(el.trueNeedle, staleLevel('trueWindDirection'));
 
-  // depth
-  var dft = depthM(), wtc = tempC('wtemp'), dd = depthsM(), dlvl = staleLevel('depth');
-  el.depthTxt.textContent = dft == null ? '—' : dft.toFixed(1);
-  el.wtempTxt.textContent = wtc == null ? '—' : wtc.toFixed(1);
-  el.dTrue.textContent = dsubTxt(dd && dd.wl);
-  el.dKeel.textContent = dsubTxt(dd && dd.keel);
-  el.dBow.textContent = dsubTxt(dd && dd.bow);
-  // Under the keel is the only one of the three that can be bad news, so it is
-  // allowed to say so: amber inside 1 m, red once the arithmetic says aground.
-  el.dKeel.classList.toggle('drw', dd != null && dd.keel > 0 && dd.keel < 1);
-  el.dKeel.classList.toggle('bad', dd != null && dd.keel <= 0);
-  stCls(el.depthTxt, dlvl);
-  stCls(el.dTrue, dlvl); stCls(el.dKeel, dlvl); stCls(el.dBow, dlvl);
-  stCls(el.wtempTxt, staleLevel('wtemp'));
+  var depths = depthsM();
+  window.PalomaDepth.update({
+    belowKeel: depthM(), waterline: depths.wl, keel: depths.keel, bow: depths.bow,
+    waterCelsius: tempC('wtemp'), depthAge: staleLevel('depth'), temperatureAge: staleLevel('wtemp')
+  });
 
   // The primary SOC and electrical bank can have independent sources.
   var soc = bankSoc(), volt = numOr(dVal('volt')), amps = numOr(dVal('amps'));
@@ -2429,7 +2426,7 @@ function renderGaugeCards(t) {
   if (nowMs - hourChartsAt > 15000) {
     hourChartsAt = nowMs;
     renderGustChart();
-    renderDepthChart();
+    window.PalomaDepth.history(hb, nowMs);
     renderSocChart();
   }
 }
@@ -3013,7 +3010,7 @@ el.aisG.addEventListener('keydown', function (e) {
 
 
 /* ---------- hourly trend bar charts (built as SVG strings, set only on change) ---------- */
-var gustHtml = null, depthHtml = null, socHtml = null;
+var gustHtml = null, socHtml = null;
 
 function fmtHr12(d) {
   var h = d.getHours();
@@ -3069,44 +3066,7 @@ function renderGustChart() {
   if (out !== gustHtml) { gustHtml = out; el.gustChart.innerHTML = out; }
 }
 
-/* 24 h of mean depth bars, metres + hour axes, scale auto-fitted to the shown range */
-function renderDepthChart() {
-  var HRS = 24, H = 56, L = 30;
-  var W = chartVBox(el.depthChart, H);
-  var R = W - 2, slotW = (R - L) / HRS;
-  var yT = 4, y1 = 42, maxH = y1 - yT;
-  var h0 = Math.floor(Date.now() / 3600000) - HRS + 1;
-  var lo = 1e9, hi = -1e9, vals = [], i, b, v;
-  for (i = 0; i < HRS; i++) {
-    b = hb[h0 + i];
-    v = b && b.dn ? b.ds / b.dn : null;
-    vals.push(v);
-    if (v != null) { if (v < lo) lo = v; if (v > hi) hi = v; }
-  }
-  var out = '';
-  if (hi >= lo) {
-    var span = Math.max(2, hi - lo);            // >= 2 m span so flat water doesn't look wild
-    var b0 = Math.floor(lo - span * .25);       // whole-m baseline below the minimum
-    var top = Math.max(Math.ceil(hi), b0 + 2);  // whole-m ceiling
-    out = axisLines(L, R, yT, y1) +
-      '<text x="1" y="' + (yT + 3) + '" class="ctxt">' + top + '</text>' +
-      '<text x="1" y="' + (yT + 12) + '" class="ctxt">M</text>' +
-      '<text x="1" y="' + (y1 + 2) + '" class="ctxt">' + b0 + '</text>';
-    for (i = 0; i < HRS; i++) {
-      var hr = h0 + i, x = L + i * slotW;
-      if (vals[i] != null) {
-        var bh = clamp((vals[i] - b0) / (top - b0) * maxH, 2, maxH);
-        out += '<rect x="' + (x + 1).toFixed(1) + '" y="' + (y1 - bh).toFixed(1) + '" width="' + (slotW - 2).toFixed(1) +
-          '" height="' + bh.toFixed(1) + '" rx="1" fill="var(--cy)" opacity="' + (i === HRS - 1 ? '1' : '.6') + '"/>';
-      }
-      var dt = new Date(hr * 3600000);
-      if (dt.getHours() % 6 === 0) {
-        out += '<text x="' + Math.min(x + slotW / 2, W - 12).toFixed(1) + '" y="53" text-anchor="middle" class="ctxt">' + fmtHr12(dt) + '</text>';
-      }
-    }
-  }
-  if (out !== depthHtml) { depthHtml = out; el.depthChart.innerHTML = out; }
-}
+
 
 /* 24 h of mean battery SOC bars, % + hour axes, scale auto-fitted to the shown range */
 function renderSocChart() {
@@ -3511,6 +3471,7 @@ chart.addEventListener('pointermove', function (e) {
     var d = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
     if (pinch.d0 > 0) {
       cfg.zoom = clamp(pinch.z0 * d / pinch.d0, ZOOM_MIN, ZOOM_MAX);
+      monitorRasterGesture();
       glueTo(pinch.m, evToVb((p[0].x + p[1].x) / 2, (p[0].y + p[1].y) / 2));
       scheduleRender(true);
     }
@@ -3523,6 +3484,7 @@ chart.addEventListener('pointermove', function (e) {
       clearTimeout(lpTimer); lpStart = null; closeMenu();
     }
     if (panPt.on) {
+      monitorRasterGesture();
       var sc = evToVb(e.clientX, e.clientY).sc, ppm = chartPpm();
       view.mx -= dx / sc / ppm;
       view.my += dy / sc / ppm;
@@ -3545,6 +3507,7 @@ chart.addEventListener('pointermove', function (e) {
           Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) <= 6 &&
           hitAis(e.clientX, e.clientY) === pressed.id) selectAis(pressed.id, false);
     }
+    stopRasterMonitor();
     touches.delete(e.pointerId);
     if (pinch && touches.size < 2) {
       pinch = null; saveCfg();

@@ -11,6 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 
+<link rel="stylesheet" href="build/main.css">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -103,6 +104,9 @@
           <button class="tbtn" id="chartToggle" type="button" title="Switch between two configured charts">⇄ SATELLITE</button>
         <button class="tbtn" id="compareCharts" aria-pressed="false" hidden>Side by side</button>
       </div>
+      <div id="chartStage">
+        <div class="raster-pane" id="primaryRaster" aria-hidden="true" hidden></div>
+        <div class="raster-pane" id="comparisonRaster" aria-hidden="true" hidden></div>
       <svg id="chart" viewBox="0 0 800 800" style="width:100%;height:100%" preserveAspectRatio="xMidYMid meet">
         <svg id="primaryPane" width="100%" height="100%" overflow="hidden"><g id="panG">
           <g id="tileG"></g>
@@ -133,6 +137,7 @@
           <path d="M0 0V10000" stroke="currentColor" stroke-width="2"/>
         </svg>
       </svg>
+      </div>
       <button id="watchSummary" class="watch-summary" type="button" aria-controls="chartReadings" aria-expanded="false">
         <span id="watchSummaryTitle">Anchor watch</span><strong id="watchSummaryValue">—</strong>
         <span class="watch-chevron" aria-hidden="true">⌃</span>
@@ -247,19 +252,7 @@
       </div>
     </div>
 
-    <div data-instrument="depth" class="card">
-      <div class="lbl">DEPTH · BELOW KEEL</div>
-      <div class="fx ac jb mt8"><span class="bignum" id="depthTxt">—</span><span class="unit">m</span></div>
-      <!-- Below-keel sounding; true/bow depths require reported vessel geometry. -->
-      <div class="dsub">
-        <span class="col"><span class="lbl">TRUE</span><span class="mono fw6" id="dTrue">—</span></span>
-        <span class="col"><span class="lbl">KEEL</span><span class="mono fw6" id="dKeel">—</span></span>
-        <span class="col"><span class="lbl">BOW</span><span class="mono fw6" id="dBow">—</span></span>
-      </div>
-      <div class="lbl" style="font-size:8px;margin-top:6px">DEPTH / HR · 24H</div>
-      <svg id="depthChart" viewBox="0 0 240 56" style="width:100%;height:46px;margin-top:2px"></svg>
-      <div class="grow" style="margin-top:auto"><span class="lbl">WATER TEMP</span><span class="midnum nowrap"><span id="wtempTxt">—</span> <span class="unit">°C</span></span></div>
-    </div>
+    <div data-instrument="depth" class="card" id="depthCard"></div>
 
     <div class="card" data-instrument="battery" id="houseGauge">
       <div class="lbl">HOUSE BATTERY</div>

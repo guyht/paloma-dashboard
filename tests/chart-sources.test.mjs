@@ -1,0 +1,44 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const context={URL};
+if(fs.existsSync('public/chart-sources.js')) vm.runInNewContext(fs.readFileSync('public/chart-sources.js','utf8'),context);
+const api=context.PalomaChartSources;
+const base='https://boat.example:3000';
+const raster={name:'Local chart',type:'tilelayer',format:'png',url:'/signalk/chart-tiles/coast/{z}/{x}/{y}',minzoom:0,maxzoom:18,bounds:[-180,-90,180,90]};
+test('catalogue keeps stable resource identities and normalizes wrapped raster records',()=>{
+ const rows=api.catalogue({coast:{value:raster},second:{...raster,name:'Second'}},base);
+ assert.equal(rows[0].id,'coast');assert.equal(rows[0].available,true);assert.equal(rows[0].serverCached,true);
+ assert.equal(rows[0].maxzoom,18);assert.equal(rows[0].name,'Local chart');
+ assert.equal(api.tileURL(rows[0],3,2,4),base+'/signalk/chart-tiles/coast/3/2/4');
+ assert.equal(rows[1].id,'second');
+});
+test('XYZ, TMS, explicit flipped rows and version query are deterministic',()=>{
+ for(const [scheme,template,y] of [['xyz','{y}',2],['tms','{y}',5],['tms','{-y}',5]]){
+  const c=api.catalogue({a:{...raster,url:'https://tiles.example/{z}/{x}/'+template+'.png?v=2',scheme}},base)[0];
+  assert.equal(c.serverCached,false);assert.equal(api.tileURL(c,3,1,2),`https://tiles.example/3/1/${y}.png?v=2`);
+  assert.equal(api.tileURL(c,3,-1,2),null);assert.equal(api.tileURL(c,19,1,2),null);
+ }
+});
+test('bad charts stay visible with reasons and cannot generate requests',()=>{
+ for(const change of [{format:'pbf'},{type:'mapstyleJSON'},{projection:'EPSG:4326'},{minzoom:20,maxzoom:2},
+  {bounds:[1,4,0,3]},{url:'javascript:alert(1)'},{url:'https://user:password@tiles.example/{z}/{x}/{y}'},
+  {url:'/tiles/{z}/{x}/{y}/{token}'},{url:'/tiles/{z}/{x}/{y}',scheme:'odd'}, {url:'/tiles/{z}/{x}'}]){
+  const c=api.catalogue({a:{...raster,...change}},base)[0];
+  assert.equal(c.available,false,JSON.stringify(change));assert.ok(c.reason);assert.equal(api.tileURL(c,3,1,2),null);
+ }
+ const c=api.catalogue({a:{...raster,type:'WMTS'}},base)[0];assert.equal(c.available,true);
+});
+test('persisted catalogue excludes credentials and never copies private metadata',()=>{
+ const rows=api.catalogue({a:raster,b:{...raster,url:'https://tiles.example/{z}/{x}/{y}?token=private'},
+  c:{...raster,headers:{Authorization:'secret'},remoteUrl:'private'}},base);
+ assert.equal(rows[0].cacheable,true);assert.equal(rows[1].cacheable,false);
+ const saved=api.persistable(rows);
+ assert.equal(saved.length,2);assert.equal(JSON.stringify(saved).includes('private'),false);assert.equal(JSON.stringify(saved).includes('secret'),false);
+ assert.equal(api.catalogue({a:{...raster,url:'/signalk/chart-tiles/../cache/{z}/{x}/{y}'}},base)[0].serverCached,false);
+});
+test('empty/malformed resources do not throw and zoom zero stays zero',()=>{
+ assert.equal(api.catalogue(null,base).length,0);assert.equal(api.catalogue({a:null},base)[0].available,false);
+ assert.equal(api.catalogue({a:{...raster,minzoom:0,maxzoom:0}},base)[0].maxzoom,0);
+});

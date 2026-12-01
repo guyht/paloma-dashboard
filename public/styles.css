@@ -130,6 +130,13 @@ input,textarea,select,.other,.note,.dbg td.val{-webkit-touch-callout:default;
 .ais-inspect dl{display:grid;grid-template-columns:1fr 1fr;column-gap:12px;margin:0}
 .ais-inspect dl>div{padding:7px 0;border-top:1px solid var(--line)}
 .ais-inspect dd{font-family:'Chivo Mono',monospace;font-size:15px;margin:2px 0 0}
+#chartStage{position:relative;width:100%;height:100%;overflow:hidden;isolation:isolate}
+#chartStage>.raster-pane,#chart{position:absolute;inset:0}
+.raster-pane{pointer-events:none}
+#chartStage.comparing #primaryRaster{right:50%}
+#chartStage>#comparisonRaster{left:50%}
+.chs-raster{opacity:.92}
+.night .chs-raster{opacity:.45;filter:invert(.92) hue-rotate(180deg) saturate(.8)}
 #chart{touch-action:none}
 .cmenu{position:absolute;z-index:5;font-family:'Silkscreen',monospace;font-size:11px;padding:10px 14px;border-radius:8px;border:1px solid var(--cy);background:var(--panel);color:var(--cy);cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.3);white-space:nowrap}
 /* long-press menu now offers two actions, so it is a container of buttons */

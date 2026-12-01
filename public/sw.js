@@ -4,7 +4,8 @@
  * opens (with localStorage-cached data) when it isn't — no internet, no boat
  * wifi, or the Pi is down. Only same-origin shell GETs are handled; SignalK
  * API/stream and external requests pass straight through. */
-var CACHE = 'aw-shared-shell-v1';
+importScripts('build/shell.js');
+var CACHE = 'aw-shared-shell-v2';
 /* Chart tiles live in their own cache, kept apart from the shell so a shell
  * version bump does not throw the charts away — they are expensive to fetch
  * over the boat's link and they are the one thing worth having offline.
@@ -106,7 +107,7 @@ function rasterResponse(r) { return r && r.ok && r.type !== 'opaque' && /^image\
 var SHELL = [
   './', 'index.html', 'device-cache.js', 'app.js', 'ais.js', 'tracks.js', 'anchor.js', 'chart-sources.js', 'bindings.js', 'startup.js', 'boat.json', 'boat.schema.json', 'energy.js', 'charts.js', 'tides.js', 'anchoring.js', 'anchor-overlays.js', 'anchor-map-ui.js', 'styles.css',
   'icon.svg', 'manifest.webmanifest'
-];
+].concat(self.dashboardAssets);
 
 self.addEventListener('install', function (e) {
   e.waitUntil(

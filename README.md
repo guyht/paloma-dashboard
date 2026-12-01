@@ -8,12 +8,22 @@ Search for `paloma-dashboard` under available webapps in the server’s App Stor
 
 ## Install a customized archive
 
-1. Unpack the supplied archive in an empty directory with `tar -xzf paloma-dashboard-1.0.0.tgz`. Edit `package/public/boat.json` for the destination boat. Use the Signal K Data Browser to identify paths, sources and units.
+1. Unpack the supplied archive in an empty directory with `tar -xzf paloma-dashboard-1.1.0.tgz`. Edit `package/public/boat.json` for the destination boat. Use the Signal K Data Browser to identify paths, sources and units.
 2. From that directory run `npm pack ./package --pack-destination .` to package the configured edition. Keep your edited source and archive on the destination boat.
-3. On the Signal K host, copy the archive to `~/.signalk/local-packages/` (create that directory if necessary). From `~/.signalk`, run `npm install --save ./local-packages/paloma-dashboard-1.0.0.tgz` during a maintenance window. This installs a webapp with the package ID `paloma-dashboard`. Check for an existing installation of that name before proceeding.
+3. On the Signal K host, copy the archive to `~/.signalk/local-packages/` (create that directory if necessary). From `~/.signalk`, run `npm install --save ./local-packages/paloma-dashboard-1.1.0.tgz` during a maintenance window. This installs a webapp with the package ID `paloma-dashboard`. Check for an existing installation of that name before proceeding.
 4. Restart Signal K for first-time webapp discovery when operationally appropriate. Open `/paloma-dashboard/` on the server's HTTPS origin. The default server is the page's own host. Use Setup to select charts. Confirm position, heading and depth against the boat instruments.
 
-For development, use Node 24, run `npm test`, then serve this directory with `python3 -m http.server 8080 --directory public --bind 127.0.0.1`. Static preview shows missing readings until connected to Signal K. To make a release from this source, use `npm pack`.
+## Development and release
+
+Use Node.js 24. From the source checkout, run `npm ci`, `npm run check`, `npm test`, and `npm run build`. Serve `public/` with `python3 -m http.server 8080 --directory public --bind 127.0.0.1`. To run the browser fixtures, install the Playwright browsers and run `npm run test:browser`. Static previews show missing readings until connected to Signal K.
+
+Run `npm pack` after building. The archive contains the Svelte instrument code, the MapLibre renderer, its worker and styles, and the editable boat profile. Signal K serves these static assets locally. The TypeScript and Svelte source is in `src/`; the existing marine calculations, controls and service worker are in `public/`.
+
+## Charts and offline operation
+
+MapLibre GL JS renders the selected raster charts in a flat, north-up view. The boat, AIS, routes, anchor zones and tool interactions use Paloma's established overlays. The chart falls back to SVG if WebGL is unavailable, its context is lost, or sustained slow pan or pinch frames make the chart difficult to use. Both halves of the full-screen comparison use the same chart camera. Configure the two source IDs in Setup for the charts installed on your boat.
+
+The browser requests the original provider tile URLs, including TMS row numbering and the cache generation when present. On trusted HTTPS the service worker retains successfully fetched readable raster tiles on this device. An installed chart or a configured tile cache on the Pi can also serve devices aboard during internet outages. Open Setup for device cache status. Offline coverage depends on the layers, regions and zoom levels actually retained by the device or the provider.
 
 ## Configure instruments with an AI
 

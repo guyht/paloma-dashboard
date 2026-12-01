@@ -2223,12 +2223,6 @@ var resHtml = null;
 function resourceLabels(labels, ppm) {
   var occupied = [], out = '';
   var left = view.mx * ppm, top = -view.my * ppm;
-  var railBounds;
-  if (labels.length && controlsMode === 'rail') {
-    // Convert the rail from viewport pixels to the same chart space as the names.
-    railBounds = { right: left + rail.offsetLeft + rail.offsetWidth + 5,
-      top: top + rail.offsetTop, bottom: top + rail.offsetTop + rail.offsetHeight };
-  }
   labels.sort(function (a, b) { return b.priority - a.priority; });
   labels.forEach(function (label) {
     var width = Math.min(VB.w - 16, label.name.length * 7.5 + 4);
@@ -2237,9 +2231,6 @@ function resourceLabels(labels, ppm) {
     for (var i = 0; i < offsets.length; i++) {
       var y = clamp(label.point.y + offsets[i], top + 16, top + VB.h - 5);
       var labelX = x;
-      if (railBounds && y - 13 < railBounds.bottom && y + 4 > railBounds.top) {
-        labelX = Math.max(labelX, railBounds.right + 2);
-      }
       var box = { left: labelX - 2, right: labelX + width, top: y - 13, bottom: y + 4 };
       if (occupied.some(function (other) {
         return box.left < other.right && box.right > other.left && box.top < other.bottom && box.bottom > other.top;
@@ -3501,7 +3492,7 @@ function syncMapFs() {
   if (comparingCharts && (!full || curPage !== 0)) setComparison(false);
   el.app.classList.toggle('mapfs', full && curPage === 0);
   $('chartPage').dataset.chartLayout = layout;
-  placeChartControls(chartPhone.matches ? 'phone' : full ? 'rail' : 'dashboard', full);
+  placeChartControls(chartPhone.matches ? 'phone' : full ? 'fullscreen' : 'dashboard', full);
   cfg.gaugesOpen = layout !== 'full' || chartSurface === 'instruments';
   el.gaugesCol.hidden = !cfg.gaugesOpen;
   el.gaugeBtn.textContent = chartPhone.matches ? (full ? 'Restore' : 'Full chart') : (full ? 'Back to dashboard' : 'Expand');

@@ -984,3 +984,5 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
 #sceneDialog .scene-anchor-status{grid-row:2}
 #sceneRulerTools:not([hidden]){display:flex;gap:.35rem;flex-wrap:wrap;margin:.35rem 0}
 #sceneDialog .tbtn{min-height:40px}
+
+#chartWrap:has(#anchorPreviewPanel:not([hidden])) .map-sources{display:none}

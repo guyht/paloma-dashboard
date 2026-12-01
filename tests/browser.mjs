@@ -687,8 +687,11 @@ test('paired same-origin collector accepts local interaction batches', async t =
 test('anchor preview adjusts only dashed geometry and cancels when an alarm arrives', async t => {
   const app = await setup(t, {anchor:{type:'circle',radius:40}});
   const {page} = app;
+  await page.waitForSelector('#boatG[data-position="fresh"]');
   await page.locator('#gaugeBtn').click();
-  if (!await page.locator('#anchorPreviewBtn').isVisible()) await page.locator('#mobileChartToolsBtn').click();
+  await page.waitForSelector('#chartPage[data-chart-layout="full"]');
+  await page.waitForSelector('#anchorPreviewBtn:not([disabled]):not([hidden])',{state:'attached'});
+  await page.locator('#mobileChartToolsBtn').click();
   await page.locator('#anchorPreviewBtn').click();
   await page.waitForSelector('#anchorPreviewPanel');
   assert.equal(await page.locator('#anchorPreviewApply').isDisabled(), true);
@@ -707,7 +710,7 @@ test('anchor preview adjusts only dashed geometry and cancels when an alarm arri
   await page.mouse.down();
   await page.mouse.move(rx - 20, ry, {steps:5});
   await page.mouse.up();
-  await page.waitForFunction(()=>document.querySelector('#anchorPreviewRadius').valueAsNumber < 40);
+  await page.waitForFunction(()=>document.querySelector('#anchorPreviewRadius').valueAsNumber < 40, null, {timeout:5000});
   await radius.fill('65');
   await radius.press('Tab');
   await page.waitForFunction(()=>document.querySelector('#anchorPreviewSummary').textContent.includes('40 → 65 m'));
@@ -722,6 +725,7 @@ test('anchor preview adjusts only dashed geometry and cancels when an alarm arri
 test('phone tap opens anchor preview; non-circular zones have no radius control', async t => {
   const {page} = await setup(t, {anchor:{type:'sector',radius:35,startAngle:300,endAngle:60},
     viewport:{width:390,height:844}, hasTouch:true});
+  await page.waitForSelector('#anchorPreviewBtn:not([disabled]):not([hidden])',{state:'attached'});
   await page.locator('#mobileChartToolsBtn').tap();
   await page.locator('#anchorPreviewBtn').tap();
   await page.waitForSelector('#anchorPreviewPanel');

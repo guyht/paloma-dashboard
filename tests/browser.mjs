@@ -52,6 +52,9 @@ async function setup(t, { webgl = true, depthEnabled = true, localUsage = false,
   const watchSource = 'hoekens-anchor-alarm';
   let watchNotification = {state:'normal',method:['visual'],message:'Watching'};
   const watchReading = value => ({ value, timestamp: new Date().toISOString(), $source: watchSource });
+  const weatherRun = '2026-12-01T12:00:00Z';
+  const weatherNext = '2026-12-01T15:00:00Z';
+  const weatherBounds = [-100,-5,-48,29];
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost'), p = url.pathname;
     const json = value => res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(value));
@@ -75,6 +78,17 @@ async function setup(t, { webgl = true, depthEnabled = true, localUsage = false,
       attemptedWrites.push([req.method, p]);
       return res.writeHead(405).end();
     }
+    if (p === '/weather/manifest.json') return json({
+      v:1,source:'Browser fixture provider',maxAgeMinutes:180,layers:{
+        wind:{run:weatherRun,bounds:weatherBounds,width:2,height:2,frames:[{valid:weatherRun,url:'wind0.json'},{valid:weatherNext,url:'wind1.json'}]},
+        radar:{bounds:weatherBounds,width:2,height:2,frames:[{valid:weatherRun,url:'rain0.json'}]},
+        lightning:{bounds:weatherBounds,frames:[{valid:weatherRun,url:'strike0.json'}]}
+      }
+    });
+    if (p === '/weather/wind0.json') return json({values:[4,4,4,4],north:[0,0,0,0]});
+    if (p === '/weather/wind1.json') return json({values:[15,15,15,15],north:[5,5,5,5]});
+    if (p === '/weather/rain0.json') return json({values:[30,30,30,30]});
+    if (p === '/weather/strike0.json') return json({points:[[-79.95,9.38,weatherRun]]});
     if (p === '/fixture/style.json') return json({
       version: 8, sources: {
         coast: { type: 'vector', tiles: ['./vector/{z}/{x}/{y}.pbf'], maxzoom: 14 },
@@ -646,6 +660,7 @@ test('paired same-origin collector accepts local interaction batches', async t =
 test('anchor preview adjusts only dashed geometry and cancels when an alarm arrives', async t => {
   const app = await setup(t, {anchor:{type:'circle',radius:40}});
   const {page} = app;
+  await page.locator('#gaugeBtn').click();
   if (!await page.locator('#anchorPreviewBtn').isVisible()) await page.locator('#mobileChartToolsBtn').click();
   await page.locator('#anchorPreviewBtn').click();
   await page.waitForSelector('#anchorPreviewPanel');
@@ -688,4 +703,56 @@ test('phone tap opens anchor preview; non-circular zones have no radius control'
   assert.match(await page.locator('#anchorPreviewSummary').textContent(),/sector shape preserved/);
   await page.locator('#anchorPreviewCancel').tap();
   await page.waitForSelector('#anchorPreviewPanel',{state:'hidden'});
+});
+
+test('Weather is visibly rendered in MapLibre, browsable by touch-width slider, and source-bound', async t => {
+  const { page } = await setup(t);
+  await page.setViewportSize({width:390,height:844});
+  await page.waitForSelector('#boatG[data-position="fresh"]');
+  await page.locator('#gaugeBtn').click();
+  await page.waitForSelector('#primaryRaster[data-renderer="maplibre"][data-coverage="complete"]');
+  const region = await page.locator('#primaryRaster').boundingBox();
+  const clip = { x:region.x + 45, y:region.y + 106, width:120, height:48 };
+  const before = await page.screenshot({clip});
+  await page.evaluate(() => window.PalomaWeather.open());
+  const drawer = page.locator('.weather-drawer');
+  await drawer.locator('[role=status]').filter({hasText:'Simulated colors'}).waitFor();
+  assert.match(await drawer.textContent(), /Synthetic preview/);
+  assert.equal(await drawer.getByRole('button',{name:'Radar',exact:true}).isEnabled(),false);
+  const first = await drawer.getAttribute('data-frame');
+  let after;
+  for(let i=0;i<10;i++){
+    await new Promise(r=>setTimeout(r,100));
+    after=await page.screenshot({clip});
+    if(!before.equals(after)) break;
+  }
+  assert.notDeepEqual(after,before,'weather changes pixels above the controls, not just UI');
+  const range=drawer.getByRole('slider');
+  const rail=await range.boundingBox();
+  const x=rail.x+12,y=rail.y+rail.height/2;
+  await page.mouse.move(x,y);
+  await page.mouse.down();
+  await page.mouse.move(rail.x+rail.width*.78,y,{steps:9});
+  await page.mouse.up();
+  await page.waitForFunction(f=>document.querySelector('.weather-drawer').dataset.frame!==f, first);
+  await drawer.getByRole('button',{name:'Play',exact:true}).click();
+  await drawer.getByRole('button',{name:'Pause',exact:true}).waitFor();
+  await drawer.getByRole('button',{name:'Pause',exact:true}).click();
+  await drawer.getByRole('button',{name:'Waves',exact:true}).click();
+  assert.match(await drawer.textContent(), /significant height/);
+  if(process.env.PALOMA_PROOF_DIR) await page.screenshot({path:path.join(process.env.PALOMA_PROOF_DIR,'weather-mobile-preview.png')});
+  await page.evaluate(() => window.PalomaWeather.configure({manifestUrl:'/weather/manifest.json'}));
+  await drawer.locator('.weather-meta').filter({hasText:'Browser fixture provider'}).waitFor();
+  await page.waitForSelector('.weather-drawer[data-frame]');
+  assert.doesNotMatch(await drawer.textContent(), /Synthetic preview/);
+  assert.equal(await drawer.getByRole('button',{name:'Waves',exact:true}).isEnabled(),false);
+  await drawer.getByRole('button',{name:'Radar',exact:true}).click();
+  await page.waitForSelector('.weather-drawer[data-frame="2026-12-01T12:00:00.000Z"]');
+  assert.match(await drawer.textContent(), /Observed .*12:00 UTC/);
+  await drawer.getByRole('button',{name:'Lightning',exact:true}).click();
+  await page.waitForSelector('.weather-drawer[data-frame="2026-12-01T12:00:00.000Z"]');
+  assert.match(await drawer.textContent(), /no detections in this frame, not no lightning/);
+  await drawer.getByRole('button',{name:'Close',exact:true}).click();
+  await drawer.waitFor({state:'hidden'});
+  await page.waitForSelector('#primaryRaster[data-renderer="maplibre"] canvas.maplibregl-canvas');
 });

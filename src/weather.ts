@@ -1,0 +1,470 @@
+import './weather.css'
+import type * as GeoJSON from 'geojson'
+import type { Map as MapLibre, CanvasSource, GeoJSONSource } from 'maplibre-gl'
+import { type Bounds, type Grid, type Layer, type LayerId, type Manifest, type WeatherFrame, coverage, layerIds, parseFrame, parseManifest, preview, previewFrame, sample, status, timeline, weatherUrl } from './weather-data'
+
+const fillId='paloma-weather-field', glyphId='paloma-weather-vectors', strikeId='paloma-weather-lightning'
+export const isWeatherLayer = (id?:string) => id===fillId||id===glyphId||id===strikeId
+export function weatherAboveBasemap(map:MapLibre,id:string) {
+  const first=[fillId,glyphId,strikeId].find(candidate=>map.getLayer(candidate))
+  if(first&&map.getLayer(id)) map.moveLayer(id,first)
+}
+const labels:Record<LayerId,string>={wind:'Wind',gust:'Gusts',wave:'Waves',current:'Currents',radar:'Radar',lightning:'Lightning'}
+const scales:Record<LayerId,{stops:number[];colors:string[];unit:string}>={
+  wind:{stops:[0,10,20,30,40,55],colors:['#205b79','#23b9ab','#c6d756','#ffad52','#ee6269','#a85ccd'],unit:'kn'},
+  gust:{stops:[0,15,25,35,45,60],colors:['#205b79','#23b9ab','#c6d756','#ffad52','#ee6269','#a85ccd'],unit:'kn'},
+  wave:{stops:[0,1,2,3,5,8],colors:['#205b79','#258aaa','#36c4ba','#bcda75','#ffaf67','#e46491'],unit:'m'},
+  current:{stops:[0,.5,1,2,3,4],colors:['#2c547d','#347ec1','#4db9e0','#66d9d4','#d2d97d','#ffab77'],unit:'kn'},
+  radar:{stops:[5,15,25,35,45,55],colors:['#559ed2','#32c99a','#90d453','#efd959','#f08a4e','#c95088'],unit:'dBZ'},
+  lightning:{stops:[0,5,10,15],colors:['#fff0a0','#ffad5b','#e47c8b','#a77cb6'],unit:'min old'}
+}
+const hex = (s:string) => [1,3,5].map(i=>parseInt(s.slice(i,i+2),16))
+const palettes = Object.fromEntries(layerIds.map(id=>[id,scales[id].colors.map(hex)]))
+const xyz = (lon:number,lat:number)=>[lon,lat] as [number,number]
+const yMerc = (lat:number) => Math.log(Math.tan(Math.PI/4 + lat*Math.PI/360))
+const yLat = (y:number) => (Math.atan(Math.exp(y))-Math.PI/4)*360/Math.PI
+const normalize = (lon:number) => ((lon+180)%360+360)%360-180
+const toKn=1.94384449
+function colorize(data:Uint8ClampedArray,index:number,id:LayerId,value:number) {
+  const {stops}=scales[id]
+  if(id==='radar' && value<stops[0]) return // Low returns intentionally transparent.
+  let a=0
+  while(a<stops.length-2 && value>stops[a+1]) a++
+  const mix=Math.min(1,Math.max(0,(value-stops[a])/(stops[a+1]-stops[a])))
+  for(let c=0;c<3;c++) data[index+c]=palettes[id][a][c]*(1-mix)+palettes[id][a+1][c]*mix
+  data[index+3]= id==='radar'?205:value<stops[1]?109:154
+}
+function clearLayer(map:MapLibre,id:string) {
+  if(map.getLayer(id)) map.removeLayer(id)
+  if(map.getSource(id)) map.removeSource(id)
+}
+function element<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string):HTMLElementTagNameMap[K] {
+  const el=document.createElement(tag)
+  if(text) el.textContent=text
+  return el
+}
+function button(label:string) { const el=element('button',label);el.type='button';return el }
+const timeText=new Intl.DateTimeFormat(undefined,{weekday:'short',hour:'numeric',minute:'2-digit',timeZoneName:'short'})
+const utcText=(stamp:number)=>new Date(stamp).toISOString().slice(0,16).replace('T',' ')+' UTC'
+const lastValid=(layer:Layer)=>layer.frames[layer.frames.length-1].valid
+const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+class WeatherPane {
+  private map:MapLibre|null=null
+  private manifest:Manifest|null=null
+  private manifestUrl:string|null=null
+  private custom=false
+  private frameAbort:AbortController|null=null
+  private manifestAbort:AbortController|null=null
+  private visible=false
+  private playing=false
+  private clock=0
+  private raf=0
+  private lastDraw=0
+  private position=0
+  private active:LayerId='wind'
+  private displayValid:number|null=null
+  private frames=new Map<string,WeatherFrame>()
+  private frameFault=''
+  private panTimer=0
+  private pending=false
+  private loadedCanvas:HTMLCanvasElement|null=null
+  private fillKey=''
+  private field:{layer:Layer;a:Grid;b:Grid;mix:number}|null=null
+  private panel=element('section')
+  private heading=element('strong','Weather')
+  private closeButton=button('Close')
+  private change=button('Feed')
+  private categories=element('div')
+  private sourceNote=element('div')
+  private freshness=element('span')
+  private viewport=element('span')
+  private slider=element('input')
+  private marker=element('output')
+  private play=button('Play')
+  private strip=element('div')
+  private legend=element('div')
+  private sourceForm=element('form')
+  private input=element('input')
+  private feedMessage=element('p')
+  private previewButton=button('Use preview')
+  private lastFocus:HTMLElement|null=null
+
+  constructor() {
+    this.panel.className='weather-drawer'
+    this.panel.hidden=true
+    this.panel.setAttribute('aria-label','Weather')
+    const bar=element('div')
+    bar.className='weather-head'
+    const left=element('div')
+    this.heading.className='weather-title'
+    this.freshness.className='weather-freshness'
+    left.append(this.heading,this.freshness);bar.append(left,this.change,this.closeButton)
+    this.categories.className='weather-categories'
+    this.categories.setAttribute('aria-label','Weather layers')
+    const timelineRow=element('div')
+    timelineRow.className='weather-time'
+    this.slider.type='range';this.slider.min='0';this.slider.max='1000';this.slider.value='0'
+    this.slider.setAttribute('aria-label','Weather time')
+    this.marker.className='weather-marker'
+    this.strip.className='weather-strip'
+    timelineRow.append(this.play,this.slider,this.marker)
+    this.legend.className='weather-legend'
+    this.sourceNote.className='weather-meta'
+    this.viewport.className='weather-viewport'
+    this.viewport.setAttribute('role','status')
+    this.sourceForm.className='weather-source-form'
+    this.sourceForm.hidden=true
+    const label=element('label','Weather manifest URL')
+    this.input.type='text';this.input.inputMode='url';this.input.autocomplete='off';this.input.spellcheck=false
+    this.input.placeholder='/weather/manifest.json'
+    label.append(this.input)
+    const submit=element('button','Load feed');submit.type='submit'
+    this.feedMessage.className='weather-feed-message'
+    this.sourceForm.append(label,submit,this.previewButton,this.feedMessage)
+    this.panel.append(bar,this.categories,timelineRow,this.strip,this.legend,this.sourceNote,this.viewport,this.sourceForm)
+    this.closeButton.onclick=()=>this.close()
+    this.change.onclick=()=>{
+      this.sourceForm.hidden=!this.sourceForm.hidden
+      this.change.setAttribute('aria-expanded',String(!this.sourceForm.hidden))
+      if(!this.sourceForm.hidden) this.input.focus()
+    }
+    this.sourceForm.onsubmit=(e)=>{e.preventDefault();this.configure(this.input.value.trim())}
+    this.previewButton.onclick=()=>this.configure(null)
+    this.slider.oninput=()=>{
+      this.stop();this.position=Number(this.slider.value)/1000;void this.paint()
+    }
+    this.play.onclick=()=>{if(this.playing) this.stop();else this.start()}
+    this.panel.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();this.close()}})
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)this.stop()})
+    window.addEventListener('online',()=>{if(this.visible&&this.manifestUrl) void this.load()})
+    window.addEventListener('offline',()=>this.refreshCoverage())
+    try { const saved=localStorage.getItem('paloma-weather-feed');if(saved){this.manifestUrl=weatherUrl(saved,location.href);this.custom=true} } catch {}
+  }
+
+  open() {
+    const stage=document.getElementById('chartWrap')??document.body
+    if(!this.panel.isConnected) stage.append(this.panel)
+    if(this.visible) {this.close();return}
+    this.lastFocus=document.activeElement instanceof HTMLElement?document.activeElement:null
+    this.visible=true;this.panel.hidden=false
+    this.input.value=this.manifestUrl??''
+    this.closeButton.focus({preventScroll:true})
+    void this.load()
+  }
+  close() {
+    if(!this.visible) return
+    this.visible=false;this.panel.hidden=true;this.sourceForm.hidden=true;this.change.setAttribute('aria-expanded','false')
+    this.stop();this.frameAbort?.abort();this.manifestAbort?.abort();this.pending=false;clearTimeout(this.panTimer)
+    this.clear();this.lastFocus?.focus({preventScroll:true});this.lastFocus=null
+  }
+  setMap(map:MapLibre|null) {
+    if(map===this.map) return
+    if(this.map){
+      this.map.off('moveend',this.onMove)
+      clearTimeout(this.panTimer)
+      this.frameAbort?.abort()
+      this.pending=false
+      this.clear()
+    }
+    this.map=map
+    map?.on('moveend',this.onMove)
+    if(this.visible) void this.paint()
+  }
+  detach(map:MapLibre){if(map===this.map)this.setMap(null)}
+  configure(url:string|null) {
+    try {
+      this.manifestUrl=url?weatherUrl(url,location.href):null
+      this.custom=Boolean(this.manifestUrl)
+      try{if(this.manifestUrl) localStorage.setItem('paloma-weather-feed',this.manifestUrl);else localStorage.removeItem('paloma-weather-feed')}catch{}
+      this.input.value=this.manifestUrl??''
+      this.feedMessage.textContent=''
+      this.manifest=null
+      if(this.visible) void this.load()
+    } catch { this.feedMessage.textContent='Enter an HTTPS or same-origin manifest URL.' }
+  }
+  private async load() {
+    this.stop();this.clear();this.frameAbort?.abort();this.manifestAbort?.abort();this.pending=false
+    const controller=new AbortController()
+    this.manifestAbort=controller
+    this.manifest=null;this.frames.clear();this.position=0;this.displayValid=null
+    this.frameFault=this.custom?'Loading weather feed…':''
+    this.redrawControls()
+    if(!this.manifestUrl) this.manifest=preview()
+    else try {
+      const url=this.manifestUrl
+      const value=await this.fetchJSON(url,controller.signal,128*1024)
+      if(controller.signal.aborted) return
+      this.manifest=parseManifest(value,url)
+    } catch (error) {
+      if(controller.signal.aborted) return
+      this.frameFault=typeof navigator!=='undefined'&&!navigator.onLine?'Offline. Weather feed unavailable.':'Weather feed unavailable or invalid.'
+      this.feedMessage.textContent=error instanceof Error?error.message:'Could not load weather feed.'
+      this.redrawControls();return
+    }
+    if(!this.manifest.layers[this.active]) this.active=layerIds.find(id=>this.manifest?.layers[id])??'wind'
+    this.position=this.manifest.layers[this.active]?.kind==='observed'?1:0
+    this.frameFault=''
+    this.redrawControls()
+    await this.paint()
+  }
+  private async fetchJSON(url:string,signal:AbortSignal,limit:number):Promise<unknown> {
+    const deadline=new AbortController()
+    const cancel=()=>deadline.abort()
+    if(signal.aborted) cancel()
+    signal.addEventListener('abort',cancel,{once:true})
+    const timer=setTimeout(cancel,12_000)
+    try {
+    const result=await fetch(url,{signal:deadline.signal,cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'})
+    if(!result.ok) throw new Error('Weather server returned HTTP '+result.status)
+    const length=Number(result.headers.get('content-length'))
+    if(length>limit || !result.body) throw new Error('Invalid or oversized weather payload')
+    const reader=result.body.getReader(), chunks:Uint8Array[]=[]
+    let size=0
+    while(true){
+      const {value,done}=await reader.read()
+      if(done) break
+      size+=value.length
+      if(size>limit){await reader.cancel();throw new Error('Weather payload too large')}
+      chunks.push(value)
+    }
+    const bytes=new Uint8Array(size)
+    let offset=0
+    for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length}
+    return JSON.parse(new TextDecoder().decode(bytes)) as unknown
+    } finally { clearTimeout(timer);signal.removeEventListener('abort',cancel) }
+  }
+  private async getFrame(layer:Layer,i:number,signal:AbortSignal) {
+    const key=layer.id+':'+i
+    const cached=this.frames.get(key)
+    if(cached){this.frames.delete(key);this.frames.set(key,cached);return cached}
+    const f=layer.frames[i]
+    const result=this.custom?parseFrame(await this.fetchJSON(f.url,signal,12*1024*1024),layer,f.valid):previewFrame(layer,i)
+    if(signal.aborted) throw new DOMException('Weather request cancelled','AbortError')
+    this.frames.set(key,result)
+    if(this.frames.size>4) this.frames.delete(this.frames.keys().next().value!)
+    return result
+  }
+  private async paint() {
+    if(!this.visible) return
+    this.frameAbort?.abort();this.pending=false
+    const layer=this.manifest?.layers[this.active]
+    const map=this.map
+    const stamp=layer?timeline(layer,this.position):null
+    this.slider.value=String(Math.round(this.position*1000))
+    this.updateClock(stamp?.valid??null)
+    if(!layer||!stamp||!map){this.refreshCoverage();return}
+    this.frameFault=''
+    if(!this.inView(layer,map)) {this.clear();this.refreshCoverage();return}
+    const ctrl=new AbortController()
+    this.frameAbort=ctrl;this.pending=true
+    this.refreshCoverage()
+    try{
+      const pair=await Promise.all([this.getFrame(layer,stamp.a,ctrl.signal),stamp.a===stamp.b?null:this.getFrame(layer,stamp.b,ctrl.signal)])
+      if(ctrl.signal.aborted||map!==this.map) return
+      if('points' in pair[0]) this.drawStrikes(map,pair[0].points,stamp.valid)
+      else {
+        const a=pair[0], b=pair[1]&&'values' in pair[1]?pair[1]:a
+        this.drawField(map,layer,a,b,stamp.mix)
+      }
+      this.displayValid=stamp.valid
+    }catch {
+      if(ctrl.signal.aborted) return
+      this.clear()
+      this.frameFault=navigator.onLine?'Weather frame unavailable.':'Offline. Weather frame unavailable.'
+      this.stop()
+    } finally { if(this.frameAbort===ctrl)this.pending=false }
+    this.refreshCoverage()
+  }
+  private canvas(map:MapLibre,l:Layer):HTMLCanvasElement {
+    if(this.loadedCanvas&&this.fillKey===l.id&&map.getSource(fillId))return this.loadedCanvas
+    this.clear()
+    const c=element('canvas')
+    c.width=Math.min(240,Math.max(80,l.width*3))
+    c.height=Math.min(160,Math.max(48,l.height*3))
+    const [w,s,e,n]=l.bounds
+    map.addSource(fillId,{type:'canvas',canvas:c,animate:false,coordinates:[xyz(w,n),xyz(e,n),xyz(e,s),xyz(w,s)]})
+    map.addLayer({id:fillId,type:'raster',source:fillId,paint:{'raster-opacity':.93,'raster-fade-duration':0}})
+    this.fillKey=l.id
+    this.loadedCanvas=c
+    return c
+  }
+  private drawField(map:MapLibre,l:Layer,a:Grid,b:Grid,mix:number) {
+    const c=this.canvas(map,l), ctx=c.getContext('2d')
+    if(!ctx)throw new Error('Canvas unavailable')
+    const image=ctx.createImageData(c.width,c.height)
+    const [w,s,e,n]=l.bounds, yn=yMerc(n), ys=yMerc(s)
+    for(let y=0;y<c.height;y++) {
+      const lat=yLat(yn+(ys-yn)*y/(c.height-1))
+      for(let x=0;x<c.width;x++) {
+        const v=this.vectorAt(l,a,b,mix,w+(e-w)*x/(c.width-1),Math.min(n,Math.max(s,lat)))
+        if(v)colorize(image.data,(y*c.width+x)*4,l.id,l.id==='wind'||l.id==='current'?Math.hypot(...v)*toKn:l.id==='gust'?v[0]*toKn:v[0])
+      }
+    }
+    ctx.putImageData(image,0,0)
+    // CanvasSource uploads once when play/pause transitions; no perpetual repaint.
+    const source=map.getSource<CanvasSource>(fillId)
+    source?.play();source?.pause();map.triggerRepaint()
+    this.field=l.id==='wind'||l.id==='current'?{layer:l,a,b,mix}:null
+    this.drawVectors()
+  }
+  private vectorAt(l:Layer,a:Grid,b:Grid,mix:number,lon:number,lat:number) {
+    const u=sample(l,a,lon,lat)
+    if(!u||!mix) return u
+    const v=sample(l,b,lon,lat)
+    return v?[u[0]+(v[0]-u[0])*mix,u[1]+(v[1]-u[1])*mix] as const:null
+  }
+  private drawVectors() {
+    const map=this.map, field=this.field
+    if(!map||!field) return
+    const {layer,a,b,mix}=field
+    const c=map.getCanvasContainer(), width=c.clientWidth, height=c.clientHeight
+    const paths:GeoJSON.Feature<GeoJSON.LineString>[]=[]
+    const spacing=width<600?64:76
+    for(let x=spacing*.5;x<width;x+=spacing) for(let y=spacing*.55;y<height;y+=spacing){
+      const point=map.unproject([x,y]), v=this.vectorAt(layer,a,b,mix,point.lng,point.lat)
+      if(!v || Math.hypot(...v)<(layer.id==='wind'?.5:.08))continue
+      const heading=Math.atan2(-v[1],v[0]), length=Math.min(13,7+Math.hypot(...v)*(layer.id==='wind'?.35:2.5))
+      const head=[x+Math.cos(heading)*length,y+Math.sin(heading)*length]
+      const back=(side:number)=>[head[0]-4*Math.cos(heading+side*.6),head[1]-4*Math.sin(heading+side*.6)]
+      const pts=[[x-Math.cos(heading)*3,y-Math.sin(heading)*3],head,back(1),head,back(-1)]
+      const coordinates=pts.map(p=>{const loc=map.unproject([p[0],p[1]]);return [normalize(loc.lng),loc.lat]})
+      paths.push({type:'Feature',properties:{},geometry:{type:'LineString',coordinates}})
+    }
+    this.drawGeo(map,glyphId,paths)
+  }
+  private drawGeo(map:MapLibre,id:string,features:GeoJSON.Feature[]) {
+    const data:GeoJSON.FeatureCollection={type:'FeatureCollection',features}
+    const existing=map.getSource<GeoJSONSource>(id)
+    if(existing){existing.setData(data);return}
+    map.addSource(id,{type:'geojson',data})
+    if(id===glyphId)map.addLayer({id,type:'line',source:id,layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#f1f8ef','line-width':1.15,'line-opacity':.72}})
+    else map.addLayer({id,type:'circle',source:id,paint:{'circle-color':['interpolate',['linear'],['get','age'],0,'#fff0a0',5,'#ffad5b',10,'#e47c8b',15,'#a77cb6'],'circle-radius':['interpolate',['linear'],['zoom'],3,2,8,4],'circle-stroke-width':.7,'circle-stroke-color':'#172126'}})
+  }
+  private drawStrikes(map:MapLibre,points:[number,number,number][],valid:number){
+    if(map.getLayer(fillId)||map.getLayer(glyphId)) this.clear()
+    this.drawGeo(map,strikeId,points.map(([lon,lat,time])=>({type:'Feature',geometry:{type:'Point',coordinates:[normalize(lon),lat]},properties:{age:(valid-time)/60000}})))
+  }
+  private clear() {
+    const map=this.map
+    if(map?.isStyleLoaded()||map?.getStyle()) for(const id of [glyphId,strikeId,fillId]) clearLayer(map,id)
+    this.loadedCanvas=null;this.fillKey='';this.displayValid=null;this.field=null
+  }
+  private start(){
+    const layer=this.manifest?.layers[this.active]
+    if(!layer||layer.frames.length<2||document.hidden||!this.map||!this.inView(layer,this.map))return
+    if(this.position>=.999){this.position=0;void this.paint()}
+    this.playing=true;this.clock=performance.now()-this.position*12_000;this.lastDraw=0
+    this.play.textContent='Pause';this.play.setAttribute('aria-pressed','true')
+    const step=(time:number)=>{
+      if(!this.playing)return
+      if(time-this.lastDraw>=(layer.kind==='observed'||reduced()?600:115)) {
+        const current=Math.min(1,(time-this.clock)/12_000)
+        const old=timeline(layer,this.position)
+        const next=timeline(layer,current)
+        // Don't cancel in-flight frames just because the RAF clock advanced.
+        // Slow feeds wait on the next frame rather than race past it.
+        const ready=!this.pending
+        if(ready&&next.valid!==old.valid){this.position=current;void this.paint()}
+        if(current===1&&ready){
+          this.position=1;this.slider.value='1000';this.stop();return
+        }
+        if(!ready)this.clock=time-this.position*12_000
+        this.lastDraw=time
+      }
+      this.raf=requestAnimationFrame(step)
+    }
+    this.raf=requestAnimationFrame(step)
+  }
+  private stop() {
+    if(this.raf) cancelAnimationFrame(this.raf)
+    this.raf=0;this.playing=false;this.play.textContent='Play';this.play.setAttribute('aria-pressed','false')
+  }
+  private inView(layer:Layer,map:MapLibre) {
+    const b=map.getBounds()
+    return coverage(layer,[b.getWest(),b.getSouth(),b.getEast(),b.getNorth()] as Bounds)
+  }
+  private onMove=()=>{
+    clearTimeout(this.panTimer)
+    this.panTimer=window.setTimeout(()=>{
+      const layer=this.manifest?.layers[this.active], map=this.map
+      if(!layer||!map||!this.visible)return
+      if(!this.inView(layer,map)) {
+        this.stop();this.frameAbort?.abort();this.pending=false;this.clear()
+      } else if(this.displayValid===null&&!this.pending) void this.paint()
+      else if(this.field) this.drawVectors()
+      this.refreshCoverage()
+    },140)
+  }
+  private refreshCoverage=()=>{
+    const layer=this.manifest?.layers[this.active]
+    let note=this.frameFault
+    if(!note&&layer) {
+      if(!this.map)note='Waiting for the MapLibre chart.'
+      else if(!this.inView(layer,this.map))note='No coverage in this view.'
+      else if(this.pending)note=this.displayValid===null?'Loading frame…':'Loading frame. Map still shows '+utcText(this.displayValid)+'.'
+      else if(!navigator.onLine&&this.custom)note='Offline. Showing only loaded data.'
+      else if(this.manifest?.preview)note='Simulated colors and flow. Not for navigation.'
+      else if(layer.id==='lightning')note='No dots means no detections in this frame, not no lightning.'
+      else note='Blank areas may be outside coverage or have no data.'
+    }
+    if(this.viewport.textContent!==note)this.viewport.textContent=note
+    const display=this.displayValid
+    if(display===null) delete this.panel.dataset.frame
+    else this.panel.dataset.frame=new Date(display).toISOString()
+  }
+  private updateClock(valid:number|null) {
+    const title=valid===null?'No weather time':timeText.format(valid)
+    if(this.marker.textContent!==title)this.marker.textContent=title
+    this.slider.setAttribute('aria-valuetext',title)
+    const l=this.manifest?.layers[this.active], m=this.manifest
+    if(!m||!l||valid===null){this.sourceNote.textContent='';return}
+    const reference=l.run??lastValid(l)
+    this.freshness.textContent=status(m,l)
+    this.freshness.dataset.kind=m.preview?'preview':this.freshness.textContent.startsWith('Stale')||this.freshness.textContent.includes('ahead')?'stale':l.kind
+    const age=Math.max(0,Math.floor((Date.now()-reference)/60000))
+    const duration=age<60?age+' min':age<1440?Math.floor(age/60)+' h':Math.floor(age/1440)+' d'
+    this.sourceNote.textContent=m.source+' · '+(l.run===null?'Observed ':'Valid ')+utcText(valid)+(m.preview?'':' · '+(l.run===null?'Latest: ':'Run: ')+utcText(reference)+' ('+duration+' old)')
+  }
+  private redrawControls() {
+    this.categories.replaceChildren()
+    const l=this.manifest?.layers[this.active]
+    for(const id of layerIds) {
+      const tab=button(labels[id])
+      tab.disabled=!this.manifest?.layers[id]
+      tab.setAttribute('aria-pressed',String(this.active===id))
+      tab.title=tab.disabled?(id==='radar'||id==='lightning'?'Requires an observed weather feed':'Not supplied by this feed'):labels[id]
+      tab.onclick=()=>{
+        if(this.active===id)return
+        this.stop();this.clear();this.active=id
+        this.position=this.manifest?.layers[id]?.kind==='observed'?1:0
+        this.redrawControls();this.categories.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus({preventScroll:true});void this.paint()
+      }
+      this.categories.append(tab)
+    }
+    this.legend.replaceChildren()
+    this.strip.replaceChildren()
+    if(l){
+      const {stops,colors,unit}=scales[this.active]
+      const rail=element('div')
+      rail.className='weather-swatches'
+      for(let i=0;i<stops.length;i++){
+        const cell=element('span',String(stops[i]))
+        cell.style.setProperty('--weather-swatch',colors[i])
+        rail.append(cell)
+      }
+      const meaning:Partial<Record<LayerId,string>>={wind:'kn · arrows show flow',gust:'kn · peak gust',wave:'m · significant height',current:'kn · arrows show flow',lightning:'min since detection'}
+      this.legend.append(rail,element('span',meaning[this.active]??unit))
+      this.strip.append(element('span',timeText.format(l.frames[0].valid)),element('span',timeText.format(lastValid(l))))
+    }
+    this.freshness.textContent=l&&this.manifest?status(this.manifest,l):'No feed'
+    this.play.disabled=this.slider.disabled=!l||l.frames.length<2
+    this.updateClock(l?timeline(l,this.position).valid:null)
+    this.refreshCoverage()
+  }
+}
+
+const pane=new WeatherPane()
+export function attachWeatherMap(map:MapLibre) {pane.setMap(map)}
+export function detachWeatherMap(map:MapLibre) {pane.detach(map)}
+Object.assign(window,{PalomaWeather:{open:()=>pane.open(),close:()=>pane.close(),configure:(options:{manifestUrl:string|null})=>pane.configure(options.manifestUrl)}})

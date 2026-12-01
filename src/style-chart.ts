@@ -1,3 +1,4 @@
+import { attachWeatherMap, detachWeatherMap, isWeatherLayer } from './weather'
 import { Map as ChartMap, Marker, MercatorCoordinate, NavigationControl, type StyleSpecification, type RasterDEMSourceSpecification } from 'maplibre-gl'
 
 type Camera = { lon: number; lat: number; zoom: number }
@@ -98,6 +99,7 @@ class StylePane {
   constructor(private host: HTMLElement, private changed: () => void) {}
 
   suspend() {
+    if (this.map && this.host.id === 'primaryRaster') detachWeatherMap(this.map)
     this.map?.remove()
     this.map = undefined
     this.url = ''
@@ -117,8 +119,9 @@ class StylePane {
         map.on('idle', () => {
           if (this.map === map && this.status === 'loading') { this.status = 'complete'; this.changed() }
         })
-        map.on('error', () => {
-          if (this.map === map && this.status !== 'webgl') { this.status = 'failed'; this.changed() }
+        map.once('load', () => { if(this.map === map && this.host.id === 'primaryRaster') attachWeatherMap(map) })
+        map.on('error', (event) => {
+          if (this.map === map && this.status !== 'webgl' && !isWeatherLayer((event as typeof event & {sourceId?:string}).sourceId)) { this.status = 'failed'; this.changed() }
         })
         map.on('webglcontextlost', () => {
           if (this.map === map) { this.status = 'webgl'; this.changed() }

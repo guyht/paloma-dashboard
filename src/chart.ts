@@ -1,4 +1,5 @@
 import './style-chart'
+import { attachWeatherMap, detachWeatherMap, weatherAboveBasemap } from './weather'
 import { addProtocol, setMaxParallelImageRequests, Map as RasterMap, type RasterSourceSpecification, type Tile } from 'maplibre-gl'
 
 type Coverage = 'complete' | 'loading' | 'partial' | 'failed' | 'webgl'
@@ -71,6 +72,7 @@ class RasterPane {
     this.camera = undefined
     const map = this.map
     this.map = undefined
+    if (map && this.host.id === 'primaryRaster') detachWeatherMap(map)
     map?.remove()
     this.host.hidden = true
     delete this.host.dataset.renderer
@@ -115,6 +117,7 @@ class RasterPane {
       if (this.map !== map) return
       this.loaded = true
       this.attachSource()
+      if (this.host.id === 'primaryRaster') attachWeatherMap(map)
       this.changed()
     })
     map.on('sourcedata', event => {
@@ -155,6 +158,7 @@ class RasterPane {
         this.state = { id, source, states: new Map(), changed: this.changed }
         sources.set(id, this.state)
         this.attachSource()
+        if (this.host.id === 'primaryRaster') weatherAboveBasemap(map, id)
       }
       if (this.width !== this.host.clientWidth || this.height !== this.host.clientHeight || !this.camera) {
         this.width = this.host.clientWidth

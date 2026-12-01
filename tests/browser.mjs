@@ -576,10 +576,28 @@ test('3D and Full chart remain reachable on narrow and landscape phones', async 
     const a = await toggle.boundingBox(), b = await full.boundingBox();
     assert.ok(a.x >= 0 && a.x + a.width <= viewport.width && b.x >= 0 && b.x + b.width <= viewport.width);
     assert.ok(Math.abs(a.y - b.y) < 4, 'both primary controls stay in the same row');
+    if (!(await page.locator('.app.mapfs').count())) await full.click();
+    await page.locator('#mobileChartToolsBtn').click();
+    await page.locator('#chartWeatherBtn').click();
+    const weather = page.locator('.weather-drawer');
+    await weather.waitFor();
     await toggle.click({ timeout: 5000 });
     await page.waitForSelector('#chartStage[data-chart-3d]');
+    const scene = page.locator('#sceneControls');
+    const panel = await scene.boundingBox();
+    const bottomStrip = await page.locator('.chart-status').boundingBox();
+    const drawer = await weather.boundingBox();
+    assert.ok(panel.y + panel.height <= bottomStrip.y, 'planning controls clear the fullscreen status strip');
+    assert.ok(drawer.y + drawer.height <= panel.y || drawer.x >= panel.x + panel.width ||
+      panel.x >= drawer.x + drawer.width, 'weather and planning controls do not overlap');
+    await page.locator('#sceneMeasure').click({timeout:5000});
+    await page.locator('#sceneEndpointB').click({timeout:5000});
+    assert.equal(await page.locator('#chartScale').isVisible(), false);
+    assert.equal(await page.locator('.maplibregl-ctrl-zoom-in,.maplibregl-ctrl-zoom-out').count(), 0);
+    assert.equal(await page.locator('.maplibregl-ctrl-compass').isVisible(), true);
     await toggle.click({ timeout: 5000 });
     await page.waitForSelector('#chartStage:not([data-chart-3d])');
+    await weather.getByRole('button',{name:'Close',exact:true}).click();
   }
 });
 

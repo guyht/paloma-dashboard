@@ -342,6 +342,7 @@ test('saved viewport tiles survive trimming, reload and loss of the Pi', async t
   await page.locator('#regionName').fill('Harbour');
   await page.locator('#regionMin').fill('2'); await page.locator('#regionMax').fill('2');
   await page.locator('#regionSave').click();
+  assert.deepEqual(await page.locator('#regionMin, #regionMax').evaluateAll(inputs => inputs.map(input => input.value)), ['2', '2']);
   await page.waitForFunction(() => document.querySelector('#regionList').textContent.includes('1/1 saved'));
   const url = await page.evaluate(async () => {
     const bucket = (await caches.keys()).find(key => key.startsWith('paloma-region-v1:'));

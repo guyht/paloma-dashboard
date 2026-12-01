@@ -105,6 +105,11 @@ export function mountRegions(snapshot, tileURL, headers) {
       sources.add(new Option(chart.name, chart.id));
     if (Array.from(sources.options).some(o => o.value === frame.selected)) sources.value = frame.selected;
     setZoom();
+    // Do not accept edits until the disclosure's asynchronous toggle has set the defaults.
+    const available = Boolean(chartNow());
+    for (const id of ['regionName', 'regionSource', 'regionMin', 'regionMax', 'regionSave', 'regionSeed'])
+      $(id).disabled = !available;
+    if (!available) $('regionEstimate').textContent = 'No compatible raster chart is available to save.';
   }
   const store = entry => localStorage.setItem(prefix + entry.id, JSON.stringify(entry));
   function entries() {
@@ -201,7 +206,12 @@ export function mountRegions(snapshot, tileURL, headers) {
   $('regionMin').oninput = estimate; $('regionMax').oninput = estimate;
   panel.ontoggle = () => {
     clearInterval(timer);
-    if (!panel.open) return;
+    if (!panel.open) {
+      // A reopen takes a new chart snapshot. A fast focus or click must not race it.
+      for (const id of ['regionName', 'regionSource', 'regionMin', 'regionMax', 'regionSave', 'regionSeed'])
+        $(id).disabled = true;
+      return;
+    }
     reset(); render().catch(e => message(e.message));
     timer = setInterval(() => { if (!document.hidden && panel.checkVisibility?.() !== false) render().catch(e => message(e.message)); }, 10000);
   };

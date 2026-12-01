@@ -339,12 +339,12 @@
       <summary>Offline chart regions</summary>
       <div class="col gap12">
         <p class="note">Pan and zoom the chart to frame an area, then choose a Signal K raster layer. Device downloads survive clearing visited tiles. Pi downloads require a provider that supports seeding.</p>
-        <label>Region name <input id="regionName" maxlength="80" placeholder="e.g. Harbour approach"></label>
-        <label>Layer <select id="regionSource"></select></label>
-        <div class="rowline"><label>From zoom <input id="regionMin" type="number" min="0" max="24"></label>
-        <label>To zoom <input id="regionMax" type="number" min="0" max="24"></label></div>
+        <label>Region name <input id="regionName" disabled maxlength="80" placeholder="e.g. Harbour approach"></label>
+        <label>Layer <select id="regionSource" disabled></select></label>
+        <div class="rowline"><label>From zoom <input id="regionMin" disabled type="number" min="0" max="24"></label>
+        <label>To zoom <input id="regionMax" disabled type="number" min="0" max="24"></label></div>
         <div id="regionEstimate" class="note"></div>
-        <div><button class="tbtn" id="regionSave">Save on device</button> <button class="tbtn" id="regionSeed">Download on Pi</button></div>
+        <div><button class="tbtn" id="regionSave" disabled>Save on device</button> <button class="tbtn" id="regionSeed" disabled>Download on Pi</button></div>
         <div id="regionStatus" role="status" class="note"></div>
         <div id="regionList" class="col gap12"></div>
       </div>

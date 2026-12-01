@@ -109,7 +109,7 @@
       <div id="chartStage">
         <div class="raster-pane" id="primaryRaster" aria-hidden="true" hidden></div>
         <div class="raster-pane" id="comparisonRaster" aria-hidden="true" hidden></div>
-      <svg id="chart" viewBox="0 0 800 800" style="width:100%;height:100%" preserveAspectRatio="xMidYMid meet">
+      <svg id="chart" tabindex="0" aria-label="Chart. Press Shift plus F10 for map actions." viewBox="0 0 800 800" style="width:100%;height:100%" preserveAspectRatio="xMidYMid meet">
         <svg id="primaryPane" width="100%" height="100%" overflow="hidden"><g id="panG">
           <g id="tileG"></g>
           <g id="wmsG"></g>
@@ -146,12 +146,17 @@
       </button>
       <div id="chartScale" role="img" aria-label="Chart distance scale"><span></span></div>
       <div id="activeLegBadge" class="chart-nav-chip" hidden></div>
-      <div id="measurePanel" class="chart-nav-chip" hidden><span role="status" id="measureResult"></span><button id="measureDone" class="tbtn" type="button">Done</button></div>
+      <div id="measurePanel" class="chart-nav-chip" hidden><span role="status" id="measureResult"></span><div class="measure-actions"><button id="measureStart" class="tbtn" type="button">Move start</button><button id="measureEnd" class="tbtn" type="button">Move end</button><button id="measureReset" class="tbtn" type="button">Reset</button><button id="measureDone" class="tbtn" type="button">Done</button></div></div>
       <aside id="aisInspect" class="ais-inspect" hidden aria-labelledby="aisInspectTitle"></aside>
-      <span class="cmenu cmenu2" id="menuWrap" hidden>
+      <div class="cmenu cmenu2" id="menuWrap" role="group" aria-labelledby="mapActionTitle" tabindex="-1" hidden>
+        <strong id="mapActionTitle">Map actions</strong>
+        <small id="mapPosition"></small>
+        <div id="mapActionTargets"></div>
+        <div id="mapActionButtons"></div>
         <button class="cmenub" id="menuBtn">⚓ SET ANCHOR HERE</button>
         <button class="cmenub" id="menuMarkBtn">⊹ SET MARK HERE</button>
-      </span>
+        <button class="cmenub" id="menuClose" type="button">Close map actions</button>
+      </div>
     </div>
     <div id="chartReadings" class="chart-readings noshrink">
       <div class="chart-readings-heading">

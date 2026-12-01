@@ -952,3 +952,16 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
 #offlineRegions input[type=number] { width:4em; }
 #offlineRegions .tbtn { margin:.25rem .25rem .25rem 0; }
 #offlineRegions .col { margin-top:.5rem; }
+
+/* Chart gestures have visible, keyboard-operable equivalents. */
+#chart:focus-visible { outline: 2px solid var(--cy); outline-offset: -3px; }
+#measurePanel { flex-wrap: wrap; max-width: calc(100% - 24px); }
+.measure-actions { display:flex; flex-wrap:wrap; gap:4px; }
+.measure-actions [aria-pressed=true] { outline: 2px solid var(--cy); outline-offset: -3px; }
+#menuWrap { z-index:12; max-width:calc(100% - 8px); max-height:100%; overflow:auto; }
+#menuWrap[hidden], #menuWrap button[hidden] { display:none; }
+#mapActionTitle { padding:.65rem .85rem; white-space:normal; }
+#mapActionTargets select { margin:0 .65rem .4rem; max-width:calc(100% - 1.3rem); }
+#mapActionButtons { display:flex; flex-direction:column; }
+#menuWrap .cmenub { min-height:44px; white-space:normal; }
+#mapPosition { padding:0 .85rem .55rem; font:inherit; opacity:.8; }

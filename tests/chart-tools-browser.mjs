@@ -89,7 +89,8 @@ try {
   await page.getByRole('button',{name:'Edit a copy of this route'}).click();
   await page.waitForFunction(() => document.querySelector('#edName').textContent.includes('Reef passage copy'));
   await page.locator('#edCancel').click();
-  const mapClick = {x:probe.x+probe.width/2,y:probe.y+probe.height/2};
+  const buoy = await page.locator('#resG .wpt').boundingBox();
+  const mapClick = {x:buoy.x+buoy.width/2,y:buoy.y+buoy.height/2};
   await page.mouse.click(mapClick.x,mapClick.y,{button:'right'});
   await page.getByLabel('Map target').selectOption({label:'Waypoint: Blue buoy'});
   await page.getByRole('button',{name:'Measure from waypoint'}).click();

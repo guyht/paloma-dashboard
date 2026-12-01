@@ -91,6 +91,8 @@ try {
   await page.getByRole('button',{name:'Edit a copy of this route'}).click();
   await page.waitForFunction(() => document.querySelector('#edName').textContent.includes('Reef passage copy'));
   await page.locator('#edCancel').click();
+  // Closing the draft changes chart geometry on the next render. Use the final plotted marker.
+  await page.evaluate(() => new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   const buoy = await page.locator('#resG .wpt').boundingBox();
   const mapClick = {x:buoy.x+buoy.width/2,y:buoy.y+buoy.height/2};
   await page.mouse.click(mapClick.x,mapClick.y,{button:'right'});

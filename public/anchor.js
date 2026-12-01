@@ -1,6 +1,7 @@
 /* Hoeken is authoritative. Reading, restoring and reconnecting never write. */
 var PalomaAnchor = (function () {
   'use strict';
+  var geometryApplyUnavailable = 'Apply unavailable: this Signal K integration has no confirmed atomic anchor-update guard.';
   var SOURCE = 'hoekens-anchor-alarm';
   var ANCHOR = 'navigation.anchor.';
   var NOTIFICATION = 'notifications.navigation.anchor';
@@ -46,6 +47,39 @@ var PalomaAnchor = (function () {
   }
   function wantsSound(notification) {
     return !!(notification && /^(warn|alert|alarm|emergency)$/.test(notification.state) && Array.isArray(notification.method) && notification.method.indexOf('sound') !== -1);
+  }
+  function createPreview() {
+    var baseline = null;
+    var p = { original: null, draft: null, start: start, check: check, cancel: cancel, move: move, resize: resize };
+    function stable(c) {
+      if (!c || !c.identity || !c.usable || !c.fix || c.notification !== 'normal' || !c.snapshot || c.snapshot.on !== true) return null;
+      var point = c.snapshot.position, zone = validateZone(c.snapshot.zone);
+      if (!point || !position({ latitude: point.lat, longitude: point.lon }) || !zone) return null;
+      return JSON.stringify([c.identity, point.lat, point.lon, zone]);
+    }
+    function cancel() { baseline = null; p.original = p.draft = null; }
+    function start(c) {
+      cancel(); baseline = stable(c);
+      if (!baseline) return false;
+      p.original = { position: clone(c.snapshot.position), zone: validateZone(c.snapshot.zone) };
+      p.draft = clone(p.original);
+      return true;
+    }
+    function check(c) {
+      if (!baseline || stable(c) !== baseline) { cancel(); return false; }
+      return true;
+    }
+    function move(point) {
+      if (!p.draft || !point || !position({ latitude: point.lat, longitude: point.lon })) return false;
+      p.draft.position = { lat: point.lat, lon: point.lon };
+      return true;
+    }
+    function resize(radius) {
+      if (!p.draft || p.draft.zone.type !== 'circle' || !Number.isFinite(radius) || radius <= 0) return false;
+      p.draft.zone.radius = radius;
+      return true;
+    }
+    return p;
   }
   function create(options) {
     options = options || {};
@@ -151,6 +185,9 @@ var PalomaAnchor = (function () {
       api.pending = null; api.message = 'Anchor command confirmed.';
     }
     async function command(action, body) {
+      // Hoeken setZone has no compare-and-set contract. Keep every Dashboard
+      // geometry path read-only, including historical-fit proposals.
+      if (action === 'setZone') { api.message = geometryApplyUnavailable; changed(); return false; }
       tick();
       if (!usable() || !['drop', 'raise', 'setZone'].includes(action) || (action === 'drop' ? api.snapshot.on !== false : api.snapshot.on !== true)) return false;
       body = body || {};
@@ -196,5 +233,5 @@ var PalomaAnchor = (function () {
     }
     return api;
   }
-  return { create: create, wantsSound: wantsSound, validateZone: validateZone, zonePoints: zonePoints, zoneExtent: zoneExtent };
+  return { create: create, createPreview: createPreview, geometryApplyUnavailable: geometryApplyUnavailable, wantsSound: wantsSound, validateZone: validateZone, zonePoints: zonePoints, zoneExtent: zoneExtent };
 }());

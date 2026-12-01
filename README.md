@@ -2,6 +2,9 @@
 
 A static Signal K webapp for a chart, anchor watch, instruments and energy history. The chart supports synchronized map and satellite views. Select the two installed chart sources in Setup. Navigation, depth and weather information is advisory.
 
+
+On the flat chart, open **Preview anchor** when the live watch is active and healthy. Drag the outlined center or the square circle-radius handle, or enter values directly. The dashed draft never replaces the live boundary, and clears on Cancel, Escape, loss of fresh boat position, a warning/alarm, or a live watch change. Sectors and polygons can be previewed at a different center without changing their shape. **Apply** is disabled because the current Hoeken API does not confirm a server-side check against concurrent changes. The older map move, active radius control, and fitted correction cannot bypass this restriction. Use Hoeken's own interface if you intend to change the live zone.
+
 ## Signal K App Store
 
 Search for `paloma-dashboard` under available webapps in the server’s App Store. Install it, restart Signal K when convenient, and open Paloma Dashboard from the webapps list. The bundled profile enables navigation, geometry, wind and depth. For a custom profile, keep a private copy of your configuration because package upgrades can replace installed files.

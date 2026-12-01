@@ -961,3 +961,16 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
 #mapActionButtons { display:flex; flex-direction:column; }
 #menuWrap .cmenub { min-height:44px; white-space:normal; }
 #mapPosition { padding:0 .85rem .55rem; font:inherit; opacity:.8; }
+
+/* A dashed, local-only draft over the unchanged authoritative watch. */
+#anchorPreviewPanel[hidden]{display:none}
+#anchorPreviewPanel{position:absolute;z-index:6;right:max(10px,env(safe-area-inset-right));bottom:var(--chart-status-edge,14px);width:min(22rem,calc(100% - 20px));max-height:65%;overflow:auto;display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 10px;background:var(--panel);color:var(--ink);border:1px solid var(--cy);border-radius:10px;padding:10px;font-size:13px}
+#anchorPreviewPanel p,#anchorPreviewPanel .anchor-preview-fields,#anchorPreviewPanel .anchor-preview-actions{grid-column:1/-1;margin:0}
+#anchorPreviewPanel .anchor-preview-fields{display:flex;gap:6px;flex-wrap:wrap}
+#anchorPreviewPanel label{flex:1 1 80px;min-width:0}
+#anchorPreviewPanel input{display:block;width:100%;min-height:44px;color:var(--ink);background:var(--panel);border:1px solid var(--sub);border-radius:6px;font-size:16px}
+#anchorPreviewPanel .tbtn{min-height:44px}
+.anchor-preview-actions{display:flex;align-items:center;gap:8px}
+.anchor-preview-path{stroke:#ffca62;fill:none;stroke-width:2;stroke-dasharray:7 5}
+.anchor-preview-handle{stroke:#ffca62;fill:var(--panel);stroke-width:2;vector-effect:non-scaling-stroke}
+@media(max-width:759px){#anchorPreviewPanel{bottom:max(6px,env(safe-area-inset-bottom));max-height:52%;font-size:12px}}

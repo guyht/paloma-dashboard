@@ -14,11 +14,10 @@ var PalomaAnchorMapUI=(function(){
    s.setGeometry({known:$('fitKnown').checked,forward:number('fitForward'),starboard:number('fitStarboard'),rode:number('fitRode')});$('fitGeometryDetails').open=false;$('anchorAnalysis').scrollTop=0;
   };
   $('fitReview').onclick=function(){var p=s.review($('fitResize').checked);if(!p)return;
-   $('fitReviewDescription').textContent='Move the estimated anchor '+(p.displacementM||0).toFixed(1)+' metres. '+(p.radius!==null?'Change circular watch radius to '+p.body.zone.radius+' m.':'Keep the existing '+p.body.zone.type+' watch geometry; it moves with the anchor.')+' This is an advisory estimate. Confirm the proposed position and boundary on the chart.';
+   $('fitReviewDescription').textContent='Move the estimated anchor '+(p.displacementM||0).toFixed(1)+' metres. '+(p.radius!==null?'Change circular watch radius to '+p.body.zone.radius+' m.':'Keep the existing '+p.body.zone.type+' watch geometry; it moves with the anchor.')+' This is an advisory estimate. Review the proposed position and boundary on the chart. '+PalomaAnchor.geometryApplyUnavailable;
    $('fitReviewDialog').showModal();
   };
   $('fitReviewCancel').onclick=function(){$('fitReviewDialog').close();};
-  $('fitReviewApply').onclick=async function(){this.disabled=true;try{await s.apply();}finally{this.disabled=false;$('fitReviewDialog').close();}};
   function inspect(event){var target=event.target.closest('[data-sector]');if(!target||!s.rose)return;var row=s.rose.sectors[+target.dataset.sector];if(event.type==='pointerdown')event.stopPropagation();
    $('windRoseInspect').textContent=Math.round(row.direction*180/Math.PI)+'° from · '+(row.fraction*100).toFixed(1)+'% of observed time · '+row.bands.slice(1).map(function(v,i){return ['2–5','5–10','10–15','15–20','20–30','30+'][i]+' kn '+(s.rose.observedMs?v/s.rose.observedMs*100:0).toFixed(1)+'%';}).join(' / ');
   }

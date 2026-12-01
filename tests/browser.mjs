@@ -33,7 +33,7 @@ function tile(z, x, y, source) {
   return PNG.sync.write(image);
 }
 
-async function setup(t, { webgl = true, depthEnabled = true, localUsage = false, enabledItems = [], receiver, seedFixture, relief } = {}) {
+async function setup(t, { webgl = true, depthEnabled = true, localUsage = false, enabledItems = [], receiver, seedFixture, relief, anchor, viewport = { width: 1200, height: 820 }, hasTouch = false } = {}) {
   const profile = JSON.parse(await fs.readFile(path.join(root, 'boat.json')));
   profile.localUsage = localUsage;
   if (relief) profile.relief = relief;
@@ -49,6 +49,9 @@ async function setup(t, { webgl = true, depthEnabled = true, localUsage = false,
   catalogue.outside = { ...catalogue[chartIds[0]], name: 'Outside coverage', bounds: [0, 0, 1, 1] };
   catalogue.failure = { ...catalogue[chartIds[0]], name: 'Missing tiles', url: '/unavailable/{z}/{x}/{y}.png' };
   let online = true, selectedDepth = null;
+  const watchSource = 'hoekens-anchor-alarm';
+  let watchNotification = {state:'normal',method:['visual'],message:'Watching'};
+  const watchReading = value => ({ value, timestamp: new Date().toISOString(), $source: watchSource });
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost'), p = url.pathname;
     const json = value => res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(value));
@@ -106,6 +109,10 @@ async function setup(t, { webgl = true, depthEnabled = true, localUsage = false,
       return res.writeHead(200, { 'content-type': 'image/png' }).end(tiles.get('DEM'));
     }
     if (p === '/signalk/v2/api/resources/charts') return json(catalogue);
+    if (anchor && p === '/signalk/v1/api/vessels/self/navigation/anchor')
+      return json({state:watchReading('on'),position:watchReading(position),watchZone:watchReading(anchor),currentRadius:watchReading(12)});
+    if (anchor && p === '/signalk/v1/api/vessels/self/notifications/navigation/anchor')
+      return json(watchReading(watchNotification));
     if (p === '/signalk/v1/api/vessels/self') {
       const reading = (value, source = 'fixture.gps') => ({ value, timestamp: new Date().toISOString(), $source: source });
       const depth = reading(99, 'fixture.other');
@@ -139,7 +146,7 @@ async function setup(t, { webgl = true, depthEnabled = true, localUsage = false,
   assert.ok(['chromium', 'webkit'].includes(engine), 'supported browser engine');
   const browser = engine === 'webkit' ? await webkit.launch() : await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] });
   t.after(() => browser.close());
-  const context = await browser.newContext({ viewport: { width: 1200, height: 820 } });
+  const context = await browser.newContext({ viewport, hasTouch });
   await context.route(/^https?:/, route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
   let socket;
   await context.routeWebSocket('**/*', ws => {
@@ -179,6 +186,10 @@ async function setup(t, { webgl = true, depthEnabled = true, localUsage = false,
   t.after(() => { assert.deepEqual(attemptedWrites, []); assert.deepEqual(errors, []); });
   return { page: await open(), open, context,
     offline() { online = false; return context.setOffline(true); },
+    anchorAlarm() {
+      watchNotification = {state:'alarm',method:['visual'],message:'Anchor Dragging'};
+      this.delta(0, watchSource, 0, [{path:'notifications.navigation.anchor',value:watchNotification}]);
+    },
     delta(value, source, age = 0, extra = []) {
       if (source === sounder) selectedDepth = value;
       socket.send(JSON.stringify({context: 'vessels.urn:mrn:signalk:uuid:fixture', updates: [{
@@ -629,4 +640,44 @@ test('paired same-origin collector accepts local interaction batches', async t =
     await new Promise(resolve=>setTimeout(resolve,250));
   assert.ok(receiver.some(row=>row.events.some(e=>e.kind==='click')));
   assert.ok(!JSON.stringify(receiver).includes('fixture-collector'));
+});
+
+test('anchor preview adjusts only dashed geometry and cancels when an alarm arrives', async t => {
+  const app = await setup(t, {anchor:{type:'circle',radius:40}});
+  const {page} = app;
+  if (!await page.locator('#anchorPreviewBtn').isVisible()) await page.locator('#mobileChartToolsBtn').click();
+  await page.locator('#anchorPreviewBtn').click();
+  await page.waitForSelector('#anchorPreviewPanel');
+  assert.equal(await page.locator('#anchorPreviewApply').isDisabled(), true);
+  const original = await page.locator('#zoneL').getAttribute('r');
+  const handle = page.locator('#anchorPreviewG [data-anchor-preview-handle="center"] circle');
+  const box = await handle.boundingBox();
+  await page.mouse.move(box.x + box.width/2, box.y + box.height/2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width/2 + 28, box.y + box.height/2 - 16, {steps:6});
+  await page.mouse.up();
+  await page.waitForFunction(lat=>Math.abs(document.querySelector('#anchorPreviewLat').valueAsNumber-lat)>0.000001, position.latitude);
+  const radius = page.locator('#anchorPreviewRadius');
+  await radius.fill('65');
+  await radius.press('Tab');
+  await page.waitForFunction(()=>document.querySelector('#anchorPreviewSummary').textContent.includes('40 → 65 m'));
+  assert.equal(await page.locator('#zoneL').getAttribute('r'),original);
+  assert.equal(await page.locator('#anchorPreviewApply').isDisabled(),true);
+  app.anchorAlarm();
+  await page.waitForSelector('#anchorPreviewPanel',{state:'hidden'});
+  assert.equal(await page.locator('#anchorPreviewG').locator('circle').count(),0);
+  await page.waitForFunction(()=>document.querySelector('#alarmChip').textContent.includes('Dragging'));
+});
+
+test('phone tap opens anchor preview; non-circular zones have no radius control', async t => {
+  const {page} = await setup(t, {anchor:{type:'sector',radius:35,startAngle:300,endAngle:60},
+    viewport:{width:390,height:844}, hasTouch:true});
+  await page.locator('#mobileChartToolsBtn').tap();
+  await page.locator('#anchorPreviewBtn').tap();
+  await page.waitForSelector('#anchorPreviewPanel');
+  assert.equal(await page.locator('#anchorPreviewRadiusField').isHidden(),true);
+  assert.equal(await page.locator('#anchorPreviewG polygon').count(),1);
+  assert.match(await page.locator('#anchorPreviewSummary').textContent(),/sector shape preserved/);
+  await page.locator('#anchorPreviewCancel').tap();
+  await page.waitForSelector('#anchorPreviewPanel',{state:'hidden'});
 });

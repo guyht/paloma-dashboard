@@ -61,6 +61,7 @@
         <button class="tbtn" id="chartToolsBtn" type="button" aria-expanded="false" aria-controls="chartTools"><svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8l9-5 9 5-9 5z M3 12l9 5 9-5 M3 16l9 5 9-5"/></svg>Layers</button>
         <button class="tbtn" id="rteBtn" aria-controls="rteScrim" aria-expanded="false" type="button"><svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 17l4-10 6 10 4-10 M3 17h4v4H3z M17 3h4v4h-4z"/></svg>Routes</button>
         <button class="tbtn" id="chartMeasureBtn" aria-controls="measurePanel" aria-pressed="false" type="button"><svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 16L16 3l5 5L8 21z M8 11l3 3 M12 7l3 3"/></svg>Measure</button>
+        <button class="tbtn" id="anchorPreviewBtn" type="button" aria-controls="anchorPreviewPanel" aria-expanded="false" hidden>Preview anchor</button>
         <button class="tbtn" id="chartInstrumentsBtn" aria-controls="instrumentsDrawer" aria-expanded="false" type="button" hidden><svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 17a9 9 0 1 1 18 0v2H3z M12 15l5-6 M5 13h2 M12 6v2"/></svg>Instruments</button>
         <button class="tbtn" id="chartCompactBtn" type="button" aria-pressed="false" title="Show gauges with a compact chart">Gauges</button>
         <button class="tbtn" id="chartPanelBtn" type="button" aria-controls="chartReadings" aria-expanded="false">Readings</button>
@@ -135,6 +136,7 @@
           <g id="chartOverlays"><g id="ringG"></g>
           <circle class="zone" id="zoneF" cx="400" cy="400" r="0"></circle>
           <circle class="zoneL" id="zoneL" cx="400" cy="400" r="0"></circle><path class="zone" id="zoneShapeF" display="none"></path><path class="zoneL" id="zoneShapeL" display="none"></path>
+          <g id="anchorPreviewG" aria-hidden="true" pointer-events="none"></g>
           <g id="trkG"></g>
           <g id="windRoseG"></g><g id="anchorFitG" pointer-events="none"></g>
           <g id="resG"></g>
@@ -169,6 +171,18 @@
         <span id="watchSummaryTitle">Anchor watch</span><strong id="watchSummaryValue">—</strong>
         <span class="watch-chevron" aria-hidden="true">⌃</span>
       </button>
+      <aside id="anchorPreviewPanel" aria-labelledby="anchorPreviewTitle" hidden>
+        <strong id="anchorPreviewTitle">Anchor watch preview</strong>
+        <button id="anchorPreviewCancel" type="button" class="tbtn">Cancel</button>
+        <p id="anchorPreviewSummary" aria-live="polite"></p>
+        <div class="anchor-preview-fields">
+          <label>Latitude <input id="anchorPreviewLat" type="number" inputmode="decimal" min="-85.051128" max="85.051128" step="any"></label>
+          <label>Longitude <input id="anchorPreviewLon" type="number" inputmode="decimal" min="-180" max="180" step="any"></label>
+          <label id="anchorPreviewRadiusField">Radius (m) <input id="anchorPreviewRadius" type="number" inputmode="decimal" min="0.1" step="any"></label>
+        </div>
+        <div class="anchor-preview-actions"><button id="anchorPreviewApply" class="tbtn" type="button" disabled aria-describedby="anchorPreviewLimit">Apply</button>
+          <small id="anchorPreviewLimit">Apply unavailable: this Signal K integration has no confirmed atomic anchor-update guard.</small></div>
+      </aside>
       <div id="chartScale" role="img" aria-label="Chart distance scale"><span></span></div>
       <div id="activeLegBadge" class="chart-nav-chip" hidden></div>
       <div id="measurePanel" class="chart-nav-chip" hidden><span role="status" id="measureResult"></span><div class="measure-actions"><button id="measureStart" class="tbtn" type="button">Move start</button><button id="measureEnd" class="tbtn" type="button">Move end</button><button id="measureReset" class="tbtn" type="button">Reset</button><button id="measureDone" class="tbtn" type="button">Done</button></div></div>
@@ -192,7 +206,7 @@
       </div>
     <div class="ctl noshrink" id="ctlAnchor">
       <div class="col"><div class="lbl">DISTANCE</div><div class="dnum ok" id="distNum">—<span class="unit" id="distUnit"> m</span></div></div>
-      <div class="col gap8"><div class="lbl" id="radLbl">ALARM RADIUS</div><div class="fx ac gap8"><input id="radSlider" class="slider" type="range" min="1" max="100" step="1"><button class="tbtn" id="anchorApply" disabled>APPLY</button></div></div>
+      <div class="col gap8"><div class="lbl" id="radLbl">ALARM RADIUS</div><div class="fx ac gap8"><input id="radSlider" class="slider" type="range" min="1" max="100" step="1"><button class="tbtn" id="anchorApply" disabled>PREVIEW ON MAP</button></div></div>
       <div class="col gap8"><div class="lbl" id="winLbl">TRACK</div><input id="winSlider" class="slider" type="range" min="0" max="100" step="1"></div>
       <div class="f1"></div>
       <span id="alarmBtns" class="fx ac gap10" hidden>
@@ -308,7 +322,7 @@
 <dialog id="fitReviewDialog" class="fuel-dialog">
   <h2>Review anchor correction</h2><p id="fitReviewDescription"></p>
   <p class="sensor-note">The proposed boundary is drawn on the chart. Review it before applying. This does not change deployed chain. Never use a correction to dismiss a dragging anchor.</p>
-  <div class="fuel-dialog-actions"><button id="fitReviewCancel" class="tbtn">CANCEL</button><button id="fitReviewApply" class="tbtn">APPLY CORRECTION</button></div>
+  <div class="fuel-dialog-actions"><button id="fitReviewCancel" class="tbtn">CANCEL</button><button id="fitReviewApply" class="tbtn" disabled aria-describedby="fitReviewDescription">APPLY CORRECTION</button></div>
 </dialog>
 
 <div id="scrim" class="scrim" hidden>

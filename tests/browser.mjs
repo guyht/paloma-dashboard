@@ -215,6 +215,10 @@ async function setup(t, { webgl = true, depthEnabled = true, localUsage = false,
   t.after(() => { assert.deepEqual(attemptedWrites, []); assert.deepEqual(errors, []); });
   return { page: await open(), open, context,
     offline() { online = false; return context.setOffline(true); },
+    replaceChartAndReconnect() {
+      catalogue[chartIds[0]].name = 'Reconnected chart';
+      socket.close();
+    },
     anchorAlarm() {
       watchNotification = {state:'alarm',method:['visual'],message:'Anchor Dragging'};
       this.delta(0, watchSource, 0, [{path:'notifications.navigation.anchor',value:watchNotification}]);
@@ -519,6 +523,10 @@ test('3D toggles the already visible chart canvas without opening a dialog', asy
   await page.locator('#exploreChart').click({ timeout: 3500 });
   await page.waitForSelector('#chartStage[data-chart-3d="true"]');
   assert.equal(await page.locator('dialog[open]').count(), 0);
+  assert.ok(await page.evaluate(() => {
+    const { map, before } = flatFixture, center = map.getCenter();
+    return map.getPitch() > 0 && [center.lng, center.lat, map.getZoom()].every((v, i) => Math.abs(v - before[i]) < 1e-8);
+  }), 'initial pitch keeps the same geography and zoom');
   assert.equal(await canvas.evaluate((el, other) => el === other, original), true);
   await page.locator('#exploreChart').click();
   await page.waitForSelector('#chartStage:not([data-chart-3d])');
@@ -527,6 +535,51 @@ test('3D toggles the already visible chart canvas without opening a dialog', asy
     const { map, before } = flatFixture, center = map.getCenter();
     return map.getPitch() === 0 && [center.lng, center.lat, map.getZoom()].every((v, i) => Math.abs(v - before[i]) < 1e-8);
   }), 'round trip keeps the original flat camera at the same geography and scale');
+});
+
+test('3D guards source changes and leaves planning if the catalogue replaces the chart', async t => {
+  const app = await setup(t);
+  const {page} = app;
+  await page.waitForSelector('#primaryRaster[data-coverage="complete"]');
+  await page.locator('#exploreChart').click();
+  assert.ok(await page.locator('#chartSource').isDisabled());
+  assert.ok(await page.locator('#compareCharts').isDisabled());
+  assert.ok(await page.locator('#chartToggle').isDisabled());
+  await page.evaluate(id => {
+    for (const name of ['chartToggle','compareCharts']) document.getElementById(name).dispatchEvent(new Event('click'));
+    const picker = document.getElementById('chartSource');
+    picker.value = id;
+    picker.dispatchEvent(new Event('change'));
+  }, chartIds[1]);
+  assert.equal(await page.locator('#chartSource').inputValue(), chartIds[0]);
+  assert.ok(await page.locator('#chartStage[data-chart-3d]:not(.comparing)').count());
+  app.replaceChartAndReconnect();
+  await page.waitForSelector('#chartStage:not([data-chart-3d])');
+  await page.waitForFunction(() => document.querySelector('#chartSource').selectedOptions[0]?.label === 'Reconnected chart');
+  assert.equal(await page.locator('#chartSource').isDisabled(), false);
+});
+
+test('3D renderer loss clears terrain before showing editable flat tools again', async t => {
+  const {page} = await setup(t);
+  await page.waitForSelector('#primaryRaster[data-coverage="complete"]');
+  await page.locator('#mobileChartToolsBtn').click();
+  await page.locator('#chartToolsBtn').click();
+  await page.selectOption('#chartSource', 'styled');
+  await page.waitForSelector('#primaryRaster[data-renderer="maplibre-style"][data-coverage="complete"]');
+  await page.evaluate(() => {
+    const mount = PalomaStyle.mountRelief;
+    PalomaStyle.mountRelief = (map, ...args) => {
+      window.lostFixtureMap = map;
+      return mount(map, ...args);
+    };
+  });
+  await page.locator('#exploreChart').click();
+  await page.evaluate(() => lostFixtureMap.fire('webglcontextlost'));
+  await page.waitForSelector('#primaryChartUnavailable');
+  await page.waitForSelector('#chartStage:not([data-chart-3d])');
+  assert.ok(await page.evaluate(() => lostFixtureMap.getPitch() === 0 && !lostFixtureMap.getTerrain()));
+  await page.evaluate(() => lostFixtureMap.fire('webglcontextrestored'));
+  await page.waitForSelector('#primaryRaster[data-coverage="complete"]');
 });
 
 test('3D and Full chart remain reachable on narrow and landscape phones', async t => {

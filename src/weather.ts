@@ -1,10 +1,11 @@
 import './weather.css'
+import { advanceParticle, flowBudget } from './weather-flow'
 import type * as GeoJSON from 'geojson'
 import type { Map as MapLibre, CanvasSource, GeoJSONSource } from 'maplibre-gl'
 import { type Bounds, type Grid, type Layer, type LayerId, type Manifest, type WeatherFrame, coverage, layerIds, parseFrame, parseManifest, preview, previewFrame, sample, status, timeline, weatherUrl } from './weather-data'
 
-const fillId='paloma-weather-field', glyphId='paloma-weather-vectors', strikeId='paloma-weather-lightning'
-export const isWeatherLayer = (id?:string) => id===fillId||id===glyphId||id===strikeId
+const fillId='paloma-weather-field', glyphId='paloma-weather-vectors', strikeId='paloma-weather-lightning', flowId='paloma-weather-flow'
+export const isWeatherLayer = (id?:string) => id===fillId||id===glyphId||id===strikeId||id===flowId
 export function weatherAboveBasemap(map:MapLibre,id:string) {
   const first=[fillId,glyphId,strikeId].find(candidate=>map.getLayer(candidate))
   if(first&&map.getLayer(id)) map.moveLayer(id,first)
@@ -47,7 +48,8 @@ function button(label:string) { const el=element('button',label);el.type='button
 const timeText=new Intl.DateTimeFormat(undefined,{weekday:'short',hour:'numeric',minute:'2-digit',timeZoneName:'short'})
 const utcText=(stamp:number)=>new Date(stamp).toISOString().slice(0,16).replace('T',' ')+' UTC'
 const lastValid=(layer:Layer)=>layer.frames[layer.frames.length-1].valid
-const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches
+const motion=window.matchMedia('(prefers-reduced-motion: reduce)')
+const reduced=()=>motion.matches
 
 class WeatherPane {
   private map:MapLibre|null=null
@@ -68,6 +70,14 @@ class WeatherPane {
   private frameFault=''
   private panTimer=0
   private pending=false
+  private flowRaf=0
+  private flowBlocked=false
+  private flowCtx:CanvasRenderingContext2D|null=null
+  private flowLast=0
+  private flowSlow=0
+  private flowKey=''
+  private flowBounds:Bounds|null=null
+  private particles:{x:number;y:number;life:number}[]=[]
   private loadedCanvas:HTMLCanvasElement|null=null
   private fillKey=''
   private field:{layer:Layer;a:Grid;b:Grid;mix:number}|null=null
@@ -136,9 +146,13 @@ class WeatherPane {
     }
     this.play.onclick=()=>{if(this.playing) this.stop();else this.start()}
     this.panel.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();this.close()}})
-    document.addEventListener('visibilitychange',()=>{if(document.hidden)this.stop()})
+    document.addEventListener('visibilitychange',()=>{
+      if(document.hidden){this.stop();this.endFlow()}
+      else if(this.field) this.refreshFlow()
+    })
+    motion.addEventListener('change',()=>this.refreshFlow())
     window.addEventListener('online',()=>{if(this.visible&&this.manifestUrl) void this.load()})
-    window.addEventListener('offline',()=>this.refreshCoverage())
+    window.addEventListener('offline',()=>{this.refreshCoverage();this.refreshFlow()})
     try { const saved=localStorage.getItem('paloma-weather-feed');if(saved){this.manifestUrl=weatherUrl(saved,location.href);this.custom=true} } catch {}
   }
 
@@ -164,13 +178,20 @@ class WeatherPane {
     if(map===this.map) return
     if(this.map){
       this.map.off('moveend',this.onMove)
+      this.map.off('movestart',this.onMoveStart)
+      this.map.off('webglcontextlost',this.onContextLost)
+      this.map.off('webglcontextrestored',this.onContextRestored)
       clearTimeout(this.panTimer)
       this.frameAbort?.abort()
       this.pending=false
       this.clear()
     }
     this.map=map
+    this.flowBlocked=false
     map?.on('moveend',this.onMove)
+    map?.on('movestart',this.onMoveStart)
+    map?.on('webglcontextlost',this.onContextLost)
+    map?.on('webglcontextrestored',this.onContextRestored)
     if(this.visible) void this.paint()
   }
   detach(map:MapLibre){if(map===this.map)this.setMap(null)}
@@ -308,7 +329,7 @@ class WeatherPane {
     const source=map.getSource<CanvasSource>(fillId)
     source?.play();source?.pause();map.triggerRepaint()
     this.field=l.id==='wind'||l.id==='current'?{layer:l,a,b,mix}:null
-    this.drawVectors()
+    this.refreshFlow()
   }
   private vectorAt(l:Layer,a:Grid,b:Grid,mix:number,lon:number,lat:number) {
     const u=sample(l,a,lon,lat)
@@ -316,11 +337,115 @@ class WeatherPane {
     const v=sample(l,b,lon,lat)
     return v?[u[0]+(v[0]-u[0])*mix,u[1]+(v[1]-u[1])*mix] as const:null
   }
+  private onContextLost=()=>{
+    this.endFlow(false)
+    this.flowBlocked=true
+  }
+  private onContextRestored=()=>{
+    this.flowBlocked=false
+    if(this.visible) void this.paint()
+  }
+  private onMoveStart=()=>{
+    clearTimeout(this.panTimer)
+    this.endFlow()
+  }
+  private canFlow(){
+    return this.visible && !document.hidden && !this.flowBlocked && !reduced() && navigator.onLine &&
+      Boolean(this.manifest && this.field && !/^(Stale|Feed time)/.test(status(this.manifest,this.field.layer)))
+  }
+  private endFlow(remove=true) {
+    if(this.flowRaf)cancelAnimationFrame(this.flowRaf)
+    this.flowRaf=0;this.flowCtx=null;this.flowKey='';this.flowBounds=null;this.particles=[]
+    this.flowLast=0;this.flowSlow=0
+    if(remove && this.map?.getStyle() && this.map.getSource(flowId))clearLayer(this.map,flowId)
+    if(this.panel.dataset.flow)delete this.panel.dataset.flow
+  }
+  private refreshFlow() {
+    const map=this.map
+    if(!map||!this.visible||!this.field)return
+    try {
+      if(this.canFlow()&&!map.isMoving()&&this.startFlow(map))return
+    }catch { this.flowBlocked=true }
+    this.endFlow()
+    // Build fallback glyphs once per settled view and updated dataset only.
+    this.drawVectors()
+    this.panel.dataset.flow='static'
+  }
+  private startFlow(map:MapLibre) {
+    const pane=map.getCanvas()
+    const budget=flowBudget(pane.clientWidth,pane.clientHeight)
+    if(!budget || budget.width<16||budget.height<16)return false
+    const area=map.getBounds()
+    const [w,s,e,n]=[area.getWest(),area.getSouth(),area.getEast(),area.getNorth()]
+    // MapLibre ImageSource is a single quad. Near a wrapped seam or global
+    // view use the vector fallback instead of stretching a rendered trail.
+    if(w< -180||e>180||e-w>120||s<=-85||n>=85||w>=e||s>=n)return false
+    const key=[w,s,e,n,budget.width,budget.height].join('/')
+    if(this.flowRaf&&this.flowKey===key)return true
+    this.endFlow()
+    clearLayer(map,glyphId)
+    const c=element('canvas')
+    c.width=budget.width;c.height=budget.height
+    const ctx=c.getContext('2d')
+    if(!ctx)return false
+    map.addSource(flowId,{type:'canvas',canvas:c,animate:false,coordinates:[xyz(w,n),xyz(e,n),xyz(e,s),xyz(w,s)]})
+    map.addLayer({id:flowId,type:'raster',source:flowId,paint:{'raster-opacity':1,'raster-fade-duration':0}})
+    this.flowCtx=ctx;this.flowKey=key;this.flowBounds=[w,s,e,n]
+    this.particles=Array.from({length:budget.count},()=>({x:0,y:0,life:0}))
+    this.panel.dataset.flow='animated'
+    this.flowRaf=requestAnimationFrame(this.flowTick)
+    return true
+  }
+  private flowTick=(now:number)=>{
+    if(!this.canFlow()||!this.flowCtx||!this.flowBounds||!this.field||!this.map) {
+      this.endFlow()
+      if(!document.hidden&&this.field){
+        this.updateClock(this.displayValid)
+        this.refreshFlow()
+      }
+      return
+    }
+    const elapsed=this.flowLast?now-this.flowLast:55
+    this.flowRaf=requestAnimationFrame(this.flowTick)
+    if(elapsed<54)return // 18 fps, uploaded by MapLibre only when the frame changes.
+    this.flowLast=now
+    this.flowSlow=elapsed>125?this.flowSlow+1:Math.max(0,this.flowSlow-1)
+    if(this.flowSlow>=5) {
+      this.flowBlocked=true
+      this.refreshFlow()
+      return
+    }
+    const ctx=this.flowCtx,{layer,a,b,mix}=this.field
+    const [w,s,e,n]=this.flowBounds,width=ctx.canvas.width,height=ctx.canvas.height
+    const yNorth=yMerc(n),ySouth=yMerc(s)
+    const value=(x:number,y:number)=>this.vectorAt(layer,a,b,mix,w+(e-w)*x/width,yLat(yNorth+(ySouth-yNorth)*y/height))
+    ctx.globalCompositeOperation='destination-in'
+    ctx.fillStyle='rgba(255,255,255,0.78)'
+    ctx.fillRect(0,0,width,height)
+    ctx.globalCompositeOperation='source-over'
+    ctx.beginPath()
+    for(const p of this.particles) {
+      if(p.life--<=0){
+        p.x=Math.random()*width;p.y=Math.random()*height;p.life=14+Math.random()*20
+      }
+      const v=value(p.x,p.y)
+      if(!v||Math.hypot(...v)<(layer.id==='wind'?.5:.08)){p.life=0;continue}
+      const next=advanceParticle(p.x,p.y,v,elapsed,width,height,layer.id==='current'?8:1)
+      if(!next||!value(next[0],next[1])||!value((p.x+next[0])*.5,(p.y+next[1])*.5)){p.life=0;continue}
+      ctx.moveTo(p.x,p.y);ctx.lineTo(next[0],next[1])
+      ;[p.x,p.y]=next
+    }
+    ctx.lineCap='round'
+    ctx.strokeStyle='rgba(11,37,42,.38)';ctx.lineWidth=2.1;ctx.stroke()
+    ctx.strokeStyle='rgba(243,253,227,.76)';ctx.lineWidth=.95;ctx.stroke()
+    const source=this.map.getSource<CanvasSource>(flowId)
+    source?.play();source?.pause();this.map.triggerRepaint()
+  }
   private drawVectors() {
     const map=this.map, field=this.field
     if(!map||!field) return
     const {layer,a,b,mix}=field
-    const c=map.getCanvasContainer(), width=c.clientWidth, height=c.clientHeight
+    const c=map.getCanvas(), width=c.clientWidth, height=c.clientHeight
     const paths:GeoJSON.Feature<GeoJSON.LineString>[]=[]
     const spacing=width<600?64:76
     for(let x=spacing*.5;x<width;x+=spacing) for(let y=spacing*.55;y<height;y+=spacing){
@@ -348,6 +473,7 @@ class WeatherPane {
     this.drawGeo(map,strikeId,points.map(([lon,lat,time])=>({type:'Feature',geometry:{type:'Point',coordinates:[normalize(lon),lat]},properties:{age:(valid-time)/60000}})))
   }
   private clear() {
+    this.endFlow()
     const map=this.map
     if(map?.isStyleLoaded()||map?.getStyle()) for(const id of [glyphId,strikeId,fillId]) clearLayer(map,id)
     this.loadedCanvas=null;this.fillKey='';this.displayValid=null;this.field=null
@@ -394,7 +520,7 @@ class WeatherPane {
       if(!this.inView(layer,map)) {
         this.stop();this.frameAbort?.abort();this.pending=false;this.clear()
       } else if(this.displayValid===null&&!this.pending) void this.paint()
-      else if(this.field) this.drawVectors()
+      else if(this.field) this.refreshFlow()
       this.refreshCoverage()
     },140)
   }
@@ -455,7 +581,7 @@ class WeatherPane {
         cell.style.setProperty('--weather-swatch',colors[i])
         rail.append(cell)
       }
-      const meaning:Partial<Record<LayerId,string>>={wind:'kn · arrows show flow',gust:'kn · peak gust',wave:'m · significant height',current:'kn · arrows show flow',lightning:'min since detection'}
+      const meaning:Partial<Record<LayerId,string>>={wind:'kn · direction of flow',gust:'kn · peak gust',wave:'m · significant height',current:'kn · direction of flow',lightning:'min since detection'}
       this.legend.append(rail,element('span',meaning[this.active]??unit))
       this.strip.append(element('span',timeText.format(l.frames[0].valid)),element('span',timeText.format(lastValid(l))))
     }

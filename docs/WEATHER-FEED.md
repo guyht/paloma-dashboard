@@ -3,7 +3,9 @@
 Open **Weather** from the chart controls. The default **Synthetic preview**
 is a fixed Caribbean animation, not predictions or observations. Wind, peak
 gusts, significant wave height and surface-current speed have separate
-scales. Wind and current arrows point **toward** the motion; marine wind
+scales. Wind and currents use short animated trails pointing **toward** the motion;
+reduced-motion, stale, offline or slow clients use static arrows. Particle
+motion shows direction and relative speed, not travel time. Marine wind
 reports name the direction wind comes **from**. Radar and Lightning are
 disabled unless the feed includes them. Compare mode shows weather on the
 primary MapLibre chart only. Weather does not change the chart camera,

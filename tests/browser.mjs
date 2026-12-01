@@ -751,6 +751,19 @@ test('Weather is visibly rendered in MapLibre, browsable by touch-width slider, 
     if(!before.equals(after)) break;
   }
   assert.notDeepEqual(after,before,'weather changes pixels above the controls, not just UI');
+  await page.waitForSelector('.weather-drawer[data-flow="animated"]');
+  const flowClip={ ...clip,width:240,height:175 };
+  const flowA = await page.screenshot({clip:flowClip});
+  await new Promise(resolve=>setTimeout(resolve,250));
+  const flowB = await page.screenshot({clip:flowClip});
+  assert.notDeepEqual(flowA,flowB,'wind particles move before timeline playback');
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.waitForSelector('.weather-drawer[data-flow="static"]');
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.waitForSelector('.weather-drawer[data-flow="animated"]');
+  await drawer.getByRole('button',{name:'Currents',exact:true}).click();
+  await page.waitForSelector('.weather-drawer[data-flow="animated"]');
+
   const range=drawer.getByRole('slider');
   const rail=await range.boundingBox();
   const x=rail.x+12,y=rail.y+rail.height/2;
@@ -764,6 +777,7 @@ test('Weather is visibly rendered in MapLibre, browsable by touch-width slider, 
   await drawer.getByRole('button',{name:'Pause',exact:true}).click();
   await drawer.getByRole('button',{name:'Waves',exact:true}).click();
   assert.match(await drawer.textContent(), /significant height/);
+  assert.equal(await drawer.getAttribute('data-flow'),null,'waves never use synthetic vectors');
   if(process.env.PALOMA_PROOF_DIR) await page.screenshot({path:path.join(process.env.PALOMA_PROOF_DIR,'weather-mobile-preview.png')});
   await page.evaluate(() => window.PalomaWeather.configure({manifestUrl:'/weather/manifest.json'}));
   await drawer.locator('.weather-meta').filter({hasText:'Browser fixture provider'}).waitFor();

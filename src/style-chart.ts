@@ -107,7 +107,7 @@ class StylePane {
           if (this.map === map) { this.status = 'webgl'; this.changed() }
         })
         map.on('webglcontextrestored', () => {
-          if (this.map === map) { this.status = 'loading'; this.changed() }
+          if (this.map === map) { this.status = 'loading'; map.triggerRepaint(); this.changed() }
         })
       } catch { this.status = 'webgl' }
     }
@@ -149,7 +149,7 @@ function mountRelief(map: ChartMap, distance: (a: Point, b: Point) => string, ch
     return { lon: center.lng, lat: center.lat, zoom: map.getZoom() }
   }
   const start = position()
-  const controls = new NavigationControl({ visualizePitch: true })
+  const controls = new NavigationControl({ showZoom: false, visualizePitch: true })
   const credit = panel.querySelector<HTMLElement>('#sceneReliefCredit')!
   credit.textContent = relief ? (new DOMParser().parseFromString(relief.attribution || '', 'text/html').body.textContent || '') : ''
   const overview = panel.querySelector<HTMLButtonElement>('#sceneOverview')!

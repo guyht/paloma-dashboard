@@ -172,7 +172,10 @@ function explore(chart: Chart, camera: Camera, vessels: () => Vessel[], distance
   overview.hidden = !relief
   overview.onclick = () => {
     const b = relief?.bounds
-    if (b) map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: Math.min(90, host.clientWidth / 9), pitch: 55, duration: 650 })
+    if (!b || !relief) return
+    const extent: [[number, number], [number, number]] = [[b[0], b[1]], [b[2], b[3]]]
+    const framed = map.cameraForBounds(extent, { padding: Math.min(45, host.clientWidth / 12), bearing: 0 })
+    if (framed) map.easeTo({ ...framed, zoom: Math.max(relief.minzoom! + .4, framed.zoom ?? 0), pitch: 55, duration: 550 })
   }
   const markers = new Map<string, Marker>()
   let measuring = false

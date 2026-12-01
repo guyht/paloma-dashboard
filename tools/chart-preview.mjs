@@ -48,8 +48,9 @@ const server = http.createServer(async (req,res) => {
       const atlas = raster[1]===chartIds[0];
       for(let i=0;i<pix.data.length;i+=4){
         const [r,g,b] = pix.data.subarray(i,i+3), z = r*256+g+b/256-32768;
-        const [R,G,B] = z < 0 ? [38, 113+Math.max(0,50+z*.015),162+Math.max(0,42+z*.012)] :
-          [atlas?218:103, atlas?222:155-Math.min(55,z*.035),atlas?169:106];
+        const [R,G,B] = z < 0 ? [31 + Math.max(0,24+z*.018), 104+Math.max(0,58+z*.028),149+Math.max(0,60+z*.021)] :
+          [atlas?224-Math.min(94,z*.1):112-Math.min(48,z*.045),
+            atlas?225-Math.min(67,z*.072):158-Math.min(63,z*.055),atlas?173-Math.min(62,z*.065):112-Math.min(42,z*.045)];
         pix.data.set([R,G,B,255],i);
       }
       return reply(PNG.sync.write(pix),'image/png');

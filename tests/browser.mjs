@@ -33,7 +33,7 @@ function tile(z, x, y, source) {
   return PNG.sync.write(image);
 }
 
-async function setup(t, { webgl = true, depthEnabled = true, localUsage = false, enabledItems = [], receiver, seedFixture, relief, anchor, viewport = { width: 1200, height: 820 }, hasTouch = false } = {}) {
+async function setup(t, { webgl = true, depthEnabled = true, localUsage = false, enabledItems = [], receiver, seedFixture, relief, anchor, viewport = { width: 1200, height: 820 }, hasTouch = false, deviceScaleFactor = 1 } = {}) {
   const profile = JSON.parse(await fs.readFile(path.join(root, 'boat.json')));
   profile.localUsage = localUsage;
   if (relief) profile.relief = relief;
@@ -55,6 +55,15 @@ async function setup(t, { webgl = true, depthEnabled = true, localUsage = false,
   const weatherRun = '2026-12-01T12:00:00Z';
   const weatherNext = '2026-12-01T15:00:00Z';
   const weatherBounds = [-100,-5,-48,29];
+  const vortexRun = new Date(Date.now()-60_000).toISOString();
+  const vortexBounds = [position.longitude-1,position.latitude-1,position.longitude+1,position.latitude+1];
+  const vortex = {values:[],north:[]};
+  for(let y=0;y<21;y++)for(let x=0;x<21;x++){
+    const u=x-9.3,v=y-9.3,speed=Math.min(17,Math.hypot(u,v)*5);
+    const angle=Math.atan2(v,u);
+    vortex.values.push(-Math.sin(angle)*speed);
+    vortex.north.push(-Math.cos(angle)*speed);
+  }
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost'), p = url.pathname;
     const json = value => res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(value));
@@ -78,6 +87,12 @@ async function setup(t, { webgl = true, depthEnabled = true, localUsage = false,
       attemptedWrites.push([req.method, p]);
       return res.writeHead(405).end();
     }
+    if (p === '/weather/vortex.json') return json({
+      v:1,source:'Synthetic regional curl fixture',maxAgeMinutes:30,layers:{
+        wind:{run:vortexRun,bounds:vortexBounds,width:21,height:21,frames:[{valid:vortexRun,url:'curl.json'}]}
+      }
+    });
+    if (p === '/weather/curl.json') return json(vortex);
     if (p === '/weather/manifest.json') return json({
       v:1,source:'Browser fixture provider',maxAgeMinutes:180,layers:{
         wind:{run:weatherRun,bounds:weatherBounds,width:2,height:2,frames:[{valid:weatherRun,url:'wind0.json'},{valid:weatherNext,url:'wind1.json'}]},
@@ -160,7 +175,7 @@ async function setup(t, { webgl = true, depthEnabled = true, localUsage = false,
   assert.ok(['chromium', 'webkit'].includes(engine), 'supported browser engine');
   const browser = engine === 'webkit' ? await webkit.launch() : await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] });
   t.after(() => browser.close());
-  const context = await browser.newContext({ viewport, hasTouch });
+  const context = await browser.newContext({ viewport, hasTouch, deviceScaleFactor });
   await context.route(/^https?:/, route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
   let socket;
   await context.routeWebSocket('**/*', ws => {
@@ -774,8 +789,7 @@ test('phone tap opens anchor preview; non-circular zones have no radius control'
 });
 
 test('Weather is visibly rendered in MapLibre, browsable by touch-width slider, and source-bound', async t => {
-  const { page } = await setup(t);
-  await page.setViewportSize({width:390,height:844});
+  const { page } = await setup(t,{viewport:{width:390,height:844},deviceScaleFactor:2,hasTouch:true});
   await page.waitForSelector('#boatG[data-position="fresh"]');
   await page.locator('#gaugeBtn').click();
   await page.waitForSelector('#primaryRaster[data-renderer="maplibre"][data-coverage="complete"]');
@@ -798,10 +812,27 @@ test('Weather is visibly rendered in MapLibre, browsable by touch-width slider, 
   assert.notDeepEqual(after,before,'weather changes pixels above the controls, not just UI');
   await page.waitForSelector('.weather-drawer[data-flow="animated"]');
   const flowClip={ ...clip,width:240,height:175 };
-  const flowA = await page.screenshot({clip:flowClip});
-  await new Promise(resolve=>setTimeout(resolve,250));
-  const flowB = await page.screenshot({clip:flowClip});
-  assert.notDeepEqual(flowA,flowB,'wind particles move before timeline playback');
+  const flowFrames=[];
+  for(let i=0;i<4;i++){
+    flowFrames.push(await page.screenshot({clip:flowClip}));
+    await new Promise(resolve=>setTimeout(resolve,65));
+  }
+  for(let i=1;i<flowFrames.length;i++){
+    const a=PNG.sync.read(flowFrames[i-1]), b=PNG.sync.read(flowFrames[i]);
+    let moved=0,stable=0;
+    for(let p=0;p<a.data.length;p+=4){
+      const delta=Math.abs(a.data[p]-b.data[p])+Math.abs(a.data[p+1]-b.data[p+1])+Math.abs(a.data[p+2]-b.data[p+2]);
+      if(delta>12)moved++;
+      else stable++;
+    }
+    assert.ok(moved>10 && stable>moved*8,'only localized trails move in adjacent visible map frames');
+  }
+  if(process.env.PALOMA_WEATHER_PROOF_DIR) {
+    for(let i=0;i<8;i++){
+      await page.screenshot({path:path.join(process.env.PALOMA_WEATHER_PROOF_DIR,i+'.png')});
+      await new Promise(resolve=>setTimeout(resolve,65));
+    }
+  }
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.waitForSelector('.weather-drawer[data-flow="static"]');
   await page.emulateMedia({reducedMotion:'no-preference'});
@@ -838,6 +869,23 @@ test('Weather is visibly rendered in MapLibre, browsable by touch-width slider, 
   await drawer.getByRole('button',{name:'Close',exact:true}).click();
   await drawer.waitFor({state:'hidden'});
   await page.waitForSelector('#primaryRaster[data-renderer="maplibre"] canvas.maplibregl-canvas');
+
+  if(process.env.PALOMA_WEATHER_REGIONAL_PROOF_DIR) {
+    // Zoom from the flat harbour view to the broad coastal region, then use
+    // a local deterministic curl to make adjacent headings visibly diverge.
+    const chart = await page.locator('#primaryRaster').boundingBox();
+    await page.mouse.move(chart.x + chart.width*.5,chart.y + chart.height*.42);
+    for(let i=0;i<5;i++) await page.mouse.wheel(0,1150);
+    await page.evaluate(() => window.PalomaWeather.configure({manifestUrl:'/weather/vortex.json'}));
+    await page.locator('#mobileChartToolsBtn').click();
+    await page.getByRole('button',{name:'Weather',exact:true}).click();
+    await drawer.locator('.weather-meta').filter({hasText:'Synthetic regional curl fixture'}).waitFor();
+    await page.waitForSelector('.weather-drawer[data-flow="animated"]');
+    for(let i=0;i<8;i++){
+      await page.screenshot({path:path.join(process.env.PALOMA_WEATHER_REGIONAL_PROOF_DIR,i+'.png')});
+      await new Promise(resolve=>setTimeout(resolve,75));
+    }
+  }
 });
 
 test('the 3D planning view mirrors an active watch alarm', async t => {

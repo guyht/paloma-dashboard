@@ -1,5 +1,5 @@
 import './weather.css'
-import { advanceParticle, flowBudget } from './weather-flow'
+import { advanceThroughField, flowBudget, traceTail, type FlowPoint } from './weather-flow'
 import type * as GeoJSON from 'geojson'
 import type { Map as MapLibre, CanvasSource, GeoJSONSource } from 'maplibre-gl'
 import { type Bounds, type Grid, type Layer, type LayerId, type Manifest, type WeatherFrame, coverage, layerIds, parseFrame, parseManifest, preview, previewFrame, sample, status, timeline, weatherUrl } from './weather-data'
@@ -24,6 +24,32 @@ const palettes = Object.fromEntries(layerIds.map(id=>[id,scales[id].colors.map(h
 const xyz = (lon:number,lat:number)=>[lon,lat] as [number,number]
 const yMerc = (lat:number) => Math.log(Math.tan(Math.PI/4 + lat*Math.PI/360))
 const yLat = (y:number) => (Math.atan(Math.exp(y))-Math.PI/4)*360/Math.PI
+// Vector edges meet at local tangent normals. A single, subpixel ribbon
+// avoids the bright rectangular stamps that accumulate with canvas feedback.
+function paintStreamline(ctx:CanvasRenderingContext2D,trail:FlowPoint[],size:number,opacity:number) {
+  if(trail.length<2 || opacity<.02)return
+  const tail=trail[trail.length-1],head=trail[0]
+  if(Math.hypot(head[0]-tail[0],head[1]-tail[1])<1)return
+  const gradient=ctx.createLinearGradient(tail[0],tail[1],head[0],head[1])
+  gradient.addColorStop(0,'rgba(236,250,230,0)')
+  gradient.addColorStop(.29,'rgba(236,250,230,'+(.16*opacity)+')')
+  gradient.addColorStop(.8,'rgba(238,252,231,'+(.80*opacity)+')')
+  gradient.addColorStop(1,'rgba(249,253,233,'+(.96*opacity)+')')
+  const left:FlowPoint[]=[],right:FlowPoint[]=[]
+  for(let i=0;i<trail.length;i++){
+    const [x,y]=trail[i],near=trail[Math.max(0,i-1)],far=trail[Math.min(trail.length-1,i+1)]
+    const dx=near[0]-far[0],dy=near[1]-far[1],distance=Math.hypot(dx,dy)||1
+    const progress=i/(trail.length-1)
+    const width=size*(.12+.88*Math.sin(Math.PI*(.36+.64*progress)))
+    const nx=dy/distance*width,ny=-dx/distance*width
+    left.push([x+nx,y+ny]);right.push([x-nx,y-ny])
+  }
+  ctx.beginPath();ctx.moveTo(...left[0])
+  for(let i=1;i<left.length;i++)ctx.lineTo(...left[i])
+  for(let i=right.length-1;i>=0;i--)ctx.lineTo(...right[i])
+  ctx.closePath()
+  ctx.fillStyle=gradient;ctx.fill()
+}
 const normalize = (lon:number) => ((lon+180)%360+360)%360-180
 const toKn=1.94384449
 function colorize(data:Uint8ClampedArray,index:number,id:LayerId,value:number) {
@@ -72,12 +98,13 @@ class WeatherPane {
   private pending=false
   private flowRaf=0
   private flowBlocked=false
+  private flowTier=0
   private flowCtx:CanvasRenderingContext2D|null=null
   private flowLast=0
   private flowSlow=0
   private flowKey=''
   private flowBounds:Bounds|null=null
-  private particles:{x:number;y:number;life:number}[]=[]
+  private particles:{x:number;y:number;age:number;life:number;phase:number}[]=[]
   private loadedCanvas:HTMLCanvasElement|null=null
   private fillKey=''
   private field:{layer:Layer;a:Grid;b:Grid;mix:number}|null=null
@@ -178,6 +205,7 @@ class WeatherPane {
     if(map===this.map) return
     if(this.map){
       this.map.off('moveend',this.onMove)
+      this.map.off('pitchend',this.onMove)
       this.map.off('movestart',this.onMoveStart)
       this.map.off('webglcontextlost',this.onContextLost)
       this.map.off('webglcontextrestored',this.onContextRestored)
@@ -188,7 +216,9 @@ class WeatherPane {
     }
     this.map=map
     this.flowBlocked=false
+    this.flowTier=0
     map?.on('moveend',this.onMove)
+    map?.on('pitchend',this.onMove)
     map?.on('movestart',this.onMoveStart)
     map?.on('webglcontextlost',this.onContextLost)
     map?.on('webglcontextrestored',this.onContextRestored)
@@ -343,14 +373,19 @@ class WeatherPane {
   }
   private onContextRestored=()=>{
     this.flowBlocked=false
+    this.flowTier=0
     if(this.visible) void this.paint()
   }
   private onMoveStart=()=>{
     clearTimeout(this.panTimer)
     this.endFlow()
+    if(this.map?.getLayer(glyphId)) clearLayer(this.map,glyphId)
+  }
+  private flatFlow(map:MapLibre) {
+    return Math.abs(map.getPitch())<.01 && Math.abs(map.getBearing())<.01 && !map.getTerrain()
   }
   private canFlow(){
-    return this.visible && !document.hidden && !this.flowBlocked && !reduced() && navigator.onLine &&
+    return Boolean(this.map&&this.flatFlow(this.map)) && this.visible && !document.hidden && !this.flowBlocked && !reduced() && navigator.onLine &&
       Boolean(this.manifest && this.field && !/^(Stale|Feed time)/.test(status(this.manifest,this.field.layer)))
   }
   private endFlow(remove=true) {
@@ -363,6 +398,13 @@ class WeatherPane {
   private refreshFlow() {
     const map=this.map
     if(!map||!this.visible||!this.field)return
+    if(!this.flatFlow(map)){
+      this.endFlow()
+      clearLayer(map,glyphId)
+      this.panel.dataset.flow='terrain-paused'
+      this.refreshCoverage()
+      return
+    }
     try {
       if(this.canFlow()&&!map.isMoving()&&this.startFlow(map))return
     }catch { this.flowBlocked=true }
@@ -373,7 +415,7 @@ class WeatherPane {
   }
   private startFlow(map:MapLibre) {
     const pane=map.getCanvas()
-    const budget=flowBudget(pane.clientWidth,pane.clientHeight)
+    const budget=flowBudget(pane.clientWidth,pane.clientHeight,this.flowTier?1:Math.min(window.devicePixelRatio||1,pane.width/Math.max(1,pane.clientWidth)))
     if(!budget || budget.width<16||budget.height<16)return false
     const area=map.getBounds()
     const [w,s,e,n]=[area.getWest(),area.getSouth(),area.getEast(),area.getNorth()]
@@ -391,7 +433,7 @@ class WeatherPane {
     map.addSource(flowId,{type:'canvas',canvas:c,animate:false,coordinates:[xyz(w,n),xyz(e,n),xyz(e,s),xyz(w,s)]})
     map.addLayer({id:flowId,type:'raster',source:flowId,paint:{'raster-opacity':1,'raster-fade-duration':0}})
     this.flowCtx=ctx;this.flowKey=key;this.flowBounds=[w,s,e,n]
-    this.particles=Array.from({length:budget.count},()=>({x:0,y:0,life:0}))
+    this.particles=Array.from({length:this.flowTier?Math.ceil(budget.count*.66):budget.count},(_,i)=>({x:0,y:0,age:0,life:0,phase:(i*.618)%1}))
     this.panel.dataset.flow='animated'
     this.flowRaf=requestAnimationFrame(this.flowTick)
     return true
@@ -405,39 +447,48 @@ class WeatherPane {
       }
       return
     }
-    const elapsed=this.flowLast?now-this.flowLast:55
+    const elapsed=this.flowLast?now-this.flowLast:34
     this.flowRaf=requestAnimationFrame(this.flowTick)
-    if(elapsed<54)return // 18 fps, uploaded by MapLibre only when the frame changes.
+    if(elapsed<(this.flowTier?47:30))return // about 30 fps, or 20 fps on slower devices
+    const first=!this.flowLast
     this.flowLast=now
-    this.flowSlow=elapsed>125?this.flowSlow+1:Math.max(0,this.flowSlow-1)
-    if(this.flowSlow>=5) {
-      this.flowBlocked=true
+    this.flowSlow=elapsed>(this.flowTier?150:97)?this.flowSlow+1:Math.max(0,this.flowSlow-1)
+    if(this.flowSlow>=6) {
+      if(this.flowTier)this.flowBlocked=true
+      else this.flowTier=1
+      this.endFlow()
       this.refreshFlow()
       return
     }
     const ctx=this.flowCtx,{layer,a,b,mix}=this.field
     const [w,s,e,n]=this.flowBounds,width=ctx.canvas.width,height=ctx.canvas.height
     const yNorth=yMerc(n),ySouth=yMerc(s)
-    const value=(x:number,y:number)=>this.vectorAt(layer,a,b,mix,w+(e-w)*x/width,yLat(yNorth+(ySouth-yNorth)*y/height))
-    ctx.globalCompositeOperation='destination-in'
-    ctx.fillStyle='rgba(255,255,255,0.78)'
-    ctx.fillRect(0,0,width,height)
-    ctx.globalCompositeOperation='source-over'
-    ctx.beginPath()
+    const scale=width/Math.max(1,this.map.getCanvas().clientWidth)
+    const isWind=layer.id==='wind',minSpeed=isWind?.5:.08
+    const value=(x:number,y:number)=>{
+      if(x<0||y<0||x>=width||y>=height)return null
+      const v=this.vectorAt(layer,a,b,mix,w+(e-w)*x/width,yLat(yNorth+(ySouth-yNorth)*y/height))
+      return v&&Math.hypot(...v)>=minSpeed?v:null
+    }
+    ctx.clearRect(0,0,width,height)
     for(const p of this.particles) {
-      if(p.life--<=0){
-        p.x=Math.random()*width;p.y=Math.random()*height;p.life=14+Math.random()*20
+      if(p.age>=p.life){
+        p.x=Math.random()*width;p.y=Math.random()*height
+        p.life=1450+1250*p.phase
+        p.age=first?p.life*(.18+.57*p.phase):0
       }
       const v=value(p.x,p.y)
-      if(!v||Math.hypot(...v)<(layer.id==='wind'?.5:.08)){p.life=0;continue}
-      const next=advanceParticle(p.x,p.y,v,elapsed,width,height,layer.id==='current'?8:1)
-      if(!next||!value(next[0],next[1])||!value((p.x+next[0])*.5,(p.y+next[1])*.5)){p.life=0;continue}
-      ctx.moveTo(p.x,p.y);ctx.lineTo(next[0],next[1])
-      ;[p.x,p.y]=next
+      if(!v){p.age=p.life;continue}
+      const next=advanceThroughField(p.x,p.y,value,elapsed,width,height,(isWind?.52:4.2)*scale)
+      if(next){[p.x,p.y]=next}
+      else p.age=Math.max(p.age,p.life-155)
+      const alpha=Math.min(1,p.age/250,(p.life-p.age)/440)
+      const speed=Math.hypot(...v)
+      const length=scale*(15+13*p.phase+Math.min(9,speed/(isWind?2:.24)))
+      const trail=traceTail(p.x,p.y,value,length,8)
+      paintStreamline(ctx,trail,Math.max(.38,.65*scale),alpha)
+      p.age+=elapsed
     }
-    ctx.lineCap='round'
-    ctx.strokeStyle='rgba(11,37,42,.38)';ctx.lineWidth=2.1;ctx.stroke()
-    ctx.strokeStyle='rgba(243,253,227,.76)';ctx.lineWidth=.95;ctx.stroke()
     const source=this.map.getSource<CanvasSource>(flowId)
     source?.play();source?.pause();this.map.triggerRepaint()
   }
@@ -530,6 +581,7 @@ class WeatherPane {
     if(!note&&layer) {
       if(!this.map)note='Waiting for the MapLibre chart.'
       else if(!this.inView(layer,this.map))note='No coverage in this view.'
+      else if(this.field&&!this.flatFlow(this.map))note='Flow animation is paused in 3D. Return to 2D to resume.'
       else if(this.pending)note=this.displayValid===null?'Loading frame…':'Loading frame. Map still shows '+utcText(this.displayValid)+'.'
       else if(!navigator.onLine&&this.custom)note='Offline. Showing only loaded data.'
       else if(this.manifest?.preview)note='Simulated colors and flow. Not for navigation.'

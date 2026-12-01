@@ -658,6 +658,13 @@ test('anchor preview adjusts only dashed geometry and cancels when an alarm arri
   await page.mouse.up();
   await page.waitForFunction(lat=>Math.abs(document.querySelector('#anchorPreviewLat').valueAsNumber-lat)>0.000001, position.latitude);
   const radius = page.locator('#anchorPreviewRadius');
+  const radiusHandle = await page.locator('#anchorPreviewG [data-anchor-preview-handle="radius"]').boundingBox();
+  const rx = radiusHandle.x + radiusHandle.width/2, ry = radiusHandle.y + radiusHandle.height/2;
+  await page.mouse.move(rx, ry);
+  await page.mouse.down();
+  await page.mouse.move(rx - 20, ry, {steps:5});
+  await page.mouse.up();
+  await page.waitForFunction(()=>document.querySelector('#anchorPreviewRadius').valueAsNumber < 40);
   await radius.fill('65');
   await radius.press('Tab');
   await page.waitForFunction(()=>document.querySelector('#anchorPreviewSummary').textContent.includes('40 → 65 m'));

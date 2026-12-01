@@ -187,16 +187,22 @@ function explore(chart: Chart, camera: Camera, vessels: () => Vessel[], distance
     const c = map.getCenter()
     const b = relief.bounds!
     if (c.lng < b[0] || c.lng > b[2] || c.lat < b[1] || c.lat > b[3]) return 'Outside land and seabed data coverage'
-    const point = MercatorCoordinate.fromLngLat(c)
-    let hasRelief = false
-    for (let z = relief.minzoom!; z <= relief.maxzoom!; z++) {
-      const n = 2 ** z
-      if (loadedRelief.has(z + '/' + Math.min(n - 1, Math.floor(point.x * n)) + '/' + Math.min(n - 1, Math.floor(point.y * n)))) {
-        hasRelief = true
-        break
+    // At a pitched regional view the camera target can be exactly on an
+    // unloaded tile edge, while the visible surface is filled by its neighbors.
+    const w = host.clientWidth, h = host.clientHeight
+    const positions = [c, ...[.32,.5,.68].flatMap(y => [.35,.5,.65].map(x => map.unproject([w*x,h*y])))]
+    const hasRelief = positions.some(location => {
+      if (location.lng < b[0] || location.lng > b[2] || location.lat < b[1] || location.lat > b[3]) return false
+      const point = MercatorCoordinate.fromLngLat(location)
+      for (let z = relief.minzoom!; z <= relief.maxzoom!; z++) {
+        const n = 2 ** z
+        if (loadedRelief.has(z + '/' + Math.min(n - 1, Math.floor(point.x * n)) + '/' + Math.min(n - 1, Math.floor(point.y * n)))) {
+          return Number.isFinite(map.queryTerrainElevation(location))
+        }
       }
-    }
-    if (!hasRelief || !Number.isFinite(map.queryTerrainElevation(c))) return 'Land and seabed data unavailable'
+      return false
+    })
+    if (!hasRelief) return 'Land and seabed data unavailable'
     if (reliefFailed) return 'Land and seabed relief · some tiles unavailable'
     return 'Land and seabed relief · vessel overlays shown only on the main chart'
   }

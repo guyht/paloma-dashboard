@@ -18,8 +18,9 @@ var PalomaChartSources = (function () {
       minzoom: c.minzoom === undefined ? 0 : c.minzoom, maxzoom: c.maxzoom === undefined ? 18 : c.maxzoom,
       bounds: c.bounds === undefined ? null : c.bounds, url: '', serverCached: false, available: false, reason: '' };
     function fail(reason) { out.reason = reason; return out; }
-    if (!/^(tilelayer|WMS|WMTS)$/i.test(out.type)) return fail('Unsupported chart type: ' + out.type);
-    if (!/^(png|jpg|jpeg|webp|gif|avif)$/.test(out.format)) return fail('Needs raster image tiles');
+    out.kind = /^mapstyleJSON$/i.test(out.type) ? 'style' : 'raster';
+    if (out.kind !== 'style' && !/^(tilelayer|WMS|WMTS)$/i.test(out.type)) return fail('Unsupported chart type: ' + out.type);
+    if (out.kind !== 'style' && !/^(png|jpg|jpeg|webp|gif|avif)$/.test(out.format)) return fail('Needs raster image tiles');
     if (!/^(EPSG:3857|EPSG:900913|3857)$/i.test(out.projection)) return fail('Needs Web Mercator projection');
     if (!Number.isInteger(out.minzoom) || !Number.isInteger(out.maxzoom) || out.minzoom < 0 || out.maxzoom > 24 || out.minzoom > out.maxzoom) return fail('Invalid zoom limits');
     var b = out.bounds;
@@ -30,6 +31,12 @@ var PalomaChartSources = (function () {
       var u = new URL(c.url, server + '/');
       if (!/^https?:$/.test(u.protocol) || u.username || u.password || u.hash) return fail('Unsafe tile URL');
       out.url = u.href.replace(/%7B/gi, '{').replace(/%7D/gi, '}');
+      if (out.kind === 'style') {
+        if (/[{}]/.test(out.url)) return fail('Needs a MapLibre style document URL');
+        out.available = true;
+        out.cacheable = false;
+        return out;
+      }
       if (!/{z}/.test(out.url) || !/{x}/.test(out.url) || !/{-?y}/.test(out.url) || /{(?!z}|x}|-?y})[^}]*}/.test(out.url)) return fail('Needs an XYZ/TMS tile URL or SignalK proxy');
       out.serverCached = u.origin === new URL(server).origin && /^\/signalk\/chart-tiles\/[^/]+\/(?:%7Bz%7D|{z})\/(?:%7Bx%7D|{x})\/(?:%7B-?y%7D|{-?y})(?:\.[a-z0-9]+)?$/i.test(u.pathname);
     } catch (_) { return fail('Invalid tile URL'); }
@@ -42,7 +49,7 @@ var PalomaChartSources = (function () {
     return Object.keys(resources).map(function (id) { return normalize(id, resources[id], server); });
   }
   function tileURL(chart, z, x, y) {
-    if (!chart || !chart.available || ![z, x, y].every(Number.isInteger) || z < chart.minzoom || z > chart.maxzoom || x < 0 || y < 0 || x >= Math.pow(2, z) || y >= Math.pow(2, z)) return null;
+    if (!chart || !chart.available || chart.kind === 'style' || ![z, x, y].every(Number.isInteger) || z < chart.minzoom || z > chart.maxzoom || x < 0 || y < 0 || x >= Math.pow(2, z) || y >= Math.pow(2, z)) return null;
     var flipped = Math.pow(2, z) - 1 - y;
     return chart.url.replace(/{z}/g, z).replace(/{x}/g, x).replace(/{-y}/g, flipped).replace(/{y}/g, chart.scheme === 'tms' ? flipped : y);
   }

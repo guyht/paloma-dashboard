@@ -33,15 +33,18 @@ function tile(z, x, y, source) {
   return PNG.sync.write(image);
 }
 
-async function setup(t, { webgl = true, depthEnabled = true } = {}) {
+async function setup(t, { webgl = true, depthEnabled = true, localUsage = false, enabledItems = [], receiver, seedFixture } = {}) {
   const profile = JSON.parse(await fs.readFile(path.join(root, 'boat.json')));
+  profile.localUsage = localUsage;
   profile.items.depth.enabled = depthEnabled;
+  for (const name of enabledItems) profile.items[name].enabled = true;
   profile.items.depth.signals.depth = { path: depthPath, source: sounder };
   const attemptedWrites = [], errors = [], tiles = new Map();
   const catalogue = Object.fromEntries(chartIds.map((id, i) => [id, {
     name: ['Fixture soundings', 'Fixture satellite'][i], format: 'png', scheme: i ? 'tms' : 'xyz',
     url: '/signalk/chart-tiles/' + id + '/{z}/{x}/{y}.png?v=1', minzoom: 0, maxzoom: 20,
   }]));
+  catalogue.styled = { name: 'Local vector chart', type: 'mapstyleJSON', url: '/fixture/style.json' };
   catalogue.outside = { ...catalogue[chartIds[0]], name: 'Outside coverage', bounds: [0, 0, 1, 1] };
   catalogue.failure = { ...catalogue[chartIds[0]], name: 'Missing tiles', url: '/unavailable/{z}/{x}/{y}.png' };
   let online = true, selectedDepth = null;
@@ -49,9 +52,45 @@ async function setup(t, { webgl = true, depthEnabled = true } = {}) {
     const url = new URL(req.url, 'http://localhost'), p = url.pathname;
     const json = value => res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(value));
     if (!online) return res.writeHead(503).end();
+    if (receiver && p.startsWith('/plugins/paloma-usage-local/')) {
+      if (req.headers.authorization !== 'Bearer fixture-collector') return res.writeHead(401).end();
+      if (p.endsWith('/status')) return json({collector:'paloma-usage-local'});
+      if (p.endsWith('/batches') && req.method === 'POST') {
+        let raw='';for await (const part of req) raw+=part;
+        receiver.push(JSON.parse(raw));return res.writeHead(204).end();
+      }
+    }
+    if (seedFixture && p === '/signalk/chart-tiles/cache/' + chartIds[0] && req.method === 'POST') {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      seedFixture.payload = JSON.parse(Buffer.concat(chunks).toString());
+      return res.writeHead(202, {'content-type':'application/json'}).end(JSON.stringify(seedFixture.job));
+    }
+    if (seedFixture && p === '/signalk/chart-tiles/cache/jobs' && req.method === 'GET') return json([seedFixture.job]);
     if (req.method !== 'GET') {
       attemptedWrites.push([req.method, p]);
       return res.writeHead(405).end();
+    }
+    if (p === '/fixture/style.json') return json({
+      version: 8, sources: {
+        coast: { type: 'vector', tiles: ['./vector/{z}/{x}/{y}.pbf'], maxzoom: 14 },
+        elevation: { type: 'raster-dem', tiles: ['./dem/{z}/{x}/{y}.png'], maxzoom: 12, tileSize: 256 }
+      }, terrain: { source: 'elevation' }, layers: [
+        { id: 'water', type: 'fill', source: 'coast', 'source-layer': 'sea', paint: { 'fill-color': '#213cc8' } }
+      ]
+    });
+    if (p.startsWith('/fixture/vector/')) {
+      // A complete extent-4096 polygon in a single MVT layer called sea.
+      return res.writeHead(200, { 'content-type': 'application/vnd.mapbox-vector-tile' })
+        .end(Buffer.from('1a1e0a0373656112121803220e0900001a804000008040ff3f000f2880207802', 'hex'));
+    }
+    if (p.startsWith('/fixture/dem/')) {
+      if (!tiles.has('DEM')) {
+        const dem = new PNG({ width: 256, height: 256 });
+        for (let i = 0; i < dem.data.length; i += 4) dem.data.set([1, 134, 160, 255], i);
+        tiles.set('DEM', PNG.sync.write(dem));
+      }
+      return res.writeHead(200, { 'content-type': 'image/png' }).end(tiles.get('DEM'));
     }
     if (p === '/signalk/v2/api/resources/charts') return json(catalogue);
     if (p === '/signalk/v1/api/vessels/self') {
@@ -223,7 +262,7 @@ test('cold offline navigation restores the shell, bundled worker and version 1 t
   // Force a new camera footprint after the service worker takes control.
   await app.page.locator('#zoomIn').click();
   await rendered(app.page);
-  await app.page.waitForFunction(async () => (await (await caches.open('aw-shared-tiles-v1')).keys())
+  await app.page.waitForFunction(async () => (await (await caches.open('paloma-dashboard:' + new URL('.', location.href).href + '|tiles:v1')).keys())
     .some(req => req.url.includes('/signalk/chart-tiles/') && req.url.endsWith('?v=1')));
   await app.page.close();
   await app.offline();
@@ -286,4 +325,165 @@ test('coverage and missing tile warnings follow the selected chart', async t => 
     await page.waitForFunction(text => document.querySelector('#chartWarning').textContent.includes(text), warning);
     assert.ok(await page.locator('#chartWarning').isVisible());
   }
+});
+
+test('saved viewport tiles survive trimming, reload and loss of the Pi', async t => {
+  const app = await setup(t);
+  const page = app.page;
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  await page.waitForSelector('#boatG[data-position="fresh"]');
+  await page.locator('#setBtn').click();
+  await page.locator('#offlineRegions summary').click();
+  await page.locator('#regionName').fill('Harbour');
+  await page.locator('#regionMin').fill('2'); await page.locator('#regionMax').fill('2');
+  await page.locator('#regionSave').click();
+  await page.waitForFunction(() => document.querySelector('#regionList').textContent.includes('1/1 saved'));
+  const url = await page.evaluate(async () => {
+    const bucket = (await caches.keys()).find(key => key.startsWith('paloma-region-v1:'));
+    const [request] = await (await caches.open(bucket)).keys();
+    await caches.delete('paloma-dashboard:' + new URL('.', location.href).href + '|tiles:v1');
+    return request.url;
+  });
+  await page.close(); await app.offline();
+  const cold = await app.open();
+  const tile = await cold.evaluate(async url => {
+    const res = await fetch(url); return [res.status, res.headers.get('content-type')];
+  }, url);
+  assert.deepEqual(tile, [200, 'image/png']);
+  await cold.waitForFunction(() => document.querySelector('#deviceCacheStatus').dataset.state === 'controlled');
+  await cold.locator('#setBtn').click(); await cold.locator('#offlineRegions summary').click();
+  await cold.waitForFunction(() => /Harbour.*1\/1 saved/.test(document.querySelector('#regionList').textContent));
+});
+
+
+test('local vector tiles render and the terrain explorer measures chart coordinates', async t => {
+  const { page } = await setup(t);
+  await page.waitForSelector('#boatG[data-position="fresh"]');
+  await page.locator('#gaugeBtn').click();
+  await page.locator('#chartToolsBtn').click();
+  await page.selectOption('#chartSource', 'styled');
+  await page.waitForSelector('#primaryRaster[data-renderer="maplibre-style"][data-coverage="complete"]');
+  const shot = PNG.sync.read(await page.locator('#primaryRaster').screenshot());
+  let blue = 0;
+  for (let i = 0; i < shot.data.length; i += 4) {
+    if (Math.abs(shot.data[i] - 33) < 3 && Math.abs(shot.data[i + 1] - 60) < 3 && Math.abs(shot.data[i + 2] - 200) < 3) blue++;
+  }
+  assert.ok(blue > shot.width * shot.height / 4, 'vector polygon painted in style color');
+  await page.locator('#exploreChart').click();
+  await page.waitForFunction(() => document.querySelector('#sceneDialog output').textContent.includes('Terrain from chart'));
+  await page.locator('.scene-vessel.own').click();
+  assert.equal(await page.locator('#sceneDialog output').innerText(), 'Boat GPS');
+  await page.locator('#sceneMeasure').click();
+  const map = page.locator('.scene-map');
+  await map.click({ position: { x: 150, y: 160 } });
+  await map.click({ position: { x: 250, y: 190 } });
+  assert.match(await page.locator('#sceneDialog output').innerText(), /true$/);
+  await page.locator('#sceneDialog form button').click();
+  await page.selectOption('#chartSource', chartIds[0]);
+  await page.waitForSelector('#primaryRaster[data-renderer="maplibre"][data-coverage="complete"]');
+});
+
+test('wind, bank, solar, climate and vessel cards display Signal K readings across pages', async t => {
+  const app = await setup(t, { webgl: false, enabledItems: ['battery', 'solar', 'climate', 'energy'] });
+  const { page } = app;
+  await page.waitForSelector('#boatG[data-position="fresh"]');
+  const profile = JSON.parse(await fs.readFile(path.join(root, 'boat.json')));
+  const signals = Object.assign({}, ...Object.values(profile.items).map(item => item.signals));
+  const sample = (key, value) => ({ path: signals[key].path, value });
+  const values = Object.entries({ windSpd: 5, windAng: 0, soc: 0.15, shuntPower: 0,
+    epochSoc: 0.52, power: -24, amps: -2, volt: 12, solarW: 130, y1: 36000, y2: 0,
+    y3: 72000, itemp: 298.15, hum: 0, loadW: 45, inverterW: 0 }).map(([key, value]) => sample(key, value));
+  app.delta(4, sounder, 0, values);
+  await page.waitForFunction(() => document.querySelector('#socTxt').textContent === '15%');
+  assert.equal(await page.locator('#windSpd').textContent(), '9.7');
+  assert.equal(await page.locator('#dirTxt').textContent(), 'N 029°');
+  assert.equal(await page.locator('#needle').getAttribute('transform'), 'rotate(29 100 100)');
+  assert.equal(await page.locator('#ticksG line').count(), 24);
+  assert.equal(await page.locator('#epochSocTxt').textContent(), '52.0%');
+  assert.equal(await page.locator('#socBar.red').count(), 1);
+  assert.equal(await page.locator('#ampLbl').textContent(), 'DRAWING');
+  assert.equal(await page.locator('#totW').textContent(), '130');
+  assert.equal(await page.locator('#ydayTxt').textContent(), '30 Wh');
+  assert.equal(await page.locator('#itempTxt').textContent(), '25.0');
+  assert.equal(await page.locator('#humTxt').textContent(), '0');
+  assert.equal(await page.locator('#boatIdentity').textContent(), 'Fixture vessel');
+  assert.equal(await page.locator('#boatDraft').textContent(), '1.50 m');
+  await page.locator('.pdot').nth(1).click();
+  await page.waitForFunction(() => document.querySelector('#bankSocTxt').textContent === '15.0%');
+  assert.equal(await page.locator('#bankPowerTxt').textContent(), '-24 W');
+  await page.waitForFunction(() => document.querySelector('#energyLoadW').textContent === '45 W');
+  assert.equal(await page.locator('#energySolarW').textContent(), '130 W');
+  assert.equal(await page.locator('#eodBalance').textContent(), '—');
+  assert.equal(await page.locator('#balanceMarker').isHidden(), true);
+});
+
+test('Pi region submission sends selected bounds and reports partial provider coverage separately', async t => {
+  const fixture = {job:{id:5, chartName:'Fixture soundings', regionName:'Harbour', status:'Completed',
+    totalTiles:4, cachedTiles:1, downloadedTiles:2, failedTiles:1}};
+  const {page} = await setup(t, {seedFixture:fixture});
+  await page.waitForSelector('#boatG[data-position="fresh"]');
+  await page.locator('#setBtn').click(); await page.locator('#offlineRegions summary').click();
+  await page.locator('#regionSource').selectOption(chartIds[0]);
+  await page.locator('#regionMin').fill('2'); await page.locator('#regionMax').fill('3');
+  await page.locator('#regionSeed').click();
+  await page.waitForFunction(() => document.querySelector('#regionList').textContent.includes('3/4 tiles reported · 1 failed'));
+  const {payload} = fixture;
+  assert.equal(payload.action, 'start'); assert.equal(payload.minZoom, 2); assert.equal(payload.maxZoom, 3);
+  assert.ok(payload.bbox.minLat < position.latitude && payload.bbox.maxLat > position.latitude);
+  assert.ok(payload.bbox.minLon < position.longitude && payload.bbox.maxLon > position.longitude);
+  assert.deepEqual(await page.evaluate(async () => (await caches.keys()).filter(k => k.startsWith('paloma-region-v1:'))), []);
+});
+
+test('feedback can mark a screen area and retain a local comment across reload', async t => {
+  const { page } = await setup(t, { localUsage: true, webgl: false });
+  await page.waitForSelector('#boatG[data-position="fresh"]');
+  await page.locator('#setBtn').click();
+  await page.locator('#addFeedback').click();
+  await page.mouse.move(150, 180);
+  await page.mouse.down();
+  await page.mouse.move(250, 220);
+  await page.mouse.up();
+  await page.getByRole('textbox', {name:'Feedback'}).fill('Increase contrast here');
+  await page.getByRole('button', {name:'Save comment'}).click();
+  await page.locator('.feedback-picker').waitFor({state:'detached'});
+  await page.reload();
+  await page.waitForSelector('#boatG[data-position="fresh"]');
+  await page.locator('#setBtn').click();
+  await page.getByText(/— Increase contrast here/).waitFor();
+  const downloaded = page.waitForEvent('download');
+  await page.locator('#exportUsage').click();
+  const rows = JSON.parse(await fs.readFile(await (await downloaded).path(), 'utf8'));
+  const note = rows.flatMap(row => row.events).find(e => e.kind === 'comment');
+  assert.deepEqual([note.x,note.y,note.w,note.h], [150,180,100,40]);
+});
+
+test('a styled chart reports missing WebGL and a raster selection recovers in SVG', async t => {
+  const { page } = await setup(t, { webgl: false });
+  await page.waitForSelector('#boatG[data-position="fresh"]');
+  await page.locator('#gaugeBtn').click();
+  await page.locator('#chartToolsBtn').click();
+  await page.selectOption('#chartSource', 'styled');
+  await page.waitForFunction(() => document.querySelector('#chartWarning').textContent.includes('requires WebGL'));
+  assert.ok(await page.locator('#exploreChart').isDisabled());
+  await page.selectOption('#chartSource', chartIds[0]);
+  await page.waitForSelector('#primaryRaster[data-renderer="svg"][data-coverage="complete"]', {state:'attached'});
+});
+
+test('paired same-origin collector accepts local interaction batches', async t => {
+  const receiver=[];
+  const {page}=await setup(t,{localUsage:true,webgl:false,receiver});
+  await page.waitForSelector('#boatG[data-position="fresh"]');
+  await page.evaluate(()=>{
+    const settings=JSON.parse(localStorage.getItem('aw.shared.cfg') || '{}');
+    settings.token='fixture-collector';
+    localStorage.setItem('aw.shared.cfg',JSON.stringify(settings));
+  });
+  await page.reload();
+  await page.waitForSelector('#boatG[data-position="fresh"]');
+  await page.locator('#setBtn').click();
+  await page.getByText('Saved on device and synced to this Signal K server').waitFor();
+  for(let i=0;i<40 && !receiver.some(row=>row.events.some(e=>e.kind==='click'));i++)
+    await new Promise(resolve=>setTimeout(resolve,250));
+  assert.ok(receiver.some(row=>row.events.some(e=>e.kind==='click')));
+  assert.ok(!JSON.stringify(receiver).includes('fixture-collector'));
 });

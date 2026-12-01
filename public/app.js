@@ -1,3 +1,5 @@
+import { mountRegions } from './offline-regions.js';
+export let localCollectorHeaders;
 /* Paloma Dashboard
  * iPad-first anchor watch dashboard.
  * - Position source: iPad GPS or boat (SignalK) GPS, toggled by tapping the GPS
@@ -244,7 +246,6 @@ function stCls(elm, lvl) {
   elm.classList.toggle('vstale', lvl >= 2);
 }
 /* ' stale' / ' vstale' for the places that build a className string. */
-function stSuffix(lvl) { return lvl === 0 ? '' : lvl === 1 ? ' stale' : ' vstale'; }
 
 /* unit conversion at render time (SignalK is SI) */
 function windKn() { var v = numOr(dVal('windSpd')); return v == null ? null : v * KN; }
@@ -265,7 +266,6 @@ function tempC(key) { var v = numOr(dVal(key)); if (v == null) return null; retu
 function ratio01(key) { var v = numOr(dVal(key)); if (v == null) return null; return v > 1 ? v / 100 : v; }
 /* Primary SOC is primary; Epoch retains electrical readings and reference SOC. */
 function bankSoc() { return Paloma.houseSoc(D, Date.now()); }
-function bankCurrent() { return numOr(dVal('amps')); }
 function fmtHours(h) {
   if (h == null) return '—';
   if (h < 1) return Math.max(1, Math.round(h * 60)) + ' MIN';
@@ -550,6 +550,9 @@ function skHeaders(json) {
   if (cfg.token) h.Authorization = 'Bearer ' + cfg.token;
   return h;
 }
+localCollectorHeaders = function () {
+  return new URL(skUrl('/'), location.href).origin === location.origin ? skHeaders(false) : {};
+};
 function skWrite(method, path, body) {
   if (!cfg.token) return Promise.reject(new Error('not paired'));
   return fetch(skUrl(path), {
@@ -1795,10 +1798,14 @@ var comparisonLayer = mkTileLayer({
 // and geographic overlays on both panes, including the non-WebGL fallback.
 function createPane(id) {
   var host = $(id);
-  return { host: host, renderer: window.PalomaRaster && PalomaRaster.create(host, function () { scheduleRender(true); }) };
+  var changed = function () { scheduleRender(true); };
+  return { host: host, style: window.PalomaStyle && PalomaStyle.create(host, changed),
+    renderer: window.PalomaRaster && PalomaRaster.create(host, changed) };
 }
 var primaryRaster = createPane('primaryRaster'), secondaryRaster = createPane('comparisonRaster');
 function suspendPane(pane) {
+  if (pane.style) pane.style.suspend();
+  pane.kind = null;
   if (pane.renderer) pane.renderer.suspend();
   pane.host.hidden = true;
   delete pane.host.dataset.coverage;
@@ -1853,7 +1860,11 @@ function renderPane(pane, layer, a, ppm) {
   var tileZoom = idealTileZ(a.lat, ppm), coverage;
   // Below a source's minimum zoom MapLibre omits its layer. The original
   // renderer can still downsample a manageable number of native tiles.
-  if (preferSvgRaster || Math.round(tileZoom) < layer.min) suspendPane(pane);
+  var kind = layer.source && layer.source.kind === 'style' ? 'style' : 'raster';
+  if (pane.kind !== kind) { suspendPane(pane); pane.kind = kind; }
+  if (kind === 'style') coverage = pane.style ? pane.style.update(layer.source.url,
+    { lon: center.lon, lat: clamp(center.lat, -85.05112878, 85.05112878), zoom: tileZoom - 1 }) : 'webgl';
+  else if (preferSvgRaster || Math.round(tileZoom) < layer.min) suspendPane(pane);
   else if (pane.renderer) coverage = pane.renderer.update(
     { key: key, min: layer.min, max: layer.max, bounds: layer.bounds, url: layer.url },
     { lon: center.lon, lat: clamp(center.lat, -85.05112878, 85.05112878), zoom: tileZoom - 1 }
@@ -1873,7 +1884,7 @@ function renderPane(pane, layer, a, ppm) {
   var sw = fromXY(view.mx - VB.cx / ppm, view.my - VB.cy / ppm, a);
   var ne = fromXY(view.mx + VB.cx / ppm, view.my + VB.cy / ppm, a);
   if (center.lon < bounds[0] || center.lat < bounds[1] || center.lon > bounds[2] || center.lat > bounds[3]) coverage = 'outside';
-  else if (coverage !== 'failed' && (sw.lon < bounds[0] || sw.lat < bounds[1] || ne.lon > bounds[2] || ne.lat > bounds[3])) coverage = 'partial';
+  else if (coverage !== 'failed' && coverage !== 'webgl' && (sw.lon < bounds[0] || sw.lat < bounds[1] || ne.lon > bounds[2] || ne.lat > bounds[3])) coverage = 'partial';
   pane.host.dataset.coverage = coverage;
   return coverage;
 }
@@ -1962,6 +1973,7 @@ function activateMapChart() {
     }
     wmsLayer.ready = chs;
   }
+  $('exploreChart').hidden = !(chart && chart.available && chart.kind === 'style' && window.PalomaStyle);
   refreshChartPicker(); sendChartCacheRules(); scheduleRender();
 }
 function restoreChartCatalogue() {
@@ -1999,7 +2011,9 @@ function loadChartLayer() {
 function renderChartStatus(a, covered) {
   var chart = selectedMapChart(), status = $('chartSourceStatus'), text;
   var warning = '';
+  $('exploreChart').disabled = !a || covered === 'webgl';
   if (mapCharts.selected === '__chs__') text = 'CHS Canada · ' + (chartCache ? 'Pi cache' : 'direct') + ' + device cache';
+  else if (chart && chart.available && chart.kind === 'style') text = 'Styled chart · offline regions unavailable';
   else if (chart && chart.available) text = (chart.serverCached ? 'Pi tiles' : 'Direct source') + (chart.cacheable ? ' + device cache' : ' · session only');
   else {
     text = chart ? chart.reason : mapCharts.loading ? 'Loading SignalK charts…' : 'Selected chart unavailable';
@@ -2007,6 +2021,7 @@ function renderChartStatus(a, covered) {
   }
   if (mapCharts.offline && mapCharts.selected !== '__chs__') text += ' · saved catalogue';
   if (covered === 'outside') { warning = 'Outside chart coverage'; text += ' · outside chart coverage'; }
+  if (covered === 'webgl') { warning = 'Styled chart requires WebGL'; text += ' · WebGL unavailable'; }
   if (covered === 'failed') { warning = 'Chart tiles unavailable'; text += ' · tiles unavailable'; }
   if (covered === 'partial') { warning = 'Incomplete chart coverage'; text += ' · incomplete coverage'; }
   if (covered === 'loading') text += ' · loading tiles';
@@ -2048,6 +2063,21 @@ $('chartToggle').addEventListener('click',function(){var target=mapCharts.select
 $('chartSource').addEventListener('change', function () {
   mapCharts.selected = $('chartSource').value;
   saveChartCatalogue(); activateMapChart();
+});
+$('exploreChart').addEventListener('click', function () {
+  var chart = selectedMapChart(), a = centerRef();
+  if (!chart || chart.kind !== 'style' || !a) return;
+  var center = viewCenter(a);
+  PalomaStyle.explore(chart.url, { lon: center.lon, lat: center.lat, zoom: idealTileZ(a.lat, chartPpm()) - 1 },
+    function () {
+      var vessels = [], own = liveCameraPosition();
+      if (own) vessels.push({ id: 'own', lon: own.lon, lat: own.lat, own: true, label: cfg.posSrc === 'sk' ? 'Boat GPS' : 'Device GPS' });
+      if (cfg.ais) Object.keys(AIS).forEach(function (id) {
+        var v = AIS[id], state = PalomaAIS.state(v, Date.now(), S.sockState === 'OPEN');
+        if (state) vessels.push({ id: id, lon: v.lon, lat: v.lat, stale: state.status === 'stale', label: v.name || v.label });
+      });
+      return vessels;
+    }, measureText);
 });
 if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('controllerchange', sendChartCacheRules);
 
@@ -2182,15 +2212,9 @@ var el = {};
  'modeBtn','gaugeBtn','gaugesCol','markG','llG','ringG','predG',
  'ctlAnchor','ctlUnderway','resG','ctlEdit','edName','edInfo','edHint','edDelPt','edSave','uwSog','uwCog','uwTws','uwMarkGrp',
  'uwDtw','uwBrg','uwEta','uwDepth','uwSea','uwClearMark','uwAncBtn',
- 'needle','trueNeedle','windSpd','trueWindSpd','dirTxt','trueDirTxt','gustTxt','gustChart','socBar','socTxt','socChart','voltTxt',
- 'ampsTxt','ampLbl','housePowerTxt','mpptSt','totW','totA','ydayTxt','s1w','s1a','s2w','s2a','s3w','s3a',
- 'itempTxt','humBar','humTxt','otempTxt','ohumTxt','goveeStatus',
- 'epochSocTxt','bankEpochSocTxt','bankBar','bankSocTxt','bankAmpTxt','bankVoltTxt','bankPowerTxt','bankChip',
  'wmPanel','genPanel','wmSessionTxt','genSessionTxt','wmSessionLabel','genSessionLabel',
  'fuelRemainingTxt','fuelPercentTxt','fuelEstimateNote','fuelLevelBar',
  'wmToggle','wmNote','wmHoursTxt','wmLitresTxt','genStatus','genHoursTxt','genFuelTxt',
- 'energySolarW','energyLoadW','energyToday','eodBalance','eodReason','balanceMarker',
- 'avgOneDay','avgOneNight','avgOneTotal','avgOneCoverage','avgSevenDay','avgSevenNight','avgSevenTotal','avgSevenCoverage',
  'tidePanel',
  'trSolDay','trSolHr','trBatt','trCabin','trHumidity','histAge','histRefresh','tw24h','tw3d','tw7d'
 ].forEach(function (k) { el[k] = $(k); });
@@ -2328,6 +2352,7 @@ function render(mapOnly) {
   // The page-0 gauge cards, and only those: when the column is collapsed to a
   // rail none of them are on screen. The other pages' renderers below still
   // run — they have their own page guards.
+  if (cfg.gaugesOpen || curPage === PAGE_BATT) renderBattery(t);
   if (cfg.gaugesOpen) timed('gaugeCards', function () { renderGaugeCards(t); });
 
   timed('tideGauge', renderTideGauge);
@@ -2338,6 +2363,14 @@ function render(mapOnly) {
   perfMark('render:full', performance.now() - _r0);
 }
 
+function reading(key, value) { return { value: value, age: staleLevel(key) }; }
+function numeric(key) { return reading(key, numOr(dVal(key))); }
+function renderBattery(t) {
+  window.PalomaInstruments.battery({
+    soc: reading('soc', bankSoc()), secondary: reading('epochSoc', Paloma.epochSoc(D, t)),
+    volts: numeric('volt'), amps: numeric('amps'), power: numeric('power')
+  });
+}
 function renderGaugeCards(t) {
   // wind
   var wkn = windKn(), wdg = windDeg();
@@ -2347,22 +2380,11 @@ function renderGaugeCards(t) {
   wdg = wdg == null || heading == null || isStale('hdg') ? null : (wdg + heading * R2D + 360) % 360;
   var tws = numOr(dVal('trueWind')), twd = numOr(dVal('trueWindDirection'));
   twd = twd == null ? null : (twd * R2D % 360 + 360) % 360;
-  el.windSpd.textContent = wkn == null ? '—' : wkn.toFixed(1);
-  el.trueWindSpd.textContent = tws == null ? '—' : (tws * KN).toFixed(1);
-  el.gustTxt.textContent = S.gust == null ? '—' : S.gust.toFixed(1);
-  if (wdg == null) el.needle.setAttribute('display', 'none');
-  else { el.needle.removeAttribute('display'); el.needle.setAttribute('transform', 'rotate(' + wdg.toFixed(0) + ' 100 100)'); }
-  if (twd == null) el.trueNeedle.setAttribute('display', 'none');
-  else { el.trueNeedle.removeAttribute('display'); el.trueNeedle.setAttribute('transform', 'rotate(' + twd.toFixed(0) + ' 100 100)'); }
-  var cards = ['N', 'E', 'S', 'W'];
-  el.dirTxt.textContent = wdg == null ? '—' : cards[Math.round(wdg / 90) % 4] + ' ' + ('00' + Math.round(wdg)).slice(-3) + '°';
-  el.trueDirTxt.textContent = twd == null ? '—' : cards[Math.round(twd / 90) % 4] + ' ' + ('00' + Math.round(twd)).slice(-3) + '°';
-  stCls(el.windSpd, staleLevel('windSpd'));
-  stCls(el.dirTxt, Math.max(staleLevel('windAng'), staleLevel('hdg')));
-  stCls(el.needle, Math.max(staleLevel('windAng'), staleLevel('hdg')));
-  stCls(el.trueWindSpd, staleLevel('trueWind'));
-  stCls(el.trueDirTxt, staleLevel('trueWindDirection'));
-  stCls(el.trueNeedle, staleLevel('trueWindDirection'));
+  var gauges = window.PalomaInstruments;
+  gauges.wind({
+    apparent: reading('windSpd', wkn), direction: { value: wdg, age: Math.max(staleLevel('windAng'), staleLevel('hdg')) },
+    trueSpeed: reading('trueWind', tws == null ? null : tws * KN), trueDirection: reading('trueWindDirection', twd), gust: S.gust
+  });
 
   var depths = depthsM();
   window.PalomaDepth.update({
@@ -2371,63 +2393,29 @@ function renderGaugeCards(t) {
   });
 
   // The primary SOC and electrical bank can have independent sources.
-  var soc = bankSoc(), volt = numOr(dVal('volt')), amps = numOr(dVal('amps'));
-  el.socBar.style.height = soc == null ? '0%' : (soc * 100).toFixed(0) + '%';
-  el.socBar.className = 'vbarfill' + (soc == null ? '' : soc < .2 ? ' red' : soc < .4 ? ' amb' : '');
-  el.socTxt.textContent = soc == null ? '—' : Math.round(soc * 100) + '%';
-  var epochSoc = Paloma.epochSoc(D, Date.now());
-  el.epochSocTxt.textContent = epochSoc == null ? '—' : (epochSoc * 100).toFixed(1) + '%';
-  stCls(el.epochSocTxt, staleLevel('epochSoc'));
-  el.voltTxt.textContent = volt == null ? '—' : volt.toFixed(2);
-  stCls(el.socTxt, staleLevel('soc')); stCls(el.voltTxt, staleLevel('volt'));
-  el.ampsTxt.textContent = amps == null ? '—' : (amps >= 0 ? '+' : '') + amps.toFixed(1);
-  el.ampsTxt.className = 'midnum ' + (amps == null ? '' : amps >= 0 ? 'chg' : 'drw') + stSuffix(staleLevel('amps'));
-  el.ampLbl.textContent = amps == null ? '' : amps >= 0 ? 'CHARGING' : 'DRAWING';
-  var power = numOr(dVal('power'));
-  el.housePowerTxt.textContent = power == null ? '—' : (power >= 0 ? '+' : '') + Math.round(power) + ' W';
-  stCls(el.housePowerTxt, staleLevel('power'));
 
-  // Use the Venus system total; never silently total an incomplete controller set.
-  var total = numOr(dVal('solarW')), totalA = numOr(dVal('solarA'));
-  el.totW.textContent = total == null ? '—' : Math.round(total);
-  el.totA.textContent = totalA == null ? '' : ' (' + totalA.toFixed(1) + ' A)';
-  stCls(el.totW, staleLevel('solarW')); stCls(el.totA, staleLevel('solarA'));
+
+  // Keep the system total and per-controller readings independent.
   var yields = [], states = [];
-  Paloma.solar.forEach(function (controller, i) {
-    var n = i + 1, key = 's' + n, watts = numOr(dVal(key)), amps = numOr(dVal(key + 'a'));
-    el[key + 'w'].textContent = watts == null ? '—' : Math.round(watts);
-    el[key + 'a'].textContent = amps == null ? '' : ' (' + amps.toFixed(1) + 'A)';
-    stCls(el[key + 'w'], staleLevel(key)); stCls(el[key + 'a'], staleLevel(key + 'a'));
+  var arrays = Paloma.solar.map(function (controller, i) {
+    var n = i + 1, key = 's' + n, state = dVal(key + 'st');
     yields.push(isStale('y' + n) ? null : yieldWh('y' + n));
-    var state = dVal(key + 'st');
     if (state && !isStale(key + 'st')) states.push(controller.label + ' ' + state);
+    return { watts: numeric(key), amps: numeric(key + 'a') };
   });
-  var yt = Paloma.sumComplete(yields);
-  el.ydayTxt.textContent = yt == null ? '—' : yt >= 1000 ? (yt / 1000).toFixed(2) + ' kWh' : Math.round(yt) + ' Wh';
-  el.mpptSt.textContent = states.join(' · ');
+  gauges.solar({ watts: numeric('solarW'), amps: numeric('solarA'), yieldWh: Paloma.sumComplete(yields), states: states, arrays: arrays });
 
-  // cabin
-  var itc = tempC('itemp'), hum = ratio01('hum');
-  el.itempTxt.textContent = itc == null ? '—' : itc.toFixed(1);
-  el.humTxt.textContent = hum == null ? '—' : Math.round(hum * 100);
-  el.humBar.style.width = hum == null ? '0%' : clamp(hum * 100, 0, 100).toFixed(0) + '%';
-  stCls(el.itempTxt, staleLevel('itemp'));
-  stCls(el.humTxt, staleLevel('hum'));
-  var outside = tempC('otemp'), outsideHum = ratio01('ohum');
-  el.otempTxt.textContent = outside == null ? '—' : outside.toFixed(1);
-  el.ohumTxt.textContent = outsideHum == null ? '—' : Math.round(outsideHum * 100);
-  stCls(el.otempTxt, staleLevel('otemp')); stCls(el.ohumTxt, staleLevel('ohum'));
-  el.goveeStatus.textContent = !D.itemp && !D.otemp ? 'Sensors not reporting' : isStale('itemp') || isStale('otemp') ? 'Some readings stale' : 'Sensors live';
+  gauges.climate({
+    inside: reading('itemp', tempC('itemp')), outside: reading('otemp', tempC('otemp')),
+    humidity: reading('hum', ratio01('hum')), outsideHumidity: reading('ohum', ratio01('ohum')),
+    status: !D.itemp && !D.otemp ? 'Sensors not reporting' : isStale('itemp') || isStale('otemp') ? 'Some readings stale' : 'Sensors live'
+  });
 
-
-  // These three are hourly aggregates rebuilt as SVG strings; at 1 Hz that was
-  // most of the gauge-card cost, all of it thrown away by the string diff.
   var nowMs = Date.now();
   if (nowMs - hourChartsAt > 15000) {
     hourChartsAt = nowMs;
-    renderGustChart();
+    gauges.history(hb, nowMs);
     window.PalomaDepth.history(hb, nowMs);
-    renderSocChart();
   }
 }
 var hourChartsAt = 0;
@@ -2964,19 +2952,19 @@ function renderAisInspect(t, connected) {
   var pane = $('aisInspect');
   if (!aisSelection || pane.hidden) return;
   var v = AIS[aisSelection], state = v && PalomaAIS.state(v, t, connected);
-  $('aisInspectTitle').textContent = v ? v.name || v.label || 'AIS target' : 'AIS target';
+  var title = v ? v.name || v.label || 'AIS target' : 'AIS target';
   var statusLabel = { moving:'Moving', stationary:'Stationary', stale:'Stale position', unknown:'Motion unknown' };
-  $('aisInspectMeta').textContent = state
+  var meta = state
     ? (v.type ? v.type + ' · ' : '') + 'Last position ' + aisFormatAge(state.age) + ' · ' + statusLabel[state.status]
     : 'Target no longer available on this stream';
   // Relative distance is from the dashboard's fresh selected boat fix, never
   // the chart centre. Bearing is true north and not invented when coincident.
   var rel = state && state.status !== 'stale' && S.cur && S.posSrc && t - S.lastFixT < GPS_FRESH_MS
     ? PalomaAIS.relative(S.cur.lat, S.cur.lon, v.lat, v.lon) : null;
-  $('aisInspectRange').textContent = rel ? fmtDist(rel.metres) : '—';
-  $('aisInspectBearing').textContent = rel && rel.bearing != null ? (Math.round(rel.bearing) % 360) + '°' : '—';
-  $('aisInspectSpeed').textContent = state && state.sog != null ? (state.sog * PalomaAIS.KN).toFixed(1) + ' kn' : '—';
-  $('aisInspectCourse').textContent = state && state.cog != null ? (Math.round(state.cog) % 360) + '°' : '—';
+  window.PalomaInstruments.ais({
+    title: title, meta: meta, range: rel ? fmtDist(rel.metres) : null, bearing: rel?.bearing ?? null,
+    speedKn: state?.sog != null ? state.sog * PalomaAIS.KN : null, course: state?.cog ?? null
+  });
 }
 function selectAis(id, focus) {
   if (!AIS[id]) return;
@@ -3008,106 +2996,6 @@ el.aisG.addEventListener('keydown', function (e) {
   selectAis(target.getAttribute('data-ais'), true);
 });
 
-
-/* ---------- hourly trend bar charts (built as SVG strings, set only on change) ---------- */
-var gustHtml = null, socHtml = null;
-
-function fmtHr12(d) {
-  var h = d.getHours();
-  return (h % 12 || 12) + (h < 12 ? 'AM' : 'PM');
-}
-/* size the viewBox to the element's real aspect so text isn't distorted and
- * the chart still fills the card at any width */
-function chartVBox(svg, H) {
-  var w = svg.clientWidth, h = svg.clientHeight;
-  var W = h > 0 && w > 0 ? Math.max(140, Math.round(w * H / h)) : 240;
-  var vb = '0 0 ' + W + ' ' + H;
-  if (svg.getAttribute('viewBox') !== vb) svg.setAttribute('viewBox', vb);
-  return W;
-}
-function axisLines(L, R, yT, yB) {
-  return '<line x1="' + L + '" y1="' + yT + '" x2="' + R + '" y2="' + yT + '" stroke="var(--grid)" stroke-dasharray="3 4"/>' +
-         '<line x1="' + L + '" y1="' + yB + '" x2="' + R + '" y2="' + yB + '" stroke="var(--grid)"/>';
-}
-
-/* 12 h of max gust bars, mean-direction arrow above each bar, kn + hour axes */
-function renderGustChart() {
-  var HRS = 12, H = 78, L = 30;
-  var W = chartVBox(el.gustChart, H);
-  var R = W - 2, slotW = (R - L) / HRS;
-  var y0 = 20, y1 = 58, maxH = y1 - y0;
-  var h0 = Math.floor(Date.now() / 3600000) - HRS + 1;
-  var maxG = 0, i, b;
-  for (i = 0; i < HRS; i++) { b = hb[h0 + i]; if (b && b.g > maxG) maxG = b.g; }
-  var gMax = Math.max(5, Math.ceil(maxG / 5) * 5);   // scale ceiling snapped to 5 kn
-  var out = axisLines(L, R, y0, y1) +
-    '<text x="1" y="' + (y0 + 3) + '" class="ctxt">' + gMax + '</text>' +
-    '<text x="1" y="' + (y0 + 12) + '" class="ctxt">KN</text>' +
-    '<text x="1" y="' + (y1 + 2) + '" class="ctxt">0</text>';
-  for (i = 0; i < HRS; i++) {
-    var hr = h0 + i, x = L + i * slotW + slotW / 2;
-    b = hb[hr];
-    var bw = Math.min(12, slotW * 0.62);
-    if (b && b.g) {
-      var bh = Math.max(2, b.g / gMax * maxH);
-      out += '<rect x="' + (x - bw / 2).toFixed(1) + '" y="' + (y1 - bh).toFixed(1) + '" width="' + bw.toFixed(1) +
-        '" height="' + bh.toFixed(1) + '" rx="1" fill="var(--am)" opacity="' + (i === HRS - 1 ? '1' : '.6') + '"/>';
-    }
-    if (b && b.n) {
-      var deg = Math.atan2(b.sx, b.sy) * R2D;
-      out += '<path d="M0 -5 L3.6 4 L0 2 L-3.6 4 Z" fill="var(--cy)" transform="translate(' +
-        x.toFixed(1) + ' 9) rotate(' + deg.toFixed(0) + ')"/>';
-    }
-    var dt = new Date(hr * 3600000);
-    if (dt.getHours() % 3 === 0) {
-      out += '<text x="' + Math.min(x, W - 12).toFixed(1) + '" y="74" text-anchor="middle" class="ctxt">' + fmtHr12(dt) + '</text>';
-    }
-  }
-  if (out !== gustHtml) { gustHtml = out; el.gustChart.innerHTML = out; }
-}
-
-
-
-/* 24 h of mean battery SOC bars, % + hour axes, scale auto-fitted to the shown range */
-function renderSocChart() {
-  var HRS = 24, H = 56, L = 30;
-  var W = chartVBox(el.socChart, H);
-  var R = W - 2, slotW = (R - L) / HRS;
-  var yT = 4, y1 = 42, maxH = y1 - yT;
-  var h0 = Math.floor(Date.now() / 3600000) - HRS + 1;
-  var lo = 1e9, hi = -1e9, vals = [], i, b, v;
-  for (i = 0; i < HRS; i++) {
-    b = hb[h0 + i];
-    v = b && b.ssN ? b.ssS / b.ssN : null;
-    if (v != null && v <= 1) v *= 100;   // same 0-1 vs % tolerance as ratio01
-    vals.push(v);
-    if (v != null) { if (v < lo) lo = v; if (v > hi) hi = v; }
-  }
-  var out = '';
-  if (hi >= lo) {
-    var span = Math.max(5, hi - lo);                        // >= 5 % span so a steady SOC stays readable
-    var b0 = clamp(Math.floor((lo - span * .25) / 5) * 5, 0, 95);   // 5 %-step baseline below the minimum
-    var top = clamp(Math.ceil(hi / 5) * 5, b0 + 5, 100);
-    out = axisLines(L, R, yT, y1) +
-      '<text x="1" y="' + (yT + 3) + '" class="ctxt">' + top + '</text>' +
-      '<text x="1" y="' + (yT + 12) + '" class="ctxt">%</text>' +
-      '<text x="1" y="' + (y1 + 2) + '" class="ctxt">' + b0 + '</text>';
-    for (i = 0; i < HRS; i++) {
-      var hr = h0 + i, x = L + i * slotW;
-      if (vals[i] != null) {
-        var bh = clamp((vals[i] - b0) / (top - b0) * maxH, 2, maxH);
-        var fill = vals[i] < 20 ? 'var(--red)' : vals[i] < 40 ? 'var(--am)' : 'var(--cy)';
-        out += '<rect x="' + (x + 1).toFixed(1) + '" y="' + (y1 - bh).toFixed(1) + '" width="' + (slotW - 2).toFixed(1) +
-          '" height="' + bh.toFixed(1) + '" rx="1" fill="' + fill + '" opacity="' + (i === HRS - 1 ? '1' : '.6') + '"/>';
-      }
-      var dt = new Date(hr * 3600000);
-      if (dt.getHours() % 6 === 0) {
-        out += '<text x="' + Math.min(x + slotW / 2, W - 12).toFixed(1) + '" y="53" text-anchor="middle" class="ctxt">' + fmtHr12(dt) + '</text>';
-      }
-    }
-  }
-  if (out !== socHtml) { socHtml = out; el.socChart.innerHTML = out; }
-}
 
 /* ---------- tide gauge on the anchor chart ----------
  * Vertical depth envelope along the left edge: the live below-keel depth
@@ -3179,39 +3067,16 @@ function refreshEnergyAnalysis(now) {
     production: HIST.series.solarW, consumption: HIST.series.houseLoadW, batteryPower:HIST.series.power, soc:HIST.series.soc, engineCharging: HIST.series.engineChargeW, generatorCharging: PalomaEnergy.chargingSeries(HIST.series),
     }, now);
 }
-function energyNumber(value) { return value == null || !isFinite(value) ? '—' : value.toFixed(1); }
 function renderTrends(t) {
   if (curPage !== PAGE_BATT) return;
   el.histAge.textContent = HIST.busy ? 'LOADING…' : HIST.err ? 'HISTORY OFFLINE' : HIST.loadedAt ? 'UPDATED ' + fmtAge(HIST.loadedAt) : 'NO HISTORY';
   refreshEnergyAnalysis(t);
-  var analysis = HIST.analysis, forecast = analysis && analysis.forecast;
+  var analysis = HIST.analysis;
   var watts = numOr(dVal('solarW')), dc=D.loadW, inv=D.inverterW;
   var load = dc && inv && Math.abs(dc.t-inv.t)<=15000 && t-dc.t<60000 && t-inv.t<60000 ? PalomaEnergy.totalConsumption(dc.v,inv.v) : null;
-  el.energySolarW.textContent = watts == null ? '—' : Math.round(watts) + ' W';
-  el.energyLoadW.textContent = load == null ? '—' : Math.round(load) + ' W';
-  stCls(el.energySolarW, staleLevel('solarW')); stCls(el.energyLoadW, Math.max(staleLevel('loadW'), staleLevel('inverterW')));
-  var today = analysis && analysis.today;
-  var production = today && (today.productionKWh !== null ? today.productionKWh : today.recordedProductionKWh);
-  el.energyToday.textContent = energyNumber(production) + ' kWh solar today' +
-    (today && today.productionSource === 'counter' ? ' · controllers' : today && today.productionKWh === null && production !== null ? ' · recorded ' + Math.round(today.productionCoverage * 100) + '%' : '');
-  el.eodBalance.textContent = forecast ? (forecast.balanceKWh >= 0 ? '+' : '−') + Math.abs(forecast.balanceKWh).toFixed(1) + ' kWh' : '—';
-  el.eodBalance.className = 'energy-balance ' + (forecast ? forecast.balanceKWh >= 0 ? 'chg' : 'drw' : '');
-  el.eodReason.textContent = forecast ? 'Solar forecast ' + forecast.productionKWh.toFixed(1) + ' / typical use ' + forecast.baselineKWh.toFixed(1) + ' kWh (' + analysis.averages.seven.days + ' load days) · ' + forecast.sampleDays + ' solar days'
-    : HIST.busy ? 'Loading energy history…' : 'Needs complete solar and consumption history (90% coverage).';
-  var ratio = forecast && forecast.baselineKWh > 0 ? clamp(forecast.productionKWh / forecast.baselineKWh, 0, 2) : null;
-  el.balanceMarker.style.left = ratio == null ? '50%' : (ratio * 50) + '%';
-  el.balanceMarker.hidden = ratio == null;
-  [['one', 'avgOne'], ['seven', 'avgSeven']].forEach(function (pair) {
-    var average = analysis && analysis.averages[pair[0]], prefix = pair[1];
-    el[prefix + 'Day'].textContent = energyNumber(average && average.dayKWh);
-    el[prefix + 'Night'].textContent = energyNumber(average && average.nightKWh);
-    el[prefix + 'Total'].textContent = energyNumber(average && average.totalKWh);
-    var incomplete = average && average.complete === false;
-    ['Day','Night','Total'].forEach(function (period) {
-      el[prefix + period].title = incomplete ? 'Recorded subtotal; gaps are excluded. ' + Math.round(average[period === 'Day' ? 'dayCoverage' : period === 'Night' ? 'nightCoverage' : 'coverage'] * 100) + '% coverage' : '';
-    });
-    el[prefix + 'Coverage'].textContent = incomplete ? 'Previous day recorded · ' + Math.round(average.coverage * 100) + '% coverage'
-      : average ? average.days + (average.days === 1 ? ' eligible day' : ' eligible days') : 'No eligible history';
+  window.PalomaInstruments.energy({
+    solar: reading('solarW', watts), load: { value: load, age: Math.max(staleLevel('loadW'), staleLevel('inverterW')) },
+    analysis: analysis || null, busy: HIST.busy
   });
   var key = HIST.rev + '/' + HIST.win + '/' + el.trBatt.clientWidth + '/' + el.trBatt.clientHeight;
   if (key === energyChartKey) return;
@@ -3249,21 +3114,6 @@ function renderTrends(t) {
 /* ---------- Battery and equipment ---------- */
 function renderBank(t) {
   if (curPage !== PAGE_BATT) return;
-  var soc = bankSoc(), power = numOr(dVal('power')), volts = numOr(dVal('volt')), amps = bankCurrent();
-  el.bankBar.style.height = soc == null ? '0%' : (soc * 100).toFixed(0) + '%';
-  el.bankSocTxt.textContent = soc == null ? '—' : (soc * 100).toFixed(1) + '%';
-  el.bankBar.className = 'vbarfill' + (soc == null ? '' : soc < .2 ? ' red' : soc < .4 ? ' amb' : '');
-  el.bankSocTxt.className = 'dnum ' + (soc == null ? '' : soc < .2 ? 'bad' : soc < .4 ? 'warn' : 'ok');
-  el.bankAmpTxt.textContent = amps == null ? '—' : (amps >= 0 ? '+' : '') + amps.toFixed(1) + ' A';
-  el.bankVoltTxt.textContent = volts == null ? '—' : volts.toFixed(2) + ' V';
-  el.bankPowerTxt.textContent = power == null ? '—' : (power >= 0 ? '+' : '') + Math.round(power) + ' W';
-  [['soc','bankSocTxt'],['amps','bankAmpTxt'],['volt','bankVoltTxt'],['power','bankPowerTxt']].forEach(function (pair) {
-    stCls(el[pair[1]], staleLevel(pair[0]));
-  });
-  el.bankChip.textContent = soc == null ? 'SHUNT UNAVAILABLE' : 'PRIMARY SOC';
-  var epochSoc = Paloma.epochSoc(D, t);
-  el.bankEpochSocTxt.textContent = epochSoc == null ? '—' : (epochSoc * 100).toFixed(1) + '%';
-  stCls(el.bankEpochSocTxt, staleLevel('epochSoc'));
   var wm = dVal('wmState'), wmFresh = D.wmState && t - D.wmState.t < 30000;
   el.wmToggle.textContent = !wmFresh ? 'UNKNOWN' : wm === 'running' ? 'ON' : wm === 'stopped' ? 'OFF' : 'UNKNOWN';
   el.wmToggle.classList.toggle('on', wmFresh && wm === 'running');
@@ -3294,23 +3144,14 @@ function renderBank(t) {
 function renderBoatInfo(tree) {
   var name = typeof tree.name === 'string' ? tree.name : 'Vessel';
   $('boatName').textContent = name;
-  $('boatIdentity').textContent = name;
-  $('boatMmsi').textContent = tree.mmsi || '—';
-  function metres(value) { return typeof value === 'number' && isFinite(value) && value >= 0 ? value.toFixed(2) + ' m' : '—'; }
   var draft = dVal('draft'), length = dVal('length');
-  $('boatLength').textContent = metres(length && length.overall);
-  $('boatBeam').textContent = metres(dVal('beam'));
-  $('boatDraft').textContent = metres(draft && (draft.current !== undefined ? draft.current : draft.maximum));
-  $('boatBow').textContent = metres(dVal('bowHeight'));
-  $('boatChain').textContent = metres(dVal('chainLength'));
-  function reported(key) { var n=tree.design&&tree.design[key];return n&&n.value; }
-  $('boatAirDraft').textContent=metres(dVal('airHeight'));
-  $('boatWaterline').textContent=metres(length&&length.waterline);
-  $('boatType').textContent=(reported('aisShipType')||{}).name||'—';
-  $('boatCallsign').textContent=typeof tree.communication?.callsignVhf==='string'?tree.communication.callsignVhf:'—';
-  $('sketchLength').textContent='LOA '+metres(length&&length.overall);
-  $('sketchBeam').textContent=metres(dVal('beam'));
-
+  window.PalomaInstruments.vessel({
+    name: name, mmsi: tree.mmsi || null, type: tree.design?.aisShipType?.value?.name || null,
+    callsign: typeof tree.communication?.callsignVhf === 'string' ? tree.communication.callsignVhf : null,
+    length: numOr(length?.overall), waterline: numOr(length?.waterline), beam: numOr(dVal('beam')),
+    draft: numOr(draft && (draft.current !== undefined ? draft.current : draft.maximum)),
+    airDraft: numOr(dVal('airHeight')), bow: numOr(dVal('bowHeight')), chain: numOr(dVal('chainLength'))
+  });
 }
 
 var vesselProfile = LS.get('aw.shared.vesselProfile', {});
@@ -3701,7 +3542,7 @@ document.addEventListener('keydown', function (e) {
   else closeChartSurface(true);
 });
 document.addEventListener('pointerdown', function (e) {
-  if (chartSurface !== 'tools' && chartSurface !== 'layers') return;
+  if (e.target.closest('#sceneDialog') || (chartSurface !== 'tools' && chartSurface !== 'layers')) return;
   if (!e.target.closest('#chartToolbar,#chartToolRail,#mobileChartTools,#chartTools')) {
     var panel = chartSurface === 'tools' ? quickTools : $('chartTools');
     closeChartSurface(panel.contains(document.activeElement));
@@ -3986,6 +3827,7 @@ $('closeSet').addEventListener('click', function () {
   if (changedHost) { anchorOverlays.reset();resetEquipmentReadings(); selfCtx = null; forgetBoatFix(); recordedTracks.reset(); anchorWatch.reset(); serverZoneSignature = ''; anchorWatch.refresh(); fetchRecordedTracks(); mapCharts.loading = false; restoreChartCatalogue(); loadChartLayer(); HIST.loadedAt = 0; HIST.analysis = null; HIST.series = {}; HIST.rev++; connect(); }
   scrim.hidden = true;
 });
+document.addEventListener('paloma-feedback-pick',function(){perfSampling(false);pairAutoPoll(false);scrim.hidden=true;});
 scrim.addEventListener('click', function (e) { if (e.target === scrim) $('closeSet').click(); });
 
 var polarArmed = false;
@@ -4010,6 +3852,15 @@ $('clrPolar').addEventListener('click', function () {
  * device is the service worker's (see sw.js) — smaller, and there for the case
  * the pi cannot answer at all, which is to say whenever the iPad is off the
  * boat. */
+mountRegions(function () {
+  var ref = centerRef(), bounds = null, ppm = chartPpm();
+  if (ref) {
+    var sw = fromXY(view.mx - VB.cx / ppm, view.my - VB.cy / ppm, ref);
+    var ne = fromXY(view.mx + VB.cx / ppm, view.my + VB.cy / ppm, ref);
+    bounds = [sw.lon, sw.lat, ne.lon, ne.lat];
+  }
+  return { server: skUrl(''), rows: mapCharts.rows, selected: mapCharts.selected, bounds: bounds, zoom: ref && idealTileZ(ref.lat, ppm) };
+}, PalomaChartSources.tileURL, skHeaders);
 function showServerCache() {
   var out = $('srvTileInfo');
   var chart = selectedMapChart();
@@ -4035,7 +3886,7 @@ function showServerCache() {
   }).catch(function (error) { out.textContent = 'SERVER CACHE STATS ERROR: ' + error.message; });
 }
 
-var TILE_CACHE = 'aw-shared-tiles-v1';
+var TILE_CACHE = 'paloma-dashboard:' + new URL('.', import.meta.url).href + '|tiles:v1';
 var deviceCache = PalomaDeviceCache.create({ navigator: navigator, secure: window.isSecureContext,
   onChange: function (status) {
     $('deviceCacheStatus').textContent = status.detail;
@@ -4048,7 +3899,7 @@ function showTileCache() {
   var out = $('tileInfo');
   if (!window.caches) { out.textContent = 'STORAGE NOT AVAILABLE'; return; }
   caches.open(TILE_CACHE).then(function (c) { return c.keys(); }).then(function (keys) {
-    var txt = keys.length + ' TILES';
+    var txt = keys.length + ' VISITED TILES';
     if (navigator.storage && navigator.storage.estimate) {
       return navigator.storage.estimate().then(function (s) {
         out.textContent = txt + ' · ' + (s.usage / 1048576).toFixed(1) + ' MB ORIGIN STORAGE';
@@ -4062,10 +3913,10 @@ $('clrTiles').addEventListener('click', function () {
   var b = $('clrTiles');
   if (!tilesArmed) {
     tilesArmed = true; b.textContent = 'TAP AGAIN TO CLEAR';
-    setTimeout(function () { tilesArmed = false; b.textContent = 'CLEAR CHART CACHE'; }, 4000);
+    setTimeout(function () { tilesArmed = false; b.textContent = 'CLEAR VISITED TILES'; }, 4000);
     return;
   }
-  tilesArmed = false; b.textContent = 'CLEAR CHART CACHE';
+  tilesArmed = false; b.textContent = 'CLEAR VISITED TILES';
   if (!window.caches) return;
   caches.delete(TILE_CACHE).then(function () { showTileCache(); }, function () {});
 });
@@ -4168,15 +4019,6 @@ function renderDebug() {
 
 /* ---------- init ---------- */
 (function init() {
-  var g = $('ticksG');
-  for (var i = 0; i < 24; i++) {
-    var l = document.createElementNS(svgNS, 'line');
-    l.setAttribute('class', i % 6 ? 'tick' : 'tickM');
-    l.setAttribute('x1', 100); l.setAttribute('y1', 14);
-    l.setAttribute('x2', 100); l.setAttribute('y2', i % 6 ? 22 : 28);
-    l.setAttribute('transform', 'rotate(' + i * 15 + ' 100 100)');
-    g.appendChild(l);
-  }
   $('boatName').textContent = cfg.boatName;
   var savedPage = LS.get('aw.shared.page', 'chartPage');
   var pageIndex = Array.from(pagesEl.children).findIndex(function (page) { return page.id === savedPage; });

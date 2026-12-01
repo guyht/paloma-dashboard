@@ -42,3 +42,10 @@ test('empty/malformed resources do not throw and zoom zero stays zero',()=>{
  assert.equal(api.catalogue(null,base).length,0);assert.equal(api.catalogue({a:null},base)[0].available,false);
  assert.equal(api.catalogue({a:{...raster,minzoom:0,maxzoom:0}},base)[0].maxzoom,0);
 });
+test('Signal K styles have stable safe metadata and no raster tile URLs or region promise',()=>{
+ const rows=api.catalogue({coast:{type:'mapstyleJSON',url:'/charts/styles/coast.json'},private:{type:'mapstyleJSON',url:'/chart?key=secret'}},base);
+ assert.equal(rows[0].kind,'style');assert.equal(rows[0].available,true);assert.equal(rows[0].cacheable,false);
+ assert.equal(api.tileURL(rows[0],2,0,0),null);
+ assert.deepEqual(Array.from(api.persistable(rows),c=>c.id),['coast']);
+ assert.equal(api.catalogue({coast:api.persistable(rows)[0]},base)[0].url,base+'/charts/styles/coast.json');
+});

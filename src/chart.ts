@@ -1,3 +1,4 @@
+import './style-chart'
 import { addProtocol, setMaxParallelImageRequests, Map as RasterMap, type RasterSourceSpecification, type Tile } from 'maplibre-gl'
 
 type Coverage = 'complete' | 'loading' | 'partial' | 'failed'

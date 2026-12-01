@@ -1,4 +1,5 @@
 import { appendFileSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { defineConfig } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 
@@ -35,7 +36,14 @@ export default defineConfig({
       closeBundle() {
         appendFileSync('public/build/THIRD-PARTY-LICENSES.md', mapLibreNotices());
         const files = readdirSync('public/build').filter(name => /\.(?:m?js|css)$/.test(name));
-        writeFileSync('public/build/shell.js', 'self.dashboardAssets = ' +
+        const hash = createHash('sha256');
+        const shellInputs = readdirSync('public', { recursive:true, withFileTypes:true })
+          .filter(entry => entry.isFile()).map(entry => entry.parentPath + '/' + entry.name).sort();
+        for (const file of shellInputs) {
+          if (file !== 'public/build/shell.js') hash.update(file).update(readFileSync(file));
+        }
+        writeFileSync('public/build/shell.js', 'self.dashboardShellRevision = ' +
+          JSON.stringify(hash.digest('hex').slice(0, 16)) + ';\nself.dashboardAssets = ' +
           JSON.stringify(files.map(name => 'build/' + name)) + ';\n');
       }
     }

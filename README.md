@@ -1,6 +1,6 @@
 # Paloma Dashboard for Signal K
 
-A static Signal K webapp for a chart, anchor watch, instruments and energy history. The chart supports synchronized map and satellite views. Select the two installed raster sources in Setup. Navigation, depth and weather information is advisory.
+A static Signal K webapp for a chart, anchor watch, instruments and energy history. The chart supports synchronized map and satellite views. Select the two installed chart sources in Setup. Navigation, depth and weather information is advisory.
 
 ## Signal K App Store
 
@@ -8,9 +8,9 @@ Search for `paloma-dashboard` under available webapps in the server’s App Stor
 
 ## Install a customized archive
 
-1. Unpack the supplied archive in an empty directory with `tar -xzf paloma-dashboard-1.1.0.tgz`. Edit `package/public/boat.json` for the destination boat. Use the Signal K Data Browser to identify paths, sources and units.
+1. Unpack the supplied archive in an empty directory with `tar -xzf paloma-dashboard-1.2.0.tgz`. Edit `package/public/boat.json` for the destination boat. Use the Signal K Data Browser to identify paths, sources and units.
 2. From that directory run `npm pack ./package --pack-destination .` to package the configured edition. Keep your edited source and archive on the destination boat.
-3. On the Signal K host, copy the archive to `~/.signalk/local-packages/` (create that directory if necessary). From `~/.signalk`, run `npm install --save ./local-packages/paloma-dashboard-1.1.0.tgz` during a maintenance window. This installs a webapp with the package ID `paloma-dashboard`. Check for an existing installation of that name before proceeding.
+3. On the Signal K host, copy the archive to `~/.signalk/local-packages/` (create that directory if necessary). From `~/.signalk`, run `npm install --save ./local-packages/paloma-dashboard-1.2.0.tgz` during a maintenance window. This installs a webapp with the package ID `paloma-dashboard`. Check for an existing installation of that name before proceeding.
 4. Restart Signal K for first-time webapp discovery when operationally appropriate. Open `/paloma-dashboard/` on the server's HTTPS origin. The default server is the page's own host. Use Setup to select charts. Confirm position, heading and depth against the boat instruments.
 
 ## Development and release
@@ -21,9 +21,17 @@ Run `npm pack` after building. The archive contains the Svelte instrument code, 
 
 ## Charts and offline operation
 
-MapLibre GL JS renders the selected raster charts in a flat, north-up view. The boat, AIS, routes, anchor zones and tool interactions use Paloma's established overlays. The chart falls back to SVG if WebGL is unavailable, its context is lost, or sustained slow pan or pinch frames make the chart difficult to use. Both halves of the full-screen comparison use the same chart camera. Configure the two source IDs in Setup for the charts installed on your boat.
+MapLibre GL JS renders raster charts and Signal K styled vector charts in a flat, north-up view. The boat, AIS, routes, anchor zones and tool interactions use Paloma's established overlays. Raster charts fall back to SVG if WebGL is unavailable, its context is lost, or sustained slow pan or pinch frames make the chart difficult to use. Both halves of the full-screen comparison use the same chart camera. Configure the two source IDs in Setup for the charts installed on your boat.
+
+For a vector chart, publish a Signal K chart resource with `"type":"mapstyleJSON"` and a `url` pointing to a MapLibre v8 style document. The style defines the portrayal of the source layers. Serve the style, tiles, sprites, fonts and optional elevation data from the Pi for use without internet. Standalone vector tile templates need a style. Styled charts require WebGL and cannot be saved as device offline regions.
+
+With a styled chart selected, open **Layers → Explore in 3D**. Pan, zoom and rotate the chart, select a boat or AIS marker, or select **Measure** followed by two points for surface distance and initial true bearing. The explorer uses the style's optional `terrain.source` referencing a `raster-dem` source. A style without terrain opens as a pitched flat chart. Anchor zones, route editing and the full navigation overlay set remain in the main chart.
 
 The browser requests the original provider tile URLs, including TMS row numbering and the cache generation when present. On trusted HTTPS the service worker retains successfully fetched readable raster tiles on this device. An installed chart or a configured tile cache on the Pi can also serve devices aboard during internet outages. Open Setup for device cache status. Offline coverage depends on the layers, regions and zoom levels actually retained by the device or the provider.
+
+In **Setup → Offline chart regions**, save the visible area of a Signal K raster layer at the selected zoom levels. Use one entry per layer. The estimate clips to that layer’s advertised extent and limits a download to 5,000 tiles. **Save on device** requires an active service worker. Keep the dashboard open until it finishes, or use **Resume** after reopening it. The tile count reflects successful image downloads retained in that region’s own browser storage. Browser storage eviction, clearing site data or a provider changing its tile URLs can affect availability. **Clear visited tiles** clears the rolling cache independently.
+
+**Download on Pi** submits the bounds and zooms to the chart plugin’s seeding endpoint. The job continues on the Pi and shows the plugin’s counts of downloaded, already cached and failed tiles. Support depends on the installed plugin and provider. A server restart can make an earlier job’s status unavailable. **Forget job** removes the dashboard entry. It leaves the Pi’s tiles and job intact.
 
 ## Configure instruments with an AI
 
@@ -51,3 +59,5 @@ Start with the four enabled standard groups. Enable optional groups once their s
 Live values use Signal K v1 REST and WebSocket deltas. Charts use the v2 chart catalogue. The optional CHS fallback and OpenWaters tide predictions use external providers. Anchor commands and watch geometry expect the compatible Hoeken anchor-alarm plugin, recorded tracks expect the track API, and history uses the signalk-to-influxdb2 provider. These integrations require separate setup. Missing capabilities can leave panels empty. Energy reporting currently uses Panama time (UTC−5) and a 23:00–07:00 night interval. Equipment tracking in this edition is read-only.
 
 The package contains no OpenPlotter patches, service configuration, credentials or Git history.
+
+Local interaction recording, element comments and the optional local-model review process are described in [Local usage and feedback](docs/LOCAL-FEEDBACK.md).

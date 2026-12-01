@@ -5,7 +5,9 @@
  * wifi, or the Pi is down. Only same-origin shell GETs are handled; SignalK
  * API/stream and external requests pass straight through. */
 importScripts('build/shell.js');
-var CACHE = 'aw-shared-shell-v2';
+var NAMESPACE = 'paloma-dashboard:' + self.registration.scope + '|';
+var SHELL_PREFIX = NAMESPACE + 'shell:';
+var CACHE = SHELL_PREFIX + self.dashboardShellRevision;
 /* Chart tiles live in their own cache, kept apart from the shell so a shell
  * version bump does not throw the charts away — they are expensive to fetch
  * over the boat's link and they are the one thing worth having offline.
@@ -28,7 +30,7 @@ var CACHE = 'aw-shared-shell-v2';
  * charts are reissued every few weeks, which no expiry policy in here would
  * track honestly — use a versioned tile URL or the CLEAR CHART CACHE button in SETUP.
  * Clearing this device does not clear SignalK’s Pi-side cache. */
-var TILES = 'aw-shared-tiles-v1';
+var TILES = NAMESPACE + 'tiles:v1';
 /* Through the pi the tiles arrive as lossless WebP at about 10 KB rather than
  * 26 KB of PNG, so the same budget holds twice as much chart. */
 var TILE_KEEP = 2500;      // ~30 MB of 256 px ENC tiles
@@ -47,7 +49,8 @@ var TILE_TRIM = 200;       // let it overshoot this far before trimming again
  * The worker accepts only credential-free, concrete XYZ/TMS templates from
  * dashboard clients, never arbitrary URL-prefix cache rules. */
 var chartRules = new Map();
-var RULES = 'aw-shared-chart-rules-v1';
+var RULES = NAMESPACE + 'rules:v1';
+var MIGRATION = new URL('__legacy_tile_migration__', self.registration.scope).href;
 function rulesKey(id) { return new URL('__chart_rules__/' + encodeURIComponent(id), self.registration.scope).href; }
 async function restoreChartRules(id) {
   if (chartRules.has(id)) return;
@@ -64,7 +67,7 @@ async function saveChartRules(id, rules) {
     var pages = await self.clients.matchAll({ type: 'window' });
     var live = pages.map(function (page) { return rulesKey(page.id); });
     var keys = await cache.keys();
-    await Promise.all(keys.filter(function (key) { return live.indexOf(key.url) === -1; }).map(function (key) { return cache.delete(key); }));
+    await Promise.all(keys.filter(function (key) { return key.url !== MIGRATION && live.indexOf(key.url) === -1; }).map(function (key) { return cache.delete(key); }));
   } catch (_) { /* Online chart rendering still works if rule persistence fails. */ }
 }
 function isShellURL(url) {
@@ -77,7 +80,13 @@ function safeTileURL(url) {
     return /^(v|g|version|style|format|scale|transparent|request|service|layers|styles|crs|srs|width|height|bbox)$/i.test(key);
   });
 }
+var regionBuckets;
 self.addEventListener('message', function (e) {
+  if (e.data && e.data.type === 'paloma-region-buckets' && e.source && e.source.url &&
+      e.source.url.startsWith(self.registration.scope)) {
+    regionBuckets = null;
+    return;
+  }
   if (!e.data || e.data.type !== 'paloma-chart-sources' || !e.source || !e.source.url ||
       e.source.url.indexOf(self.registration.scope) !== 0 || !Array.isArray(e.data.charts)) return;
   var rules = [];
@@ -105,41 +114,41 @@ function isTile(url, clientId) {
 }
 function rasterResponse(r) { return r && r.ok && r.type !== 'opaque' && /^image\/(png|jpeg|webp|gif|avif)(?:;|$)/i.test(r.headers.get('content-type') || ''); }
 var SHELL = [
-  './', 'index.html', 'device-cache.js', 'app.js', 'ais.js', 'tracks.js', 'anchor.js', 'chart-sources.js', 'bindings.js', 'startup.js', 'boat.json', 'boat.schema.json', 'energy.js', 'charts.js', 'tides.js', 'anchoring.js', 'anchor-overlays.js', 'anchor-map-ui.js', 'styles.css',
+  './', 'index.html', 'device-cache.js', 'offline-regions.js', 'app.js', 'ais.js', 'tracks.js', 'anchor.js', 'chart-sources.js', 'bindings.js', 'startup.js', 'boat.json', 'boat.schema.json', 'energy.js', 'charts.js', 'tides.js', 'anchoring.js', 'anchor-overlays.js', 'anchor-map-ui.js', 'styles.css',
   'icon.svg', 'manifest.webmanifest'
 ].concat(self.dashboardAssets);
 
+// Legacy rolling tiles were origin-wide. Only a mount with evidence of a v1.1
+// installation imports them. Leave that cache intact for any remaining v1.1 tab.
+async function migrateLegacyTiles() {
+  var meta = await caches.open(RULES);
+  if (await meta.match(MIGRATION)) return;
+  var previous = await caches.match(new URL('app.js', self.registration.scope), {cacheName:'aw-shared-shell-v2'});
+  if (previous && await caches.has('aw-shared-tiles-v1')) {
+    var legacy = await caches.open('aw-shared-tiles-v1'), target = await caches.open(TILES);
+    var existing = new Set((await target.keys()).map(function (req) {return req.url;}));
+    var keys = (await legacy.keys()).filter(function (req) {return !existing.has(req.url);});
+    for (var i = 0; i < keys.length; i += 8) {
+      await Promise.all(keys.slice(i, i+8).map(async function (req) {
+        var value = await legacy.match(req);
+        if (safeTileURL(new URL(req.url)) && rasterResponse(value)) await target.put(req, value);
+      }));
+    }
+  }
+  await meta.put(MIGRATION, new Response('complete'));
+}
 self.addEventListener('install', function (e) {
-  e.waitUntil(
-    caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); })
-  );
+  e.waitUntil(Promise.all([
+    caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }),
+    migrateLegacyTiles()
+  ]).then(function () { return self.skipWaiting(); }));
 });
 self.addEventListener('activate', function (e) {
-  e.waitUntil(
-    caches.keys().then(function (keys) {
-      return Promise.all(keys.map(function (k) {
-        /* ONLY OUR OWN. Caches are origin-wide and other SignalK webapps can be deployed
-           beside this dashboard, so deleting everything we do not
-           recognise destroyed its offline shell — and it did the same to ours.
-           Measured on the pi: aw-shell-v2 was already gone. */
-        if (k.indexOf('aw-shared-') !== 0) return;
-        if (k !== CACHE && k !== TILES && k !== RULES) return caches.delete(k);
-      }));
-    }).then(function () {
-      /* An earlier isTile() matched the whole /signalk/chart-cache/ prefix, so
-       * the plugin's /stats response landed in here and was then served from
-       * cache forever. Evict anything in the tile bucket that is not a tile,
-       * rather than bumping the cache name — that would be correct and would
-       * also throw away every chart tile on the device to fix one stale entry. */
-      return caches.open(TILES).then(function (c) {
-        return c.keys().then(function (reqs) {
-          return Promise.all(reqs.map(function (r) {
-            return c.match(r).then(function (response) { if (!rasterResponse(response)) return c.delete(r); });
-          }));
-        });
-      });
-    }).then(function () { return self.clients.claim(); })
-  );
+  e.waitUntil(caches.keys().then(function (keys) {
+    return Promise.all(keys.filter(function (key) {
+      return key.startsWith(SHELL_PREFIX) && key !== CACHE;
+    }).map(function (key) { return caches.delete(key); }));
+  }).then(function () { return self.clients.claim(); }));
 });
 
 /* Cache.keys() comes back in insertion order, so the oldest fetched tiles are
@@ -175,7 +184,21 @@ async function tileFetch(req) {
     if (rasterResponse(hit)) return hit;
     if (hit) await cache.delete(req).catch(function () {});
   }
-  var r = await fetch(req);
+  // Pinned regions use separate buckets so eviction from the rolling cache and
+  // removing an overlapping region cannot invalidate a saved area.
+  try {
+    var prefix = 'paloma-region-v1:' + self.registration.scope + '|';
+    if (!regionBuckets) regionBuckets = caches.keys().then(function (keys) {
+      return keys.filter(function (name) { return name.startsWith(prefix); });
+    }).catch(function () { regionBuckets = null; return []; });
+    for (var name of await regionBuckets) {
+      var pinned = await caches.match(req, {cacheName: name});
+      if (rasterResponse(pinned)) return pinned;
+    }
+  } catch (_) { /* Continue online if storage is unavailable. */ }
+  var r;
+  try { r = await fetch(req); }
+  catch (_) { return new Response('Tile unavailable offline', {status:503, headers:{'Cache-Control':'no-store'}}); }
   if (cache && rasterResponse(r)) {
     try {
       // Do not persist HTML/error pages disguised as successful tile images.
@@ -222,13 +245,13 @@ self.addEventListener('fetch', function (e) {
     fetchWithTimeout(req, 4000).then(function (r) {
       if (r && r.ok) {
         var copy = r.clone();
-        caches.open(CACHE).then(function (c) { c.put(req, copy); });
+        e.waitUntil(caches.open(CACHE).then(function (c) { return c.put(req, copy); }).catch(function () {}));
       }
       return r;
     }).catch(function () {
-      return caches.match(req, { ignoreSearch: req.mode === 'navigate' }).then(function (m) {
+      return caches.match(req, { cacheName:CACHE, ignoreSearch: req.mode === 'navigate' }).then(function (m) {
         if (m) return m;
-        if (req.mode === 'navigate') return caches.match('index.html');
+        if (req.mode === 'navigate') return caches.match(new URL('index.html', self.registration.scope), {cacheName:CACHE});
         return Response.error();
       });
     })

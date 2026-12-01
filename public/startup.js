@@ -33,13 +33,16 @@ try {
     if (item.enabled) Object.assign(bindings, item.signals);
   }
   window.BoatProfile = { bindings, items: profile.items };
+  await import('./build/dashboard.js');
   for (const element of document.querySelectorAll('[data-instrument]')) {
     if (!element.dataset.instrument.split(' ').some(name => profile.items[name].enabled)) element.classList.add('instrument-off');
   }
   const visibleEnergy = document.querySelector('#energyPage [data-instrument]:not(.instrument-off)');
   document.querySelector('#noEnergyItems').hidden = Boolean(visibleEnergy);
-  await import('./build/dashboard.js');
-  await import('./app.js');
+  const app = await import('./app.js');
+  if (profile.localUsage === true) {
+    try { window.startPalomaUsage(app.localCollectorHeaders); } catch (error) { console.warn('Local feedback unavailable', error); }
+  }
 } catch (error) {
   const notice = document.createElement('p');
   notice.setAttribute('role', 'alert');

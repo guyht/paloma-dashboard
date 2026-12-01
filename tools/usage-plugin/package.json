@@ -1,0 +1,5 @@
+{
+  "name":"paloma-usage-local","version":"1.0.0","license":"MIT",
+  "description":"Optional local interaction batch collector for Paloma Dashboard",
+  "main":"index.cjs","keywords":["signalk-node-server-plugin"]
+}

@@ -15,7 +15,7 @@ const types = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.html': 't
 
 for (const engine of [chromium, webkit]) {
   const profile = await mkdtemp(resolve(tmpdir(), 'paloma-upgrade-'))
-  const context = await engine.launchPersistentContext(profile, { headless: true })
+  let context = await engine.launchPersistentContext(profile, { headless: true })
   let directory = previous
   let disconnected = false
   let tile
@@ -57,18 +57,13 @@ for (const engine of [chromium, webkit]) {
     assert.equal(await old.evaluate(async path =>
       Boolean(await (await caches.open('aw-shared-tiles-v1')).match(path)), tilePath), true)
     directory = candidate
-    await old.evaluate(async () => {
-      const sw = navigator.serviceWorker
-      const previousController = sw.controller
-      const activated = new Promise(resolve => sw.addEventListener('controllerchange', function changed() {
-        if (sw.controller && sw.controller !== previousController) {
-          sw.removeEventListener('controllerchange', changed)
-          resolve()
-        }
-      }))
-      await (await sw.ready).update()
-      await activated
-    })
+    const previousController = await old.evaluateHandle(() => navigator.serviceWorker.controller)
+    await old.evaluate(async () => { await (await navigator.serviceWorker.ready).update() })
+    await old.waitForFunction(previous => {
+      const current = navigator.serviceWorker.controller
+      return current && current !== previous && current.state === 'activated'
+    }, previousController, { timeout: 30_000 })
+    await previousController.dispose()
     await old.reload()
     await old.waitForFunction(() => !!window.PalomaStream)
     await old.waitForFunction(async () => {
@@ -79,8 +74,9 @@ for (const engine of [chromium, webkit]) {
       return Boolean(complete.every(Boolean) && registration?.active?.state === 'activated' &&
         !registration.installing && !registration.waiting && navigator.serviceWorker.controller)
     }, null, { timeout: 30_000 })
-    await old.close()
+    await context.close()
     disconnected = true
+    context = await engine.launchPersistentContext(profile, { headless: true })
     const page = await context.newPage()
     const errors = []
     page.on('pageerror', error => errors.push(error.message))
@@ -97,7 +93,7 @@ for (const engine of [chromium, webkit]) {
     assert.deepEqual(await page.evaluate(async p => Array.from(new Uint8Array(await (await fetch(p)).arrayBuffer())), tilePath), [...tile])
     assert.equal(hits, 1)
     assert.deepEqual(errors, [])
-    console.log(engine.name(), 'opened new shell offline with a tile retained from the previous release')
+    console.log(engine.name(), 'restarted offline and opened the new shell with a tile retained from the previous release')
   } finally {
     await context.close()
     await rm(profile, { recursive: true, force: true })

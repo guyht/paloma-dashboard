@@ -271,6 +271,11 @@ test('cold offline navigation restores the shell, bundled worker and version 1 t
   await rendered(cold, false, false);
   await cold.waitForFunction(() => document.querySelector('#chartSourceStatus').textContent.includes('saved catalogue'));
   assert.equal(await cold.locator('#boatG[data-position="fresh"]').count(), 0);
+  const faces = await cold.evaluate(async () => {
+    const specs = ['400 16px "Silkscreen"', '600 40px "Chivo Mono"', '500 16px "Space Grotesk"'];
+    return Promise.all(specs.map(async spec => (await document.fonts.load(spec)).map(face => face.status)));
+  });
+  assert.deepEqual(faces, [['loaded'], ['loaded'], ['loaded']]);
 });
 
 test('configured depth accepts the pinned sounder and propagates missing readings', async t => {

@@ -8,9 +8,9 @@ Search for `paloma-dashboard` under available webapps in the server’s App Stor
 
 ## Install a customized archive
 
-1. Unpack the supplied archive in an empty directory with `tar -xzf paloma-dashboard-1.2.0.tgz`. Edit `package/public/boat.json` for the destination boat. Use the Signal K Data Browser to identify paths, sources and units.
+1. Unpack the supplied archive in an empty directory with `tar -xzf paloma-dashboard-1.2.1.tgz`. Edit `package/public/boat.json` for the destination boat. Use the Signal K Data Browser to identify paths, sources and units.
 2. From that directory run `npm pack ./package --pack-destination .` to package the configured edition. Keep your edited source and archive on the destination boat.
-3. On the Signal K host, copy the archive to `~/.signalk/local-packages/` (create that directory if necessary). From `~/.signalk`, run `npm install --save ./local-packages/paloma-dashboard-1.2.0.tgz` during a maintenance window. This installs a webapp with the package ID `paloma-dashboard`. Check for an existing installation of that name before proceeding.
+3. On the Signal K host, copy the archive to `~/.signalk/local-packages/` (create that directory if necessary). From `~/.signalk`, run `npm install --save ./local-packages/paloma-dashboard-1.2.1.tgz` during a maintenance window. This installs a webapp with the package ID `paloma-dashboard`. Check for an existing installation of that name before proceeding.
 4. Restart Signal K for first-time webapp discovery when operationally appropriate. Open `/paloma-dashboard/` on the server's HTTPS origin. The default server is the page's own host. Use Setup to select charts. Confirm position, heading and depth against the boat instruments.
 
 ## Development and release

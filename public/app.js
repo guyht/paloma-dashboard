@@ -1498,14 +1498,7 @@ function pickMeasurePoint(e) {
   scheduleRender(true);
 }
 function finishMeasure() {
-  if (controlsMode === 'dashboard' && measureOrigin === 'chartMeasureBtn') {
-    showChartSurface('tools');
-    $('chartMeasureBtn').focus({ preventScroll:true });
-  } else {
-    closeChartSurface(false);
-    var button = controlsMode === 'phone' ? quickToolsBtn : measureOrigin === 'measureBtn' ? $('rteBtn') : $('chartMeasureBtn');
-    (button.getClientRects().length ? button : quickToolsBtn).focus({ preventScroll:true });
-  }
+  closeChartSurface(true);
 }
 function viewCenter(a) { return (view.mx || view.my) ? fromXY(view.mx, view.my, a) : a; }
 
@@ -3128,10 +3121,15 @@ function placeChartSourceStatus() {
 var readingsOpen = null;
 var chartSurface = null;
 var controlsMode = null;
-var measureOrigin = null;
 var quickTools = $('mobileChartTools'), quickToolsBtn = $('mobileChartToolsBtn');
-var rail = $('chartToolRail'), chartToolbar = $('chartToolbar');
-var routesHome = $('rteScrim').parentElement;
+var chartToolbar = $('chartToolbar');
+chartWrap.prepend(chartToolbar);
+if ('ResizeObserver' in window) {
+  var chartStatus = $('alarmChip').parentElement;
+  new ResizeObserver(function () {
+    chartWrap.style.setProperty('--chart-status-height', chartStatus.offsetHeight + 'px');
+  }).observe(chartStatus);
+}
 var triggerIds = { tools:'mobileChartToolsBtn', layers:'chartToolsBtn', routes:'rteBtn',
   measure:'chartMeasureBtn', instruments:'chartInstrumentsBtn', readings:'watchSummary' };
 function chartLayout() {
@@ -3149,31 +3147,22 @@ function syncChartReadings() {
   $('chartPanelBtn').setAttribute('aria-expanded', String(open));
   $('watchSummary').setAttribute('aria-expanded', String(chartSurface === 'readings'));
 }
-function placeChartControls(mode) {
-  if (controlsMode === mode) return;
-  var previous = controlsMode;
+function placeChartControls(mode, fullscreen) {
   var focused = document.activeElement;
+  var changed = controlsMode !== mode;
   controlsMode = mode;
-  placeChartSourceStatus();
-  var mobile = mode === 'phone', full = mode === 'rail';
-  chartWrap.prepend(chartToolbar);
-  var group = full ? rail : quickTools;
-  group.append($('chartToolsBtn'), $('rteBtn'), $('chartMeasureBtn'), $('chartInstrumentsBtn'));
-  quickTools.append($('chartCompactBtn'), $('chartPanelBtn'));
-  $('chartMeasureBtn').hidden = mobile;
-  $('chartInstrumentsBtn').hidden = !full;
-  $('chartPanelBtn').hidden = !mobile;
-  rail.hidden = !full;
-  quickToolsBtn.hidden = full;
-  quickToolsBtn.textContent = mobile ? 'Tools' : 'Chart tools';
-  $('chartPage').dataset.controls = mode;
-  (mobile ? routesHome : chartWrap).append($('rteScrim'));
-  if (chartSurface === 'tools' || (chartSurface === 'instruments' && !full) ||
-      (chartSurface === 'readings' && mobile)) chartSurface = null;
-  syncTaskPanels();
-  if (previous && focused !== document.body) {
-    if (focused.getClientRects().length && document.activeElement !== focused) focused.focus({ preventScroll:true });
-    else if (!focused.getClientRects().length) (full ? $('chartToolsBtn') : quickToolsBtn).focus({ preventScroll:true });
+  if (changed) {
+    placeChartSourceStatus();
+    $('chartPage').dataset.controls = mode;
+  }
+  $('chartInstrumentsBtn').hidden = !fullscreen;
+  $('chartPanelBtn').hidden = mode !== 'phone';
+  if ((changed && (chartSurface === 'tools' || (chartSurface === 'readings' && mode === 'phone'))) ||
+      (chartSurface === 'instruments' && !fullscreen)) {
+    chartSurface = null;
+    syncTaskPanels();
+    if (focused && focused !== document.body && !focused.getClientRects().length)
+      quickToolsBtn.focus({ preventScroll:true });
   }
 }
 function syncMapFs() {
@@ -3182,16 +3171,17 @@ function syncMapFs() {
   if (comparingCharts && (!full || curPage !== 0)) setComparison(false);
   el.app.classList.toggle('mapfs', full && curPage === 0);
   $('chartPage').dataset.chartLayout = layout;
-  placeChartControls(chartPhone.matches ? 'phone' : full ? 'rail' : 'dashboard');
+  placeChartControls(chartPhone.matches ? 'phone' : full ? 'rail' : 'dashboard', full);
   cfg.gaugesOpen = layout !== 'full' || chartSurface === 'instruments';
   el.gaugesCol.hidden = !cfg.gaugesOpen;
   el.gaugeBtn.textContent = chartPhone.matches ? (full ? 'Restore' : 'Full chart') : (full ? 'Back to dashboard' : 'Expand');
   el.gaugeBtn.title = full ? 'Restore chart with gauges' : 'Expand to full chart';
   el.gaugeBtn.setAttribute('aria-pressed', String(full));
-  $('chartCompactBtn').textContent = layout === 'compact' ? 'Split view' : chartPhone.matches ? 'Gauges' : 'Compact gauges';
+  $('chartCompactBtn').textContent = layout === 'compact' ? 'Split view' : 'Compact view';
   $('chartCompactBtn').setAttribute('aria-pressed', String(layout === 'compact'));
 }
 function setChartLayout(layout) {
+  if (chartSurface === 'tools') closeChartSurface(false);
   if (layout === 'full' && cfg.chartLayout !== 'full') {
     cfg.chartRestore = ['split', 'compact'].includes(cfg.chartLayout) ? cfg.chartLayout : null;
   }
@@ -3257,8 +3247,7 @@ $('chartPanelBtn').addEventListener('click', function () {
   } else toggleChartSurface('readings');
 });
 quickToolsBtn.addEventListener('click', function () {
-  if (chartSurface === 'layers' && chartPhone.matches) closeChartSurface(true);
-  else toggleChartSurface('tools');
+  toggleChartSurface('tools');
 });
 $('chartToolsBtn').addEventListener('click', function () { toggleChartSurface('layers'); });
 $('chartToolsClose').addEventListener('click', function () { closeChartSurface(true); });
@@ -3272,7 +3261,7 @@ document.addEventListener('keydown', function (e) {
 });
 document.addEventListener('pointerdown', function (e) {
   if (e.target.closest('#sceneDialog') || (chartSurface !== 'tools' && chartSurface !== 'layers')) return;
-  if (!e.target.closest('#chartToolbar,#chartToolRail,#mobileChartTools,#chartTools')) {
+  if (!e.target.closest('#chartToolbar,#mobileChartTools,#chartTools')) {
     var panel = chartSurface === 'tools' ? quickTools : $('chartTools');
     closeChartSurface(panel.contains(document.activeElement));
   }
@@ -3287,11 +3276,9 @@ if (chartPhone.addEventListener) chartPhone.addEventListener('change', function 
 /* ---------- routes sheet + editor wiring ---------- */
 $('rteBtn').addEventListener('click', openRoutes);
 $('rteClose').addEventListener('click', closeRoutes);
-$('rteScrim').addEventListener('click', function (e) { if (e.target === $('rteScrim')) closeRoutes(); });
 $('rteTools').addEventListener('toggle', function () { if (!$('rteScrim').hidden) renderRouteList(); });
 function startMeasure() {
   if (measure.on) { finishMeasure(); return; }
-  measureOrigin = this.id;
   measure.on = true; measure.a = null; measure.b = null;
   showChartSurface('measure');
   $('measurePanel').hidden = false;

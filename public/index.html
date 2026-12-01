@@ -42,13 +42,7 @@
         <button class="tbtn" id="zoomOut" type="button" aria-label="Zoom out">&minus;</button>
         <button class="tbtn" id="zoomIn" type="button" aria-label="Zoom in">+</button>
         </div>
-        <button class="tbtn" id="chartToolsBtn" type="button" aria-expanded="false" aria-controls="chartTools"><svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8l9-5 9 5-9 5z M3 12l9 5 9-5 M3 16l9 5 9-5"/></svg>Layers</button>
-        <button class="tbtn" id="rteBtn" aria-controls="rteScrim" aria-expanded="false" type="button"><svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 17l4-10 6 10 4-10 M3 17h4v4H3z M17 3h4v4h-4z"/></svg>Routes</button>
-        <button class="tbtn" id="chartMeasureBtn" aria-controls="measurePanel" aria-pressed="false" type="button" hidden><svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 16L16 3l5 5L8 21z M8 11l3 3 M12 7l3 3"/></svg>Measure</button>
-        <button class="tbtn" id="chartInstrumentsBtn" aria-controls="instrumentsDrawer" aria-expanded="false" type="button" hidden><svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 17a9 9 0 1 1 18 0v2H3z M12 15l5-6 M5 13h2 M12 6v2"/></svg>Instruments</button>
-        <button class="tbtn" id="chartCompactBtn" type="button" aria-pressed="false" title="Show gauges with a compact chart">Gauges</button>
-        <button class="tbtn" id="chartPanelBtn" type="button" aria-controls="chartReadings" aria-expanded="false">Readings</button>
-        <button class="tbtn" id="mobileChartToolsBtn" type="button" aria-expanded="false" aria-controls="mobileChartTools" hidden>Tools</button>
+        <button class="tbtn" id="mobileChartToolsBtn" type="button" aria-expanded="false" aria-controls="mobileChartTools">Tools <span aria-hidden="true">▾</span></button>
         <button class="tbtn" id="gaugeBtn" type="button" aria-pressed="false">Full chart</button>
       </div>
     </div>
@@ -60,11 +54,17 @@
       <span id="anchorMessage" role="status"></span>
     </div>
     <div class="f1 fx jc ac posrel" style="min-height:0" id="chartWrap">
-      <div id="chartToolRail" class="chart-tools" role="group" aria-label="Chart tools" hidden></div>
       <aside id="instrumentsDrawer" class="chart-tools" aria-labelledby="instrumentsTitle" hidden>
         <div class="chart-tools-heading"><strong id="instrumentsTitle">Instruments</strong><button class="tbtn" id="instrumentsClose" type="button">Close</button></div>
       </aside>
-      <div id="mobileChartTools" class="chart-tools" role="group" aria-label="Chart tools" hidden></div>
+      <div id="mobileChartTools" class="chart-tools" role="group" aria-label="Chart tools" hidden>
+        <button class="tbtn" id="chartToolsBtn" type="button" aria-expanded="false" aria-controls="chartTools"><svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8l9-5 9 5-9 5z M3 12l9 5 9-5 M3 16l9 5 9-5"/></svg>Layers</button>
+        <button class="tbtn" id="rteBtn" aria-controls="rteScrim" aria-expanded="false" type="button"><svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 17l4-10 6 10 4-10 M3 17h4v4H3z M17 3h4v4h-4z"/></svg>Routes</button>
+        <button class="tbtn" id="chartMeasureBtn" aria-controls="measurePanel" aria-pressed="false" type="button"><svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 16L16 3l5 5L8 21z M8 11l3 3 M12 7l3 3"/></svg>Measure</button>
+        <button class="tbtn" id="chartInstrumentsBtn" aria-controls="instrumentsDrawer" aria-expanded="false" type="button" hidden><svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 17a9 9 0 1 1 18 0v2H3z M12 15l5-6 M5 13h2 M12 6v2"/></svg>Instruments</button>
+        <button class="tbtn" id="chartCompactBtn" type="button" aria-pressed="false" title="Show gauges with a compact chart">Gauges</button>
+        <button class="tbtn" id="chartPanelBtn" type="button" aria-controls="chartReadings" aria-expanded="false">Readings</button>
+      </div>
       <section id="chartTools" class="chart-tools" aria-label="Chart layers" hidden>
         <div class="chart-tools-heading"><strong>Chart layers</strong><button class="tbtn" id="chartToolsClose" type="button">Close</button></div>
         <div class="chart-source-row"><label for="chartSource">Chart source</label><select id="chartSource" aria-label="Chart source"></select></div>
@@ -73,6 +73,27 @@
         <div class="chart-layer-buttons" role="group" aria-label="Chart overlays">
           <button class="tbtn" data-instrument="wind" id="windRoseBtn" type="button" aria-pressed="false">Wind rose</button>
           <button class="tbtn" data-instrument="depth" id="tideToggle" type="button" aria-pressed="false" aria-controls="tidePanel">Tide</button>
+        </div>
+      </section>
+      <section id="rteScrim" class="chart-tools" aria-labelledby="chartRoutesTitle" hidden>
+        <div class="route-panel-body">
+          <div class="chart-tools-heading">
+            <strong id="chartRoutesTitle">Routes &amp; waypoints</strong>
+            <button class="tbtn" id="rteClose" type="button">Close</button>
+          </div>
+          <div class="note m0" id="rteAuth"></div>
+          <div class="fx ac gap8" style="flex-wrap:wrap">
+            <button class="btn" id="measureBtn" type="button">Measure distance &amp; bearing</button>
+            <button class="btn off" id="rteStopNav" hidden>STOP NAVIGATING</button>
+          </div>
+          <details id="rteTools"><summary>Build or edit a route</summary>
+            <div class="fx ac gap8" style="flex-wrap:wrap">
+              <button class="btn" id="rteNew">＋ NEW ROUTE</button>
+              <button class="btn" id="wptFromMark">＋ WAYPOINT FROM MARK</button>
+            </div>
+          </details>
+          <div class="hr m0"></div>
+          <div class="col gap8" id="rteList"></div>
         </div>
       </section>
       <aside id="tidePanel" class="tide-panel" hidden aria-label="Predicted tide depth envelope"></aside>
@@ -284,27 +305,6 @@
   <p class="sensor-note">The proposed boundary is drawn on the chart. Review it before applying. This does not change deployed chain. Never use a correction to dismiss a dragging anchor.</p>
   <div class="fuel-dialog-actions"><button id="fitReviewCancel" class="tbtn">CANCEL</button><button id="fitReviewApply" class="tbtn">APPLY CORRECTION</button></div>
 </dialog>
-<div id="rteScrim" class="scrim" hidden>
-  <div class="panel sheet">
-    <div class="fx ac jb">
-      <div class="lbl">ROUTES &amp; WAYPOINTS · SIGNALK RESOURCES</div>
-      <button class="tbtn" id="rteClose">CLOSE</button>
-    </div>
-    <div class="note m0" id="rteAuth"></div>
-    <div class="fx ac gap8" style="flex-wrap:wrap">
-      <button class="btn" id="measureBtn" type="button">Measure distance &amp; bearing</button>
-      <button class="btn off" id="rteStopNav" hidden>STOP NAVIGATING</button>
-    </div>
-    <details id="rteTools"><summary>Tools · route builder &amp; edits</summary>
-      <div class="fx ac gap8" style="flex-wrap:wrap">
-        <button class="btn" id="rteNew">＋ NEW ROUTE</button>
-        <button class="btn" id="wptFromMark">＋ WAYPOINT FROM MARK</button>
-      </div>
-    </details>
-    <div class="hr m0"></div>
-    <div class="col gap8" id="rteList" style="max-height:46vh;overflow:auto"></div>
-  </div>
-</div>
 
 <div id="scrim" class="scrim" hidden>
   <div class="panel sheet">

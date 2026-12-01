@@ -359,6 +359,7 @@ test('coverage and missing tile warnings follow the selected chart', async t => 
   await page.waitForSelector('#boatG[data-position="fresh"]');
   await page.locator('#gaugeBtn').click();
   for (const [id, warning] of [['outside', 'Outside chart coverage'], ['failure', 'Chart tiles unavailable']]) {
+    if (!(await page.locator('#chartToolsBtn').isVisible())) await page.locator('#mobileChartToolsBtn').click();
     await page.locator('#chartToolsBtn').click();
     await page.selectOption('#chartSource', id);
     await page.locator('#chartToolsClose').click();
@@ -397,10 +398,71 @@ test('saved viewport tiles survive trimming, reload and loss of the Pi', async t
 });
 
 
+test('one Tools palette keeps Layers and Routes reachable across chart layouts', async t => {
+  const { page } = await setup(t);
+  const tools = page.locator('#mobileChartToolsBtn');
+  const expand = page.locator('#gaugeBtn');
+  const instruments = page.locator('#chartInstrumentsBtn');
+  await page.waitForSelector('#boatG[data-position="fresh"]');
+  const alarm = page.locator('#alarmChip');
+  // Feed a layout-only sustained alarm, with no anchor event or Signal K writes.
+  await alarm.evaluate(el => {
+    const show = () => { el.hidden = false; el.textContent = '⚠ ANCHOR ALARM'; };
+    new MutationObserver(() => { if (el.hidden) show(); }).observe(el, { attributeFilter: ['hidden'] });
+    show();
+  });
+  const alarmVisible = () => alarm.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    return rect.width > 0 && el === document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+  });
+  for (const [width,height] of [[390,844], [375,667], [844,390], [1200,820]]) {
+    await page.setViewportSize({ width, height });
+    for (const full of [false, true]) {
+      if (full) await expand.click();
+      await tools.click({ timeout: 3000 });
+      for (const id of ['#chartToolsBtn', '#rteBtn', '#chartMeasureBtn']) {
+        const box = await page.locator(id).boundingBox();
+        assert.ok(box && box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= width, id);
+      }
+      assert.equal(await instruments.isVisible(), full);
+      assert.ok(await alarmVisible(), 'alarm stays unobscured with Tools open');
+      if (full && process.env.PALOMA_UI_SCREENSHOTS)
+        await page.screenshot({ path: path.join(process.env.PALOMA_UI_SCREENSHOTS, 'tools-' + width + '.png'), animations: 'disabled' });
+      await page.locator('#chartToolsBtn').click();
+      assert.equal(await page.locator('#chartSource').evaluate(el => el === document.activeElement), true);
+      await page.keyboard.press('Escape');
+      assert.equal(await tools.evaluate(el => el === document.activeElement), true);
+      await tools.click();
+      await page.locator('#rteBtn').click();
+      assert.equal(await page.locator('#rteScrim').getAttribute('aria-labelledby'), 'chartRoutesTitle');
+      assert.ok(await alarmVisible(), 'alarm stays unobscured with Routes open');
+      await page.keyboard.press('Escape');
+      if (full) {
+        await tools.click();
+        await instruments.click();
+        await page.locator('#instrumentsDrawer #gaugesCol').waitFor({ state: 'visible' });
+        assert.ok(await alarmVisible(), 'alarm stays unobscured with Instruments open');
+        const instrumentRects = await page.locator('#gaugesCol').evaluate(el =>
+          [...el.querySelectorAll('.card:not([hidden],.instrument-off)')].map(card => {
+            const {top,bottom} = card.getBoundingClientRect();
+            return {top,bottom, height: card.clientHeight, contents: card.scrollHeight};
+          }));
+        assert.ok(instrumentRects.every(rect => rect.contents <= rect.height + 2), 'individual instrument cards fit their contents');
+        if (process.env.PALOMA_UI_SCREENSHOTS)
+          await page.screenshot({ path: path.join(process.env.PALOMA_UI_SCREENSHOTS, 'instruments-' + width + '.png'), animations: 'disabled' });
+        await page.keyboard.press('Escape');
+        assert.equal(await tools.evaluate(el => el === document.activeElement), true);
+        await expand.click();
+      }
+    }
+  }
+});
+
 test('local vector tiles render and the terrain explorer measures chart coordinates', async t => {
   const { page } = await setup(t);
   await page.waitForSelector('#boatG[data-position="fresh"]');
   await page.locator('#gaugeBtn').click();
+  if (!(await page.locator('#chartToolsBtn').isVisible())) await page.locator('#mobileChartToolsBtn').click();
   await page.locator('#chartToolsBtn').click();
   await page.selectOption('#chartSource', 'styled');
   await page.waitForSelector('#primaryRaster[data-renderer="maplibre-style"][data-coverage="complete"]');
@@ -420,6 +482,7 @@ test('local vector tiles render and the terrain explorer measures chart coordina
   await map.click({ position: { x: 250, y: 190 } });
   assert.match(await page.locator('#sceneDialog output').innerText(), /true$/);
   await page.locator('#sceneDialog form button').click();
+  assert.equal(await page.locator('#exploreChart').evaluate(el => el === document.activeElement), true);
   await page.selectOption('#chartSource', chartIds[0]);
   await page.waitForSelector('#primaryRaster[data-renderer="maplibre"][data-coverage="complete"]');
 });
@@ -539,6 +602,7 @@ test('styled and raster charts both refuse to render without WebGL', async t => 
   const { page } = await setup(t, { webgl: false });
   await page.waitForSelector('#primaryChartUnavailable');
   await page.locator('#gaugeBtn').click();
+  if (!(await page.locator('#chartToolsBtn').isVisible())) await page.locator('#mobileChartToolsBtn').click();
   await page.locator('#chartToolsBtn').click();
   await page.selectOption('#chartSource', 'styled');
   await page.waitForFunction(() => document.querySelector('#chartSourceStatus').textContent.includes('Styled chart · offline regions unavailable · WebGL unavailable'));

@@ -1675,7 +1675,7 @@ function activateMapChart() {
     }
     wmsLayer.ready = chs;
   }
-  $('exploreChart').hidden = !(chart && chart.available && chart.kind === 'style' && window.PalomaStyle);
+  $('exploreChart').hidden = !(chart && chart.available && window.PalomaStyle?.supports(chart));
   refreshChartPicker(); sendChartCacheRules(); scheduleRender();
 }
 function restoreChartCatalogue() {
@@ -1768,9 +1768,9 @@ $('chartSource').addEventListener('change', function () {
 });
 $('exploreChart').addEventListener('click', function () {
   var chart = selectedMapChart(), a = centerRef();
-  if (!chart || chart.kind !== 'style' || !a) return;
+  if (!chart || !a || !PalomaStyle.supports(chart)) return;
   var center = viewCenter(a);
-  PalomaStyle.explore(chart.url, { lon: center.lon, lat: center.lat, zoom: idealTileZ(a.lat, chartPpm()) - 1 },
+  PalomaStyle.explore(chart, { lon: center.lon, lat: center.lat, zoom: idealTileZ(a.lat, chartPpm()) - 1 },
     function () {
       var vessels = [], own = liveCameraPosition();
       if (own) vessels.push({ id: 'own', lon: own.lon, lat: own.lat, own: true, label: cfg.posSrc === 'sk' ? 'Boat GPS' : 'Device GPS' });

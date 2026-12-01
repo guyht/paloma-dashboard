@@ -32,7 +32,7 @@ try {
   for (const item of Object.values(profile.items)) {
     if (item.enabled) Object.assign(bindings, item.signals);
   }
-  window.BoatProfile = { bindings, items: profile.items };
+  window.BoatProfile = { bindings, items: profile.items, relief: profile.relief };
   await import('./build/dashboard.js');
   for (const element of document.querySelectorAll('[data-instrument]')) {
     if (!element.dataset.instrument.split(' ').some(name => profile.items[name].enabled)) element.classList.add('instrument-off');

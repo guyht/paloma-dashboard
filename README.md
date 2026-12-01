@@ -25,7 +25,22 @@ MapLibre GL JS renders raster charts and Signal K styled vector charts in a flat
 
 For a vector chart, publish a Signal K chart resource with `"type":"mapstyleJSON"` and a `url` pointing to a MapLibre v8 style document. The style defines the portrayal of the source layers. Serve the style, tiles, sprites, fonts and optional elevation data from the Pi for use without internet. Standalone vector tile templates need a style. Styled charts require WebGL and cannot be saved as device offline regions.
 
-With a styled chart selected, open **Layers → Explore in 3D**. Pan, zoom and rotate the chart, select a boat or AIS marker, or select **Measure** followed by two points for surface distance and initial true bearing. The explorer uses the style's optional `terrain.source` referencing a `raster-dem` source. A style without terrain opens as a pitched flat chart. Anchor zones, route editing and the full navigation overlay set remain in the main chart.
+With a compatible chart selected, open **Layers → Explore in 3D**. Pan, zoom, rotate and measure surface distance and initial true bearing. The explorer does not modify the main chart, anchor watch or routes. It is for planning, not navigation. When a local signed relief pack is configured, the explorer drapes the selected chart over one mesh above and below sea level. Vessel and AIS markers remain on the main chart, not on the seabed. Missing or out-of-region data is reported. With no signed pack, styles may supply their own elevation; charts without elevation open as a pitched but flat chart.
+
+To enable local land-and-seabed relief, add this optional object to the installation's `boat.json`, adjusting coverage and zoom limits to match the installed tiles:
+
+```json
+"relief": {
+  "tiles": "/paloma-relief/panama-v1/{z}/{x}/{y}.png",
+  "encoding": "terrarium",
+  "minzoom": 5,
+  "maxzoom": 8,
+  "bounds": [-80.2, 8.7, -77.3, 10.1],
+  "attribution": "NOAA ETOPO 2022 (15 arc-second)"
+}
+```
+
+Serve same-origin, 256-pixel lossless PNG, Web Mercator XYZ tiles with signed elevations in metres and their source datum retained. `mapbox` Terrain-RGB is also supported. Do not run elevation tiles through a chart proxy or image optimiser that alters pixel values. The path should be versioned, with no query or credentials. This setting only configures the mesh; it doesn't download data. The Pi can serve an installed pack with internet down; relief packs are not automatically included in **Saved regions** for use away from the Pi. Coarse bathymetry is not a substitute for official chart soundings, particularly near reefs or shoals.
 
 The browser requests the original provider tile URLs, including TMS row numbering and the cache generation when present. On trusted HTTPS the service worker retains successfully fetched readable raster tiles on this device. An installed chart or a configured tile cache on the Pi can also serve devices aboard during internet outages. Open Setup for device cache status. Offline coverage depends on the layers, regions and zoom levels actually retained by the device or the provider.
 

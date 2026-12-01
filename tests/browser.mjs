@@ -33,9 +33,10 @@ function tile(z, x, y, source) {
   return PNG.sync.write(image);
 }
 
-async function setup(t, { webgl = true, depthEnabled = true, localUsage = false, enabledItems = [], receiver, seedFixture } = {}) {
+async function setup(t, { webgl = true, depthEnabled = true, localUsage = false, enabledItems = [], receiver, seedFixture, relief } = {}) {
   const profile = JSON.parse(await fs.readFile(path.join(root, 'boat.json')));
   profile.localUsage = localUsage;
+  if (relief) profile.relief = relief;
   profile.items.depth.enabled = depthEnabled;
   for (const name of enabledItems) profile.items[name].enabled = true;
   profile.items.depth.signals.depth = { path: depthPath, source: sounder };
@@ -83,6 +84,18 @@ async function setup(t, { webgl = true, depthEnabled = true, localUsage = false,
       // A complete extent-4096 polygon in a single MVT layer called sea.
       return res.writeHead(200, { 'content-type': 'application/vnd.mapbox-vector-tile' })
         .end(Buffer.from('1a1e0a0373656112121803220e0900001a804000008040ff3f000f2880207802', 'hex'));
+    }
+    if (p.startsWith('/fixture/signed/')) {
+      if (!tiles.has('signed DEM')) {
+        const dem = new PNG({ width: 256, height: 256 });
+        for (let i = 0; i < dem.data.length; i += 4) {
+          // Terrarium: elevation = R*256+G+B/256-32768.
+          const h = (i / 4 % 256 < 128 ? -80 : 75) + 32768;
+          dem.data.set([h >> 8, h & 255, 0, 255], i);
+        }
+        tiles.set('signed DEM', PNG.sync.write(dem));
+      }
+      return res.writeHead(200, { 'content-type': 'image/png' }).end(tiles.get('signed DEM'));
     }
     if (p.startsWith('/fixture/dem/')) {
       if (!tiles.has('DEM')) {
@@ -409,6 +422,43 @@ test('local vector tiles render and the terrain explorer measures chart coordina
   await page.locator('#sceneDialog form button').click();
   await page.selectOption('#chartSource', chartIds[0]);
   await page.waitForSelector('#primaryRaster[data-renderer="maplibre"][data-coverage="complete"]');
+});
+
+test('selected raster drapes over one signed land and seabed terrain mesh', async t => {
+  const relief = { tiles: '/fixture/signed/{z}/{x}/{y}.png', encoding: 'terrarium',
+    minzoom: 0, maxzoom: 0, bounds: [-180,-85,180,85], attribution: 'Fixture heights' };
+  const { page } = await setup(t, { relief });
+  await page.waitForSelector('#boatG[data-position="fresh"]');
+  await page.locator('#gaugeBtn').click();
+  await page.locator('#chartToolsBtn').click();
+  await page.selectOption('#chartSource', chartIds[0]);
+  await page.locator('#exploreChart').click({ timeout: 3500 });
+  await page.waitForFunction(() => /Land and seabed/.test(document.querySelector('#sceneDialog output').textContent));
+  assert.equal(await page.locator('#sceneDialog .scene-vessel').count(), 0);
+  assert.match(await page.locator('#sceneDialog').innerText(), /Planning only/);
+  const screenshot = PNG.sync.read(await page.locator('.scene-map').screenshot());
+  let chartPixels = 0;
+  for (let k = 0; k < screenshot.data.length; k += 4) {
+    if (water[0].every((channel, i) => Math.abs(screenshot.data[k + i] - channel) < 4)) chartPixels++;
+  }
+  assert.ok(chartPixels > screenshot.width * screenshot.height / 4, 'original chart colors draped on relief');
+  await page.locator('#sceneDialog form button').click();
+  const elevations = await page.evaluate(async id => {
+    const chart = { kind: 'raster', url: location.origin + '/signalk/chart-tiles/' + id + '/{z}/{x}/{y}.png?v=1',
+      minzoom: 0, maxzoom: 20, scheme: 'xyz', bounds: null };
+    const map = PalomaStyle.explore(chart, { lon: 0, lat: 0, zoom: 1 }, () => [], () => '');
+    try {
+      await new Promise((resolve, reject) => {
+        map.once('idle', resolve);
+        setTimeout(() => reject(new Error('signed fixture did not load')), 20000);
+      });
+      const actual = [-45, 45].map(lon => map.queryTerrainElevation([lon, 0]));
+      map.jumpTo({ center: [0, 85.025], zoom: 8 });
+      return [actual, document.querySelector('#sceneDialog output').textContent];
+    } finally { document.querySelector('#sceneDialog').close(); }
+  }, chartIds[0]);
+  assert.deepEqual(elevations, [[-80, 75], 'Outside land and seabed data coverage']);
+  await page.waitForSelector('#primaryRaster[data-coverage="complete"]');
 });
 
 test('wind, bank, solar, climate and vessel cards display Signal K readings across pages', async t => {

@@ -834,7 +834,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
     padding:6px 10px;border:1px solid var(--line);border-radius:8px;box-shadow:0 2px 8px #08151e40;
     background:var(--panel);color:var(--ink);font:600 12px/1.35 'Space Grotesk',sans-serif
   }
-  #chartPage[data-controls="rail"] #chartPanel .chart-status{inset:auto auto 12px 50%;max-width:calc(100% - 390px)}
+  #chartPage[data-controls="fullscreen"] #chartPanel .chart-status{inset:auto auto 12px 50%;max-width:calc(100% - 390px)}
   #chartPanel .chart-status:has(.nav-alarm:not([hidden])):not(:has(span:not([hidden]))){
     background:none;padding:0;border:0
   }
@@ -844,7 +844,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
 
 .chart-camera{display:contents}
 .tool-icon{display:none}
-#chartPage:is([data-controls="dashboard"],[data-controls="rail"]){
+#chartPage:is([data-controls="dashboard"],[data-controls="fullscreen"]){
   --tool-edge:12px;
   --drawer-left:var(--tool-edge);
   --drawer-top:64px
@@ -986,3 +986,5 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
 #sceneDialog .tbtn{min-height:40px}
 
 #chartWrap:has(#anchorPreviewPanel:not([hidden])) .map-sources{display:none}
+
+@media(min-width:760px){#anchorPreviewPanel{right:calc(var(--tool-edge,12px) + 64px)}}

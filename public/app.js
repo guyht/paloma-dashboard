@@ -1658,6 +1658,12 @@ function renderPane(pane, layer, a, ppm) {
   var bounds = layer.bounds || [-180, -85.05112878, 180, 85.05112878];
   var sw = fromXY(view.mx - VB.cx / ppm, view.my - VB.cy / ppm, a);
   var ne = fromXY(view.mx + VB.cx / ppm, view.my + VB.cy / ppm, a);
+  if (pane === primaryRaster && chart3D) {
+    var map = chart3D.map, visible = map.getBounds(), c = map.getCenter();
+    center = {lon:c.lng,lat:c.lat};
+    sw = {lon:visible.getWest(),lat:visible.getSouth()};
+    ne = {lon:visible.getEast(),lat:visible.getNorth()};
+  }
   if (coverage !== 'webgl' && (center.lon < bounds[0] || center.lat < bounds[1] || center.lon > bounds[2] || center.lat > bounds[3])) coverage = 'outside';
   else if (coverage !== 'failed' && coverage !== 'webgl' && (sw.lon < bounds[0] || sw.lat < bounds[1] || ne.lon > bounds[2] || ne.lat > bounds[3])) coverage = 'partial';
   pane.host.dataset.coverage = coverage;
@@ -1671,6 +1677,7 @@ document.addEventListener('visibilitychange', function () {
 });
 
 function setComparison(enabled) {
+  if (enabled && chart3D) return;
   comparingCharts = enabled;
   $('chartStage').classList.toggle('comparing', enabled);
   $('primaryPane').setAttribute('width', enabled ? '50%' : '100%');
@@ -1685,6 +1692,7 @@ function setComparison(enabled) {
   scheduleRender();
 }
 $('compareCharts').addEventListener('click', function () {
+  if (chart3D) return;
   if (!comparingCharts && !mapCharts.pair.includes(mapCharts.selected)) {
     mapCharts.selected = mapCharts.pair[0];
     saveChartCatalogue();
@@ -1734,6 +1742,7 @@ function activateMapChart() {
   var chart = selectedMapChart(), chs = mapCharts.selected === '__chs__';
   var signature = mapCharts.server + '/' + mapCharts.selected + '/' + JSON.stringify(chart || null);
   if (signature !== mapCharts.signature) {
+    if (chart3D) stopChart3D();
     mapCharts.signature = signature;
     resetTileLayer(locLayer); resetTileLayer(wmsLayer);
     locLayer.source = chart; locLayer.ready = !!(chart && chart.available);
@@ -1813,7 +1822,7 @@ function refreshChartPair(){
   var pairReady = mapCharts.pair[0] !== mapCharts.pair[1] && mapCharts.pair.every(function (id) {
     return mapCharts.rows.some(function (row) { return row.id === id && row.available; });
   });
-  $('compareCharts').disabled = !pairReady;
+  $('compareCharts').disabled = !!chart3D || !pairReady;
   if (comparingCharts && (!pairReady || !mapCharts.pair.includes(mapCharts.selected))) setComparison(false);
   if (comparingCharts && comparisonLayer.source !== chart) {
     resetTileLayer(comparisonLayer);
@@ -1824,11 +1833,12 @@ function refreshChartPair(){
     $('primarySourceLabel').textContent = selectedMapChart().name;
     $('comparisonSourceLabel').textContent = chart.name;
   }
-  var button=$('chartToggle');button.disabled=!chart||!chart.available;button.textContent=!chart||!chart.available?'PAIR UNAVAILABLE':target==='navionics-sonar'?'⇄ SONAR':target==='satellite-esri-world-imagery-online'?'⇄ SATELLITE':'⇄ '+chart.name;
+  var button=$('chartToggle');button.disabled=!!chart3D||!chart||!chart.available;button.textContent=!chart||!chart.available?'PAIR UNAVAILABLE':target==='navionics-sonar'?'⇄ SONAR':target==='satellite-esri-world-imagery-online'?'⇄ SATELLITE':'⇄ '+chart.name;
   button.title=chart&&chart.available?'Switch to '+chart.name:chart?chart.reason:'Configured quick chart is absent; choose the pair in Setup';button.setAttribute('aria-label',button.title);
 }
-$('chartToggle').addEventListener('click',function(){var target=mapCharts.selected===mapCharts.pair[0]?mapCharts.pair[1]:mapCharts.pair[0],chart=mapCharts.rows.find(function(c){return c.id===target;});if(!chart||!chart.available)return;mapCharts.selected=target;saveChartCatalogue();activateMapChart();});
+$('chartToggle').addEventListener('click',function(){if(chart3D)return;var target=mapCharts.selected===mapCharts.pair[0]?mapCharts.pair[1]:mapCharts.pair[0],chart=mapCharts.rows.find(function(c){return c.id===target;});if(!chart||!chart.available)return;mapCharts.selected=target;saveChartCatalogue();activateMapChart();});
 $('chartSource').addEventListener('change', function () {
+  if (chart3D) { this.value = mapCharts.selected; return; }
   mapCharts.selected = $('chartSource').value;
   saveChartCatalogue(); activateMapChart();
 });
@@ -1839,7 +1849,14 @@ function stopChart3D(remember = true) {
   if (!chart3D) return;
   var session = chart3D; chart3D = null;
   var camera;
-  try { camera = session.clear(remember); } catch (_) { /* A lost GL context can already have disposed the pane. */ }
+  try { camera = session.clear(); }
+  catch (_) {
+    // If GL teardown prevents resetting the camera, retire the pane rather than
+    // expose a possibly pitched map beneath the 2D editing overlay.
+    try { primaryRaster.style?.suspend(); } catch (_) {}
+    try { primaryRaster.renderer?.suspend(); } catch (_) {}
+    primaryRaster.host.hidden = true;
+  }
   if (remember && camera) {
     var start = camera.start, end = camera.end;
     if (Math.abs(start.lon - end.lon) > 1e-7 || Math.abs(start.lat - end.lat) > 1e-7 ||
@@ -1857,7 +1874,8 @@ function stopChart3D(remember = true) {
   $('exploreChart').setAttribute('aria-pressed','false');
   $('exploreChart').textContent = '3D';
   $('chartSource').disabled = false;
-  if (chart3DComparison) { chart3DComparison = false; setComparison(true); refreshChartPair(); }
+  if (chart3DComparison) { chart3DComparison = false; setComparison(true); }
+  refreshChartPair();
   scheduleRender(true);
 }
 $('exploreChart').addEventListener('click', function () {
@@ -1870,7 +1888,7 @@ $('exploreChart').addEventListener('click', function () {
   chart3DComparison = comparingCharts;
   if (comparingCharts) setComparison(false);
   $('chartStage').setAttribute('data-chart-3d','true');
-  try { chart3D = PalomaStyle.mountRelief(map, measureText); }
+  try { chart3D = PalomaStyle.mountRelief(map, measureText, function () { scheduleRender(true); }); }
   catch {
     $('chartStage').removeAttribute('data-chart-3d');
     if (chart3DComparison) { chart3DComparison = false; setComparison(true); refreshChartPair(); }
@@ -1879,6 +1897,8 @@ $('exploreChart').addEventListener('click', function () {
   $('chart').inert = true;
   primaryRaster.host.removeAttribute('aria-hidden');
   $('chartSource').disabled = true;
+  $('compareCharts').disabled = true;
+  $('chartToggle').disabled = true;
   $('sceneControls').hidden = false;
   $('exploreChart').setAttribute('aria-pressed','true');
   $('exploreChart').textContent = '2D';

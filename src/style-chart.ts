@@ -125,7 +125,7 @@ class StylePane {
   }
 }
 
-function mountRelief(map: ChartMap, distance: (a: Point, b: Point) => string) {
+function mountRelief(map: ChartMap, distance: (a: Point, b: Point) => string, changed: () => void) {
   const host = map.getContainer()
   const panel = document.querySelector<HTMLElement>('#sceneControls')!
   const status = panel.querySelector<HTMLOutputElement>('output')!
@@ -241,7 +241,7 @@ function mountRelief(map: ChartMap, distance: (a: Point, b: Point) => string) {
     if (loadedRelief.size > 1024) loadedRelief.delete(loadedRelief.values().next().value!)
   })
   const onIdle = map.on('idle', showSummary)
-  const onMove = map.on('moveend', showSummary)
+  const onMove = map.on('moveend', () => { showSummary(); changed() })
   const onError = map.on('error', event => {
     if (relief && 'sourceId' in event && event.sourceId === map.getTerrain()?.source) reliefFailed = true
     if (relief && reliefFailed) showSummary()
@@ -263,7 +263,7 @@ function mountRelief(map: ChartMap, distance: (a: Point, b: Point) => string) {
   status.textContent = relief ? 'Loading land and seabed data…' : summary()
   const result = {
     map,
-    clear(restoreCamera = true) {
+    clear() {
       map.stop()
       const end = position()
       listeners.abort()
@@ -277,12 +277,10 @@ function mountRelief(map: ChartMap, distance: (a: Point, b: Point) => string) {
       canvasContainer.classList.remove('maplibregl-interactive')
       if (previousTabIndex === null) canvas.removeAttribute('tabindex')
       else canvas.setAttribute('tabindex', previousTabIndex)
-      if (restoreCamera) {
-        map.setTerrain(null)
-        if (terrainSource && map.getSource(terrainSource)) map.removeSource(terrainSource)
-        map.jumpTo({ pitch: priorPitch, bearing: priorBearing })
-        map.setMaxPitch(priorMaxPitch)
-      }
+      map.setTerrain(null)
+      if (terrainSource && map.getSource(terrainSource)) map.removeSource(terrainSource)
+      map.jumpTo({ pitch: priorPitch, bearing: priorBearing })
+      map.setMaxPitch(priorMaxPitch)
       return { start, end }
     }
   }

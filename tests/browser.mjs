@@ -413,7 +413,7 @@ test('local vector tiles render and the terrain explorer measures chart coordina
 test('wind, bank, solar, climate and vessel cards display Signal K readings across pages', async t => {
   const app = await setup(t, { webgl: false, enabledItems: ['battery', 'solar', 'climate', 'energy'] });
   const { page } = app;
-  await page.waitForSelector('#boatG[data-position="fresh"]');
+  await page.waitForSelector('#primaryChartUnavailable');
   const profile = JSON.parse(await fs.readFile(path.join(root, 'boat.json')));
   const signals = Object.assign({}, ...Object.values(profile.items).map(item => item.signals));
   const sample = (key, value) => ({ path: signals[key].path, value });
@@ -463,7 +463,7 @@ test('Pi region submission sends selected bounds and reports partial provider co
 
 test('feedback can mark a screen area and retain a local comment across reload', async t => {
   const { page } = await setup(t, { localUsage: true, webgl: false });
-  await page.waitForSelector('#boatG[data-position="fresh"]');
+  await page.waitForSelector('#primaryChartUnavailable');
   await page.locator('#setBtn').click();
   await page.locator('#addFeedback').click();
   await page.mouse.move(150, 180);
@@ -474,7 +474,7 @@ test('feedback can mark a screen area and retain a local comment across reload',
   await page.getByRole('button', {name:'Save comment'}).click();
   await page.locator('.feedback-picker').waitFor({state:'detached'});
   await page.reload();
-  await page.waitForSelector('#boatG[data-position="fresh"]');
+  await page.waitForSelector('#primaryChartUnavailable');
   await page.locator('#setBtn').click();
   await page.getByText(/— Increase contrast here/).waitFor();
   const downloaded = page.waitForEvent('download');
@@ -500,14 +500,14 @@ test('styled and raster charts both refuse to render without WebGL', async t => 
 test('paired same-origin collector accepts local interaction batches', async t => {
   const receiver=[];
   const {page}=await setup(t,{localUsage:true,webgl:false,receiver});
-  await page.waitForSelector('#boatG[data-position="fresh"]');
+  await page.waitForSelector('#primaryChartUnavailable');
   await page.evaluate(()=>{
     const settings=JSON.parse(localStorage.getItem('aw.shared.cfg') || '{}');
     settings.token='fixture-collector';
     localStorage.setItem('aw.shared.cfg',JSON.stringify(settings));
   });
   await page.reload();
-  await page.waitForSelector('#boatG[data-position="fresh"]');
+  await page.waitForSelector('#primaryChartUnavailable');
   await page.locator('#setBtn').click();
   await page.getByText('Saved on device and synced to this Signal K server').waitFor();
   for(let i=0;i<40 && !receiver.some(row=>row.events.some(e=>e.kind==='click'));i++)

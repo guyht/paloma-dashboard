@@ -153,9 +153,13 @@ function explore(chart: Chart, camera: Camera, vessels: () => Vessel[], distance
   const status = dialog.querySelector<HTMLOutputElement>('output')!
   const host = dialog.querySelector<HTMLElement>('.scene-map')!
   const measure = dialog.querySelector<HTMLButtonElement>('#sceneMeasure')!
+  const tools = dialog.querySelector<HTMLElement>('#sceneRulerTools')!
+  const centerButtons = ['A', 'B'].map(id => dialog.querySelector<HTMLButtonElement>('#sceneEndpoint' + id)!)
+  const clearButton = dialog.querySelector<HTMLButtonElement>('#sceneMeasureClear')!
   const warning = dialog.querySelector<HTMLElement>('.scene-warning')!
   warning.hidden = true
   measure.disabled = true
+  tools.hidden = true
   dialog.showModal()
   status.textContent = 'Loading chart…'
   let map: ChartMap
@@ -164,8 +168,8 @@ function explore(chart: Chart, camera: Camera, vessels: () => Vessel[], distance
   measure.disabled = false
   map.addControl(new NavigationControl({ visualizePitch: true }))
   const markers = new Map<string, Marker>()
-  let points: Point[] = [], measuring = false
-  const endpoints: Marker[] = []
+  let measuring = false
+  const endpoints: [Marker?, Marker?] = []
   const loadedRelief = new Set<string>()
   let reliefFailed = false
   const summary = () => {
@@ -208,18 +212,50 @@ function explore(chart: Chart, camera: Camera, vessels: () => Vessel[], distance
     }
     for (const [id, marker] of markers) if (!current.has(id)) { marker.remove(); markers.delete(id) }
   }
+  function reportMeasure() {
+    clearButton.disabled = !endpoints.some(Boolean)
+    if (!measuring) return
+    const [a, b] = endpoints.map(marker => marker?.getLngLat())
+    status.textContent = a && b ? distance({ lon: a.lng, lat: a.lat }, { lon: b.lng, lat: b.lat }) :
+      a || b ? 'Select the other endpoint' : 'Select two points on the chart'
+  }
   function clearMeasure() {
-    points = []
-    for (const marker of endpoints.splice(0)) marker.remove()
+    for (const marker of endpoints.splice(0)) marker?.remove()
+    reportMeasure()
+  }
+  function place(slot: 0 | 1, point: [number, number]) {
+    let marker = endpoints[slot]
+    if (!marker) {
+      const el = document.createElement('span')
+      el.className = 'scene-endpoint'
+      el.textContent = slot === 0 ? 'A' : 'B'
+      el.title = 'Drag endpoint ' + el.textContent
+      marker = new Marker({ element: el, draggable: true }).setLngLat(point).addTo(map)
+      marker.on('dragend', reportMeasure)
+      endpoints[slot] = marker
+    }
+    marker.setLngLat(point)
+    reportMeasure()
   }
   function toggle() {
     measuring = !measuring
-    clearMeasure()
+    tools.hidden = !measuring
     measure.setAttribute('aria-pressed', String(measuring))
-    status.textContent = measuring ? 'Select two points on the chart' : summary()
+    for (const marker of endpoints) marker?.setDraggable(measuring)
+    if (measuring) reportMeasure()
+    else showSummary()
   }
+  const listeners = new AbortController()
   measure.setAttribute('aria-pressed', 'false')
-  measure.addEventListener('click', toggle)
+  measure.addEventListener('click', toggle, { signal: listeners.signal })
+  centerButtons.forEach((button, index) => button.addEventListener('click', () => {
+    const center = map.getCenter()
+    place(index === 0 ? 0 : 1, [center.lng, center.lat])
+  }, { signal: listeners.signal }))
+  clearButton.addEventListener('click', () => {
+    clearMeasure()
+    centerButtons[0].focus()
+  }, { signal: listeners.signal })
   map.on('sourcedata', event => {
     if (!relief || event.sourceId !== map.getTerrain()?.source || !event.coord || !event.tile?.dem) return
     const { z, x, y } = event.coord.canonical
@@ -235,21 +271,15 @@ function explore(chart: Chart, camera: Camera, vessels: () => Vessel[], distance
   })
   map.on('webglcontextlost', () => { warning.hidden = false; status.textContent = '3D unavailable · close to return to chart' })
   map.on('click', event => {
-    if (!measuring) return
-    if (points.length === 2) clearMeasure()
-    const point = { lon: event.lngLat.lng, lat: event.lngLat.lat }
-    points.push(point)
-    const el = document.createElement('span')
-    el.className = 'scene-endpoint'
-    el.textContent = String(points.length)
-    endpoints.push(new Marker({ element: el }).setLngLat(event.lngLat).addTo(map))
-    status.textContent = points.length === 2 ? distance(points[0], point) : 'Select the second point'
+    if (!measuring || (endpoints[0] && endpoints[1])) return
+    place(endpoints[0] ? 1 : 0, [event.lngLat.lng, event.lngLat.lat])
   })
   refresh()
   const interval = window.setInterval(refresh, 1000)
   dialog.addEventListener('close', () => {
     clearInterval(interval)
-    measure.removeEventListener('click', toggle)
+    listeners.abort()
+    measuring = false
     for (const marker of markers.values()) marker.remove()
     clearMeasure()
     map.remove()

@@ -500,7 +500,7 @@ test('local vector tiles render and the terrain explorer measures chart coordina
 
 test('selected raster drapes over one signed land and seabed terrain mesh', async t => {
   const relief = { tiles: '/fixture/signed/{z}/{x}/{y}.png', encoding: 'terrarium',
-    minzoom: 0, maxzoom: 0, bounds: [-180,-85,180,85], attribution: 'Fixture heights' };
+    minzoom: 0, maxzoom: 0, bounds: [-180,-70,180,70], attribution: 'Fixture heights' };
   const { page } = await setup(t, { relief });
   await page.waitForSelector('#boatG[data-position="fresh"]');
   await page.locator('#gaugeBtn').click();
@@ -517,6 +517,7 @@ test('selected raster drapes over one signed land and seabed terrain mesh', asyn
   }
   assert.ok(chartPixels > screenshot.width * screenshot.height / 4, 'original chart colors draped on relief');
   await page.locator('#sceneDialog form button').click();
+  await page.locator('.scene-map canvas').waitFor({ state: 'detached' });
   const elevations = await page.evaluate(async id => {
     const chart = { kind: 'raster', url: location.origin + '/signalk/chart-tiles/' + id + '/{z}/{x}/{y}.png?v=1',
       minzoom: 0, maxzoom: 20, scheme: 'xyz', bounds: null };
@@ -527,7 +528,7 @@ test('selected raster drapes over one signed land and seabed terrain mesh', asyn
         setTimeout(() => reject(new Error('signed fixture did not load')), 20000);
       });
       const actual = [-45, 45].map(lon => map.queryTerrainElevation([lon, 0]));
-      map.jumpTo({ center: [0, 85.025], zoom: 8 });
+      map.jumpTo({ center: [0, 80], zoom: 8 });
       return [actual, document.querySelector('#sceneDialog output').textContent];
     } finally { document.querySelector('#sceneDialog').close(); }
   }, chartIds[0]);

@@ -29,4 +29,3 @@
 - Stale authority/history, wrong source and delayed confirmation; changes cannot overwrite live anchor.
 - Negative elevation and datum caveat, missing tiles, sea-level markers, return to flat.
 - Real timestamps, coverage holes (not zero), current direction and iPhone/Pi performance.
-

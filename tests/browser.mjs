@@ -289,6 +289,10 @@ test('MapLibre renders both sources with aligned overlays and a shared camera', 
     marker = await rendered(page, true);
   }
   await page.locator('#ctrBtn').click();
+  await page.waitForFunction(() => {
+    const c = document.querySelector('#chart').getBoundingClientRect();
+    return Math.abs(document.querySelector('#boatG').getScreenCTM().e - c.left - c.width/4) < 3;
+  });
   const centered = await rendered(page, true);
   assert.ok(Math.abs(centered.x - chart.x - chart.width / 4) < 3);
 });
@@ -796,13 +800,14 @@ test('Weather is visibly rendered in MapLibre, browsable by touch-width slider, 
 });
 
 test('the 3D planning view mirrors an active watch alarm', async t => {
-  const {page,anchorAlarm} = await setup(t,{anchor:{type:'circle',radius:40}});
+  const app = await setup(t,{anchor:{type:'circle',radius:40}});
+  const {page} = app;
   await page.waitForSelector('#primaryRaster[data-coverage="complete"]');
   await page.locator('#mobileChartToolsBtn').click();
   await page.locator('#chartToolsBtn').click();
   await page.selectOption('#chartSource','styled');
   await page.locator('#exploreChart').click();
-  anchorAlarm();
+  app.anchorAlarm();
   await page.locator('#sceneDialog .scene-anchor-status').filter({ hasText:'Dragging' }).waitFor();
   await page.locator('#sceneDialog form button').click();
   await page.locator('#alarmChip').filter({hasText:'Dragging'}).waitFor();

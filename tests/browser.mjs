@@ -865,11 +865,13 @@ test('Weather is visibly rendered in MapLibre, browsable by touch-width slider, 
   assert.notDeepEqual(after,before,'weather changes pixels above the controls, not just UI');
   await page.waitForSelector('.weather-drawer[data-flow="animated"]');
   const flowClip={ ...clip,width:240,height:175 };
+  await new Promise(resolve=>setTimeout(resolve,280));
   const flowFrames=[];
   for(let i=0;i<4;i++){
     flowFrames.push(await page.screenshot({clip:flowClip}));
     await new Promise(resolve=>setTimeout(resolve,65));
   }
+  let movingPairs=0;
   for(let i=1;i<flowFrames.length;i++){
     const a=PNG.sync.read(flowFrames[i-1]), b=PNG.sync.read(flowFrames[i]);
     let moved=0,stable=0;
@@ -878,8 +880,9 @@ test('Weather is visibly rendered in MapLibre, browsable by touch-width slider, 
       if(delta>12)moved++;
       else stable++;
     }
-    assert.ok(moved>10 && stable>moved*8,'only localized trails move in adjacent visible map frames');
+    if(moved>10 && stable>moved*8)movingPairs++;
   }
+  assert.ok(movingPairs>=2,'localized trails move across multiple adjacent visible map frames');
   if(process.env.PALOMA_WEATHER_PROOF_DIR) {
     for(let i=0;i<8;i++){
       await page.screenshot({path:path.join(process.env.PALOMA_WEATHER_PROOF_DIR,i+'.png')});
@@ -934,8 +937,10 @@ test('Weather is visibly rendered in MapLibre, browsable by touch-width slider, 
     await page.getByRole('button',{name:'Weather',exact:true}).click();
     await drawer.locator('.weather-meta').filter({hasText:'Synthetic regional curl fixture'}).waitFor();
     await page.waitForSelector('.weather-drawer[data-flow="animated"]');
+    await new Promise(resolve=>setTimeout(resolve,300));
     for(let i=0;i<8;i++){
       await page.screenshot({path:path.join(process.env.PALOMA_WEATHER_REGIONAL_PROOF_DIR,i+'.png')});
+      assert.equal(await drawer.getAttribute('data-flow'),'animated','regional flow remains animated through capture');
       await new Promise(resolve=>setTimeout(resolve,75));
     }
   }

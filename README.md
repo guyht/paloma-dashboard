@@ -1,17 +1,17 @@
-# Anchor Watch for Signal K
+# Paloma Dashboard for Signal K
 
 A static Signal K webapp for a chart, anchor watch, instruments and energy history. The chart supports synchronized map and satellite views. Select the two installed raster sources in Setup. Navigation, depth and weather information is advisory.
 
 ## Signal K App Store
 
-Search for `anchor-watch-paloma` under available webapps in the server’s App Store. Install it, restart Signal K when convenient, and open Anchor Watch from the webapps list. The bundled profile enables navigation, geometry, wind and depth. For a custom profile, keep a private copy of your configuration because package upgrades can replace installed files.
+Search for `paloma-dashboard` under available webapps in the server’s App Store. Install it, restart Signal K when convenient, and open Paloma Dashboard from the webapps list. The bundled profile enables navigation, geometry, wind and depth. For a custom profile, keep a private copy of your configuration because package upgrades can replace installed files.
 
 ## Install a customized archive
 
-1. Unpack the supplied archive in an empty directory with `tar -xzf anchor-watch-paloma-1.0.0.tgz`. Edit `package/public/boat.json` for the destination boat. Use the Signal K Data Browser to identify paths, sources and units.
+1. Unpack the supplied archive in an empty directory with `tar -xzf paloma-dashboard-1.0.0.tgz`. Edit `package/public/boat.json` for the destination boat. Use the Signal K Data Browser to identify paths, sources and units.
 2. From that directory run `npm pack ./package --pack-destination .` to package the configured edition. Keep your edited source and archive on the destination boat.
-3. On the Signal K host, copy the archive to `~/.signalk/local-packages/` (create that directory if necessary). From `~/.signalk`, run `npm install --save ./local-packages/anchor-watch-paloma-1.0.0.tgz` during a maintenance window. This installs a webapp with the package ID `anchor-watch-paloma`. Check for an existing installation of that name before proceeding.
-4. Restart Signal K for first-time webapp discovery when operationally appropriate. Open `/anchor-watch-paloma/` on the server's HTTPS origin. The default server is the page's own host. Use Setup to select charts. Confirm position, heading and depth against the boat instruments.
+3. On the Signal K host, copy the archive to `~/.signalk/local-packages/` (create that directory if necessary). From `~/.signalk`, run `npm install --save ./local-packages/paloma-dashboard-1.0.0.tgz` during a maintenance window. This installs a webapp with the package ID `paloma-dashboard`. Check for an existing installation of that name before proceeding.
+4. Restart Signal K for first-time webapp discovery when operationally appropriate. Open `/paloma-dashboard/` on the server's HTTPS origin. The default server is the page's own host. Use Setup to select charts. Confirm position, heading and depth against the boat instruments.
 
 For development, use Node 24, run `npm test`, then serve this directory with `python3 -m http.server 8080 --directory public --bind 127.0.0.1`. Static preview shows missing readings until connected to Signal K. To make a release from this source, use `npm pack`.
 

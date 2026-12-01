@@ -1,4 +1,4 @@
-/* Anchor Watch — offline app shell.
+/* Paloma Dashboard — offline app shell.
  * Network-first with a short timeout, falling back to cache: deploys are
  * picked up immediately whenever the server is reachable, and the app still
  * opens (with localStorage-cached data) when it isn't — no internet, no boat

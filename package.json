@@ -1,5 +1,5 @@
 {
-  "name": "anchor-watch-paloma",
+  "name": "paloma-dashboard",
   "version": "1.0.0",
   "description": "Configurable Signal K anchor watch and instrument dashboard",
   "keywords": [
@@ -10,7 +10,7 @@
   "license": "MIT",
   "signalk": {
     "appIcon": "./public/icon.svg",
-    "displayName": "Anchor Watch"
+    "displayName": "Paloma Dashboard"
   },
   "files": [
     "public",
@@ -21,7 +21,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/guyht/anchor-watch-paloma.git"
+    "url": "git+https://github.com/guyht/paloma-dashboard.git"
   },
-  "homepage": "https://github.com/guyht/anchor-watch-paloma#readme"
+  "homepage": "https://github.com/guyht/paloma-dashboard#readme"
 }

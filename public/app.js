@@ -1,4 +1,4 @@
-/* Anchor Watch
+/* Paloma Dashboard
  * iPad-first anchor watch dashboard.
  * - Position source: iPad GPS or boat (SignalK) GPS, toggled by tapping the GPS
  *   chip; the unselected source remains the fallback so the watch never goes blind

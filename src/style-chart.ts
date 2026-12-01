@@ -65,18 +65,24 @@ class StylePane {
         map.on('idle', () => {
           if (this.map === map && this.status === 'loading') { this.status = 'complete'; this.changed() }
         })
-        map.on('error', () => { if (this.map === map) { this.status = 'failed'; this.changed() } })
-        map.on('webglcontextlost', () => { this.status = 'webgl'; this.changed() })
-        map.on('webglcontextrestored', () => { this.status = 'loading'; this.changed() })
+        map.on('error', () => {
+          if (this.map === map && this.status !== 'webgl') { this.status = 'failed'; this.changed() }
+        })
+        map.on('webglcontextlost', () => {
+          if (this.map === map) { this.status = 'webgl'; this.changed() }
+        })
+        map.on('webglcontextrestored', () => {
+          if (this.map === map) { this.status = 'loading'; this.changed() }
+        })
       } catch { this.status = 'webgl' }
     }
     const map = this.map
-    if (map) {
+    if (map && this.status !== 'webgl') {
       const size = this.host.clientWidth + '/' + this.host.clientHeight
       if (size !== this.size) { map.resize(); this.size = size }
       const center = map.getCenter()
       if (Math.abs(center.lng - camera.lon) > 1e-8 || Math.abs(center.lat - camera.lat) > 1e-8 || Math.abs(map.getZoom() - camera.zoom) > 1e-8) {
-        if (this.status !== 'webgl') this.status = 'loading'
+        this.status = 'loading'
         map.jumpTo({ center: [camera.lon, camera.lat], zoom: camera.zoom })
       }
     }

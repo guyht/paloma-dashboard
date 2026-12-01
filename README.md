@@ -21,7 +21,7 @@ Run `npm pack` after building. The archive contains the Svelte instrument code, 
 
 ## Charts and offline operation
 
-MapLibre GL JS renders raster charts and Signal K styled vector charts in a flat, north-up view. The boat, AIS, routes, anchor zones and tool interactions use Paloma's established overlays. Raster charts fall back to SVG if WebGL is unavailable, its context is lost, or sustained slow pan or pinch frames make the chart difficult to use. Both halves of the full-screen comparison use the same chart camera. Configure the two source IDs in Setup for the charts installed on your boat.
+MapLibre GL JS renders raster charts and Signal K styled vector charts in a flat, north-up view. The boat, AIS, routes, anchor zones and tool interactions use Paloma's established overlays. Charts require WebGL. If WebGL is unavailable or its context is lost, the affected chart shows an unavailable notice rather than a substitute chart. Anchor watch status, alarms and instruments continue independently. Both halves of the full-screen comparison use the same chart camera. Configure the two source IDs in Setup for the charts installed on your boat.
 
 For a vector chart, publish a Signal K chart resource with `"type":"mapstyleJSON"` and a `url` pointing to a MapLibre v8 style document. The style defines the portrayal of the source layers. Serve the style, tiles, sprites, fonts and optional elevation data from the Pi for use without internet. Standalone vector tile templates need a style. Styled charts require WebGL and cannot be saved as device offline regions.
 

@@ -149,7 +149,7 @@ async function setup(t, { webgl = true, depthEnabled = true, localUsage = false,
     });
   });
   // Headless Chromium uses SwiftShader. Exercise the real MapLibre shader pipeline
-  // even when that software driver is flagged as slow, and test fallback separately.
+  // even when that software driver is flagged as slow, and test unavailable WebGL separately.
   await context.addInitScript(allowWebGL => {
     const original = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function(type, ...options) {
@@ -308,15 +308,37 @@ test('configured depth accepts the pinned sounder and propagates missing reading
     id => document.getElementById(id).textContent === '—'));
 });
 
-test('SVG charts stay usable without WebGL and disabled depth stays hidden', async t => {
+test('without WebGL, no chart is shown but independent watch and instruments remain usable', async t => {
   const { page } = await setup(t, { webgl: false, depthEnabled: false });
-  await page.waitForSelector('#boatG[data-position="fresh"]');
+  await page.waitForSelector('#primaryRaster[data-coverage="webgl"]', { state: 'attached' });
+  await page.waitForSelector('#primaryChartUnavailable');
+  assert.equal(await page.locator('.raster-pane canvas, #chart image').count(), 0);
+  assert.equal(await page.locator('#chart').isVisible(), false);
   assert.equal(await page.locator('[data-instrument="depth"].card').isVisible(), false);
-  await page.waitForSelector('#primaryRaster[data-renderer="svg"]', { state: 'attached' });
-  await rendered(page);
-  await page.locator('#gaugeBtn').click();
-  await page.locator('#compareCharts').click();
-  await rendered(page, true);
+  assert.equal(await page.locator('#connChip').isVisible(), true);
+  assert.equal(await page.locator('#watchSummary').isVisible(), true);
+});
+
+for (const kind of ['maplibre', 'maplibre-style']) test('context loss disables ' + kind + ' chart interactions without replacing the renderer', async t => {
+  const { page } = await setup(t);
+  if (kind === 'maplibre-style') {
+    await page.waitForSelector('#primaryRaster[data-renderer="maplibre"][data-coverage="complete"]');
+    await page.locator('#gaugeBtn').click();
+    await page.locator('#chartToolsBtn').click();
+    await page.selectOption('#chartSource', 'styled');
+    await page.locator('#chartToolsClose').click();
+  }
+  await page.waitForSelector('#primaryRaster[data-renderer="' + kind + '"][data-coverage="complete"]');
+  await page.locator('#primaryRaster canvas').evaluate(canvas => {
+    const gl = canvas.getContext('webgl2');
+    const loss = gl?.getExtension('WEBGL_lose_context');
+    if (!loss) throw new Error('WebGL context loss fixture unavailable');
+    loss.loseContext();
+  });
+  await page.waitForSelector('#primaryChartUnavailable');
+  assert.equal(await page.locator('#chart').isVisible(), false);
+  assert.equal(await page.locator('#chart image').count(), 0);
+  assert.equal(await page.locator('#watchSummary').isVisible(), true);
 });
 
 test('coverage and missing tile warnings follow the selected chart', async t => {
@@ -463,16 +485,17 @@ test('feedback can mark a screen area and retain a local comment across reload',
   assert.deepEqual([note.x,note.y,note.w,note.h], [150,180,100,40]);
 });
 
-test('a styled chart reports missing WebGL and a raster selection recovers in SVG', async t => {
+test('styled and raster charts both refuse to render without WebGL', async t => {
   const { page } = await setup(t, { webgl: false });
-  await page.waitForSelector('#boatG[data-position="fresh"]');
+  await page.waitForSelector('#primaryChartUnavailable');
   await page.locator('#gaugeBtn').click();
   await page.locator('#chartToolsBtn').click();
   await page.selectOption('#chartSource', 'styled');
-  await page.waitForFunction(() => document.querySelector('#chartWarning').textContent.includes('requires WebGL'));
+  await page.waitForFunction(() => document.querySelector('#chartSourceStatus').textContent.includes('Styled chart · offline regions unavailable · WebGL unavailable'));
   assert.ok(await page.locator('#exploreChart').isDisabled());
   await page.selectOption('#chartSource', chartIds[0]);
-  await page.waitForSelector('#primaryRaster[data-renderer="svg"][data-coverage="complete"]', {state:'attached'});
+  await page.waitForFunction(() => document.querySelector('#chartSourceStatus').textContent.includes('Pi tiles + device cache · WebGL unavailable'));
+  assert.equal(await page.locator('#chart image').count(), 0);
 });
 
 test('paired same-origin collector accepts local interaction batches', async t => {

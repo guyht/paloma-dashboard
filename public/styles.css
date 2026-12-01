@@ -93,25 +93,6 @@ input,textarea,select,.other,.note,.dbg td.val{-webkit-touch-callout:default;
 [data-heading="unknown"] .boat-no-heading,[data-heading="unknown"] .position-casing{display:block}
 .anchor-disk{fill:#102636;stroke:#f0fffb;stroke-width:1.5}
 .anc{fill:none;stroke:#7ff7e0;stroke-width:2.5;stroke-linecap:round}
-/* Both chart layers are tiles now, which changes where opacity has to live.
-   How much the chart is dimmed is a property of the LAYER: set per tile, two
-   stacked zoom levels multiply out to a ghost of the coarse one's labels
-   showing through the sharp one. On the group it composites once, and an
-   opaque tile hides the interim tile underneath it as it should.
-   Per-tile opacity is left free for the fade-in: a tile is created with an
-   inline opacity:0 and has it cleared when it loads, so it fades up instead of
-   popping in — the same 'tile transition' OpenLayers does, and the difference
-   between a chart that assembles itself and one that flickers. */
-.tile,.wms{transition:opacity .18s linear}
-#wmsG{opacity:.92}
-.night #wmsG{opacity:.45}
-.night .wms{filter:invert(.92) hue-rotate(180deg) saturate(.8)}
-/* SignalK sources have their own palettes (including satellite imagery).
-   Preserve native colour and opacity in both UI themes. The retired dark
-   MBTiles brightness/inversion filter destroys ordinary raster charts. */
-.tile{filter:none}
-#tileG,.night #tileG{opacity:1}
-
 .ais-target{cursor:pointer;outline:none}
 .ais-hit{fill:transparent;pointer-events:all}
 .ais-halo{fill:none;stroke:#eefcff;stroke-width:1.5;opacity:0;pointer-events:none;filter:drop-shadow(0 0 1px #102236)}
@@ -137,6 +118,15 @@ input,textarea,select,.other,.note,.dbg td.val{-webkit-touch-callout:default;
 #chartStage>#comparisonRaster{left:50%}
 .chs-raster{opacity:.92}
 .night .chs-raster{opacity:.45;filter:invert(.92) hue-rotate(180deg) saturate(.8)}
+/* Keep the coordinate surface sized for camera sync, but remove it from
+   view, hit testing and keyboard navigation when the chart cannot draw. */
+.chart-unavailable:not([hidden]){position:absolute;inset:0;display:grid;place-items:center;padding:20px;color:var(--ink);background:var(--panel);text-align:center}
+.chart-unavailable p{margin:.55em 0 0;max-width:32ch;font-size:13px;color:var(--sub)}
+.chart-unavailable strong{font-size:17px}
+#chartStage.comparing #primaryChartUnavailable{right:50%}
+#comparisonChartUnavailable{left:50%}
+.chart-blocked #chart,.comparison-blocked #comparisonPane{visibility:hidden;pointer-events:none}
+#chartWrap:has(.chart-blocked) :is(#chartScale,#measurePanel,#activeLegBadge){display:none}
 #chart{touch-action:none}
 .cmenu{position:absolute;z-index:5;font-family:'Silkscreen',monospace;font-size:11px;padding:10px 14px;border-radius:8px;border:1px solid var(--cy);background:var(--panel);color:var(--cy);cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.3);white-space:nowrap}
 /* long-press menu now offers two actions, so it is a container of buttons */

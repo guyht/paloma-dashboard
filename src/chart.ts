@@ -1,7 +1,7 @@
 import './style-chart'
 import { addProtocol, setMaxParallelImageRequests, Map as RasterMap, type RasterSourceSpecification, type Tile } from 'maplibre-gl'
 
-type Coverage = 'complete' | 'loading' | 'partial' | 'failed'
+type Coverage = 'complete' | 'loading' | 'partial' | 'failed' | 'webgl'
 type ChartSource = {
   key: string
   min: number
@@ -77,10 +77,9 @@ class RasterPane {
     delete this.host.dataset.coverage
   }
 
-  private fallback() {
+  private loseRenderer() {
     this.unavailable = true
     this.suspend()
-    this.host.dataset.renderer = 'svg'
     this.changed()
   }
 
@@ -103,16 +102,14 @@ class RasterPane {
       style: { version: 8, sources: {}, layers: [] }, interactive: false,
       attributionControl: false, renderWorldCopies: false, trackResize: false,
       minZoom: -2, maxZoom: 24, maxPitch: 0,
-      // Software GL can stall gestures on the instrument display. In that
-      // case allow the constructor to fall back to the existing SVG chart.
-      canvasContextAttributes: { alpha: true, failIfMajorPerformanceCaveat: true },
-      // The SVG camera owns gesture bounds and may show a partial world edge.
+      canvasContextAttributes: { alpha: true },
+      // The shared dashboard camera may show a partial world edge.
       transformConstrain: (center, zoom) => ({ center, zoom })
     })
     this.map = map
     map.getCanvas().removeAttribute('tabindex')
     map.getCanvas().addEventListener('webglcontextlost', () => {
-      if (this.map === map) this.fallback()
+      if (this.map === map) this.loseRenderer()
     }, { once: true })
     map.once('load', () => {
       if (this.map !== map) return
@@ -133,18 +130,19 @@ class RasterPane {
       const state = this.state
       if (failure.tile && state && failure.sourceId === state.id) {
         record(state, tileKey(failure.tile.tileID.canonical), 'failed')
-      } else if (!failure.tile) {
-        this.fallback()
       }
     })
     map.on('idle', this.changed)
   }
 
-  update(source: ChartSource, camera: Camera): Coverage | null {
-    if (this.unavailable) return null
+  update(source: ChartSource, camera: Camera): Coverage {
+    if (this.unavailable) return 'webgl'
     this.host.hidden = false
+    if (!this.map) {
+      try { this.open(camera) }
+      catch { this.loseRenderer(); return 'webgl' }
+    }
     try {
-      if (!this.map) this.open(camera)
       const map = this.map!
       if (source.key !== this.state?.source.key) {
         if (this.state) {
@@ -189,8 +187,7 @@ class RasterPane {
       if (failed) return 'failed'
       return missing ? 'loading' : 'complete'
     } catch {
-      this.fallback()
-      return null
+      return 'failed'
     }
   }
 }

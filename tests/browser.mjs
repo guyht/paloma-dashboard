@@ -250,9 +250,17 @@ test('MapLibre renders both sources with aligned overlays and a shared camera', 
     await page.waitForFunction(previous => Math.abs(document.querySelector('#boatG').getScreenCTM().f - previous) > 3, moved.y);
     marker = await rendered(page, true);
   }
-  await page.locator('#ctrBtn').click();
+  const center = page.getByRole('button', { name: 'Center on boat', exact: true });
+  await center.click();
+  // The previous frame can still have aligned tiles and overlays after the click.
+  await page.waitForSelector('#ctrBtn[aria-pressed="true"]');
   const centered = await rendered(page, true);
-  assert.ok(Math.abs(centered.x - chart.x - chart.width / 4) < 3);
+  assert.ok(Math.abs(centered.x - chart.x - chart.width / 4) < 3, 'boat is centered horizontally in the primary pane');
+  assert.ok(Math.abs(centered.y - chart.y - chart.height / 2) < 3, 'boat is centered vertically in the primary pane');
+  if (process.env.PALOMA_PROOF_DIR) {
+    await fs.mkdir(process.env.PALOMA_PROOF_DIR, { recursive: true });
+    await page.locator('#chartStage').screenshot({ path: path.join(process.env.PALOMA_PROOF_DIR, 'split-chart-centered.png') });
+  }
 });
 
 test('cold offline navigation restores the shell, bundled worker and version 1 tile cache', async t => {
@@ -332,18 +340,30 @@ test('saved viewport tiles survive trimming, reload and loss of the Pi', async t
   const page = app.page;
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
   await page.waitForSelector('#boatG[data-position="fresh"]');
+  // Setup snapshots its layer options when the offline regions disclosure opens.
+  await page.waitForSelector(`#chartSource option[value="${chartIds[0]}"]:enabled`, { state: 'attached' });
   await page.locator('#setBtn').click();
   await page.locator('#offlineRegions summary').click();
+  await page.locator('#regionSource').selectOption(chartIds[0]);
   await page.locator('#regionName').fill('Harbour');
   await page.locator('#regionMin').fill('2'); await page.locator('#regionMax').fill('2');
+  assert.equal(await page.locator('#regionEstimate').textContent(), '1 tiles within chart coverage.');
   await page.locator('#regionSave').click();
-  await page.waitForFunction(() => document.querySelector('#regionList').textContent.includes('1/1 saved'));
+  const savedHarbour = 'Harbour · Fixture soundings · z2–2 · Device · 1/1 saved';
+  try {
+    await page.waitForFunction(text => document.querySelector('#regionList').textContent.includes(text), savedHarbour);
+  } catch (error) {
+    const status = await page.locator('#regionStatus').textContent();
+    const list = await page.locator('#regionList').textContent();
+    throw new Error(`Harbour save did not complete: ${status} ${list}`, { cause: error });
+  }
   const url = await page.evaluate(async () => {
     const bucket = (await caches.keys()).find(key => key.startsWith('paloma-region-v1:'));
     const [request] = await (await caches.open(bucket)).keys();
     await caches.delete('paloma-dashboard:' + new URL('.', location.href).href + '|tiles:v1');
     return request.url;
   });
+  assert.equal(new URL(url).pathname + new URL(url).search, `/signalk/chart-tiles/${chartIds[0]}/2/1/1.png?v=1`);
   await page.close(); await app.offline();
   const cold = await app.open();
   const tile = await cold.evaluate(async url => {
@@ -352,7 +372,11 @@ test('saved viewport tiles survive trimming, reload and loss of the Pi', async t
   assert.deepEqual(tile, [200, 'image/png']);
   await cold.waitForFunction(() => document.querySelector('#deviceCacheStatus').dataset.state === 'controlled');
   await cold.locator('#setBtn').click(); await cold.locator('#offlineRegions summary').click();
-  await cold.waitForFunction(() => /Harbour.*1\/1 saved/.test(document.querySelector('#regionList').textContent));
+  await cold.waitForFunction(text => document.querySelector('#regionList').textContent.includes(text), savedHarbour);
+  if (process.env.PALOMA_PROOF_DIR) {
+    await fs.mkdir(process.env.PALOMA_PROOF_DIR, { recursive: true });
+    await cold.locator('#offlineRegions').screenshot({ path: path.join(process.env.PALOMA_PROOF_DIR, 'offline-region-restored.png') });
+  }
 });
 
 

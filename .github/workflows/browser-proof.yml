@@ -1,0 +1,42 @@
+name: Dashboard browser checks
+
+on: pull_request
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dashboard-browser-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  chromium:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .node-version
+      - run: npm ci
+      - run: npm run build
+      - run: npx --no-install playwright install --with-deps chromium
+      - name: Run Chromium fixtures and capture evidence
+        id: fixtures
+        shell: bash
+        env:
+          PALOMA_PROOF_DIR: ${{ runner.temp }}/dashboard-browser
+        run: |
+          mkdir -p "$PALOMA_PROOF_DIR"
+          git rev-parse HEAD > "$PALOMA_PROOF_DIR/commit.txt"
+          npm run test:browser 2>&1 | tee "$PALOMA_PROOF_DIR/browser.log"
+      - name: Upload fixture output and screenshots
+        if: ${{ !cancelled() && (steps.fixtures.outcome == 'success' || steps.fixtures.outcome == 'failure') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: dashboard-chromium-${{ github.event.pull_request.head.sha }}
+          path: ${{ runner.temp }}/dashboard-browser/
+          retention-days: 3

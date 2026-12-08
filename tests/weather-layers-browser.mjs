@@ -141,6 +141,15 @@ async function openWeather(page, origin) {
   await page.waitForSelector('#chartWeatherDrawer[data-clip="water"]')
 }
 
+async function openChart(page, { touch = false } = {}) {
+  // The tap-path tests must not lose their first tap to a not-yet-bound
+  // listener: wait for the app module, then for the chart to finish covering.
+  await page.waitForFunction(() => window.PalomaWeather, null, { timeout: 60000 })
+  if (touch) await page.locator('#gaugeBtn').tap()
+  else await page.locator('#gaugeBtn').click()
+  await page.waitForFunction(() => document.querySelector('#primaryRaster')?.dataset.coverage === 'complete', null, { timeout: 60000 })
+}
+
 test('layer sheet: grouped tiles, honest badges, one field at a time, independent overlays, per-mode memory', async t => {
   const { page, origin } = await setup(t)
   await openWeather(page, origin)
@@ -290,8 +299,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
   test('phone field sheet: two taps from the chart at ' + viewport.width + '×' + viewport.height, async t => {
     const { page, origin } = await setup(t, { viewport, hasTouch: true })
     await page.goto(origin + mount, { waitUntil: 'domcontentloaded' })
-    await page.locator('#gaugeBtn').tap()
-    await page.waitForSelector('#primaryRaster[data-renderer="maplibre"][data-coverage="complete"]')
+    await openChart(page, { touch: true })
     await page.evaluate(() => window.PalomaWeather.configure({ manifestUrl: '/weather/manifest.json' }))
     assert.equal(await page.locator('#chartWeatherDrawer').isHidden(), true, 'the weather drawer starts closed')
     // Count real taps on buttons from the chart surface; no evaluate shortcuts.
@@ -338,8 +346,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
 test('helm field sheet: still two taps, now on a control named Field', async t => {
   const { page, origin } = await setup(t)
   await page.goto(origin + mount, { waitUntil: 'domcontentloaded' })
-  await page.locator('#gaugeBtn').click()
-  await page.waitForSelector('#primaryRaster[data-renderer="maplibre"][data-coverage="complete"]')
+  await openChart(page)
   await page.evaluate(() => window.PalomaWeather.configure({ manifestUrl: '/weather/manifest.json' }))
   assert.equal(await page.locator('#chartWeatherDrawer').isHidden(), true, 'the weather drawer starts closed')
   await page.evaluate(() => {

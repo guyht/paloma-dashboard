@@ -61,7 +61,7 @@ const origin = 'http://127.0.0.1:' + server.address().port;
 // whether the name is one line (a wrapped label would be taller than its plate).
 const plates = page => page.evaluate(() => {
   const out = [];
-  for (const g of document.querySelectorAll('#resG g.reslab')) {
+  for (const g of document.querySelectorAll('#resLabG g.reslab')) {
     const rect = g.querySelector('rect'), text = g.querySelector('text');
     if (!rect || !text) continue;
     const rb = rect.getBoundingClientRect(), tb = text.getBoundingClientRect();
@@ -88,7 +88,7 @@ const intersections = list => {
 };
 
 const settle = page => page.waitForFunction(() => {
-  const g = document.getElementById('resG');
+  const g = document.getElementById('resLabG');
   const chart = document.getElementById('chartPage');
   return g && g.children.length > 0 && chart && chart.dataset.rail;
 });

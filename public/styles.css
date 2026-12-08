@@ -283,6 +283,7 @@ button,input,select,textarea{font-family:inherit}
    near-solid plate, so it reads as an overlay over deep water, over the yellow
    shoal and over the chart's own place names. The chart raster's text is never
    restyled — its type carries no plate and no cyan. */
+.reslab{pointer-events:none}   /* names are labels, never targets: clicks pass through */
 .restxt{font:600 12px/1 var(--font-ui);fill:#eef6fb}
 .resplate{fill:#0b1a24;fill-opacity:.9;stroke:rgba(150,190,205,.4);stroke-width:1}
 .reslab.on .resplate{fill:#062a2b;fill-opacity:.94;stroke:#68efd6;stroke-width:1.2}

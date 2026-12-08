@@ -2362,7 +2362,7 @@ var el = {};
  'anchorBand','abWatch','abWatchLbl','abFrom','abBoundary','abBearing','abDrift','abDepth','abSwing','abMax',
  'abSince','abReason','abRadiusBtn','abDisarmBtn','abRadiusRow','abRadiusRange','abRadiusOut','abRadiusApply','abRadiusNote','abRadiusDone',
  'modeBtn','gaugeBtn','gaugesCol','markG','llG','ringG','predG',
- 'ctlAnchor','ctlUnderway','resG','ctlEdit','edName','edInfo','edHint','edDelPt','edSave','uwSog','uwCog','uwTws','uwMarkGrp',
+ 'ctlAnchor','ctlUnderway','resG','resLabG','ctlEdit','edName','edInfo','edHint','edDelPt','edSave','uwSog','uwCog','uwTws','uwMarkGrp',
  'edCtx','edCtxNum','edCtxName','edMove','edInsert','edWaypoint','edUndoMove','edUndo','edRedo','edCancel','edLive','edSnap',
  'uwDtw','uwBrg','uwEta','uwDepth','uwSea','uwClearMark','uwAncBtn',
  'wmPanel','genPanel','wmSessionTxt','genSessionTxt','wmSessionLabel','genSessionLabel',
@@ -2734,7 +2734,7 @@ var hourChartsAt = 0;
  * sailing meets the other one.
  */
 /* ---------- routes + waypoints overlay ---------- */
-var resHtml = null;
+var resHtml = null, resLabHtml = null;
 /* ---------- our nameplates: route and waypoint names ----------
  * These are OUR overlays, not charted features, and they must read that way.
  * Each one is a single 12 px line (never wrapped, truncated with an ellipsis)
@@ -2750,11 +2750,11 @@ var resHtml = null;
  * The phone keeps one nameplate: at 390 px there is no room to tell four
  * labels apart, and the route lines still show where they run.
  */
-var LABEL_PX = 12, LABEL_PAD_X = 5, LABEL_TOP = 12, LABEL_BOTTOM = 4, LABEL_GAP = 2;
+var LABEL_PX = 12, LABEL_PAD_X = 5, LABEL_TOP = 12, LABEL_BOTTOM = 4, LABEL_GAP = 3;
 var LABEL_SLOTS = [
-  { side: 'right', dy: -4 }, { side: 'right', dy: 15 },
-  { side: 'left', dy: -4 }, { side: 'left', dy: 15 },
-  { side: 'center', dy: -12 }, { side: 'center', dy: 23 }
+  { side: 'right', dy: -5 }, { side: 'right', dy: 21 },
+  { side: 'left', dy: -5 }, { side: 'left', dy: 21 },
+  { side: 'center', dy: -14 }, { side: 'center', dy: 27 }
 ];
 var labelCtx = null, labelFontStack = null;
 function labelWidth(text) {
@@ -2812,8 +2812,10 @@ function resourceLabels(labels, ppm) {
       x = slot.side === 'right' ? label.point.x - left + 10
         : slot.side === 'left' ? label.point.x - left - 10 - width
         : label.point.x - left - width / 2;
-      box = { left: x - LABEL_PAD_X + left, right: x + width + LABEL_PAD_X + left,
-        top: y - LABEL_TOP + top, bottom: y + LABEL_BOTTOM + top };
+      // The collision box is the plate plus the gap we want around it, so two
+      // names never sit flush against each other either.
+      box = { left: x - LABEL_PAD_X - LABEL_GAP + left, right: x + width + LABEL_PAD_X + LABEL_GAP + left,
+        top: y - LABEL_TOP - LABEL_GAP + top, bottom: y + LABEL_BOTTOM + LABEL_GAP + top };
       ok = box.left >= frame.left && box.right <= frame.right &&
            box.top >= frame.top && box.bottom <= frame.bottom;
       if (ok && railBounds && boxesOverlap(box, railBounds)) ok = false;
@@ -2835,7 +2837,11 @@ function resourceLabels(labels, ppm) {
 }
 function renderResources(a, ppm) {
   var out = '';
-  if (!a) { if (out !== resHtml) { resHtml = out; el.resG.innerHTML = out; } return; }
+  if (!a) {
+    if (out !== resHtml) { resHtml = out; el.resG.innerHTML = out; }
+    if (out !== resLabHtml) { resLabHtml = out; el.resLabG.innerHTML = out; }
+    return;
+  }
   var PX = function (p) { var q = toXY(p.lat, p.lon, a);
     return { x: VB.cx + q.x * ppm, y: VB.cy - q.y * ppm }; };
   var onScreen = function (p) {
@@ -2896,7 +2902,8 @@ function renderResources(a, ppm) {
       a1.x.toFixed(1) + ',' + a1.y.toFixed(1) + ' ' + b1.x.toFixed(1) + ',' + b1.y.toFixed(1) + '"/>';
   }
 
-  out += resourceLabels(labels, ppm);
+  var lab = resourceLabels(labels, ppm);
+  if (lab !== resLabHtml) { resLabHtml = lab; el.resLabG.innerHTML = lab; }
 
   // whatever is being edited, drawn live
   if (ED.on) {

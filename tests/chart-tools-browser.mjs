@@ -92,7 +92,12 @@ try {
   await page.waitForFunction(() => document.querySelector('#edName').textContent.includes('Reef passage'));
   await page.locator('#edCancel').click();
   // Closing the draft changes chart geometry on the next render. Use the final plotted marker.
-  await page.evaluate(() => new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  // The plot redraws on the next frame; wait for the buoy to have a real box
+  // instead of racing a fixed frame count, which a slower redraw can miss.
+  await page.waitForFunction(() => {
+    const w = document.querySelector('#resG .wpt');
+    return w && w.getBoundingClientRect().width > 0;
+  });
   const buoy = await page.locator('#resG .wpt').boundingBox();
   const mapClick = {x:buoy.x+buoy.width/2,y:buoy.y+buoy.height/2};
   await page.mouse.click(mapClick.x,mapClick.y,{button:'right'});

@@ -29,11 +29,19 @@
     <button class="tbtn" id="setBtn">⚙ SETUP</button>
   </div>
 </header>
-<!-- Anchor state lives at app level, outside the transformed #pages stack, so a
-     modal scrim can never cover a live alarm. The full band (distance, radius,
-     drift, depth) is the next UI step; it starts by carrying the alarm. -->
-<div id="anchorBand" class="anchor-band" role="group" aria-label="Anchor watch">
-  <div class="chip alrm nav-alarm" id="alarmChip" role="alert" hidden>⚠ ANCHOR ALARM</div>
+
+<!-- The armed anchor watch is a safety surface, so it is an app-level band
+     under the header, not a chip inside the chart's scrolling status row.
+     #pages carries a transform (its own stacking context), so anything inside
+     the page stack can be covered by a panel scrim whatever its z-index; the
+     band sits in the root stacking context and above every scrim instead. -->
+<div class="anchor-band" id="anchorBand" role="region" aria-label="Anchor state">
+  <span class="ab-tag"><span class="ab-dot" aria-hidden="true"></span><span id="bandTag">ANCHOR WATCH</span></span>
+  <span class="ab-n hero"><span class="ab-k">From anchor</span><span class="ab-v"><span id="bandDist">—</span><small id="bandDistUnit">m</small></span></span>
+  <span class="ab-n"><span class="ab-k" id="bandToK">To boundary</span><span class="ab-v" id="bandTo">—</span></span>
+  <span class="ab-n"><span class="ab-k">Bearing</span><span class="ab-v" id="bandBrg">—</span></span>
+  <span class="ab-grow"></span>
+  <span class="chip alrm nav-alarm" id="alarmChip" role="alert" hidden>⚠ ANCHOR ALARM</span>
 </div>
 
 <main class="f1 posrel ohide" style="min-height:0">

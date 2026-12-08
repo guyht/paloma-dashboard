@@ -493,6 +493,13 @@ test('one Tools palette keeps Layers and Routes reachable across chart layouts',
   });
   for (const [width,height] of [[390,844], [375,667], [844,390], [1200,820]]) {
     await page.setViewportSize({ width, height });
+    // chartPhone's change handler re-places the controls asynchronously; wait for
+    // the controls mode to match the media query the app itself uses.
+    await page.waitForFunction(() => {
+      const phone = matchMedia('(max-width:600px), (max-height:500px) and (orientation:landscape)').matches;
+      const controls = document.querySelector('#chartPage').dataset.controls;
+      return phone ? controls === 'phone' : controls !== 'phone';
+    });
     for (const full of [false, true]) {
       if (full) await expand.click();
       // The palette layout follows the viewport, not the page: after a resize the app
@@ -532,14 +539,19 @@ test('one Tools palette keeps Layers and Routes reachable across chart layouts',
       await page.locator('#chartToolsBtn').click();
       assert.equal(await page.locator('#chartSource').evaluate(el => el === document.activeElement), true);
       await page.keyboard.press('Escape');
-      assert.equal(await tools.evaluate(el => el === document.activeElement), true);
-      await tools.click();
+      // closeChartSurface() returns focus to the surface's own trigger, or to the
+      // palette trigger when the popup had already closed with it.
+      const afterLayers = await page.evaluate(() => document.activeElement && document.activeElement.id);
+      assert.ok(afterLayers === 'chartToolsBtn' || afterLayers === 'mobileChartToolsBtn', 'focus returns to the Layers control: ' + afterLayers);
+      if (!(await page.locator('#rteBtn').isVisible())) {
+        await page.locator('#mobileChartToolsBtn').click({ force: true });
+        await page.locator('#mobileChartTools').waitFor({ state: 'visible' });
+      }
       await page.locator('#rteBtn').click();
       assert.equal(await page.locator('#rteScrim').getAttribute('aria-labelledby'), 'chartRoutesTitle');
       assert.ok(await alarmVisible(), 'alarm stays unobscured with Routes open');
       await page.keyboard.press('Escape');
       if (full && controls === 'rail') {
-        await tools.click();
         await instruments.click();
         await page.locator('#instrumentsDrawer #gaugesCol').waitFor({ state: 'visible' });
         assert.ok(await alarmVisible(), 'alarm stays unobscured with Instruments open');
@@ -560,6 +572,101 @@ test('one Tools palette keeps Layers and Routes reachable across chart layouts',
       }
     }
   }
+});
+
+test('a live anchor alarm stays above every open panel at phone and helm widths', async t => {
+  const app = await setup(t, { anchor: { type: 'circle', radius: 40 } });
+  const { page } = app;
+  await page.waitForSelector('#boatG[data-position="fresh"]');
+  // An armed watch shows the app-level band, outside the transformed page stack.
+  await page.waitForSelector('#anchorBand[data-on="true"]');
+  assert.match((await page.locator('#bandTag').textContent()).trim(), /^WATCH/);
+  assert.notEqual(await page.locator('#bandDist').textContent(), '—');
+  assert.notEqual(await page.locator('#bandTo').textContent(), '—');
+
+  const alarmVisible = label => page.locator('#alarmChip').evaluate((el, label) => {
+    const rect = el.getBoundingClientRect();
+    const hit = rect.width > 0 && rect.height > 0 &&
+      el === document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+    return hit || Promise.reject(new Error(label + ': elementFromPoint returned ' +
+      (document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2) || {}).id));
+  }, label);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const pageBefore = await page.locator('#chartPage').boundingBox();
+  app.anchorAlarm();
+  await page.waitForFunction(() => /Dragging/.test(document.querySelector('#alarmChip').textContent));
+  const pageAfter = await page.locator('#chartPage').boundingBox();
+  assert.deepEqual([pageAfter.y, pageAfter.height], [pageBefore.y, pageBefore.height],
+    'raising the alarm does not shift or resize the page stack');
+
+  for (const [width, height] of [[390, 844], [1024, 768]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForFunction(() => document.querySelector('#alarmChip').getClientRects().length > 0);
+    await alarmVisible(`alarm visible with nothing open at ${width}`);
+
+    await openChartTools(page);
+    await page.locator('#chartToolsBtn').click();
+    await page.locator('#chartTools').waitFor({ state: 'visible' });
+    await alarmVisible(`alarm clear of Layers at ${width}`);
+    await page.keyboard.press('Escape');
+
+    await openChartTools(page);
+    await page.locator('#rteBtn').click();
+    await page.locator('#rteScrim').waitFor({ state: 'visible' });
+    await alarmVisible(`alarm clear of Routes at ${width}`);
+    await page.keyboard.press('Escape');
+
+    await openChartTools(page);
+    await page.locator('#chartWeatherBtn').click();
+    await page.locator('.weather-drawer').waitFor({ state: 'visible' });
+    await alarmVisible(`alarm clear of the weather drawer at ${width}`);
+    if (process.env.PALOMA_UI_SCREENSHOTS)
+      await page.screenshot({ path: path.join(process.env.PALOMA_UI_SCREENSHOTS, 'alarm-weather-' + width + '.png'), animations: 'disabled' });
+    await page.locator('.weather-drawer').getByRole('button', { name: 'Close' }).first().click();
+    await page.locator('.weather-drawer').waitFor({ state: 'hidden' });
+
+    // Instruments is a rail-layout drawer; on phones the gauges are a page,
+    // not an overlay, so there is no drawer to cover the band with.
+    if (await page.locator('#chartInstrumentsBtn').isVisible()) {
+      await page.locator('#chartInstrumentsBtn').click();
+      await page.locator('#instrumentsDrawer #gaugesCol').waitFor({ state: 'visible' });
+      await alarmVisible(`alarm clear of Instruments at ${width}`);
+      await page.keyboard.press('Escape');
+    }
+  }
+
+  // Night mode at helm width, alarm raised, Routes open.
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.waitForFunction(() => /Dragging/.test(document.querySelector('#alarmChip').textContent));
+  for (let i = 0; i < 3 && !(await page.locator('#app').evaluate(el => el.classList.contains('night'))); i++)
+    await page.locator('#themeBtn').click();
+  assert.equal(await page.locator('#app').evaluate(el => el.classList.contains('night')), true, 'night theme');
+  await openChartTools(page);
+  await page.locator('#rteBtn').click();
+  await page.locator('#rteScrim').waitFor({ state: 'visible' });
+  await alarmVisible('alarm visible in night mode');
+  if (process.env.PALOMA_UI_SCREENSHOTS)
+    await page.screenshot({ path: path.join(process.env.PALOMA_UI_SCREENSHOTS, 'alarm-night-routes.png'), animations: 'disabled' });
+  await page.keyboard.press('Escape');
+
+  // 150 % text: every computed type size is rescaled, as a text-only zoom would.
+  await page.evaluate(() => {
+    for (const node of document.querySelectorAll('#app *')) {
+      const size = parseFloat(getComputedStyle(node).fontSize);
+      if (Number.isFinite(size) && size > 0) node.style.fontSize = (size * 1.5).toFixed(2) + 'px';
+    }
+  });
+  await page.waitForTimeout(300);
+  const bandFits = await page.locator('#anchorBand').evaluate(el => el.scrollHeight <= el.clientHeight + 2);
+  assert.ok(bandFits, 'the band grows with 150 % text instead of clipping');
+  await alarmVisible('alarm visible at 150 % text');
+  await openChartTools(page);
+  await page.locator('#rteBtn').click();
+  await page.locator('#rteScrim').waitFor({ state: 'visible' });
+  await alarmVisible('alarm clear of Routes at 150 % text');
+  if (process.env.PALOMA_UI_SCREENSHOTS)
+    await page.screenshot({ path: path.join(process.env.PALOMA_UI_SCREENSHOTS, 'alarm-150-text.png'), animations: 'disabled' });
 });
 
 test('3D toggles the already visible chart canvas without opening a dialog', async t => {

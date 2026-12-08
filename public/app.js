@@ -534,7 +534,12 @@ function fmtWatchSince(ms) {
 function renderAnchorBand(t) {
   var snap = anchorWatch.snapshot, active = !!(snap && snap.on === true);
   var unknown = !snap || snap.on === null, reason = anchorWatch.reason || '';
-  var open = active || !el.alarmChip.hidden || unknown;
+  // A short landscape phone has no room for the band as a block: there the
+  // blind state waits for the chart's status strip, while an armed watch or a
+  // live alarm still takes the screen it needs.
+  var shortScreen = window.matchMedia('(max-height:520px)').matches;
+  var open = active || !el.alarmChip.hidden || (unknown && !shortScreen);
+  if (!open && el.abRadiusRow && !el.abRadiusRow.hidden) setRadiusRow(false);
   el.anchorBand.classList.toggle('watch', active);
   el.anchorBand.classList.toggle('open', open);
   if (!open) return;

@@ -16,7 +16,7 @@
 #gaugesCol .rail-card {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
   min-width: 0;
 }
 
@@ -127,3 +127,10 @@
 /* Freshness ink is shared by the numeral, the secondary value and the age. */
 #gaugesCol .stale { color: var(--am) }
 #gaugesCol .vstale { color: var(--red) }
+
+/* On a short helm (768 px tall) the rail has five cards to seat, so the line's
+   band gives back the height the design spends on a 1000 px canvas. It stays a
+   band with a hairline and its caption; it never shrinks the type. */
+@media (max-height: 820px) {
+  #gaugesCol .rail-spark-box { max-height: 24px }
+}

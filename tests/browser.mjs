@@ -531,7 +531,14 @@ test('TRUE WIND, DEPTH and COURSE are the design cards, 2-up, in rail type', asy
     for (const id of ['windCard', 'depthCard', 'courseCard']) {
       await page.locator('#' + id).screenshot({ path: path.join(process.env.PALOMA_PROOF_DIR, id + '.png') });
     }
-    await page.locator('#gaugesCol').screenshot({ path: path.join(process.env.PALOMA_PROOF_DIR, 'rail.png') });
+    // The three cards as one picture: the card region only, so the disabled
+    // battery/solar/climate rows in this fixture are not mistaken for a gap.
+    const clip = await page.evaluate(() => {
+      const a = document.getElementById('windCard').getBoundingClientRect();
+      const b = document.getElementById('courseCard').getBoundingClientRect();
+      return { x: a.x, y: a.y, width: b.right - a.x, height: b.bottom - a.y };
+    });
+    await page.screenshot({ path: path.join(process.env.PALOMA_PROOF_DIR, 'rail.png'), clip });
   }
 });
 
@@ -575,6 +582,12 @@ test('the three cards hold their lines on the 1024 helm', async t => {
   assert.ok(Math.abs(rail.boxes[0].y - rail.boxes[1].y) <= 2, 'DEPTH and COURSE still share a row at 1024');
   if (process.env.PALOMA_PROOF_DIR) {
     await page.locator('#gaugesCol').screenshot({ path: path.join(process.env.PALOMA_PROOF_DIR, 'rail-1024.png') });
+    const clip = await page.evaluate(() => {
+      const a = document.getElementById('windCard').getBoundingClientRect();
+      const b = document.getElementById('courseCard').getBoundingClientRect();
+      return { x: a.x, y: a.y, width: b.right - a.x, height: b.bottom - a.y };
+    });
+    await page.screenshot({ path: path.join(process.env.PALOMA_PROOF_DIR, 'cards-1024.png'), clip });
   }
 });
 

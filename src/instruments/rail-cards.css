@@ -12,9 +12,12 @@
      .r-line   mono reference line, "BRG 208° · ETA 17:04"
      .r-foot   ruled footer, "then WP3 2.3 nm"
    --------------------------------------------------------------------------- */
-/* CLIMATE and NEXT WAYPOINT are full-width cards in the design; the rail's
-   two-up row is DEPTH + COURSE. Spanning both grid columns here keeps the card
-   structure right whichever cards the assemble step puts around it. */
+/* CLIMATE and NEXT WAYPOINT are full-width cards in the design, as are TRUE
+   WIND and POWER; the rail's only two-up row is DEPTH + COURSE. Spanning both
+   grid columns here keeps the card structure right whichever cards the assemble
+   step puts around it. */
+#gaugesCol #windCard,
+#gaugesCol #powerCard,
 #gaugesCol #climateCard,
 #gaugesCol #waypointCard {
   grid-column: 1 / -1;
@@ -119,4 +122,145 @@
   flex: none;
   text-transform: none;
   letter-spacing: 0;
+}
+/* ---------------------------------------------------------------------------
+   RAIL CARDS — the card structure the design's instrument column is built from.
+
+   Type lives in rail-theme.css (the --rail-font-* tokens and the role classes
+   .rail-num / .rail-label / .rail-unit / .rail-secondary). This file only adds
+   the boxes those roles sit in: head, value, line, footer, sparkline. No card
+   states a font family or a bare size of its own, so a card cannot drift from
+   the rail's type system — and every label here is nowrap, because a label that
+   wraps to a second line is what made the old DEPTH · BELOW KEEL card two lines
+   tall and the MAX GUST block three.
+
+   Built for a 2-up grid: at the 1024 helm a half-width card is ~175 px, so the
+   rows are single lines that ellipsis rather than wrap.
+   --------------------------------------------------------------------------- */
+
+#gaugesCol .rail-card {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+#gaugesCol .rail-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+#gaugesCol .rail-head > .rail-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+/* Age in seconds, as the mockup prints it ("3 s"): the same 12 px mono slot the
+   CLIMATE and NEXT WAYPOINT cards use, so all six headers agree. Quiet by
+   default; amber when late, red when stale — the same ink the value uses. */
+#gaugesCol .rail-age {
+  white-space: nowrap;
+  font-family: var(--rail-font-mono);
+  font-size: max(var(--rail-min-size), var(--rail-secondary-size));
+  font-variant-numeric: tabular-nums;
+  color: var(--sub);
+}
+#gaugesCol .rail-age.stale { color: var(--am) }
+#gaugesCol .rail-age.vstale { color: var(--red) }
+
+#gaugesCol .rail-val {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+}
+#gaugesCol .rail-val > .rail-num {
+  line-height: 0.9;
+  min-width: 0;
+}
+
+#gaugesCol .rail-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+}
+#gaugesCol .rail-sep { color: var(--sub);
+  font-family: var(--rail-font-mono);
+  font-size: max(var(--rail-min-size), var(--rail-secondary-size)); }
+#gaugesCol .rail-line > .rail-secondary,
+#gaugesCol .rail-line > .rail-label { flex: none }
+
+#gaugesCol .rail-foot {
+  margin-top: auto;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+  white-space: nowrap;
+  overflow: hidden;
+  min-width: 0;
+}
+
+/* The design's secondary words — "gust", "app", "min 1 h", "sog" — are lowercase
+   in the mockup while card titles are caps. This is the same label role (face,
+   weight, floored size, tracking, dim ink) without the caps transform. It adds
+   no token, so it cannot drift from the label scale. */
+#gaugesCol .rail-word {
+  font-family: var(--rail-font-label);
+  font-weight: var(--rail-label-weight);
+  font-size: max(var(--rail-min-size), var(--rail-label-size));
+  letter-spacing: var(--rail-label-tracking);
+  line-height: 1.2;
+  color: var(--sub);
+}
+
+/* Sparkline captions carry the window and the peak in rail role type. The line
+   itself draws no text at all: the old chart scaled its axis labels with the
+   SVG, which is how "S P M 12AM 6AM 12AM" ended up ~5 px tall. The band is a
+   fixed height and sits against the footer, as in the mockup: a card that gains
+   height gains space above the line, not a taller line. */
+#gaugesCol .rail-spark-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 4px;
+  white-space: nowrap;
+  min-width: 0;
+}
+#gaugesCol .rail-spark-box {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  margin-top: 2px;
+  color: var(--cy);
+}
+/* A card with no caption above its line (DEPTH) still keeps the line against
+   the bottom of the card rather than floating it under the secondary value. */
+#gaugesCol .rail-line + .rail-spark-box { margin-top: auto }
+#gaugesCol .rail-spark {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Freshness ink is shared by the numeral, the secondary value and the age. */
+#gaugesCol .stale { color: var(--am) }
+#gaugesCol .vstale { color: var(--red) }
+
+/* On a short helm (768 px tall) the rail has five cards to seat, so the line's
+   band gives back the height the design spends on a 1000 px canvas. It stays a
+   band with a hairline and its caption; it never shrinks the type. */
+@media (max-height: 820px) {
+  #gaugesCol .rail-spark-box { max-height: 24px }
 }

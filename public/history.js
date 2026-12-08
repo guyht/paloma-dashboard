@@ -492,6 +492,7 @@ var PalomaHistory = (function () {
         I.wind({
           apparent: R(sample.windSpd == null ? null : sample.windSpd * KN),
           direction: R(wdg),
+          apparentAngle: R(sample.windAng == null ? null : sample.windAng * R2D),
           trueSpeed: R(sample.trueWind == null ? null : sample.trueWind * KN),
           trueDirection: R(sample.trueWindDirection == null ? null : (sample.trueWindDirection * R2D + 720) % 360),
           gust: null
@@ -500,10 +501,21 @@ var PalomaHistory = (function () {
       if (I && I.battery) I.battery({ soc: R(sample.soc), secondary: R(null), volts: R(sample.volt), amps: R(sample.amps), power: R(sample.power) });
       if (Dp) Dp.update({ belowKeel: sample.depth == null ? null : sample.depth, waterline: null, keel: null, bow: null,
         waterCelsius: sample.wtemp == null ? null : (sample.wtemp > 200 ? sample.wtemp - 273.15 : sample.wtemp),
-        depthAge: 0, temperatureAge: 0 });
+        depthAge: 0, temperatureAge: 0, seconds: null });
       if (I && I.solar) I.solar({ watts: R(null), amps: R(null), yieldWh: null, states: [],
         arrays: [{ watts: R(null), amps: R(null) }, { watts: R(null), amps: R(null) }, { watts: R(null), amps: R(null) }] });
-      if (I && I.climate) I.climate({ inside: R(null), humidity: R(null), outside: R(null), outsideHumidity: R(null), status: 'recorded history' });
+      // The rail's own card shapes (12-r4): CLIMATE's three ambient readings,
+      // COURSE's ground track, and NEXT WAYPOINT — which has no recorded route,
+      // so it reads as an em dash for as long as playback is on screen.
+      if (I && I.climate) I.climate({ air: R(null), water: R(sample.wtemp == null ? null : (sample.wtemp > 200 ? sample.wtemp - 273.15 : sample.wtemp)),
+        humidity: R(null), status: 'recorded history' });
+      if (I && I.course) I.course({
+        cog: R(sample.cog == null ? null : (sample.cog * R2D + 720) % 360),
+        sog: R(sample.sog == null ? null : sample.sog * KN),
+        vmg: R(null)
+      });
+      if (I && I.waypoint) I.waypoint({ name: '', distance: null, bearing: null, eta: null, following: null, age: 0, seconds: null });
+      if (I && I.overnight) I.overnight({ ah: null, sunrise: null, fridge: null });
     }
 
     function renderRail() {

@@ -950,6 +950,12 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
   .app.mapfs #chartWrap>#chartToolbar{inset:calc(5px + env(safe-area-inset-top)) calc(5px + env(safe-area-inset-right)) auto calc(5px + env(safe-area-inset-left))}
 }
 @media(prefers-reduced-motion:reduce){.nav-alarm{animation:none}}
+/* Landscape phone: the Tools palette now carries seven tools (Field · Wind is
+   the direct route to the layer sheet). Four columns keep it at two rows;
+   three columns would make a third row that is clipped inside the panel. */
+@media (max-height:500px) and (orientation:landscape){
+  #mobileChartTools{width:min(460px,calc(100% - 10px));grid-template-columns:repeat(4,minmax(0,1fr))}
+}
 
 /* Watch details stay within reach while the chart occupies the whole panel. */
 .watch-summary,#layerSourceDetails,#chartWarning{display:none}

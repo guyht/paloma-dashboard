@@ -124,7 +124,7 @@ export class TimeAxis {
     this.rail.addEventListener('pointerup', this.up)
     this.rail.addEventListener('pointercancel', this.up)
     this.rail.addEventListener('keydown', this.key)
-    this.onResize = () => { this.render(); this.markEdgeOverflow() }
+    this.onResize = () => { this.render(); this.markEdgeLabels() }
     window.addEventListener('resize', this.onResize)
     host.append(this.element)
     this.hostElement = host
@@ -398,31 +398,34 @@ export class TimeAxis {
       }
       this.ticks.append(mark)
     }
-    this.markEdgeOverflow()
+    this.markEdgeLabels()
   }
 
   /**
-   * A label at the far right would otherwise run past the rail into the Now
-   * button (a day name or the hour tick a few minutes short of the edge, which
-   * moves with the clock). Flip it inside the rail. Runs only when the tick row
-   * is rebuilt or the rail is resized, never on a scrub frame.
+   * A day name at the far right would otherwise run past the rail into the Now
+   * button; flip it to end-align with its own tick. An hour label sitting on a
+   * six-hour mark that lands exactly on the axis end (the current hour is a
+   * six-hour mark) is centred on the tick, so half of it is cut off by the
+   * rail: pin it inside too, on whichever edge it overflows. Runs only when the
+   * tick row is rebuilt or the rail is resized, never on a scrub frame.
    */
-  private markEdgeOverflow() {
-    const marks = Array.from(this.ticks.querySelectorAll<HTMLElement>('.ta-day, .ta-hour'))
-    for (const mark of marks) mark.classList.remove('ta-day-end', 'ta-hour-end', 'ta-hour-start')
-    const box = this.ticks.getBoundingClientRect()
-    if (box.width <= 0) return
+  private markEdgeLabels() {
+    const marks = Array.from(this.ticks.querySelectorAll<HTMLElement>('.ta-day'))
+    for (const mark of marks) mark.classList.remove('ta-day-end')
+    const edge = this.ticks.getBoundingClientRect()
+    if (edge.right <= 0) return
     for (const mark of marks) {
       const text = mark.firstElementChild as HTMLElement | null
+      if (text && text.getBoundingClientRect().right > edge.right - 2) mark.classList.add('ta-day-end')
+    }
+    const hours = Array.from(this.ticks.querySelectorAll<HTMLElement>('.ta-hour'))
+    for (const mark of hours) mark.classList.remove('ta-hour-start', 'ta-hour-end')
+    for (const mark of hours) {
+      const text = mark.firstElementChild as HTMLElement | null
       if (!text) continue
-      const rect = text.getBoundingClientRect()
-      if (mark.classList.contains('ta-day')) {
-        if (rect.right > box.right - 2) mark.classList.add('ta-day-end')
-      } else if (rect.right > box.right - 1) {
-        mark.classList.add('ta-hour-end')
-      } else if (rect.left < box.left + 1) {
-        mark.classList.add('ta-hour-start')
-      }
+      const box = text.getBoundingClientRect()
+      if (box.left < edge.left) mark.classList.add('ta-hour-start')
+      else if (box.right > edge.right) mark.classList.add('ta-hour-end')
     }
   }
 }

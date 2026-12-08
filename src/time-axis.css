@@ -137,12 +137,13 @@
   line-height: 1;
 }
 .ta-day-end .ta-day-label { left: auto; right: 4px; }
-/* The hour tick nearest the right edge moves with the clock: when its centred
-   label would spill into the Now button, end-align it with its own mark. The
-   mark itself is a 1 px hairline sitting on the tick, so inset the text a
-   further 2 px to keep the whole box inside the rail, not just level with it. */
-.ta-hour-end .ta-hour-label { left: auto; right: 3px; transform: none; }
+/* A six-hour mark exactly on the axis start/end would centre half its hour
+   outside the rail; pin the label inside on the edge it overflows. The mark is
+   a 1 px hairline sitting on the boundary, so inset the text by a further 2 px:
+   pinned flush it clears the rail by 0-1 px, and a CI runner's font metrics can
+   tip that back over the 1 px tolerance. */
 .ta-hour-start .ta-hour-label { left: 1px; transform: none; }
+.ta-hour-end .ta-hour-label { left: auto; right: 3px; transform: none; }
 .ta-now {
   position: absolute;
   top: 2px;

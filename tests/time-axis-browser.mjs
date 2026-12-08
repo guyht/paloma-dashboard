@@ -208,13 +208,59 @@ test('TimeAxis at 390 px: hour row suppressed, one row, no label collisions', as
   }
 })
 
-// The six-hourly tick lands on the rail's right edge at 00/06/12/18 local and
-// crawls away from it for the next half hour, so the right-most hour label
-// hangs past the rail for that whole window. Freeze the anchor on the boundary
-// and just after it: before the end flip the label measured +6.52 px at 12:00,
-// +5.57 at 12:05 and +4.62 at 12:10, which is what used to redden this suite
-// for the first minutes after every boundary (t_1c4c7963).
-test('TimeAxis at 1024 px: hour labels stay inside the rail across a six-hour boundary', async t => {
+// A six-hour mark that lands exactly on the axis end is the case a real helm
+// hits for six hours a day: the hour label is centred on the tick, so half of
+// it sits past the rail. CI caught this at 12:10 UTC; the anchor is set to a
+// boundary here so the check does not depend on when the suite runs.
+test('TimeAxis: an hour mark on the axis end keeps its label on the rail', async t => {
+  const server = await startServer()
+  const browser = await chromium.launch()
+  try {
+    const page = await browser.newPage({ viewport: { width: 1100, height: 760 }, deviceScaleFactor: 1 })
+    const errors = []
+    page.on('pageerror', error => errors.push(error.message))
+    await page.goto(origin + '/tests/time-axis.html')
+    await page.waitForFunction(() => window.axis && document.querySelector('.time-axis'))
+    const boundary = await page.evaluate(() => {
+      const d = new Date()
+      d.setMinutes(0, 0, 0)
+      d.setHours(d.getHours() - (d.getHours() % 6))
+      const anchor = d.getTime()
+      window.axis.setAnchor(anchor)
+      return anchor
+    })
+    await page.waitForTimeout(200)
+    const state = await page.evaluate(() => {
+      const railBox = document.querySelector('.ta-rail').getBoundingClientRect()
+      const grab = sel => [...document.querySelectorAll(sel)]
+        .filter(el => getComputedStyle(el).display !== 'none')
+        .map(el => ({ text: el.textContent, left: el.getBoundingClientRect().left, right: el.getBoundingClientRect().right }))
+      return {
+        rail: { left: railBox.left, right: railBox.right },
+        hours: grab('.ta-hour-label'),
+        clamped: document.querySelectorAll('.ta-hour-start, .ta-hour-end').length
+      }
+    })
+    assert.ok(state.hours.length >= 8, 'the window still carries its hour labels: ' + JSON.stringify(state))
+    for (const hour of state.hours) {
+      assert.ok(hour.left >= state.rail.left - 1 && hour.right <= state.rail.right + 1,
+        `hour label "${hour.text}" stays inside the rail at a boundary anchor (${boundary}): ${JSON.stringify(state)}`)
+    }
+    assert.ok(state.clamped >= 1, 'the boundary hour label is pinned inside the rail: ' + JSON.stringify(state))
+    assert.deepEqual(errors, [])
+  } finally {
+    await browser.close()
+    await server.close()
+  }
+})
+
+// The red window is not the instant of the boundary but the half hour after it:
+// the last six-hour tick starts on the rail's right edge and crawls inward, so
+// its centred label keeps spilling past it for ~30 minutes. CI met that window
+// at 12:17 and 12:22 UTC and went red on every open PR. Freeze the anchor just
+// after the boundary, where the exact-boundary check above is already satisfied
+// by a label pinned flush with the rail.
+test('TimeAxis at 1024 px: hour labels stay inside the rail through the six-hour boundary window', async t => {
   const server = await startServer()
   const browser = await (process.env.PALOMA_BROWSER === 'webkit' ? webkit : chromium).launch()
   try {
@@ -249,8 +295,7 @@ test('TimeAxis at 1024 px: hour labels stay inside the rail across a six-hour bo
         assert.ok(past <= 1,
           `${stamp}: hour label "${label.text}" stays on the rail (${past.toFixed(2)} px outside the rail)`)
       }
-      const last = state.hours.at(-1)
-      assert.ok(last.flipped, `${stamp}: the hour tick at the right edge is flipped inside the rail`)
+      assert.ok(state.hours.at(-1).flipped, `${stamp}: the hour tick at the right edge is flipped inside the rail`)
       const allLabels = [...state.hours, ...state.days]
       for (let i = 0; i < allLabels.length; i++) {
         for (let j = i + 1; j < allLabels.length; j++) {

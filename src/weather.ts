@@ -203,7 +203,7 @@ class WeatherPane {
     // bare chart, 100 % is a full multiply; 55 % is the approved default.
     const fieldRow=element('div')
     fieldRow.className='weather-field'
-    const fieldLabel=element('label','Field')
+    const fieldLabel=element('label','Opacity')
     this.opacityInput.type='range';this.opacityInput.min='0';this.opacityInput.max='100';this.opacityInput.step='1'
     this.opacityInput.id='weatherFieldOpacity'
     this.opacityInput.setAttribute('aria-label','Field opacity')
@@ -972,9 +972,10 @@ class WeatherPane {
   private redrawControls() {
     const l=this.manifest?.layers[this.active]
     const tile=layerTiles.find(t=>t.id===this.active)
-    this.layersButton.textContent='Layers · '+(tile?.label??'—')
+    this.layersButton.textContent='Field · '+(tile?.label??'—')
     this.layersButton.dataset.layer=this.active
     this.layersButton.title='Choose the weather field'
+    window.dispatchEvent(new CustomEvent('paloma-weather-field',{detail:{layer:this.active,label:this.layersButton.textContent}}))
     this.renderSheet()
     this.legend.replaceChildren()
     if(l){
@@ -1091,6 +1092,12 @@ class WeatherPane {
     return row
   }
   private get sheetOpen() { return !this.sheet.hidden }
+  /** One tap from outside the drawer: open it (without toggling it shut) and
+      land straight on the field sheet. Used by the phone's Field tool. */
+  openFieldSheet(returnTo?:HTMLElement) {
+    if(!this.visible) this.open(returnTo)
+    this.openSheet()
+  }
   private openSheet() {
     if(!this.visible) return
     this.renderSheet()
@@ -1190,4 +1197,4 @@ export function attachWeatherMap(map:MapLibre) {pane.setMap(map)}
 export function detachWeatherMap(map:MapLibre) {pane.detach(map)}
 /** Chart tiles the field is water-clipped and multiplied against. */
 export function setWeatherChart(tiles:ChartTiles) {pane.setChart(tiles)}
-Object.assign(window,{PalomaWeather:{open:(returnTo?:HTMLElement)=>pane.open(returnTo),close:(restore?:boolean)=>pane.close(restore),configure:(options:{manifestUrl:string|null})=>pane.configure(options.manifestUrl),field:()=>pane.fieldState(),texture:()=>pane.texture(),axis:()=>pane.timeAxis()}})
+Object.assign(window,{PalomaWeather:{open:(returnTo?:HTMLElement)=>pane.open(returnTo),close:(restore?:boolean)=>pane.close(restore),fieldSheet:(returnTo?:HTMLElement)=>pane.openFieldSheet(returnTo),configure:(options:{manifestUrl:string|null})=>pane.configure(options.manifestUrl),field:()=>pane.fieldState(),texture:()=>pane.texture(),axis:()=>pane.timeAxis()}})

@@ -1,6 +1,9 @@
 import { mount } from 'svelte';
 // Rail typography tokens: the one place the instrument cards take type from.
 import './rail-theme.css';
+// ...and the card structure (head / value / line / footer / sparkline) built
+// from those tokens.
+import './rail-cards.css';
 import VesselDetails from './VesselDetails.svelte';
 import AisInspector from './AisInspector.svelte';
 import ForecastCard from './ForecastCard.svelte';
@@ -12,7 +15,8 @@ import WindCard from './WindCard.svelte';
 import BatteryCard from './BatteryCard.svelte';
 import SolarCard from './SolarCard.svelte';
 import ClimateCard from './ClimateCard.svelte';
-import { missing, hours, type Wind, type Battery, type Solar, type Climate, type HourBucket, type Hour } from './readings';
+import CourseCard from './CourseCard.svelte';
+import { missing, hours, type Wind, type Battery, type Solar, type Climate, type Course, type HourBucket, type Hour } from './readings';
 
 function container(id: string) {
   const target = document.getElementById(id);
@@ -22,7 +26,7 @@ function container(id: string) {
 
 export function mountInstruments() {
   const wind = $state<{ reading: Wind; history: Hour[] }>({
-    reading: { apparent: missing, direction: missing, trueSpeed: missing, trueDirection: missing, gust: null }, history: []
+    reading: { apparent: missing, direction: missing, trueSpeed: missing, trueDirection: missing, gust: null, apparentAngle: missing }, history: []
   });
   const battery = $state<{ reading: Battery; history: Hour[] }>({
     reading: { soc: missing, secondary: missing, volts: missing, amps: missing, power: missing }, history: []
@@ -32,6 +36,9 @@ export function mountInstruments() {
   });
   const climate = $state<{ reading: Climate }>({
     reading: { inside: missing, humidity: missing, outside: missing, outsideHumidity: missing, status: 'Waiting for sensors' }
+  });
+  const course = $state<{ reading: Course; history: Hour[] }>({
+    reading: { cog: missing, sog: missing, vmg: missing }, history: []
   });
   const vessel = $state<{ reading: Vessel }>({
     reading: { name: 'VESSEL', mmsi: null, type: null, callsign: null, length: null, beam: null, draft: null, airDraft: null, waterline: null, bow: null, chain: null }
@@ -46,6 +53,7 @@ export function mountInstruments() {
   mount(AverageCard, { target: container('energyAverages'), props: energy });
   mount(EnergyBank, { target: container('energyBank'), props: battery });
   mount(WindCard, { target: container('windCard'), props: wind });
+  mount(CourseCard, { target: container('courseCard'), props: course });
   mount(BatteryCard, { target: container('houseGauge'), props: battery });
   mount(SolarCard, { target: container('solarGauge'), props: solar });
   mount(ClimateCard, { target: container('climateCard'), props: climate });
@@ -57,9 +65,11 @@ export function mountInstruments() {
     battery(reading: Battery) { battery.reading = reading; },
     solar(reading: Solar) { solar.reading = reading; },
     climate(reading: Climate) { climate.reading = reading; },
+    course(reading: Course) { course.reading = reading; },
     history(buckets: Record<number, HourBucket>, now: number) {
       wind.history = hours('gust', buckets, now);
       battery.history = hours('soc', buckets, now);
+      course.history = hours('sog', buckets, now);
     }
   };
 }

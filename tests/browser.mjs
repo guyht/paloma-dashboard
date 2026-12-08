@@ -390,7 +390,7 @@ test('cold offline navigation restores the shell, bundled worker and version 1 t
   assert.deepEqual(faces, [['loaded'], ['loaded'], ['loaded']]);
 });
 
-test('configured depth accepts the pinned sounder and propagates missing readings', async t => {
+test('configured depth accepts the pinned sounder; the card keeps the sounding, its hour minimum and a 24 h line', async t => {
   const app = await setup(t);
   await app.page.waitForSelector('#boatG[data-position="fresh"]');
   const depth = app.page.locator('#depthTxt');
@@ -398,17 +398,19 @@ test('configured depth accepts the pinned sounder and propagates missing reading
   app.delta(7.2, sounder, 310_000);
   await app.page.waitForSelector('#depthTxt.vstale');
   assert.equal(await depth.textContent(), '7.2');
+  // A stale sounder is not a shallow-water fact, so it never sets "min 1 h".
+  assert.equal(await app.page.locator('#depthMin1h').textContent(), '—');
   app.delta(4.2, sounder);
-  await app.page.waitForFunction(() => document.querySelector('#dBow').textContent === '6.4');
-  // Temperature from this update proves the same delta reached the view.
-  app.delta(90, 'fixture.other', 0, [{ path: 'environment.water.temperature', value: 301.15 }]);
-  await app.page.waitForFunction(() => document.querySelector('#wtempTxt').textContent === '28.0');
-  assert.equal(await depth.textContent(), '4.2');
+  await app.page.waitForFunction(() => document.querySelector('#depthTxt').textContent === '4.2');
+  await app.page.waitForFunction(() => document.querySelector('#depthMin1h').textContent === '4.2');
   app.delta(0.5, sounder);
-  await app.page.waitForFunction(() => document.querySelector('#dKeel').classList.contains('drw'));
-  assert.equal(await depth.textContent(), '0.5');
-  assert.equal(await app.page.locator('#dTrue').textContent(), '2.0');
-  assert.equal(await app.page.locator('#dBow').textContent(), '2.7');
+  await app.page.waitForFunction(() => document.querySelector('#depthTxt').textContent === '0.5');
+  // The hour minimum is the shallowest of the hour and it stays there when the
+  // sounding comes back up — that is what the secondary line is for.
+  app.delta(3.1, sounder);
+  await app.page.waitForFunction(() => document.querySelector('#depthTxt').textContent === '3.1');
+  assert.equal(await app.page.locator('#depthMin1h').textContent(), '0.5');
+  assert.equal(await app.page.locator('#depthCard .rail-spark').count(), 1);
   if (process.env.PALOMA_PROOF_DIR) {
     await fs.mkdir(process.env.PALOMA_PROOF_DIR, { recursive: true });
     await app.page.locator('.card[data-instrument="depth"]').screenshot({
@@ -416,8 +418,121 @@ test('configured depth accepts the pinned sounder and propagates missing reading
     });
   }
   app.delta(null, sounder);
-  await app.page.waitForFunction(() => ['depthTxt', 'dTrue', 'dKeel', 'dBow'].every(
-    id => document.getElementById(id).textContent === '—'));
+  await app.page.waitForFunction(() => document.querySelector('#depthTxt').textContent === '—');
+});
+
+test('TRUE WIND, DEPTH and COURSE are the design cards, 2-up, in rail type', async t => {
+  const app = await setup(t);
+  const { page } = app;
+  await page.waitForSelector('#boatG[data-position="fresh"]');
+  await page.evaluate(() => document.fonts.ready);
+
+  const wind = page.locator('#windCard');
+  // The structure the design asks for, and the two things it does not have.
+  assert.equal((await wind.locator('.rail-label').first().textContent()).toUpperCase(), 'TRUE WIND');
+  assert.equal(await page.locator('#gustBtn').count(), 0, 'the RST GUST button is gone');
+  assert.equal(await wind.locator('.wring, #needle, #trueNeedle, circle').count(), 0, 'the compass dial is gone');
+  assert.equal(await page.locator('#trueWindSpd').count(), 1);
+  assert.equal(await page.locator('#trueDirTxt').count(), 1);
+  assert.equal(await page.locator('#gustTxt').count(), 1);
+  assert.equal(await wind.locator('.rail-foot #windSpd').count(), 1, 'apparent wind is the footer reading');
+  assert.equal(await wind.locator('.rail-foot #windAngleTxt').count(), 1);
+
+  // COURSE exists at all, with the design's numerals and secondary line.
+  assert.equal((await page.locator('#courseCard .rail-label').first().textContent()).toUpperCase(), 'COURSE');
+  assert.equal(await page.locator('#courseCard #cogTxt').count(), 1);
+  assert.equal(await page.locator('#courseCard #sogTxt').count(), 1);
+  assert.equal(await page.locator('#courseCard #vmgTxt').count(), 1);
+
+  // DEPTH is one line of label, and the short label is what makes it one line.
+  assert.equal((await page.locator('#depthCard .rail-label').first().textContent()).toUpperCase(), 'DEPTH');
+  assert.equal(await page.locator('#depthCard #depthMin1h').count(), 1);
+
+  // Every card with a sparkline in the mockup has one, and none of them draws
+  // text: the old chart's axis labels scaled down to ~5 px.
+  for (const id of ['windCard', 'depthCard', 'courseCard']) {
+    assert.equal(await page.locator('#' + id + ' .rail-spark').count(), 1, id + ' has its 24 h line');
+    assert.equal(await page.locator('#' + id + ' svg text').count(), 0, id + ' draws no in-chart text');
+  }
+
+  // DEPTH and COURSE are the 2-up pair: one row, two columns of equal width.
+  const boxes = await page.evaluate(() => ['depthCard', 'courseCard'].map(id => {
+    const r = document.getElementById(id).getBoundingClientRect();
+    return { id, x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) };
+  }));
+  assert.ok(Math.abs(boxes[0].y - boxes[1].y) <= 2, 'DEPTH and COURSE share a row: ' + JSON.stringify(boxes));
+  assert.ok(boxes[1].x > boxes[0].x, 'COURSE sits to the right of DEPTH');
+  assert.ok(Math.abs(boxes[0].w - boxes[1].w) <= 2, 'the pair is equal width: ' + JSON.stringify(boxes));
+
+  // What the cards say when the boat is under way. The rail is fed the same
+  // deltas the app gets from Signal K: apparent and true wind, COG/SOG, depth.
+  const nowHour = Math.floor(Date.now() / 3600000);
+  const buckets = {};
+  for (let i = 23; i >= 0; i--) {
+    const h = nowHour - i;
+    buckets[h] = { g: +(8 + 6 * Math.sin(i / 3.2)).toFixed(1), n: 4, sx: 0.4, sy: 0.9,
+      ssS: 0.6, ssN: 1, ps: +(4.2 + 1.8 * Math.sin(i / 2.4)).toFixed(2), pn: 1,
+      ds: +(6.4 + 0.6 * Math.cos(i / 4)).toFixed(2), dn: 1 };
+  }
+  await page.evaluate(b => localStorage.setItem('aw.shared.hr', b), JSON.stringify(buckets));
+  await page.reload();
+  await page.waitForSelector('#boatG[data-position="fresh"]');
+  const profile = JSON.parse(await fs.readFile(path.join(root, 'boat.default.json')));
+  const signals = Object.assign({}, ...Object.values(profile.items).map(item => item.signals));
+  const sample = (key, value) => ({ path: signals[key].path, value });
+  app.delta(6.4, sounder, 0, [
+    sample('windSpd', 7.2), sample('windAng', 0.73),          // 14.0 kn apparent, 42° starboard
+    sample('trueWind', 7.2), sample('trueWindDirection', 5.86), // 336° true
+    sample('sog', 2.6), sample('cog', 3.73),                  // 214° over ground
+    sample('hdg', 3.6),
+  ]);
+  await page.waitForFunction(() => document.querySelector('#trueWindSpd').textContent === '14');
+  await page.waitForFunction(() => document.querySelector('#cogTxt').textContent === '214');
+  // A sparkline with 24 hours behind it draws a path, not an empty box.
+  for (const id of ['windCard', 'depthCard', 'courseCard']) {
+    assert.ok(await page.locator('#' + id + ' .rail-spark path').count() > 0, id + ' draws its 24 h line');
+  }
+  assert.equal(await page.locator('#windCard .rail-spark-head').textContent(), '24 h max ' + Math.round(Math.max(...Object.values(buckets).map(b => b.g))));
+  assert.equal(await page.locator('#depthMin1h').textContent(), '6.4');
+
+  // Typography audit over the three cards: nothing under 10 px, no label on a
+  // second line, no pixel face, and no UA fallback.
+  const audit = await page.evaluate(() => {
+    const ids = ['windCard', 'depthCard', 'courseCard'];
+    const small = [], wrapped = [], faces = [];
+    for (const id of ids) {
+      const card = document.getElementById(id);
+      for (const el of card.querySelectorAll('*')) {
+        const cs = getComputedStyle(el);
+        const size = parseFloat(cs.fontSize);
+        const own = Array.from(el.childNodes).some(n => n.nodeType === 3 && n.textContent.trim());
+        if (own && size < 10) small.push(id + ' ' + el.tagName + '.' + el.className + ' ' + size + 'px');
+        if (own) faces.push(cs.fontFamily);
+        // A label that wrapped is taller than one line of its own type.
+        if (own && (el.classList.contains('rail-label') || el.classList.contains('rail-word'))) {
+          const line = size * 1.2;
+          if (el.getBoundingClientRect().height > line + 1.5) {
+            wrapped.push(id + ' ' + el.textContent.trim() + ' ' + el.getBoundingClientRect().height + 'px');
+          }
+        }
+      }
+    }
+    return { small, wrapped, faces };
+  });
+  assert.deepEqual(audit.small, [], 'no text under 10 px in the three cards');
+  assert.deepEqual(audit.wrapped, [], 'no label wraps to a second line');
+  for (const face of audit.faces) {
+    assert.doesNotMatch(face, /Silkscreen/i, 'rail cards take an app face, not a pixel face: ' + face);
+    assert.match(face, /^(?:"Space Grotesk"|"Chivo Mono")/, 'rail cards lead with a self-hosted app face: ' + face);
+  }
+
+  if (process.env.PALOMA_PROOF_DIR) {
+    await fs.mkdir(process.env.PALOMA_PROOF_DIR, { recursive: true });
+    for (const id of ['windCard', 'depthCard', 'courseCard']) {
+      await page.locator('#' + id).screenshot({ path: path.join(process.env.PALOMA_PROOF_DIR, id + '.png') });
+    }
+    await page.locator('#gaugesCol').screenshot({ path: path.join(process.env.PALOMA_PROOF_DIR, 'rail.png') });
+  }
 });
 
 test('without WebGL, no chart is shown but independent watch and instruments remain usable', async t => {
@@ -997,9 +1112,11 @@ test('wind, bank, solar, climate and vessel cards display Signal K readings acro
   app.delta(4, sounder, 0, values);
   await page.waitForFunction(() => document.querySelector('#socTxt').textContent === '15%');
   assert.equal(await page.locator('#windSpd').textContent(), '9.7');
-  assert.equal(await page.locator('#dirTxt').textContent(), 'N 029°');
-  assert.equal(await page.locator('#needle').getAttribute('transform'), 'rotate(29 100 100)');
-  assert.equal(await page.locator('#ticksG line').count(), 24);
+  // The TRUE WIND card has no dial: the reading is the numeral, the angle sits
+  // beside it as the design's "42° P" and the direction is a text line.
+  assert.equal(await page.locator('#needle, #ticksG').count(), 0);
+  assert.equal(await page.locator('#windAngleTxt').textContent(), '0° S');
+  assert.equal(await page.locator('#trueDirTxt').count(), 1);
   assert.equal(await page.locator('#epochSocTxt').textContent(), '52.0%');
   assert.equal(await page.locator('#socBar.red').count(), 1);
   assert.equal(await page.locator('#ampLbl').textContent(), 'DRAWING');

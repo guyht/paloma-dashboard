@@ -327,9 +327,13 @@
   </section>
 
   <section class="gauges" id="gaugesCol">
-    <div data-instrument="wind" class="card span2 posrel" id="windCard"></div>
+    <div data-instrument="wind" class="card rail-card span2 posrel" id="windCard"></div>
 
-    <div data-instrument="depth" class="card" id="depthCard"></div>
+    <!-- DEPTH and COURSE are the design's 2-up pair: the rail grid is two
+         columns, so they sit side by side and each reads as a half-width card. -->
+    <div data-instrument="depth" class="card rail-card" id="depthCard"></div>
+
+    <div class="card rail-card" id="courseCard"></div>
 
     <div class="card" data-instrument="battery" id="houseGauge"></div>
 

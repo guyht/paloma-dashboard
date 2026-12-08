@@ -185,7 +185,8 @@ export async function sampleChart(
   if (!ctx) return null
   ctx.imageSmoothingEnabled = true
   const yn = yMerc(n), ys = yMerc(s)
-  const jobs: Promise<void>[] = []
+  type Job = { x: number; y: number; px: number; py: number; pw: number; ph: number; promise: Promise<void> }
+  const jobs: Job[] = []
   for (let x = range.x0; x <= range.x1; x++) {
     for (let y = range.y0; y <= range.y1; y++) {
       const lon0 = tx2lon(x, z), lon1 = tx2lon(x + 1, z)
@@ -195,14 +196,26 @@ export async function sampleChart(
       const pw = (lon1 - lon0) / (e - w) * width
       const ph = (yMerc(lat1) - yMerc(lat0)) / (yn - ys) * height
       // one pixel of overlap kills hairline seams between tiles
-      jobs.push(loadImage(tiles.url(z, x, y), signal).then(image => {
-        ctx.drawImage(image, px, py, pw + 1, ph + 1)
-      }))
+      jobs.push({
+        x, y, px, py, pw, ph,
+        promise: loadImage(tiles.url(z, x, y), signal).then(image => {
+          ctx.drawImage(image, px, py, pw + 1, ph + 1)
+        })
+      })
     }
   }
-  const results = await Promise.allSettled(jobs)
+  const results = await Promise.allSettled(jobs.map(job => job.promise))
   if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError')
-  if (results.some(r => r.status === 'rejected')) return null
+  if (results.every(r => r.status === 'rejected')) return null
+  // A tile that would not load is unverified ground: paint it as land so no
+  // tint lands there, rather than dropping the whole field. On a busy helm one
+  // slow tile must not blank the overlay.
+  ctx.fillStyle = '#ceb88a'
+  for (let i = 0; i < results.length; i++) {
+    if (results[i].status !== 'rejected') continue
+    const { px, py, pw, ph } = jobs[i]
+    ctx.fillRect(Math.floor(px), Math.floor(py), Math.ceil(pw) + 1, Math.ceil(ph) + 1)
+  }
   const data = ctx.getImageData(0, 0, width, height)
   return { width, height, data: data.data }
 }

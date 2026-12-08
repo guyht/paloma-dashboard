@@ -2735,38 +2735,102 @@ var hourChartsAt = 0;
  */
 /* ---------- routes + waypoints overlay ---------- */
 var resHtml = null;
-// Reserve nameplates for the preview and the active course before considering
-// passive names. Positions and collision bounds are both in panG coordinates.
-function resourceLabels(labels, ppm) {
-  var occupied = [], out = '';
-  var left = view.mx * ppm, top = -view.my * ppm;
-  var railBounds;
-  if (labels.length && controlsMode === 'rail') {
-    // Convert the rail from viewport pixels to the same chart space as the names.
-    railBounds = { right: left + rail.offsetLeft + rail.offsetWidth + 5,
-      top: top + rail.offsetTop, bottom: top + rail.offsetTop + rail.offsetHeight };
+/* ---------- our nameplates: route and waypoint names ----------
+ * These are OUR overlays, not charted features, and they must read that way.
+ * Each one is a single 12 px line (never wrapped, truncated with an ellipsis)
+ * on a near-solid plate, so it stays legible over deep water, over the yellow
+ * shoal and over the chart's own type. The chart raster's place names and
+ * soundings are left exactly as the source draws them.
+ *
+ * Declutter: ranks matter before positions. Preview first, then the active
+ * course, then everything else — and inside a rank, nearest the boat. The
+ * first candidate slot that touches neither an accepted plate nor the tool
+ * rail wins; the rest are dropped, because a route keeps its line and its
+ * points, so dropping only the name costs the pilot nothing but clutter.
+ * The phone keeps one nameplate: at 390 px there is no room to tell four
+ * labels apart, and the route lines still show where they run.
+ */
+var LABEL_PX = 12, LABEL_PAD_X = 5, LABEL_TOP = 12, LABEL_BOTTOM = 4, LABEL_GAP = 2;
+var LABEL_SLOTS = [
+  { side: 'right', dy: -4 }, { side: 'right', dy: 15 },
+  { side: 'left', dy: -4 }, { side: 'left', dy: 15 },
+  { side: 'center', dy: -12 }, { side: 'center', dy: 23 }
+];
+var labelCtx = null, labelFontStack = null;
+function labelWidth(text) {
+  if (!labelCtx) labelCtx = document.createElement('canvas').getContext('2d');
+  if (labelFontStack == null) {
+    labelFontStack = (getComputedStyle(document.documentElement).getPropertyValue('--font-ui') || '').trim() || 'sans-serif';
   }
-  labels.sort(function (a, b) { return b.priority - a.priority; });
-  labels.forEach(function (label) {
-    var width = Math.min(VB.w - 16, label.name.length * 7.5 + 4);
-    var x = clamp(label.point.x + 10, left + 6, left + VB.w - width - 6);
-    var offsets = label.priority ? [-9, 21, -28] : [-9];
-    for (var i = 0; i < offsets.length; i++) {
-      var y = clamp(label.point.y + offsets[i], top + 16, top + VB.h - 5);
-      var labelX = x;
-      if (railBounds && y - 13 < railBounds.bottom && y + 4 > railBounds.top) {
-        labelX = Math.max(labelX, railBounds.right + 2);
-      }
-      var box = { left: labelX - 2, right: labelX + width, top: y - 13, bottom: y + 4 };
-      if (occupied.some(function (other) {
-        return box.left < other.right && box.right > other.left && box.top < other.bottom && box.bottom > other.top;
-      })) continue;
-      occupied.push(box);
-      out += '<text class="restxt' + (label.priority ? ' on' : '') + '" x="' + labelX.toFixed(1) +
-        '" y="' + y.toFixed(1) + '">' + escXml(label.name) + '</text>';
-      break;
-    }
+  labelCtx.font = '600 ' + LABEL_PX + 'px ' + labelFontStack;
+  return labelCtx.measureText(text).width;
+}
+// One line, ellipsis — a clamped name is better than a second line that
+// grows the plate over the soundings it is meant to sit above.
+function fitLabel(name, maxW) {
+  var t = String(name);
+  if (labelWidth(t) <= maxW) return t;
+  while (t.length > 1 && labelWidth(t + '…') > maxW) t = t.slice(0, -1);
+  return t.replace(/[\s·,–-]+$/, '') + '…';
+}
+function boxesOverlap(a, b) {
+  return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+}
+function resourceLabels(labels, ppm) {
+  if (!labels.length) return '';
+  var out = '', placed = 0;
+  var left = view.mx * ppm, top = -view.my * ppm;
+  // The breakpoint is the VIEWPORT, not the chart pane: the helm at 1024 keeps a
+  // 609 px chart beside the instrument column and still has room for four names.
+  var maxLabels = document.documentElement.clientWidth < 720 ? 1 : 4;
+  var frame = { left: left + 4, right: left + VB.w - 4, top: top + 4, bottom: top + VB.h - 4 };
+  var railBounds = null;
+  if (controlsMode === 'rail') {
+    // The rail is viewport CSS px; the plates are in panG units, so convert.
+    railBounds = { left: left + rail.offsetLeft - LABEL_GAP,
+      right: left + rail.offsetLeft + rail.offsetWidth + LABEL_GAP,
+      top: top + rail.offsetTop - LABEL_GAP,
+      bottom: top + rail.offsetTop + rail.offsetHeight + LABEL_GAP };
+  }
+  var boat = { x: left + VB.cx, y: top + VB.cy };
+  var occupied = [];
+  labels.sort(function (a, b) {
+    if (b.priority !== a.priority) return b.priority - a.priority;
+    return Math.hypot(a.point.x - boat.x, a.point.y - boat.y) -
+           Math.hypot(b.point.x - boat.x, b.point.y - boat.y);
   });
+  for (var n = 0; n < labels.length && placed < maxLabels; n++) {
+    var label = labels[n];
+    // leave room for the plate, the rail and the viewport edge before measuring
+    var maxW = Math.min(170, VB.w - 40);
+    var text = fitLabel(label.name, maxW);
+    var width = labelWidth(text);
+    var slot, box, x, y, ok;
+    for (var s = 0; s < LABEL_SLOTS.length; s++) {
+      slot = LABEL_SLOTS[s];
+      y = label.point.y - top + slot.dy;
+      x = slot.side === 'right' ? label.point.x - left + 10
+        : slot.side === 'left' ? label.point.x - left - 10 - width
+        : label.point.x - left - width / 2;
+      box = { left: x - LABEL_PAD_X + left, right: x + width + LABEL_PAD_X + left,
+        top: y - LABEL_TOP + top, bottom: y + LABEL_BOTTOM + top };
+      ok = box.left >= frame.left && box.right <= frame.right &&
+           box.top >= frame.top && box.bottom <= frame.bottom;
+      if (ok && railBounds && boxesOverlap(box, railBounds)) ok = false;
+      if (ok) for (var o = 0; o < occupied.length; o++) {
+        if (boxesOverlap(box, occupied[o])) { ok = false; break; }
+      }
+      if (ok) break;
+    }
+    if (!ok) continue;          // no free slot: the line and points still show
+    occupied.push(box);
+    placed++;
+    out += '<g class="reslab' + (label.priority ? ' on' : '') + '">' +
+      '<rect class="resplate" x="' + (x - LABEL_PAD_X).toFixed(1) + '" y="' + (y - LABEL_TOP).toFixed(1) +
+        '" width="' + (width + LABEL_PAD_X * 2).toFixed(1) + '" height="' + (LABEL_TOP + LABEL_BOTTOM) +
+        '" rx="3"/>' +
+      '<text class="restxt" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '">' + escXml(text) + '</text></g>';
+  }
   return out;
 }
 function renderResources(a, ppm) {

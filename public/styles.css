@@ -279,12 +279,18 @@ button,input,select,textarea{font-family:inherit}
 .rte.on+.rtept,.rteptOn{fill:var(--panel);stroke:var(--cy);stroke-width:2}
 .wpt{fill:none;stroke:var(--sub);stroke-width:2}
 .wpt.on{stroke:var(--cy);stroke-width:2.5}
-.restxt,.legtxt{
-  font:600 12px/1 var(--font-ui);fill:var(--chart-ink);
+/* Our own chart overlays: route and waypoint names. A single 12 px line on a
+   near-solid plate, so it reads as an overlay over deep water, over the yellow
+   shoal and over the chart's own place names. The chart raster's text is never
+   restyled — its type carries no plate and no cyan. */
+.restxt{font:600 12px/1 var(--font-ui);fill:#eef6fb}
+.resplate{fill:#0b1a24;fill-opacity:.9;stroke:rgba(150,190,205,.4);stroke-width:1}
+.reslab.on .resplate{fill:#062a2b;fill-opacity:.94;stroke:#68efd6;stroke-width:1.2}
+.reslab.on .restxt{fill:#9cffe9}
+.legtxt{
+  font:500 10px/1 var(--font-mono);fill:var(--chart-ink);
   paint-order:stroke;stroke:#142736;stroke-width:3px;stroke-linejoin:round
 }
-.restxt.on{fill:#9cffe9}
-.legtxt{font:500 10px/1 var(--font-mono)}
 /* the point being dragged while editing */
 .edpt{fill:var(--am);stroke:var(--panel);stroke-width:2}
 .edln{fill:none;stroke:var(--am);stroke-width:2;stroke-dasharray:6 5}
@@ -763,7 +769,8 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
   .bankcard .midnum{font-size:clamp(14px,3.4vw,20px)}
   .bankcard .lbl{font-size:12px}
   .aisL{font-size:11px}
-  .restxt{font-size:10px}
+  /* .restxt stays 12 px: the plate is measured at that size, and route names
+     are our overlays — shrinking them on the phone only makes them unreadable. */
 
   /* ---- settings sheet ---- */
   .sheet{width:100%;max-height:92vh;padding:14px}

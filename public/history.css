@@ -34,7 +34,7 @@
 .time-axis .ta-live{display:flex;align-items:center;justify-content:center;padding:8px 12px;border-radius:8px;border:0;
   background:#fff;color:#0d1a20;font-family:inherit;font-size:9.5px;font-weight:700;letter-spacing:.09em;width:100%;cursor:pointer}
 .time-axis .ta-hint{font-size:9px;color:rgba(237,245,247,.42);text-align:right}
-.time-axis .ta-empty{position:absolute;left:0;right:33.33%;top:8px;text-align:center;font-size:9.5px;letter-spacing:.08em;color:#f0c070;text-transform:uppercase}
+.time-axis .ta-empty{position:absolute;left:0;right:33.33%;top:40px;text-align:center;font-size:9.5px;letter-spacing:.08em;color:#f0c070;text-transform:uppercase}
 .time-axis.unavailable .ta-recorded{display:none}
 
 .history-banner{

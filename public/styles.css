@@ -142,7 +142,7 @@ button,input,select,textarea{font-family:inherit}
   .ab-cells{flex:1 1 100%;order:2;display:flex;flex-wrap:wrap;gap:6px 10px;min-width:0}
   .ab-cell{flex:1 1 21%;min-width:0}
   .ab-v{font-size:18px}
-  .ab-cell .lbl{font-size:9px;white-space:normal;line-height:1.1;letter-spacing:.06em;overflow-wrap:anywhere}
+  .ab-cell .lbl{font-size:10px;white-space:normal;line-height:1.1;letter-spacing:.06em;overflow-wrap:anywhere}
   .ab-reason,.ab-radius{flex:1 1 100%}
   .ab-reason{white-space:normal;order:3}
 }
@@ -155,7 +155,7 @@ button,input,select,textarea{font-family:inherit}
   .ab-cells::-webkit-scrollbar{display:none}
   .ab-cell{flex:0 0 auto;flex-direction:row;align-items:baseline;gap:5px}
   .ab-v{font-size:17px}
-  .ab-cell .lbl{font-size:9px;letter-spacing:.05em;white-space:nowrap}
+  .ab-cell .lbl{font-size:10px;letter-spacing:.05em;white-space:nowrap}
   .ab-reason{order:1}
 }
 @media(max-height:520px){

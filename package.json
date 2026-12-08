@@ -28,7 +28,8 @@
     "dev:signalk": "cd dev/signalk && ./node_modules/.bin/signalk-server -c data -p 3000",
     "dev:signalk:install": "cd dev/signalk && npm install --no-audit --no-fund",
     "build:next": "vite build --config vite.next.config.mjs",
-    "dev:next": "vite --config vite.next.config.mjs"
+    "dev:next": "vite --config vite.next.config.mjs",
+    "test:next": "vitest run src/features src/lib"
   },
   "repository": {
     "type": "git",
@@ -52,6 +53,7 @@
     "typescript": "6.0.3",
     "uplot": "^1.6.32",
     "vite": "8.4.0",
+    "vitest": "^5.1.2",
     "zod": "^4.6.7"
   }
 }

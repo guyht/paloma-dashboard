@@ -82,7 +82,10 @@
 .weather-tile { display:flex; align-items:center; gap:10px; width:100%; margin:0 0 .45rem; padding:.5rem .55rem;
   border:1px solid rgba(255,255,255,.1); border-radius:10px; background:rgba(255,255,255,.03); color:inherit;
   font:inherit; text-align:start; min-height:44px; cursor:pointer; }
-.weather-tile:hover:not(:disabled) { background:rgba(255,255,255,.07); }
+/* The pointer rests on the tile you just picked, so hover must not outrank the
+   selected fill: `.weather-tile:hover:not(:disabled)` is more specific than
+   `.weather-tile.on` and painted the chosen tile dark-on-dark. */
+.weather-tile:hover:not(:disabled):not(.on) { background:rgba(255,255,255,.07); }
 .weather-tile.on { border-color:#fff; background:rgba(255,255,255,.95); color:#0d1a20; }
 .weather-tile.off, .weather-tile:disabled { opacity:.42; cursor:default; border-style:dashed; }
 .weather-tile:focus-visible, .weather-sheet-close:focus-visible, .weather-ov:focus-visible, .weather-sheet-done:focus-visible,

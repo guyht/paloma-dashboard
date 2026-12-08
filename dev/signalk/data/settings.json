@@ -1,0 +1,18 @@
+{
+  "port": 3000,
+  "interfaces": {},
+  "ssl": false,
+  "pipedProviders": [],
+  "plugins": {
+    "signalk-voyage-simulator": {
+      "enabled": true,
+      "configuration": {}
+    }
+  },
+  "vessels": {
+    "self": {
+      "name": "PALOMA",
+      "mmsi": "368087130"
+    }
+  }
+}

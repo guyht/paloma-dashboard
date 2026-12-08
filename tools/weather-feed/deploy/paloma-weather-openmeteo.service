@@ -1,0 +1,15 @@
+[Unit]
+Description=Paloma open-meteo weather feed (wind, pressure, rain, sea state, current)
+
+[Service]
+Type=oneshot
+# The manifest and its layer directories live at the package root weather/, so a
+# release that replaces public/ never deletes them; the served path is a relative
+# symlink re-created by run.sh on every run, so the feed heals itself after any
+# release.
+ExecStartPre=/bin/mkdir -p %h/.signalk/node_modules/paloma-dashboard/weather
+ExecStart=/bin/bash %h/.local/share/paloma-weather/openmeteo-feed/run.sh
+TimeoutStartSec=1200
+Nice=10
+IOSchedulingClass=idle
+NoNewPrivileges=true

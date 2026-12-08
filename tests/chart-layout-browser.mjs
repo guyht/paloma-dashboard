@@ -146,6 +146,13 @@ try {
   assert.equal(state.rail, 'off', '844x390 falls back to the palette');
   assert.equal(await page.locator('#chartToolRail').isVisible(), false, 'no rail on the phone');
   assert.deepEqual(state.hits, [], 'no overlapping controls at 844x390: ' + JSON.stringify(state.hits));
+  await page.locator('#mobileChartToolsBtn').click();
+  await page.waitForSelector('#mobileChartTools:not([hidden])');
+  const landPalette = await audit(page);
+  assert.deepEqual(landPalette.hits, [], 'the open palette collides with nothing at 844x390: ' + JSON.stringify(landPalette.hits));
+  assert.equal(await page.locator('.map-sources').isVisible(), false,
+    'an open tools sheet hides the basemap switch instead of stacking under it');
+  await page.locator('#mobileChartToolsBtn').click();
 
   // 390x844: the palette is the only path, and it opens as a grid.
   await page.setViewportSize({ width:390, height:844 });

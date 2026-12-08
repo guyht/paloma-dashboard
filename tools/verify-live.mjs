@@ -43,6 +43,30 @@ const page = await context.newPage();
 const consoleErrors = [];
 page.on('console', m => { if (m.type() === 'error') consoleErrors.push(m.text().slice(0, 200)); });
 page.on('pageerror', e => consoleErrors.push('pageerror: ' + e.message.slice(0, 200)));
+// Every intersecting pair among the visible leaf controls on the chart page.
+const rectHits = () => page.evaluate(() => {
+  const shown = el => {
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' || cs.pointerEvents === 'none') return false;
+    if (el.closest('[hidden]')) return false;
+    return el.getClientRects().length > 0;
+  };
+  const boxes = [];
+  for (const el of document.querySelectorAll('#chartPage button, #chartPage select, #chartPage input')) {
+    if (!shown(el)) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1 || r.right < 0 || r.bottom < 0 || r.x > innerWidth || r.y > innerHeight) continue;
+    boxes.push({ id: el.id || el.tagName.toLowerCase(), x: r.x, y: r.y, right: r.right, bottom: r.bottom });
+  }
+  const hits = [];
+  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+    const a = boxes[i], b = boxes[j];
+    const ix = Math.min(a.right, b.right) - Math.max(a.x, b.x);
+    const iy = Math.min(a.bottom, b.bottom) - Math.max(a.y, b.y);
+    if (ix > 0.5 && iy > 0.5) hits.push(`${a.id} x ${b.id} = ${ix.toFixed(1)}x${iy.toFixed(1)}`);
+  }
+  return hits;
+});
 
 try {
   const response = await page.goto(url, { waitUntil: 'load', timeout: 45000 });
@@ -177,6 +201,18 @@ try {
       } else {
         if (view.rail !== 'off') failures.push(`${key} should fall back to the palette (data-rail=${view.rail})`);
         if (!view.paletteTriggerVisible) failures.push(`${key} has no palette trigger — no path to the tools`);
+        // The palette is the only route at this width, so it is measured open too:
+        // a popup that lands on the map controls is the same defect as a bar that does.
+        const trigger = page.locator('#mobileChartToolsBtn');
+        if (await trigger.isVisible()) {
+          await trigger.click();
+          await page.waitForTimeout(500);
+          const openHits = await rectHits();
+          receipt.layout[key].paletteHits = openHits;
+          if (openHits.length) failures.push(`open palette overlaps controls at ${key}: ${openHits.join('; ')}`);
+          await trigger.click();
+          await page.waitForTimeout(200);
+        }
       }
     }
     await page.setViewportSize({ width: 1024, height: 768 });

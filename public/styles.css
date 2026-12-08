@@ -1268,6 +1268,9 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
 .scene-anchor-status{margin:0;padding:.5rem .75rem;background:#9c1f28;color:var(--on-accent);font-weight:700;text-align:center}
 
 #chartWrap:has(.chart-blocked) .map-sources,#chartWrap:has(.weather-drawer:not([hidden])) .map-sources{display:none}
+/* A tools sheet owns the chart while it is open: the basemap switch goes with it,
+   or its 44 px box sits under the phone palette and its label shows through. */
+#chartWrap:has(:is(#mobileChartTools,#chartTools,#instrumentsDrawer,#rteScrim):not([hidden])) .map-sources{display:none}
 
 #sceneRulerTools:not([hidden]){display:flex;gap:.35rem;flex-wrap:wrap;margin:.35rem 0}
 #sceneControls .tbtn{min-height:40px}

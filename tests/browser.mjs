@@ -252,6 +252,9 @@ async function setup(t, { webgl = true, depthEnabled = true, localUsage = false,
   const open = async () => {
     const page = await context.newPage();
     await page.goto(origin + mount, { waitUntil: 'domcontentloaded' });
+    // Measure and screenshot the design as it ships, not a fallback-font preview:
+    // the type roles depend on the self-hosted faces being ready.
+    await page.evaluate(() => document.fonts.ready);
     return page;
   };
   t.after(() => { assert.deepEqual(attemptedWrites, []); assert.deepEqual(errors, []); });

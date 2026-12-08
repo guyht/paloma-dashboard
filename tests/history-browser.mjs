@@ -31,6 +31,14 @@ test('history playback degrades to the greyed state without a recording endpoint
   assert.match(out, /degraded greyed state OK/);
 });
 
+// signalk-to-influxdb2 answers one column per $source; the app must bind each
+// path to the column that actually carries the window, not the first one.
+test('history binds each reading to the densest $source column', { timeout: 240000 }, async () => {
+  const { code, out } = await run({ HISTORY_MULTISOURCE: '1' });
+  assert.equal(code, 0, out);
+  assert.match(out, /multi-source history binds the dense \$source column OK/);
+});
+
 // Amber is the "not live" mark and nothing else: card labels keep their live
 // ink, only the banner, the RECORDED tags and the axis past band stay amber.
 for (const theme of ['day', 'night']) {

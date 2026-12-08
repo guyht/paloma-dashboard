@@ -117,3 +117,20 @@ test('weather overlays the chart and the time axis scrubs the baked window', asy
   await page.getByRole('button', { name: 'Now' }).click();
   await expect(axis).toContainText(/^now/i);
 });
+
+test('the layer sheet switches the weather layer', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Weather' }).click();
+
+  const layerButton = page.getByRole('button', { name: /^(Wind|Swell|Rain|Pressure|Layers)$/ });
+  await expect(layerButton).toBeVisible();
+  await layerButton.click();
+
+  const sheet = page.getByRole('group', { name: 'Weather layer' });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole('button')).toHaveCount(4);
+
+  await sheet.getByRole('button', { name: /Pressure/ }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Pressure' })).toBeVisible();
+});

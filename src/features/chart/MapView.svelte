@@ -25,6 +25,15 @@
   /* Plain variable, not $state: the UI never reads it, and a rune here was the
      one new thing in a refactor that broke map construction. */
   let activeLayer: Layer | null = null;
+  let layers = $state<Layer[]>([]);
+  let sheetOpen = $state(false);
+
+  /** Choose a layer and repaint; the sheet is a view of the same state. */
+  async function chooseLayer(layer: Layer) {
+    activeLayer = layer;
+    sheetOpen = false;
+    if (weatherOn) await renderAt(Date.now());
+  }
 
   async function renderAt(time: number) {
     if (!map || !manifest || !activeLayer) return;
@@ -45,6 +54,7 @@
     weatherBusy = true;
     try {
       manifest ??= await loadManifest(server);
+      layers = manifest.layers;
       const want = defaultLayerFor(helm.mode);
       activeLayer = manifest.layers.find((l) => l.kind === want) ?? manifest.layers[0];
       await renderAt(Date.now());
@@ -152,12 +162,45 @@
   </button>
 
   {#if weatherOn}
+    <button
+      type="button"
+      onclick={() => (sheetOpen = !sheetOpen)}
+      aria-expanded={sheetOpen}
+      class="absolute left-2 top-[52px] z-10 inline-flex h-9 items-center rounded-lg border border-rule bg-panel/95 px-3 text-[12px] font-medium text-ink shadow-sm aria-[expanded=true]:bg-ink aria-[expanded=true]:text-panel"
+    >
+      {activeLayer?.name ?? 'Layers'}
+    </button>
+
+    {#if sheetOpen}
+      <div
+        role="group"
+        aria-label="Weather layer"
+        class="absolute left-2 top-[96px] z-20 flex w-44 flex-col gap-1 rounded-xl border border-rule bg-panel/98 p-2 shadow-lg"
+      >
+        {#each layers as layer (layer.id)}
+          <button
+            type="button"
+            onclick={() => chooseLayer(layer)}
+            aria-pressed={activeLayer?.id === layer.id}
+            class="flex min-h-11 items-center justify-between rounded-lg px-2 text-left text-[13px] text-ink-dim hover:bg-rule/40 aria-[pressed=true]:bg-ink aria-[pressed=true]:font-medium aria-[pressed=true]:text-panel"
+          >
+            <span>{layer.name}</span>
+            <span class="font-mono text-[11px]">{layer.unit}</span>
+          </button>
+        {/each}
+      </div>
+    {/if}
+  {/if}
+
+  {#if weatherOn}
     <div class="pointer-events-none absolute inset-x-2 bottom-2 z-10 flex justify-center">
       <TimeAxis onchange={(t) => renderAt(t)} />
     </div>
   {/if}
   {#if status !== 'ready'}
-    <div class="absolute inset-0 flex items-center justify-center">
+    <!-- Status overlay must not eat clicks: the chart controls sit above it
+         and Playwright found it intercepting pointer events. -->
+    <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
       <span class="rounded-lg bg-panel/90 px-3 py-1.5 text-[12px] font-medium text-ink-dim">
         {status === 'loading' ? 'Loading charts…' : status === 'empty' ? 'No chart the server can paint' : 'Chart catalogue unavailable'}
       </span>

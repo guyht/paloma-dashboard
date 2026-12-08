@@ -5036,3 +5036,34 @@ function renderDebug() {
 })();
 
 })();
+
+/* ---------- Plan / Sail / Anchor mode switch ----------
+   The shell ships the three buttons but nothing wired them: clicking did
+   nothing and the page had no mode at all. The app already models two chart
+   states (cfg.mapMode anchor|underway); this adds the design's three modes on
+   top, keeps click/keyboard state in aria-pressed, persists the choice, and
+   announces it so other surfaces can follow. */
+(function () {
+  var opts = document.querySelectorAll('.mode-opt[data-set-mode]');
+  if (!opts.length) return;
+  var VALID = { plan: 1, sail: 1, anchor: 1 };
+  function currentMode() { return VALID[cfg.mode] ? cfg.mode : 'anchor'; }
+  function applyMode(mode) {
+    if (!VALID[mode]) return;
+    cfg.mode = mode;
+    document.documentElement.dataset.mode = mode;
+    /* Plan and Sail are both under way; only Anchor changes what the chart shows. */
+    document.documentElement.dataset.mapMode = mode === 'anchor' ? 'anchor' : 'underway';
+    Array.prototype.forEach.call(opts, function (b) {
+      var on = b.dataset.setMode === mode;
+      if (b.classList.contains('on') !== on) b.classList.toggle('on', on);
+      if (b.getAttribute('aria-pressed') !== String(on)) b.setAttribute('aria-pressed', String(on));
+    });
+    if (typeof saveCfg === 'function') saveCfg();
+    window.dispatchEvent(new CustomEvent('paloma-mode', { detail: { mode: mode } }));
+  }
+  Array.prototype.forEach.call(opts, function (b) {
+    b.addEventListener('click', function () { applyMode(b.dataset.setMode); });
+  });
+  applyMode(currentMode());
+})();

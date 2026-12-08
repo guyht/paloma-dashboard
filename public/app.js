@@ -1,3 +1,5 @@
+import { createRuler, segmentHit, validPoint } from './chart-tools.js';
+
 import { mountRegions } from './offline-regions.js';
 export let localCollectorHeaders;
 /* Paloma Dashboard
@@ -44,7 +46,8 @@ var FIX_LOST_MS = 45000;
 var WIN_MIN_MIN = 5, WIN_MAX_MIN = 5 * 24 * 60;
 // zoom factor relative to the anchor-radius fit; the floor is low enough to
 // reach the coarsest local chart tiles (chartPpm clamps the result anyway)
-var ZOOM_MIN = 0.0002, ZOOM_MAX = 6;
+// Tile zoom 4 is a regional overview supported by the installed chart catalogue.
+var CHART_MIN_TILE_ZOOM = 4, ZOOM_MAX = 6, CHART_MAX_PPM = 20;
 var KN = 1.94384, D2R = Math.PI / 180, R2D = 180 / Math.PI;
 var svgNS = 'http://www.w3.org/2000/svg';
 
@@ -1349,7 +1352,8 @@ var RING_STEPS = [
   { m: 10 }, { m: 25 }, { m: 50 }, { m: 100 }, { m: 250 }, { m: 500 },
   { m: 1852 / 2, nm: 1 }, { m: 1852, nm: 1 }, { m: 1852 * 2, nm: 1 },
   { m: 1852 * 5, nm: 1 }, { m: 1852 * 10, nm: 1 }, { m: 1852 * 25, nm: 1 },
-  { m: 1852 * 50, nm: 1 }, { m: 1852 * 100, nm: 1 }
+  { m: 1852 * 50, nm: 1 }, { m: 1852 * 100, nm: 1 }, { m: 1852 * 200, nm: 1 },
+  { m: 1852 * 500, nm: 1 }, { m: 1852 * 1000, nm: 1 }
 ];
 var RING_MAX = 6;   // past this the labels are more clutter than information
 function ringLabel(st, k) {
@@ -1405,14 +1409,19 @@ function syncVB() {
 
 /* ---------- chart geometry & zoom ---------- */
 var rafId = null, wheelSaveT = null;
-function chartPpm() {
+function chartScaleBase() {
   // fit the alarm zone into the shorter axis (0.41 of it, as the old fixed
   // 330-of-800 did) whatever shape the panel now is
-  var base = clamp(Math.min(comparingCharts ? VB.w * 2 : VB.w, VB.h) * 0.41 / (cfg.radius * 1.15), 1.2, 14);
-  // 0.0025 px/m is the pi's coarsest tile level (z8, ~390 m/px here), which
-  // puts roughly 300 km across the screen — the old 0.015 floor stopped at 50 km
-  return clamp(base * cfg.zoom, 0.0025, 20);
+  return clamp(Math.min(comparingCharts ? VB.w * 2 : VB.w, VB.h) * 0.41 / (cfg.radius * 1.15), 1.2, 14);
 }
+function clampChartZoom(zoom) {
+  var base = chartScaleBase(), ref = centerRef();
+  // Use the same Mercator reference as the canvas and the chart annotations.
+  // Clamp the stored zoom as well as the drawn scale so + works immediately at the floor.
+  var minPpm = 256 * Math.pow(2, CHART_MIN_TILE_ZOOM) / projectedWorldMetres(ref ? ref.lat : 0);
+  return clamp(zoom, minPpm / base, Math.min(ZOOM_MAX, CHART_MAX_PPM / base));
+}
+function chartPpm() { return chartScaleBase() * clampChartZoom(cfg.zoom); }
 /* scheduleRender(true) redraws only the map half. Pinching or dragging used to
  * rebuild every gauge, chart and trend on the page at 60 Hz for no reason,
  * which is most of why zooming felt heavy. A full render still wins if one is
@@ -1427,14 +1436,14 @@ function scheduleRender(mapOnly) {
   });
 }
 function applyZoom(f) {
-  cfg.zoom = clamp(cfg.zoom * f, ZOOM_MIN, ZOOM_MAX);
+  cfg.zoom = clampChartZoom(clampChartZoom(cfg.zoom) * f);
   scheduleRender();
 }
 
 /* Project all objects from the existing anchor/GPS reference. Keep the
  * browsed camera fixed geographically while that reference moves with Paloma. */
 var view = { mx: 0, my: 0, browse: null, follow: null };
-var measure = { on: false, a: null, b: null };
+var measure = createRuler(), measureDrag = null, measureReturnToChart = false;
 var resourcePreview = null, measureGlyph = '';
 function freezeCamera() {
   var a = centerRef();
@@ -1541,12 +1550,10 @@ var MERC_C = 20037508.342789244;
 function idealTileZ(lat, ppm) {
   return Math.log2(projectedWorldMetres(lat) * ppm / 256);
 }
-function lon2tx(lon, z) { return (lon + 180) / 360 * Math.pow(2, z); }
 function lat2ty(lat, z) {
   var s = Math.sin(clamp(lat, -85.05112878, 85.05112878) * D2R);
   return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * Math.pow(2, z);
 }
-function tx2lon(x, z) { return x / Math.pow(2, z) * 360 - 180; }
 function ty2lat(y, z) { return R2D * Math.atan(Math.sinh(Math.PI * (1 - 2 * y / Math.pow(2, z)))); }
 // the tile's own bbox in EPSG:3857, which is what the WMS is asked for
 function tile3857(z, x, y) {
@@ -1554,245 +1561,10 @@ function tile3857(z, x, y) {
   return [(x * s - MERC_C), (MERC_C - (y + 1) * s), ((x + 1) * s - MERC_C), (MERC_C - y * s)];
 }
 
-/* --- a tile layer --- */
-function mkTileLayer(o) {
-  return {
-    g: o.g, cls: o.cls, url: o.url, cors: !!o.cors,
-    min: o.min, max: o.max, conc: o.conc, maxTiles: o.maxTiles,
-    bounds: o.bounds || null, ready: !!o.ready,
-    cache: {}, order: [], groups: {}, queue: [], inflight: 0,
-    qAt: 0, qz: null, posKey: null
-  };
-}
-function tileGroup(L, z) {
-  var g = L.groups[z];
-  if (!g) {
-    g = L.groups[z] = document.createElementNS(svgNS, 'g');
-    g.setAttribute('data-z', z);
-    // more detailed levels draw on top, so a half-loaded fine level reveals the
-    // coarse one underneath rather than a hole
-    var after = null, k;
-    for (k in L.groups) if (+k > z && (!after || +k < +after.getAttribute('data-z'))) after = L.groups[k];
-    L.g.insertBefore(g, after);
-  }
-  return g;
-}
-function tileInBounds(L, z, x, y) {
-  var b = L.bounds;
-  if (!b) return true;
-  return !(tx2lon(x + 1, z) < b[0] || tx2lon(x, z) > b[2] ||
-           ty2lat(y + 1, z) > b[3] || ty2lat(y, z) < b[1]);
-}
-function tileZFor(L, a, ppm) {
-  return Math.round(clamp(idealTileZ(a.lat, ppm), L.min, L.max));
-}
-/* The tile index range under the viewport, with an optional margin so a pan has
- * cover ready before it needs it. */
-function tileRange(a, ppm, z, margin) {
-  var hx = VB.cx / ppm * (1 + margin), hy = VB.cy / ppm * (1 + margin);
-  var sw = fromXY(view.mx - hx, view.my - hy, a);
-  var ne = fromXY(view.mx + hx, view.my + hy, a);
-  var n = Math.pow(2, z);
-  return {
-    x0: clamp(Math.floor(lon2tx(sw.lon, z)), 0, n - 1),
-    x1: clamp(Math.floor(lon2tx(ne.lon, z)), 0, n - 1),
-    y0: clamp(Math.floor(lat2ty(ne.lat, z)), 0, n - 1),
-    y1: clamp(Math.floor(lat2ty(sw.lat, z)), 0, n - 1)
-  };
-}
-
-/* Note what the view wants at one level: create the cache entries and queue the
- * ones with no image yet. Queue order is by distance from the middle of the
- * screen, so the tile you are actually looking at arrives first; prio biases a
- * whole level ahead of another. */
-function wantLevel(L, a, ppm, z, margin, prio) {
-  var r = tileRange(a, ppm, z, margin), t = Date.now();
-  var nx = r.x1 - r.x0 + 1, ny = r.y1 - r.y0 + 1;
-  if (nx * ny > 200) return;              // absurd view; the level below covers it
-  var cx = (r.x0 + r.x1) / 2, cy = (r.y0 + r.y1) / 2, x, y;
-  for (x = r.x0; x <= r.x1; x++) {
-    for (y = r.y0; y <= r.y1; y++) {
-      if (!tileInBounds(L, z, x, y)) continue;
-      var key = z + '/' + x + '/' + y, c = L.cache[key];
-      if (!c) {
-        c = L.cache[key] = { z: z, x: x, y: y, el: null, loaded: false, bad: false, errT: 0, t: t };
-        L.order.push(key);
-      }
-      c.t = t;
-      if (c.loaded || c.el) continue;                       // done, or already asked
-      if (c.bad && t - c.errT < 30000) continue;            // a blip: back off, then retry
-      L.queue.push({ key: key, d: prio + Math.abs(x - cx) + Math.abs(y - cy) });
-    }
-  }
-}
-
-/* Start queued tiles, nearest the middle first, a few at a time. The cap is
- * what keeps a pinch from firing fifty requests the view has already left
- * behind; the queue is rebuilt from scratch every TILE_QMS, so anything no
- * longer wanted is simply never started. */
-function pumpTiles(L) {
-  if (!L.queue.length) return;
-  L.queue.sort(function (p, q) { return p.d - q.d; });
-  while (L.inflight < L.conc && L.queue.length) {
-    var c = L.cache[L.queue.shift().key];
-    if (c && !c.el && !c.loaded) startTile(L, c);
-  }
-}
-/* Fetching one tile is its own function so the load and error handlers close
- * over this element and this cache entry. Inline in the pump loop they closed
- * over the loop's var instead, which cleared the fade on whichever tile
- * happened to be created last and left the real one invisible. */
-function startTile(L, c) {
-  var generation = L.generation || 0;
-  var img = document.createElementNS(svgNS, 'image');
-  img.setAttribute('class', L.cls);
-  img.setAttribute('preserveAspectRatio', 'none');
-  img.setAttribute('display', 'none');
-  // fades up from nothing as it lands (OpenLayers calls this the tile
-  // transition); the class's own opacity takes over once the inline one goes
-  img.style.opacity = '0';
-  // lets the service worker cache a real response instead of an opaque one —
-  // the DFO server does send Access-Control-Allow-Origin when asked
-  if (L.cors) img.setAttribute('crossorigin', 'anonymous');
-  c.el = img;
-  L.inflight++;
-  img.addEventListener('load', function () {
-    if (generation !== (L.generation || 0)) return;
-    c.loaded = true; c.bad = false; L.inflight--;
-    img.style.opacity = '';
-    L.posKey = null;                  // it needs placing before it is shown
-    scheduleRender(true); pumpTiles(L);
-  });
-  img.addEventListener('error', function () {
-    if (generation !== (L.generation || 0)) return;
-    c.bad = true; c.errT = Date.now(); L.inflight--;
-    if (c.el && c.el.parentNode) c.el.parentNode.removeChild(c.el);
-    c.el = null;                      // so a retry can ask again
-    scheduleRender(true); pumpTiles(L);
-  });
-  tileGroup(L, c.z).appendChild(img);
-  img.setAttribute('href', L.url(c.z, c.x, c.y));
-}
-
-function positionTile(L, c, a, ppm) {
-  var p1 = toXY(ty2lat(c.y, c.z), tx2lon(c.x, c.z), a);
-  var p2 = toXY(ty2lat(c.y + 1, c.z), tx2lon(c.x + 1, c.z), a);
-  c.el.setAttribute('x', (VB.cx + p1.x * ppm).toFixed(1));
-  c.el.setAttribute('y', (VB.cy - p1.y * ppm).toFixed(1));
-  // +0.5 px so neighbouring tiles overlap instead of showing hairline seams
-  c.el.setAttribute('width', ((p2.x - p1.x) * ppm + 0.5).toFixed(1));
-  c.el.setAttribute('height', ((p1.y - p2.y) * ppm + 0.5).toFixed(1));
-}
-
-/* Keep the DOM bounded. Never drop a level that is on screen — those are the
- * tiles filling in for the ones still loading. */
-function evictTiles(L, keep) {
-  if (L.order.length <= L.maxTiles) return;
-  L.order.sort(function (p, q) { return (L.cache[p] ? L.cache[p].t : 0) - (L.cache[q] ? L.cache[q].t : 0); });
-  var i = 0;
-  while (L.order.length > L.maxTiles && i < L.order.length) {
-    var key = L.order[i], c = L.cache[key];
-    if (!c || keep[c.z]) { i++; continue; }
-    if (c.el && c.el.parentNode) c.el.parentNode.removeChild(c.el);
-    delete L.cache[key];
-    L.order.splice(i, 1);
-  }
-}
-
-/* Draw the layer for this view. Pass a = null to stand it down (the layer above
- * is covering this zoom). Returns true when the viewport is fully covered —
- * every tile either loaded or sitting over a loaded coarser one. */
-function drawTiles(L, a, ppm) {
-  var k;
-  if (!L.ready || !a) {
-    for (k in L.groups) L.groups[k].setAttribute('display', 'none');
-    return false;
-  }
-  var z = tileZFor(L, a, ppm), zu = Math.max(L.min, z - TILE_UNDER), t = Date.now();
-
-  // rebuild the wanted-tile queue: on a level change at once, otherwise at
-  // TILE_QMS, which is often enough to track a pan and rare enough that a
-  // 60 Hz pinch does not spend its whole frame budget here
-  if (z !== L.qz || t - L.qAt > TILE_QMS) {
-    L.qAt = t; L.qz = z; L.queue.length = 0;
-    // The coarse fill goes FIRST, ahead of the whole target level. It is a
-    // sixteenth of the bytes and it covers the entire screen, so it is what
-    // turns a blank chart into a soft one within a single tile's worth of
-    // waiting; the sharp level then lands on top of it a piece at a time. Asked
-    // for in the other order (as this first did), the fill arrived last and the
-    // first thing you saw was the hole it was meant to be covering.
-    if (zu !== z) wantLevel(L, a, ppm, zu, 0, -1000);
-    wantLevel(L, a, ppm, z, TILE_MARGIN, 0);
-    pumpTiles(L);
-  }
-
-  // The target level is always up. The levels around it — the coarse fill
-  // under it, and one finer level which while zooming out is already loaded and
-  // sharper than what is replacing it — stay up only while the target still has
-  // holes to back. Once it is complete they are just draw work behind an opaque
-  // chart, so they go.
-  var tgtDone = levelComplete(L, a, ppm, z);
-  var keep = {};
-  for (k in L.groups) {
-    var zz = +k, on = zz === z || (!tgtDone && zz >= zu && zz <= z + 1);
-    if (on) keep[zz] = 1;
-    L.groups[k].setAttribute('display', on ? 'inline' : 'none');
-  }
-
-  // Placement only changes when the reference point or the scale does — a pan
-  // is the #panG transform, so it costs nothing here.
-  var pk = a.lat.toFixed(6) + '/' + a.lon.toFixed(6) + '/' + ppm.toFixed(4) + '/' + VB.cx + '/' + VB.cy;
-  if (pk !== L.posKey) {
-    L.posKey = pk;
-    for (k in L.cache) {
-      var c = L.cache[k];
-      if (!keep[c.z] || !c.el || !c.loaded) continue;
-      positionTile(L, c, a, ppm);
-      c.el.removeAttribute('display');
-    }
-  }
-  evictTiles(L, keep);
-  // Covered means "nothing missing to look at": either the level itself is
-  // complete, or the coarse fill under it is, which is what makes an incomplete
-  // zoom look soft rather than broken.
-  return tgtDone || levelComplete(L, a, ppm, zu);
-}
-
-/* Is one level fully loaded across the viewport? (No margin: what is on screen
- * is what matters.) */
-function levelComplete(L, a, ppm, z) {
-  var r = tileRange(a, ppm, z, 0), x, y, seen = false;
-  if ((r.x1 - r.x0 + 1) * (r.y1 - r.y0 + 1) > 200) return false;
-  for (x = r.x0; x <= r.x1; x++) {
-    for (y = r.y0; y <= r.y1; y++) {
-      if (!tileInBounds(L, z, x, y)) return false;
-      seen = true;
-      var c = L.cache[z + '/' + x + '/' + y];
-      if (!c || !c.loaded) return false;
-    }
-  }
-  return seen;
-}
-
-/* --- the two layers ---
- * The WMS is the chart at every zoom: it renders sharply from a whole coast
- * down to a boat length, where the pi's tiles stop at z15 and only upscale. The
- * local tiles are the fallback underneath — they are the whole chart with no
- * internet, and they cover the WMS while it is still filling in.
- *
- * Four in flight to the WMS: the DFO server is HTTP/1.1, so the browser will
- * not run more than six to that host anyway, and leaving room for the rest of
- * the app is worth more than the last two slots. The pi is on the boat's own
- * network and answers in milliseconds, so it gets six. */
-/* z19 is ~0.2 m per pixel at this latitude, which is already finer than any ENC
- * has data for, so the grid stops there and the deepest zooms upscale it — the
- * same thing the local tiles do past z15. It matters because the anchor view is
- * a big blow-up: uncapped, sitting at a 35 m alarm radius asked for z20 and
- * forty-odd tiles of a chart that has no more detail to give. Even upscaled,
- * this is sharper than the old single sheet was at the same zoom. */
-var wmsLayer = mkTileLayer({
-  g: $('wmsG'), cls: 'wms', cors: true, ready: true,
-  min: 4, max: 19, conc: 4, maxTiles: 420,
+/* CHS uses the Pi cache when available, or the same WMS as before.
+ * Beyond z19 MapLibre overzooms, rather than fetching redundant ENC detail. */
+var wmsLayer = {
+  cls: 'wms', ready: true, min: 4, max: 19, conc: 4,
   url: function (z, x, y) {
     // Through the pi's cache when it is there, straight to CHS when it is not.
     // The ?g= is the plugin's cache generation: the tiles it serves are marked permanently
@@ -1803,73 +1575,39 @@ var wmsLayer = mkTileLayer({
       '&styles=&crs=EPSG:3857&bbox=' + tile3857(z, x, y).map(function (v) { return v.toFixed(3); }).join(',') +
       '&width=256&height=256&format=image/png&transparent=true';
   }
-});
-var locLayer = mkTileLayer({
-  g: $('tileG'), cls: 'tile', min: 0, max: 15, conc: 6, maxTiles: 260,
+};
+var locLayer = {
+  cls: 'tile', min: 0, max: 15, conc: 6,
   url: function (z, x, y) {
     return PalomaChartSources.tileURL(locLayer.source, z, x, y);
   }
-});
+};
 
 var comparingCharts = false;
-var comparisonLayer = mkTileLayer({
-  g: $('comparisonTiles'), cls: 'tile', min: 0, max: 15, conc: 4, maxTiles: 200,
+var comparisonLayer = {
+  cls: 'tile', min: 0, max: 15,
   url: function (z, x, y) { return PalomaChartSources.tileURL(comparisonLayer.source, z, x, y); }
-});
-// MapLibre owns raster scheduling and painting. SVG continues to own inputs
-// and geographic overlays on both panes, including the non-WebGL fallback.
+};
+// MapLibre is the only chart renderer. SVG is an annotation and input layer.
 function createPane(id) {
   var host = $(id);
   var changed = function () { scheduleRender(true); };
   return { host: host, style: window.PalomaStyle && PalomaStyle.create(host, changed),
     renderer: window.PalomaRaster && PalomaRaster.create(host, changed) };
 }
+var chart3D = null, chart3DComparison = false;
 var primaryRaster = createPane('primaryRaster'), secondaryRaster = createPane('comparisonRaster');
 function suspendPane(pane) {
+  if (pane === primaryRaster && chart3D) stopChart3D(false);
   if (pane.style) pane.style.suspend();
   pane.kind = null;
   if (pane.renderer) pane.renderer.suspend();
   pane.host.hidden = true;
   delete pane.host.dataset.coverage;
 }
-// Some software GL drivers accept a hardware-performance context and still
-// miss most gesture frames. Measure actual animation frames, independently of
-// pointer event cadence, only while the user is actively moving the map.
-var preferSvgRaster = false, gestureRaf = 0, lastGestureInput = 0;
-function stopRasterMonitor() {
-  cancelAnimationFrame(gestureRaf);
-  gestureRaf = 0;
-}
-function monitorRasterGesture() {
-  if (preferSvgRaster || (primaryRaster.host.dataset.renderer !== 'maplibre' && secondaryRaster.host.dataset.renderer !== 'maplibre')) return;
-  lastGestureInput = performance.now();
-  if (gestureRaf) return;
-  var previous = 0, samples = [];
-  function sample(now) {
-    if (document.hidden || now - lastGestureInput > 200) { gestureRaf = 0; return; }
-    var elapsed = now - previous;
-    if (previous && elapsed > 0 && elapsed <= 250) {
-      samples.push(elapsed);
-      if (samples.length > 12) samples.shift();
-      if (samples.length === 12 && samples.filter(function (ms) { return ms > 40; }).length >= 9) {
-        preferSvgRaster = true;
-        gestureRaf = 0;
-        suspendPane(primaryRaster);
-        suspendPane(secondaryRaster);
-        scheduleRender(true);
-        return;
-      }
-    } else samples.length = 0;
-    previous = now;
-    gestureRaf = requestAnimationFrame(sample);
-  }
-  gestureRaf = requestAnimationFrame(sample);
-}
 function renderPane(pane, layer, a, ppm) {
   if (!a || !layer.ready || curPage !== 0 || document.hidden) {
     suspendPane(pane);
-    layer.queue.length = 0;
-    drawTiles(layer, null, ppm);
     return '';
   }
   if (layer === wmsLayer) {
@@ -1880,46 +1618,37 @@ function renderPane(pane, layer, a, ppm) {
   var center = viewCenter(a), key = layer.cls + '/' + layer.generation;
   pane.host.classList.toggle('chs-raster', layer === wmsLayer);
   var tileZoom = idealTileZ(a.lat, ppm), coverage;
-  // Below a source's minimum zoom MapLibre omits its layer. The original
-  // renderer can still downsample a manageable number of native tiles.
   var kind = layer.source && layer.source.kind === 'style' ? 'style' : 'raster';
   if (pane.kind !== kind) { suspendPane(pane); pane.kind = kind; }
-  if (kind === 'style') coverage = pane.style ? pane.style.update(layer.source.url,
-    { lon: center.lon, lat: clamp(center.lat, -85.05112878, 85.05112878), zoom: tileZoom - 1 }) : 'webgl';
-  else if (preferSvgRaster || Math.round(tileZoom) < layer.min) suspendPane(pane);
-  else if (pane.renderer) coverage = pane.renderer.update(
-    { key: key, min: layer.min, max: layer.max, bounds: layer.bounds, url: layer.url },
-    { lon: center.lon, lat: clamp(center.lat, -85.05112878, 85.05112878), zoom: tileZoom - 1 }
-  );
-  layer.g.style.display = coverage ? 'none' : '';
-  if (!coverage) {
-    pane.host.dataset.renderer = 'svg';
-    var complete = drawTiles(layer, a, ppm);
-    var z = tileZFor(layer, a, ppm), range = tileRange(a, ppm, z, 0);
-    var failed = Object.values(layer.cache).some(function (c) {
-      return c.bad && c.z === z && c.x >= range.x0 && c.x <= range.x1 && c.y >= range.y0 && c.y <= range.y1;
-    });
-    var tooMany = (range.x1 - range.x0 + 1) * (range.y1 - range.y0 + 1) > 200;
-    coverage = failed ? 'failed' : complete ? 'complete' : tooMany ? 'partial' : 'loading';
-  }
+  var camera = { lon: center.lon, lat: clamp(center.lat, -85.05112878, 85.05112878), zoom: tileZoom - 1 };
+  if (kind === 'style') coverage = pane.style ? pane.style.update(layer.source.url, camera) : 'webgl';
+  else coverage = pane.renderer ? pane.renderer.update(
+    { key: key, min: layer.min, max: layer.max, bounds: layer.bounds, url: layer.url }, camera
+  ) : 'webgl';
+  pane.host.hidden = coverage === 'webgl';
   var bounds = layer.bounds || [-180, -85.05112878, 180, 85.05112878];
   var sw = fromXY(view.mx - VB.cx / ppm, view.my - VB.cy / ppm, a);
   var ne = fromXY(view.mx + VB.cx / ppm, view.my + VB.cy / ppm, a);
-  if (center.lon < bounds[0] || center.lat < bounds[1] || center.lon > bounds[2] || center.lat > bounds[3]) coverage = 'outside';
+  if (pane === primaryRaster && chart3D) {
+    var map = chart3D.map, visible = map.getBounds(), c = map.getCenter();
+    center = {lon:c.lng,lat:c.lat};
+    sw = {lon:visible.getWest(),lat:visible.getSouth()};
+    ne = {lon:visible.getEast(),lat:visible.getNorth()};
+  }
+  if (coverage !== 'webgl' && (center.lon < bounds[0] || center.lat < bounds[1] || center.lon > bounds[2] || center.lat > bounds[3])) coverage = 'outside';
   else if (coverage !== 'failed' && coverage !== 'webgl' && (sw.lon < bounds[0] || sw.lat < bounds[1] || ne.lon > bounds[2] || ne.lat > bounds[3])) coverage = 'partial';
   pane.host.dataset.coverage = coverage;
   return coverage;
 }
 document.addEventListener('visibilitychange', function () {
   if (document.hidden) {
-    stopRasterMonitor();
-    [locLayer, wmsLayer, comparisonLayer].forEach(function (layer) { layer.queue.length = 0; });
     suspendPane(primaryRaster);
     suspendPane(secondaryRaster);
   } else scheduleRender(true);
 });
 
 function setComparison(enabled) {
+  if (enabled && chart3D) return;
   comparingCharts = enabled;
   $('chartStage').classList.toggle('comparing', enabled);
   $('primaryPane').setAttribute('width', enabled ? '50%' : '100%');
@@ -1934,6 +1663,7 @@ function setComparison(enabled) {
   scheduleRender();
 }
 $('compareCharts').addEventListener('click', function () {
+  if (chart3D) return;
   if (!comparingCharts && !mapCharts.pair.includes(mapCharts.selected)) {
     mapCharts.selected = mapCharts.pair[0];
     saveChartCatalogue();
@@ -1952,9 +1682,6 @@ function saveChartCatalogue() {
 }
 function resetTileLayer(L) {
   L.generation = (L.generation || 0) + 1;
-  L.g.replaceChildren();
-  L.cache = {}; L.order = []; L.groups = {}; L.queue = []; L.inflight = 0;
-  L.qAt = 0; L.qz = null; L.posKey = null;
 }
 function selectedMapChart() {
   return mapCharts.rows.find(function (c) { return c.id === mapCharts.selected; });
@@ -1986,6 +1713,7 @@ function activateMapChart() {
   var chart = selectedMapChart(), chs = mapCharts.selected === '__chs__';
   var signature = mapCharts.server + '/' + mapCharts.selected + '/' + JSON.stringify(chart || null);
   if (signature !== mapCharts.signature) {
+    if (chart3D) stopChart3D();
     mapCharts.signature = signature;
     resetTileLayer(locLayer); resetTileLayer(wmsLayer);
     locLayer.source = chart; locLayer.ready = !!(chart && chart.available);
@@ -1995,7 +1723,7 @@ function activateMapChart() {
     }
     wmsLayer.ready = chs;
   }
-  $('exploreChart').hidden = !(chart && chart.available && chart.kind === 'style' && window.PalomaStyle);
+  $('exploreChart').hidden = !window.PalomaStyle;
   refreshChartPicker(); sendChartCacheRules(); scheduleRender();
 }
 function restoreChartCatalogue() {
@@ -2033,7 +1761,7 @@ function loadChartLayer() {
 function renderChartStatus(a, covered) {
   var chart = selectedMapChart(), status = $('chartSourceStatus'), text;
   var warning = '';
-  $('exploreChart').disabled = !a || covered === 'webgl';
+  $('exploreChart').disabled = !chart3D && (!a || !activePrimaryMap() || ED.on || !!manualAnchor.draft);
   if (mapCharts.selected === '__chs__') text = 'CHS Canada · ' + (chartCache ? 'Pi cache' : 'direct') + ' + device cache';
   else if (chart && chart.available && chart.kind === 'style') text = 'Styled chart · offline regions unavailable';
   else if (chart && chart.available) text = (chart.serverCached ? 'Pi tiles' : 'Direct source') + (chart.cacheable ? ' + device cache' : ' · session only');
@@ -2043,7 +1771,7 @@ function renderChartStatus(a, covered) {
   }
   if (mapCharts.offline && mapCharts.selected !== '__chs__') text += ' · saved catalogue';
   if (covered === 'outside') { warning = 'Outside chart coverage'; text += ' · outside chart coverage'; }
-  if (covered === 'webgl') { warning = 'Styled chart requires WebGL'; text += ' · WebGL unavailable'; }
+  if (covered === 'webgl') { text += ' · WebGL unavailable'; }
   if (covered === 'failed') { warning = 'Chart tiles unavailable'; text += ' · tiles unavailable'; }
   if (covered === 'partial') { warning = 'Incomplete chart coverage'; text += ' · incomplete coverage'; }
   if (covered === 'loading') text += ' · loading tiles';
@@ -2067,39 +1795,88 @@ function refreshChartPair(){
   var pairReady = mapCharts.pair[0] !== mapCharts.pair[1] && mapCharts.pair.every(function (id) {
     return mapCharts.rows.some(function (row) { return row.id === id && row.available; });
   });
-  $('compareCharts').disabled = !pairReady;
+  $('compareCharts').disabled = !!chart3D || !pairReady;
   if (comparingCharts && (!pairReady || !mapCharts.pair.includes(mapCharts.selected))) setComparison(false);
   if (comparingCharts && comparisonLayer.source !== chart) {
     resetTileLayer(comparisonLayer);
     Object.assign(comparisonLayer, { source: chart, ready: true, min: chart.minzoom, max: chart.maxzoom,
-      bounds: chart.bounds, cors: new URL(chart.url).origin !== location.origin });
+      bounds: chart.bounds });
   }
   if (comparingCharts) {
     $('primarySourceLabel').textContent = selectedMapChart().name;
     $('comparisonSourceLabel').textContent = chart.name;
   }
-  var button=$('chartToggle');button.disabled=!chart||!chart.available;button.textContent=!chart||!chart.available?'PAIR UNAVAILABLE':target==='navionics-sonar'?'⇄ SONAR':target==='satellite-esri-world-imagery-online'?'⇄ SATELLITE':'⇄ '+chart.name;
+  var button=$('chartToggle');button.disabled=!!chart3D||!chart||!chart.available;button.textContent=!chart||!chart.available?'PAIR UNAVAILABLE':target==='navionics-sonar'?'⇄ SONAR':target==='satellite-esri-world-imagery-online'?'⇄ SATELLITE':'⇄ '+chart.name;
   button.title=chart&&chart.available?'Switch to '+chart.name:chart?chart.reason:'Configured quick chart is absent; choose the pair in Setup';button.setAttribute('aria-label',button.title);
 }
-$('chartToggle').addEventListener('click',function(){var target=mapCharts.selected===mapCharts.pair[0]?mapCharts.pair[1]:mapCharts.pair[0],chart=mapCharts.rows.find(function(c){return c.id===target;});if(!chart||!chart.available)return;mapCharts.selected=target;saveChartCatalogue();activateMapChart();});
+$('chartToggle').addEventListener('click',function(){if(chart3D)return;var target=mapCharts.selected===mapCharts.pair[0]?mapCharts.pair[1]:mapCharts.pair[0],chart=mapCharts.rows.find(function(c){return c.id===target;});if(!chart||!chart.available)return;mapCharts.selected=target;saveChartCatalogue();activateMapChart();});
 $('chartSource').addEventListener('change', function () {
+  if (chart3D) { this.value = mapCharts.selected; return; }
   mapCharts.selected = $('chartSource').value;
   saveChartCatalogue(); activateMapChart();
 });
+function activePrimaryMap() {
+  return (primaryRaster.kind === 'style' ? primaryRaster.style : primaryRaster.renderer)?.activeMap();
+}
+function stopChart3D(remember = true) {
+  if (!chart3D) return;
+  var session = chart3D; chart3D = null;
+  var camera;
+  try { camera = session.clear(); }
+  catch (_) {
+    // If GL teardown prevents resetting the camera, retire the pane rather than
+    // expose a possibly pitched map beneath the 2D editing overlay.
+    try { primaryRaster.style?.suspend(); } catch (_) {}
+    try { primaryRaster.renderer?.suspend(); } catch (_) {}
+    primaryRaster.host.hidden = true;
+  }
+  if (remember && camera) {
+    var start = camera.start, end = camera.end;
+    if (Math.abs(start.lon - end.lon) > 1e-7 || Math.abs(start.lat - end.lat) > 1e-7 ||
+        Math.abs(start.zoom - end.zoom) > 1e-7) {
+      view.browse = { lon: clamp(end.lon, -180, 180), lat: clamp(end.lat, -85.05112878, 85.05112878) };
+      view.follow = false;
+      var ref = centerRef();
+      if (ref) cfg.zoom = clampChartZoom(256 * Math.pow(2, end.zoom + 1) / projectedWorldMetres(ref.lat) / chartScaleBase());
+      updateCamera(centerRef());
+    }
+  }
+  $('sceneControls').hidden = true;
+  $('chartStage').removeAttribute('data-chart-3d');
+  $('chart').inert = false;
+  primaryRaster.host.setAttribute('aria-hidden','true');
+  $('exploreChart').setAttribute('aria-pressed','false');
+  $('exploreChart').textContent = '3D';
+  $('chartSource').disabled = false;
+  if (chart3DComparison) { chart3DComparison = false; setComparison(true); }
+  refreshChartPair();
+  scheduleRender(true);
+}
 $('exploreChart').addEventListener('click', function () {
-  var chart = selectedMapChart(), a = centerRef();
-  if (!chart || chart.kind !== 'style' || !a) return;
-  var center = viewCenter(a);
-  PalomaStyle.explore(chart.url, { lon: center.lon, lat: center.lat, zoom: idealTileZ(a.lat, chartPpm()) - 1 },
-    function () {
-      var vessels = [], own = liveCameraPosition();
-      if (own) vessels.push({ id: 'own', lon: own.lon, lat: own.lat, own: true, label: cfg.posSrc === 'sk' ? 'Boat GPS' : 'Device GPS' });
-      if (cfg.ais) Object.keys(AIS).forEach(function (id) {
-        var v = AIS[id], state = PalomaAIS.state(v, Date.now(), S.sockState === 'OPEN');
-        if (state) vessels.push({ id: id, lon: v.lon, lat: v.lat, stale: state.status === 'stale', label: v.name || v.label });
-      });
-      return vessels;
-    }, measureText);
+  if (chart3D) { stopChart3D(); return; }
+  var map = activePrimaryMap();
+  if (!map || !centerRef() || ED.on || manualAnchor.draft || !window.PalomaStyle) return;
+  cancelChartGesture(); closeMenu(); closeAis(false);
+  if (measure.on) finishMeasure();
+  closeChartSurface(false);
+  chart3DComparison = comparingCharts;
+  if (comparingCharts) setComparison(false);
+  $('chartStage').setAttribute('data-chart-3d','true');
+  try { chart3D = PalomaStyle.mountRelief(map, measureText, function () { scheduleRender(true); }, CHART_MIN_TILE_ZOOM - 1); }
+  catch {
+    $('chartStage').removeAttribute('data-chart-3d');
+    if (chart3DComparison) { chart3DComparison = false; setComparison(true); refreshChartPair(); }
+    return;
+  }
+  $('chart').inert = true;
+  primaryRaster.host.removeAttribute('aria-hidden');
+  $('chartSource').disabled = true;
+  $('compareCharts').disabled = true;
+  $('chartToggle').disabled = true;
+  $('sceneControls').hidden = false;
+  $('exploreChart').setAttribute('aria-pressed','true');
+  $('exploreChart').textContent = '2D';
+  scheduleRender(true);
 });
 if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('controllerchange', sendChartCacheRules);
 
@@ -2284,15 +2061,43 @@ function render(mapOnly) {
   var covered = renderPane(primaryRaster, activeLayer, a, ppm);
   renderChartStatus(a, covered);
   el.panG.setAttribute('transform', 'translate(' + (-view.mx * ppm).toFixed(1) + ' ' + (view.my * ppm).toFixed(1) + ')');
+  var comparisonCovered = comparingCharts ? renderPane(secondaryRaster, comparisonLayer, a, ppm) : '';
+  var blocked = covered === 'webgl';
+  var comparisonBlocked = comparisonCovered === 'webgl';
+  $('primaryChartUnavailable').hidden = !blocked;
+  $('comparisonChartUnavailable').hidden = !comparisonBlocked;
+  var stage = $('chartStage');
+  var newlyBlocked = (blocked && !stage.classList.contains('chart-blocked')) ||
+    (comparisonBlocked && !stage.classList.contains('comparison-blocked'));
+  stage.classList.toggle('chart-blocked', blocked);
+  var coordinateToolsUnavailable = blocked || !a;
+  $('chartMeasureBtn').disabled = coordinateToolsUnavailable || !!chart3D;
+  var weatherBtn = $('chartWeatherBtn');
+  if (weatherBtn) weatherBtn.disabled = coordinateToolsUnavailable;
+  ['zoomIn','zoomOut'].forEach(function(id) { $(id).disabled = coordinateToolsUnavailable; });
+  if (chart3D) { el.ctrBtn.textContent = 'Center'; el.ctrBtn.setAttribute('aria-label','Center on boat'); el.ctrBtn.setAttribute('aria-pressed','false'); }
+  $('rteBtn').disabled = !!chart3D;
+  if (blocked) {
+    if (chart3D) stopChart3D(false);
+    if (measure.on) finishMeasure();
+    window.PalomaWeather?.close(false);
+  }
+  stage.classList.toggle('comparison-blocked', comparisonBlocked);
+  $('chart').inert = blocked || !!chart3D;
+  if (newlyBlocked) {
+    cancelChartGesture();
+    closeMenu();
+    if (aisSelection) closeAis(false);
+  }
   if (comparingCharts) {
-    var comparisonCovered = renderPane(secondaryRaster, comparisonLayer, a, ppm);
-    var sourceLabel = comparisonLayer.source.name + (comparisonCovered === 'failed' ? ' · tiles unavailable' : comparisonCovered === 'complete' ? '' : ' · incomplete coverage');
+    var sourceLabel = comparisonLayer.source.name + (comparisonBlocked ? ' · WebGL unavailable' : comparisonCovered === 'failed' ? ' · tiles unavailable' : comparisonCovered === 'complete' ? '' : comparisonCovered === 'outside' ? ' · outside coverage' : comparisonCovered === 'loading' ? ' · loading' : ' · incomplete coverage');
     if ($('comparisonSourceLabel').textContent !== sourceLabel) $('comparisonSourceLabel').textContent = sourceLabel;
     $('comparisonPan').setAttribute('transform', el.panG.getAttribute('transform'));
   }
   var PX = function (xy) { return (VB.cx + xy.x * ppm).toFixed(1) + ',' + (VB.cy - xy.y * ppm).toFixed(1); };
 
   renderWatchZone(ppm);
+  renderAnchorPreview(a, ppm);
   var n = renderRecordedTracks(t, a, PX, night);
 
   // boat marker only with a real position
@@ -2798,7 +2603,7 @@ function previewResource(kind, id) {
   if (points.length > 1 && maxLon - minLon <= 180) {
     var edge = toXY(maxLat, maxLon, { lat: minLat, lon: minLon });
     var px = Math.min((VB.w - 60) / Math.max(Math.abs(edge.x), 1), (VB.h - 60) / Math.max(Math.abs(edge.y), 1));
-    cfg.zoom = clamp(cfg.zoom * px / chartPpm(), ZOOM_MIN, ZOOM_MAX);
+    cfg.zoom = clampChartZoom(px / chartScaleBase());
   }
   view.browse = focus; view.follow = false; resourcePreview = kind + ':' + id;
   closeRoutes();
@@ -3333,8 +3138,7 @@ chart.addEventListener('pointermove', function (e) {
     var p = Array.from(touches.values());
     var d = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
     if (pinch.d0 > 0) {
-      cfg.zoom = clamp(pinch.z0 * d / pinch.d0, ZOOM_MIN, ZOOM_MAX);
-      monitorRasterGesture();
+      cfg.zoom = clampChartZoom(pinch.z0 * d / pinch.d0);
       glueTo(pinch.m, evToVb((p[0].x + p[1].x) / 2, (p[0].y + p[1].y) / 2));
       scheduleRender(true);
     }
@@ -3347,7 +3151,6 @@ chart.addEventListener('pointermove', function (e) {
       clearTimeout(lpTimer); lpStart = null; closeMenu();
     }
     if (panPt.on) {
-      monitorRasterGesture();
       var sc = evToVb(e.clientX, e.clientY).sc, ppm = chartPpm();
       view.mx -= dx / sc / ppm;
       view.my += dy / sc / ppm;
@@ -3368,9 +3171,8 @@ chart.addEventListener('pointermove', function (e) {
       aisPress = null;
       if (!measure.on && ev === 'pointerup' && !pinch && !edDrag && panPt && !panPt.on &&
           Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) <= 6 &&
-          hitAis(e.clientX, e.clientY) === pressed.id) selectAis(pressed.id, false);
+          hitAis(e.clientX, e.clientY) === pressed.id) selectAis(pressed.id, true);
     }
-    stopRasterMonitor();
     touches.delete(e.pointerId);
     if (pinch && touches.size < 2) {
       pinch = null; saveCfg();
@@ -3451,7 +3253,8 @@ function placeChartControls(mode) {
   var mobile = mode === 'phone', full = mode === 'rail';
   chartWrap.prepend(chartToolbar);
   var group = full ? rail : quickTools;
-  group.append($('chartToolsBtn'), $('rteBtn'), $('chartMeasureBtn'), $('chartInstrumentsBtn'));
+  group.append($('chartToolsBtn'), $('rteBtn'), $('chartMeasureBtn'), $('exploreChart'), $('anchorPreviewBtn'), $('chartInstrumentsBtn'));
+  if ($('chartWeatherBtn')) group.append($('chartWeatherBtn'));
   quickTools.append($('chartCompactBtn'), $('chartPanelBtn'));
   $('chartMeasureBtn').hidden = mobile;
   $('chartInstrumentsBtn').hidden = !full;
@@ -3470,7 +3273,7 @@ function placeChartControls(mode) {
   }
 }
 function syncMapFs() {
-  var layout = chartLayout(), full = cfg.chartLayout === 'full';
+  var layout = chartLayout(), full = layout === 'full';
   $('compareCharts').hidden = !full;
   if (comparingCharts && (!full || curPage !== 0)) setComparison(false);
   el.app.classList.toggle('mapfs', full && curPage === 0);
@@ -3478,21 +3281,33 @@ function syncMapFs() {
   placeChartControls(chartPhone.matches ? 'phone' : full ? 'rail' : 'dashboard');
   cfg.gaugesOpen = layout !== 'full' || chartSurface === 'instruments';
   el.gaugesCol.hidden = !cfg.gaugesOpen;
-  el.gaugeBtn.textContent = chartPhone.matches ? (full ? 'Restore' : 'Full chart') : (full ? 'Back to dashboard' : 'Expand');
-  el.gaugeBtn.title = full ? 'Restore chart with gauges' : 'Expand to full chart';
-  el.gaugeBtn.setAttribute('aria-pressed', String(full));
+  var button = el.gaugeBtn;
+  var mode = (chartPhone.matches ? 'phone-' : 'helm-') + (full ? 'full' : 'split');
+  if (button.dataset.mode !== mode) {
+    button.dataset.mode = mode;
+    var corners = full ? 'M3 9h6V3m12 6h-6V3M3 15h6v6m12-6h-6v6' : 'M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6';
+    var label = full ? 'Gauges' : 'Chart';
+    button.innerHTML = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="' + corners + '"/></svg><span>' + label + '</span>';
+    button.title = full ? 'Return to gauges' : 'Expand chart';
+    button.setAttribute('aria-label', button.title);
+    button.setAttribute('aria-controls', 'chartWrap');
+    button.removeAttribute('aria-pressed');
+    button.setAttribute('aria-expanded', String(full));
+  }
   $('chartCompactBtn').textContent = layout === 'compact' ? 'Split view' : chartPhone.matches ? 'Gauges' : 'Compact gauges';
   $('chartCompactBtn').setAttribute('aria-pressed', String(layout === 'compact'));
 }
 function setChartLayout(layout) {
-  if (layout === 'full' && cfg.chartLayout !== 'full') {
-    cfg.chartRestore = ['split', 'compact'].includes(cfg.chartLayout) ? cfg.chartLayout : null;
-  }
+  var previous = chartLayout();
+  var scale = chartPpm();
+  if (layout === 'full' && previous !== 'full') cfg.chartRestore = previous;
   cfg.chartLayout = layout;
   readingsOpen = null;
   syncMapFs();
   syncChartReadings();
   if (layout === 'full') $('chartPage').scrollTop = 0;
+  syncVB();
+  cfg.zoom = clampChartZoom(scale / chartScaleBase());
   saveCfg();
   scheduleRender();
 }
@@ -3537,7 +3352,14 @@ function toggleChartSurface(name) {
   else showChartSurface(name);
 }
 $('gaugeBtn').addEventListener('click', function () {
-  setChartLayout(cfg.chartLayout === 'full' ? cfg.chartRestore : 'full');
+  setChartLayout(chartLayout() === 'full' ? (cfg.chartRestore || 'split') : 'full');
+});
+el.gaugeBtn.addEventListener('keydown', function (event) {
+  if (event.key === 'Escape' && !chartSurface && chartLayout() === 'full') {
+    event.preventDefault();
+    setChartLayout(cfg.chartRestore || 'split');
+    el.gaugeBtn.focus({preventScroll:true});
+  }
 });
 $('chartCompactBtn').addEventListener('click', function () {
   closeChartSurface(true);
@@ -3564,7 +3386,7 @@ document.addEventListener('keydown', function (e) {
   else closeChartSurface(true);
 });
 document.addEventListener('pointerdown', function (e) {
-  if (e.target.closest('#sceneDialog') || (chartSurface !== 'tools' && chartSurface !== 'layers')) return;
+  if (e.target.closest('#sceneControls,#chartStage[data-chart-3d] .raster-pane,.weather-drawer') || (chartSurface !== 'tools' && chartSurface !== 'layers')) return;
   if (!e.target.closest('#chartToolbar,#chartToolRail,#mobileChartTools,#chartTools')) {
     var panel = chartSurface === 'tools' ? quickTools : $('chartTools');
     closeChartSurface(panel.contains(document.activeElement));

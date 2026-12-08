@@ -55,14 +55,21 @@
   }
 
   onMount(() => {
-    map = new Map({
-      container: host,
-      style: EMPTY_STYLE,
-      center: [0, 0],
-      zoom: 10,
-      attributionControl: { compact: true },
-      fadeDuration: 0
-    });
+    try {
+      map = new Map({
+        container: host,
+        style: EMPTY_STYLE,
+        center: [0, 0],
+        zoom: 10,
+        attributionControl: { compact: true },
+        fadeDuration: 0
+      });
+    } catch {
+      /* A helm must still show its instruments when the chart cannot paint.
+         Losing WebGL is a degraded chart, never a blank screen. */
+      status = 'failed';
+      return;
+    }
     map.addControl(new NavigationControl({ showCompass: true }), 'top-right');
     map.addControl(new ScaleControl({ unit: 'nautical' }), 'bottom-right');
     map.on('load', load);

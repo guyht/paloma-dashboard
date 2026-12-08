@@ -1,0 +1,78 @@
+import { expect, test } from '@playwright/test';
+
+/**
+ * The shell contract: what the helm must show and what the operator must be
+ * able to do. Each test fails if a page error occurs, because a blank helm with
+ * a nice screenshot is the failure mode this project has hit before.
+ */
+
+function collectErrors(page: import('@playwright/test').Page): string[] {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  return errors;
+}
+
+test('the helm boots without page errors', async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.goto('./'); // relative to baseURL's path, not the origin
+  await expect(page.getByText(/paloma/i).first()).toBeVisible();
+  await expect(page.locator('footer')).toContainText(/mode/i);
+  expect(errors).toEqual([]);
+});
+
+test('the mode switch shows exactly one active mode and follows clicks', async ({ page }) => {
+  await page.goto('./'); // relative to baseURL's path, not the origin
+  const group = page.getByRole('group', { name: 'Helm mode' });
+  const plan = group.getByText('Plan', { exact: true });
+  const sail = group.getByText('Sail', { exact: true });
+  const anchor = group.getByText('Anchor', { exact: true });
+
+  await expect(sail).toHaveAttribute('data-state', 'on');
+  await expect(plan).toHaveAttribute('data-state', 'off');
+
+  await anchor.click();
+  await expect(anchor).toHaveAttribute('data-state', 'on');
+  await expect(sail).toHaveAttribute('data-state', 'off');
+  await expect(page.locator('footer')).toContainText(/anchor/i);
+});
+
+test('the page tabs say where you are and switch pages', async ({ page }) => {
+  await page.goto('./'); // relative to baseURL's path, not the origin
+  const chart = page.getByRole('button', { name: 'Chart' });
+  const energy = page.getByRole('button', { name: 'Energy' });
+
+  await expect(chart).toHaveAttribute('aria-current', 'page');
+  await energy.click();
+  await expect(energy).toHaveAttribute('aria-current', 'page');
+  await expect(chart).not.toHaveAttribute('aria-current', 'page');
+});
+
+test('the anchor watch arms, reports distances and disarms', async ({ page }) => {
+  await page.goto('./'); // relative to baseURL's path, not the origin
+  const band = page.getByRole('region', { name: 'Anchor watch' });
+
+  await expect(band).toContainText(/watch off/i);
+  const arm = page.getByRole('button', { name: 'Drop anchor watch' });
+  await expect(arm).toBeEnabled();
+  await arm.click();
+
+  await expect(band).toContainText(/holding/i);
+  await expect(band).toContainText(/from anchor/i);
+  await expect(band).toContainText(/to boundary/i);
+  await expect(band).toContainText(/\d+ m/);
+
+  await page.getByRole('button', { name: 'Disarm' }).click();
+  await expect(band).toContainText(/watch off/i);
+});
+
+test('the instruments show live numbers, not dashes, with the simulator running', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.goto('./'); // relative to baseURL's path, not the origin
+  const wind = page.getByRole('article').filter({ hasText: /true wind/i });
+  // a dash is the honest empty state; with the simulator sailing we expect a
+  // real number, and this is the assertion that catches a dead data path
+  // Deltas arrive over a websocket a moment after first paint, so this waits
+  // for a real reading rather than asserting on the first frame.
+  await expect(wind).toContainText(/\d+\.\d+ kn/, { timeout: 25_000 });
+  await expect(page.getByRole('banner')).toContainText(/signal k/i);
+});

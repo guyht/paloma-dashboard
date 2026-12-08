@@ -29,7 +29,8 @@
     "dev:signalk:install": "cd dev/signalk && npm install --no-audit --no-fund",
     "build:next": "vite build --config vite.next.config.mjs",
     "dev:next": "vite --config vite.next.config.mjs",
-    "test:next": "vitest run src/features src/lib"
+    "test:next": "vitest run src/features src/lib",
+    "test:e2e": "playwright test"
   },
   "repository": {
     "type": "git",
@@ -39,6 +40,7 @@
   "devDependencies": {
     "@fontsource/chivo-mono": "^5.3.1",
     "@fontsource/space-grotesk": "^5.3.1",
+    "@playwright/test": "^1.65.2",
     "@sveltejs/vite-plugin-svelte": "7.3.2",
     "@tailwindcss/vite": "^4.3.5",
     "@types/d3-contour": "^3.0.6",

@@ -1009,7 +1009,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
 #chartPage[data-chart-layout="compact"] #chartPanel{flex:0 1 44%}
 #chartPage[data-chart-layout="compact"] #gaugesCol{flex:1;width:auto;min-width:0}
 .app.mapfs{gap:0;padding:0}
-.app.mapfs .statusbar{padding:0 8px;margin:0}
+.app.mapfs>header{display:none}
 #chartPage[data-chart-layout="full"]{gap:0;overflow:hidden}
 #chartPage[data-chart-layout="full"] #chartPanel{flex:1;height:auto}
 .app.mapfs #chartPanel{border:0;border-radius:0}
@@ -1349,8 +1349,8 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
 
 /* Full-chart and phone layouts keep the shell too. The old rule removed the
    header there, which left a phone with no route to Setup, the theme or the
-   other pages, and hid the mode switch in full chart; the design keeps both. */
-.app.mapfs>header{display:flex;padding:calc(6px + env(safe-area-inset-top)) 8px 6px}
+   other pages; the design collapses the header rather than dropping it. */
+.app.mapfs>header{display:flex;padding:0 8px}
 
 /* phone: no wordmark (the mode switch takes the left edge), the status dot loses
    its label, the clock and one 44 px menu stay. */
@@ -1363,4 +1363,17 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
   #connChip .ic-t{display:none}
   #clock.hdr-clock{display:block}
   .helm-menu{width:min(264px,calc(100vw - 24px))}
+}
+
+/* The helm tablet is 1024x768 in landscape: with the mode switch and the status
+   bar in place, five rail cards plus the always-visible anchor band must still
+   fit without scrolling, so the shell spends a few pixels less on gaps and
+   padding at short heights while every control keeps its 44 px target. */
+@media (min-width:720px) and (max-height:820px){
+  .app{gap:4px}
+  .mode-switch{padding:0;border:0;box-shadow:inset 0 0 0 1px var(--line)}
+  .helm-hdr{min-height:44px}
+  .statusbar{min-height:44px}
+  .gauges{gap:4px}
+  .gauges>.card{padding:8px 14px}
 }

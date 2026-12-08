@@ -1,3 +1,6 @@
+import './tailwind.css';
+import { mount as mountUi } from 'svelte';
+import PageTabs from './PageTabs.svelte';
 import { startUsage } from './usage';
 Object.assign(window,{ startPalomaUsage:startUsage });
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -21,3 +24,12 @@ Object.assign(window, { PalomaInstruments: mountInstruments() });
 // with host 'weather' or 'history' instead of a second axis implementation.
 import { TimeAxis } from './time-axis';
 Object.assign(window, { PalomaTimeAxis: TimeAxis });
+
+// Page navigation: standard bits-ui tabs, mounted into the shell.
+const tabHost = document.getElementById('pageTabs');
+if (tabHost) {
+  mountUi(PageTabs, { target: tabHost, props: {
+    pages: [{ id: 'chart', label: 'Chart' }, { id: 'energy', label: 'Energy' }, { id: 'vessel', label: 'Vessel' }],
+    value: 'chart'
+  } });
+}

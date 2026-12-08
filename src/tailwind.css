@@ -1,0 +1,26 @@
+@import "tailwindcss";
+
+/* Tailwind scans the static shell as well as the Svelte sources: the header,
+   anchor band and chart chrome are plain HTML in public/index.html. */
+@source "../public/index.html";
+@source "../src/**/*.{svelte,ts}";
+
+/* One theme, mapped onto the tokens the rest of the stylesheet already uses,
+   so Tailwind utilities and the hand-written CSS cannot drift apart. */
+@theme {
+  --color-bg: #edefe8;
+  --color-panel: #ffffff;
+  --color-ink: #151b26;
+  --color-ink-dim: #69738a;
+  --color-rule: #dcdfd4;
+  --color-accent: #0a9e96;
+  --color-warn: #d97e0b;
+  --color-danger: #dc3d27;
+  --color-chrome: #102236;
+  --color-chrome-ink: #eef6f4;
+  --color-chrome-ink-dim: #9fb5b3;
+  --color-chrome-rule: #2a3a4d;
+
+  --font-ui: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Chivo Mono", ui-monospace, monospace;
+}

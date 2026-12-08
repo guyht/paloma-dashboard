@@ -9,8 +9,6 @@ import { z } from 'zod';
  *  - deltas are applied centrally, so two cards cannot disagree about wind
  */
 
-const DeltaValue = z.object({ value: z.unknown() });
-
 const DeltaEntry = z.object({
   path: z.string(),
   value: z.unknown().optional()
@@ -22,6 +20,15 @@ const SignalKDelta = z.object({
 
 export type Snapshot = Record<string, unknown>;
 
+/* Paths whose arrival means the helm is genuinely live, rather than merely
+ * connected to a socket that has said nothing yet. */
+const KNOWN_HINT: Record<string, true> = {
+  'navigation.position': true,
+  'environment.wind.speedTrue': true,
+  'environment.depth.belowKeel': true,
+  'navigation.speedOverGround': true
+};
+
 type Listener = (snapshot: Snapshot) => void;
 
 export class SignalKClient {
@@ -29,6 +36,11 @@ export class SignalKClient {
   private listeners = new Set<Listener>();
   private socket: WebSocket | null = null;
   private reconnectTimer: number | null = null;
+  /** Bumped on every applied update. Runes cannot see a mutated object, so
+   *  components read this to know the snapshot moved. */
+  revision = 0;
+  /** True once real navigation/environment data has arrived. */
+  hasData = false;
 
   constructor(private readonly base = '') {}
 
@@ -77,7 +89,10 @@ export class SignalKClient {
       const delta = SignalKDelta.safeParse(JSON.parse(String(event.data)));
       if (!delta.success) return;
       for (const update of delta.data.updates ?? []) {
-        for (const entry of update.values) this.snapshot[entry.path] = entry.value;
+        for (const entry of update.values) {
+          if (entry.path in KNOWN_HINT) this.hasData = true;
+          this.snapshot[entry.path] = entry.value;
+        }
       }
       this.emit();
     };
@@ -106,6 +121,7 @@ export class SignalKClient {
   }
 
   private emit() {
+    this.revision++;
     for (const fn of this.listeners) fn(this.snapshot);
   }
 }

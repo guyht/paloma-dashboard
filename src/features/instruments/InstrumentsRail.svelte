@@ -6,11 +6,12 @@
   import ClimateCard from './cards/ClimateCard.svelte';
   import WaypointCard from './cards/WaypointCard.svelte';
 
-  /** Snapshot mirrored into a rune so cards re-render on every delta. */
-  let snap = $state<Record<string, unknown>>({});
-  signalk.subscribe((s) => { snap = s; });
+  /** The client owns the snapshot; a revision rune makes its changes visible
+   *  to Svelte, which cannot observe a mutated object. */
+  let rev = $state(0);
+  signalk.subscribe(() => { rev = signalk.revision; });
 
-  const n = (path: string) => signalk.num(path);
+  const n = (path: string) => { rev; return signalk.num(path); };
 </script>
 
 <div class="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
@@ -34,7 +35,7 @@
     humidity={n('environment.outside.humidity')}
   />
   <WaypointCard
-    name={signalk.get<string>('navigation.courseGreatCircle.activeRoute.name') ?? null}
+    name={rev >= 0 ? (signalk.get<string>('navigation.courseGreatCircle.activeRoute.name') ?? null) : null}
     distance={n('navigation.courseGreatCircle.nextPoint.distance')}
     bearingTrue={n('navigation.courseGreatCircle.nextPoint.bearingTrue')}
   />

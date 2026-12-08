@@ -2,6 +2,7 @@
   import ModeSwitch from './ModeSwitch.svelte';
   import { helm } from './state.svelte';
   import InstrumentsRail from '../features/instruments/InstrumentsRail.svelte';
+  import MapView from '../features/chart/MapView.svelte';
 
   const tabs = [
     { id: 'chart', label: 'Chart' },
@@ -48,7 +49,7 @@
   <main class="min-h-0 flex-1 overflow-hidden p-2">
     {#if helm.page === 'chart'}
       <section class="grid h-full grid-cols-[1fr_320px] gap-2">
-        <div class="rounded-xl border border-rule bg-panel" data-region="chart"></div>
+        <div class="min-h-0" data-region="chart"><MapView server="" /></div>
         <div class="flex min-h-0 flex-col" data-region="instruments"><InstrumentsRail /></div>
       </section>
     {:else}

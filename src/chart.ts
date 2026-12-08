@@ -1,6 +1,7 @@
 import './style-chart'
 import { attachWeatherMap, detachWeatherMap, setWeatherChart, weatherAboveBasemap } from './weather'
 import { addProtocol, setMaxParallelImageRequests, Map as RasterMap, type RasterSourceSpecification, type Tile } from 'maplibre-gl'
+import { chartRequest } from './chart-protocol'
 
 type Coverage = 'complete' | 'loading' | 'partial' | 'failed' | 'webgl'
 type ChartSource = {
@@ -30,22 +31,21 @@ function record(state: SourceState, key: string, value: 'loaded' | 'failed') {
 }
 
 addProtocol('paloma-raster', async (request, controller) => {
-  const { hostname, pathname } = new URL(request.url)
-  const state = sources.get(hostname)
-  if (!state) throw new DOMException('Chart source changed', 'AbortError')
-  const key = pathname.slice(1)
-  const [z, x, y] = key.split('/').map(Number)
+  const target = chartRequest(request.url)
+  const state = target ? sources.get(target.id) : undefined
+  if (!target || !state) throw new DOMException('Chart source changed', 'AbortError')
+  const key = [target.z, target.x, target.y].join('/')
   if (state.states.get(key) === 'loaded') state.states.delete(key)
   try {
     // The SW and the Pi see the original URL, including the WMS bbox precision,
     // TMS row convention and cache generation. No synthetic URL reaches either cache.
-    const response = await fetch(state.source.url(z, x, y), { signal: controller.signal })
+    const response = await fetch(state.source.url(target.z, target.x, target.y), { signal: controller.signal })
     if (!response.ok) throw Object.assign(new Error('Chart tile unavailable'), { status: response.status })
     const data = await response.arrayBuffer()
     if (!data.byteLength) throw new Error('Chart tile is empty')
     return { data }
   } catch (error) {
-    if (!controller.signal.aborted && sources.has(hostname)) record(state, key, 'failed')
+    if (!controller.signal.aborted && sources.has(target.id)) record(state, key, 'failed')
     throw error
   }
 })

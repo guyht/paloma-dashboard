@@ -44,7 +44,7 @@
   <span class="r-lbl">24 h</span>
   <span class="r-lbl">max {gustMax === null ? '—' : gustMax}</span>
 </div>
-<Spark values={gustValues} height={36} />
+<Spark values={gustValues} height={32} />
 <div class="r-foot">
   <span class="r-lbl">app</span>
   <span class="r-mono">

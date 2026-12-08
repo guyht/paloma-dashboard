@@ -22,4 +22,4 @@
   <span class="r-lbl">min 1 h</span>
   <span class="r-mono {depthClass}" id="depthMin1h">{formatSubDepth(reading.min1h)}</span>
 </div>
-<Spark {values} height={26} />
+<Spark {values} height={24} />

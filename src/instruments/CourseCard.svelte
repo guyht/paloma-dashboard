@@ -20,4 +20,4 @@
   <span class="r-lbl">VMG</span>
   <span class="r-mono {age(reading.vmg)}" id="vmgTxt">{decimal(reading.vmg.value)}</span>
 </div>
-<Spark {values} height={26} />
+<Spark {values} height={24} />

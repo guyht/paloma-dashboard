@@ -4209,7 +4209,8 @@ function syncTaskPanels() {
   $('chartTools').hidden = chartSurface !== 'layers';
   // The layers panel replaces the palette on the phone, where there is no Escape
   // key: the visible Back affordance is the only written route to the palette.
-  $('chartToolsBack').hidden = !chartPhone.matches;
+  var toolsBack = $('chartToolsBack');
+  if (toolsBack) toolsBack.hidden = !chartPhone.matches;
   $('rteScrim').hidden = chartSurface !== 'routes';
   var instruments = chartSurface === 'instruments';
   $('instrumentsDrawer').hidden = !instruments;
@@ -4306,7 +4307,8 @@ quickToolsBtn.addEventListener('click', function () {
   else toggleChartSurface('tools');
 });
 $('chartToolsBtn').addEventListener('click', function () { toggleChartSurface('layers'); });
-$('chartToolsBack').addEventListener('click', function () { showChartSurface('tools'); });
+var chartToolsBackBtn = $('chartToolsBack');
+if (chartToolsBackBtn) chartToolsBackBtn.addEventListener('click', function () { showChartSurface('tools'); });
 $('chartToolsClose').addEventListener('click', function () { closeChartSurface(true); });
 $('chartInstrumentsBtn').addEventListener('click', function () { toggleChartSurface('instruments'); });
 $('instrumentsClose').addEventListener('click', function () { closeChartSurface(true); });

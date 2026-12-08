@@ -26,23 +26,59 @@ const origin = `http://127.0.0.1:${server.address().port}`;
 
 const WIND = 9.78, TRUEWIND = 8.0, DEPTH = 24.6, SOC = 0.78, POWER = -420, SOG = 3.5, COG = 3.7;
 
+// Multi-source run: the shape signalk-to-influxdb2 2.3.0 really returns with
+// sourcePolicy=all — one column per $source, sparse columns first, and a path
+// whose dense column is not the first one. The window also carries a band in
+// which apparent wind was not recorded while true wind was, so the card's
+// RECORDED tag is proved to follow what the card renders.
+const MULTI = process.env.HISTORY_MULTISOURCE === '1';
+const MULTI_SOURCES = {
+  'environment.wind.speedApparent': ['ngt.1', 'ngt.12'],
+  'environment.wind.angleApparent': ['ngt.1', 'ngt.12'],
+  'navigation.speedOverGround': ['ngt.11', 'pepwave_gps.GP', 'venus.com.victronenergy.gps.0'],
+  'navigation.courseOverGroundTrue': ['ngt.11', 'venus.com.victronenergy.gps.0']
+};
+
+function multiValue(p, source, i, apparentGap) {
+  if (p === 'environment.wind.speedApparent')
+    return source === 'ngt.1' ? (i === 0 ? 0.1 : null) : (apparentGap ? null : 5.0);
+  if (p === 'environment.wind.angleApparent')
+    return source === 'ngt.1' ? (i === 0 ? 0.05 : null) : (apparentGap ? null : 0.9);
+  if (p === 'navigation.speedOverGround')
+    return source === 'ngt.11' ? (i < 40 ? 0.2 : null) : source === 'pepwave_gps.GP' ? (i < 5 ? 0.3 : null) : 2.0;
+  if (p === 'navigation.courseOverGroundTrue')
+    return source === 'ngt.11' ? (i < 40 ? 0.1 : null) : 2.4;
+  return null;
+}
+
 function historyJson(url) {
   const paths = url.searchParams.get('paths').split(',');
   const from = Date.parse(url.searchParams.get('from')), to = Date.parse(url.searchParams.get('to'));
-  const values = paths.map(p => ({ path: p, method: p === 'navigation.position' ? 'first' : 'average' }));
+  const values = [];
+  for (const p of paths) {
+    const sources = MULTI && MULTI_SOURCES[p] ? MULTI_SOURCES[p] : [null];
+    for (const source of sources) {
+      const descriptor = { path: p, method: p === 'navigation.position' ? 'first' : 'average' };
+      if (source) descriptor.$source = source;
+      values.push(descriptor);
+    }
+  }
+  const gapFrom = from + (to - from) * 0.35, gapTo = from + (to - from) * 0.45;
   const rows = [];
   let i = 0;
   for (let t = Math.ceil(from / 60000) * 60000; t <= to; t += 60000, i++) {
     const row = [new Date(t).toISOString()];
-    for (const p of paths) {
+    for (const v of values) {
+      const p = v.path;
+      if (MULTI && MULTI_SOURCES[p]) { row.push(multiValue(p, v.$source, i, t >= gapFrom && t < gapTo)); continue; }
       if (p === 'navigation.position') row.push([-79.95 + i * 0.00000006, 9.36 + i * 0.00000003]);
       else if (p === 'environment.wind.speedApparent') row.push(WIND);
-      else if (p === 'environment.wind.speedTrue') row.push(TRUEWIND);
-      else if (p === 'environment.wind.directionTrue') row.push(4.3);
+      else if (p === 'environment.wind.speedTrue') row.push(MULTI ? 4.0 : TRUEWIND);
+      else if (p === 'environment.wind.directionTrue') row.push(MULTI ? 3.5 : 4.3);
       else if (p === 'environment.wind.angleApparent') row.push(0.9);
       else if (p === 'navigation.speedOverGround') row.push(SOG);
       else if (p === 'navigation.courseOverGroundTrue') row.push(COG);
-      else if (p === 'navigation.headingTrue') row.push(COG);
+      else if (p === 'navigation.headingTrue') row.push(MULTI ? 2.0 : COG);
       else if (p === 'environment.depth.belowKeel') row.push(DEPTH);
       else if (p === 'electrical.batteries.house.power') row.push(POWER);
       else if (p.includes('stateOfCharge')) row.push(SOC);
@@ -185,6 +221,52 @@ async function run(engine, name, viewport) {
   await page.waitForFunction(() => window.PalomaHistory && !document.querySelector('.time-axis[data-host="history"]')?.classList.contains('unavailable'));
   // With recorded rows the past half unlocks, so no greyed "no data" band.
   assert.equal(await page.locator('.time-axis[data-host="history"] .ta-past').isHidden(), true);
+
+  if (MULTI) {
+    const at = fraction => page.evaluate(f => {
+      const s = window.__palomaHistory.state;
+      return s.windowFrom + (s.windowTo - s.windowFrom) * f;
+    }, fraction);
+    const text = sel => page.locator(sel).textContent();
+    const waitText = (sel, value) => page.waitForFunction(({ sel, value }) => document.querySelector(sel)?.textContent === value,
+      { sel, value });
+
+    // Inside the recorded band, every multi-source path must come from its
+    // dense column, not from the sparse one the provider lists first.
+    await page.evaluate(t => window.__palomaHistory.setTime(t), await at(0.10));
+    await waitText('#windSpd', '9.7');
+    assert.equal(await text('#dirTxt'), 'S 166°');
+    assert.equal(await text('#uwSog'), '3.9');
+    assert.equal(await text('#uwCog'), '138°');
+    assert.equal(await text('#trueWindSpd'), '7.8');
+    assert.equal(await page.locator('#windCard').evaluate(el => el.classList.contains('history-recorded-card')), true);
+    assert.equal(await page.locator('#depthCard').evaluate(el => el.classList.contains('history-recorded-card')), true);
+
+    // Band where apparent wind was not recorded but true wind was: the card
+    // still shows recorded numbers, so it must still carry its tag.
+    await page.evaluate(t => window.__palomaHistory.setTime(t), await at(0.40));
+    await waitText('#windSpd', '—');
+    await waitText('#trueWindSpd', '7.8');
+    assert.equal(await text('#dirTxt'), '—');
+    assert.equal(await page.locator('#windCard').evaluate(el => el.classList.contains('history-recorded-card')), true);
+
+    // And the dense binding holds further along the window too.
+    await page.evaluate(t => window.__palomaHistory.setTime(t), await at(0.80));
+    await waitText('#windSpd', '9.7');
+    await waitText('#uwSog', '3.9');
+    assert.equal(await text('#uwCog'), '138°');
+
+    const multiDir = process.env.PALOMA_PROOF_DIR;
+    if (multiDir) {
+      await fs.mkdir(multiDir, { recursive: true });
+      await page.screenshot({ path: path.join(multiDir, `history-multisource-${viewport.width}.png`), animations: 'disabled' });
+    }
+    assert.deepEqual(errors, []);
+    console.log(`${name} ${viewport.width}x${viewport.height}: multi-source history binds the dense $source column OK (apparent 9.7 kn, APP DIR S 166°, SOG 3.9, COG 138°, wind tag kept on true-wind-only band)`);
+    await browser.close();
+    return;
+  }
+
   const box = await page.locator('.time-axis .ta-rail').boundingBox();
   await page.mouse.move(box.x + box.width * 0.333, box.y + box.height / 2);
   await page.mouse.down();

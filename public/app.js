@@ -311,6 +311,34 @@ var recordedTracks = PalomaTracks.create({ baseUrl: function () { return skUrl('
 var anchorWatch = PalomaAnchor.create({ baseUrl: function () { return skUrl(''); }, headers: function () { return skHeaders(false); },
   onChange: function () { syncServerAnchor(); scheduleRender(); } });
 var radiusDraft = cfg.anchorRadiusDefault || 35, serverZoneSignature = '';
+var manualAnchor = PalomaAnchor.createPreview(), anchorPreviewDrag = null;
+function previewAuthority() {
+  var snap = anchorWatch.snapshot, fix = S.skPos;
+  var notification = snap.notification;
+  return { snapshot: snap, identity: streamIdentityKnown && selfCtx ? JSON.stringify([skUrl(''), selfCtx]) : null,
+    usable: anchorWatch.usable() && S.sockState === 'OPEN' && !document.hidden && curPage === 0 &&
+      cfg.mapMode !== 'underway' && !measure.on && !ED.on && !chart3D && !$('chartStage').classList.contains('chart-blocked'),
+    fix: !!(fix && fix.t <= Date.now() && boatFix()),
+    notification: notification && !/disabled|lost|unavailable|stale/i.test(notification.message) ? notification.state : null };
+}
+function stopAnchorPreview(restoreFocus) {
+  manualAnchor.cancel(); anchorPreviewDrag = null;
+  if (restoreFocus) {
+    var opener = $('anchorPreviewBtn');
+    if (opener.getClientRects().length) opener.focus({ preventScroll: true });
+    else $('mobileChartToolsBtn').focus({ preventScroll: true });
+  }
+  scheduleRender(true);
+}
+function startAnchorPreview(point) {
+  if (!manualAnchor.draft && !manualAnchor.start(previewAuthority())) return false;
+  if (point && !manualAnchor.move(point)) return false;
+  closeMenu();
+  if (chartSurface === 'tools' || chartSurface === 'readings') closeChartSurface(false);
+  render();
+  $('anchorPreviewCancel').focus({ preventScroll: true });
+  return true;
+}
 function overlayCurrent(){return {server:skUrl(''),vessel:selfCtx,snapshot:anchorWatch.snapshot,usable:anchorWatch.usable()&&S.sockState==='OPEN',watchTime:anchorWatch.lastReceived,fix:S.skPos};}
 function overlayTideRange(){var live=tideLive();return live?{low:live.hMin-live.hNow,high:live.hMax-live.hNow}:null;}
 function overlayBowOffset(){var d=depthsM(),raw=numOr(dVal('depth'));return d&&d.bow!=null&&raw!=null?d.bow-raw:null;}
@@ -375,6 +403,12 @@ function placeServerAnchor(position) {
   var zone = snap.on ? snap.zone : { type: 'circle', radius: radiusDraft };
   return anchorCommand(snap.on ? 'setZone' : 'drop', { position: { latitude: position.lat, longitude: position.lon }, zone: zone });
 }
+function mayApplyLegacyRadius() {
+  var state = previewAuthority(), snap = state.snapshot;
+  return !manualAnchor.draft && state.usable && state.fix && !!state.identity &&
+    state.notification === 'normal' && snap.on === true && snap.zone && snap.zone.type === 'circle' &&
+    Number.isFinite(radiusDraft) && radiusDraft > 0 && radiusDraft !== snap.zone.radius;
+}
 function renderServerNavigation(t) {
   var snap = anchorWatch.snapshot, known = snap && snap.on !== null;
   var stale = anchorWatch.lastReceived === null || t - anchorWatch.lastReceived > 45000;
@@ -389,25 +423,37 @@ function renderServerNavigation(t) {
     (active ? ' · ' + (snap.zone ? snap.zone.type : 'invalid zone') + (!snap.position ? ' · anchor position unavailable' : '') : '') + (stale ? ' · stale' : '') + (S.sockState !== 'OPEN' ? ' · disconnected' : '');
   $('anchorMessage').textContent = anchorWatch.message || (snap && snap.notification && snap.notification.message) || '';
   $('tracksStatus').hidden = !recordedTracks.error && !oldTracks;
-  $('anchorStatus').hidden = !!known && !stale && S.sockState === 'OPEN' && (!active || !!(snap.position && snap.zone));
+  var unverified = active && (!snap.notification || !snap.zone || !snap.position || stale || S.sockState !== 'OPEN');
+  $('anchorStatus').hidden = !!known && !stale && S.sockState === 'OPEN' && !unverified;
+  if (unverified) $('anchorStatus').textContent += ' · alarm status unverified';
   $('anchorMessage').hidden = !$('anchorMessage').textContent || /^watching[ .…]*$/i.test($('anchorMessage').textContent);
   var usable = anchorWatch.usable() && S.sockState === 'OPEN', pending = !!anchorWatch.pending;
   var label = pending ? 'ANCHOR PENDING…' : !known ? 'ANCHOR UNKNOWN' : active ? 'RAISE ANCHOR' : 'DROP ANCHOR';
   ['ancBtn', 'uwAncBtn'].forEach(function (id) { $(id).textContent = label; $(id).disabled = !usable || !active && !boatFix(); $(id).className = 'btn' + (active ? ' off' : ''); });
-  $('menuBtn').disabled = !usable || !boatFix();
+  var authority = previewAuthority();
+  var previewAvailable = !!(active && authority.usable && authority.fix && authority.identity && authority.notification === 'normal');
+  $('anchorPreviewBtn').hidden = !active || cfg.mapMode === 'underway';
+  $('anchorPreviewBtn').disabled = !previewAvailable;
+  $('menuBtn').disabled = !previewAvailable;
   var slider = $('radSlider');
   slider.min = Math.min(1, Math.floor(radiusDraft)); slider.max = Math.max(100, Math.ceil(radiusDraft / 100) * 100); slider.step = '1';
   if (document.activeElement !== slider) slider.value = radiusDraft;
-  slider.disabled = !usable || active && !circle;
+  slider.disabled = !usable || active && (!circle || !previewAvailable || !!manualAnchor.draft);
   $('anchorApply').hidden = !active || !circle;
-  $('anchorApply').disabled = !usable || !circle || radiusDraft === snap.zone.radius;
+  $('anchorApply').disabled = !mayApplyLegacyRadius();
   $('radLbl').textContent = active && !circle ? 'WATCH ZONE · ' + (snap.zone ? snap.zone.type.toUpperCase() : 'UNKNOWN')
     : (active ? 'RADIUS DRAFT' : 'NEXT DROP RADIUS') + ' · ' + radiusDraft + ' M';
   $('winLbl').textContent = 'TRACK · ' + fmtWin(cfg.windowMin);
-  var warning = snap && snap.notification && /^(warn|alert)$/.test(snap.notification.state);
-  el.alarmChip.hidden = !(S.alarm || S.posLost || warning || active && stale);
-  el.alarmChip.textContent = S.posLost ? '⚠ BOAT POSITION LOST' : active && stale ? '⚠ ANCHOR STATE STALE'
-    : snap && snap.notification ? snap.notification.message : '⚠ ANCHOR ALARM';
+  var warning = snap && snap.notification && /^(warn|alert|alarm|emergency)$/.test(snap.notification.state);
+  var safety = [S.alarm || warning ? (snap.notification && snap.notification.message || '⚠ ANCHOR ALARM') : '',
+    S.posLost ? '⚠ BOAT POSITION LOST' : '', active && stale ? '⚠ ANCHOR STATE STALE' : '',
+    unverified && !stale ? '⚠ ANCHOR ALARM STATUS UNVERIFIED' : ''].filter(Boolean).join(' · ');
+  el.alarmChip.hidden = !safety;
+  if (el.alarmChip.textContent !== safety) el.alarmChip.textContent = safety;
+  document.querySelectorAll('.scene-anchor-status').forEach(function (status) {
+    status.hidden = !safety;
+    if (status.textContent !== safety) status.textContent = safety;
+  });
   if (!el.alarmChip.hidden && $('anchorMessage').textContent === el.alarmChip.textContent) $('anchorMessage').hidden = true;
   el.alarmBtns.hidden = !(S.alarm || warning);
   el.muteBtn.textContent = cfg.muted ? 'UNMUTE THIS DEVICE' : 'MUTE THIS DEVICE';
@@ -3041,6 +3087,98 @@ function vbToM(v) {   // viewBox point -> meters from centerRef (pan-aware)
   var ppm = chartPpm();
   return { x: view.mx + (v.x - VB.cx) / ppm, y: view.my + (VB.cy - v.y) / ppm };
 }
+function anchorPreviewPixel(ref, ppm) {
+  var p = manualAnchor.draft.position;
+  var q = toXY(p.lat, ref.lon + ((p.lon - ref.lon + 540) % 360 - 180), ref);
+  return { x: VB.cx + q.x * ppm, y: VB.cy - q.y * ppm };
+}
+function renderAnchorPreview(ref, ppm, forceFields) {
+  var panel = $('anchorPreviewPanel'), group = $('anchorPreviewG'), open = !!manualAnchor.draft;
+  var live = open && manualAnchor.check(ref ? previewAuthority() : null);
+  panel.hidden = !live;
+  $('anchorPreviewBtn').setAttribute('aria-expanded', String(!!live));
+  if (!live) {
+    anchorPreviewDrag = null;
+    if (group.childNodes.length) group.replaceChildren();
+    return;
+  }
+  var draft = manualAnchor.draft, original = manualAnchor.original, p = anchorPreviewPixel(ref, ppm);
+  var circle = draft.zone.type === 'circle', r = circle ? draft.zone.radius * ppm : 0;
+  var points = PalomaAnchor.zonePoints(draft.zone);
+  var boundary = circle ? '<circle class="anchor-preview-path" cx="' + p.x + '" cy="' + p.y + '" r="' + r + '"/>'
+    : '<polygon class="anchor-preview-path" points="' + points.map(function(q) { return (p.x + q[0] * ppm) + ',' + (p.y - q[1] * ppm); }).join(' ') + '"/>';
+  var markup = boundary + '<g data-anchor-preview-handle="center" transform="translate(' + p.x + ' ' + p.y + ')"><circle class="anchor-preview-handle" r="10"/><path class="anchor-preview-handle" d="M-5 0H5M0 -5V5"/></g>' +
+    (circle ? '<rect data-anchor-preview-handle="radius" class="anchor-preview-handle" x="' + (p.x + r - 7) + '" y="' + (p.y - 7) + '" rx="2" width="14" height="14"/>' : '');
+  if (group.getAttribute('data-rendered') !== markup || !group.childNodes.length) {
+    group.innerHTML = markup;
+    group.setAttribute('data-rendered', markup);
+  }
+  var deltaLon = (draft.position.lon - original.position.lon + 540) % 360 - 180;
+  var offset = localMetres(draft.position.lat, original.position.lon + deltaLon, original.position);
+  var meters = Math.hypot(offset.x, offset.y).toFixed(1);
+  var summary = meters + ' m from live anchor · ' + (circle ? original.zone.radius + ' → ' + draft.zone.radius + ' m radius' : draft.zone.type + ' shape preserved') +
+    '. Drag the outlined ' + (circle ? 'center or square radius handle' : 'center') + ', or enter values.';
+  if ($('anchorPreviewSummary').textContent !== summary) $('anchorPreviewSummary').textContent = summary;
+  $('anchorPreviewRadiusField').hidden = !circle;
+  function value(id, v) {
+    var field = $(id);
+    if ((forceFields || document.activeElement !== field) && field.value !== String(v)) field.value = v;
+  }
+  value('anchorPreviewLat', Number(draft.position.lat.toFixed(6)));
+  value('anchorPreviewLon', Number(draft.position.lon.toFixed(6)));
+  if (circle) value('anchorPreviewRadius', draft.zone.radius);
+}
+function previewPointer(e, paneOffset) {
+  var box = chart.getBoundingClientRect();
+  return { x: e.clientX - box.left - paneOffset, y: e.clientY - box.top };
+}
+function cancelAnchorPreviewDrag() {
+  var d = anchorPreviewDrag;
+  anchorPreviewDrag = null;
+  if (!d || !manualAnchor.draft) return;
+  manualAnchor.move(d.before.position);
+  if (d.before.zone.type === 'circle') manualAnchor.resize(d.before.zone.radius);
+  scheduleRender(true);
+}
+function grabAnchorPreview(e) {
+  if (!manualAnchor.draft || !manualAnchor.check(previewAuthority()) || !centerRef()) return false;
+  var box = chart.getBoundingClientRect(), ppm = chartPpm(), p = anchorPreviewPixel(centerRef(), ppm);
+  var paneOffset = comparingCharts && e.clientX - box.left >= box.width / 2 ? box.width / 2 : 0;
+  var at = previewPointer(e, paneOffset), x = p.x - view.mx * ppm, y = p.y + view.my * ppm;
+  var circle = manualAnchor.draft.zone.type === 'circle', radius = circle ? manualAnchor.draft.zone.radius * ppm : 0;
+  var toCenter = Math.hypot(x - at.x, y - at.y), toRadius = circle ? Math.hypot(x + radius - at.x, y - at.y) : Infinity;
+  if (Math.min(toCenter, toRadius) > 23) return false;
+  anchorPreviewDrag = { id: e.pointerId, kind: toRadius < toCenter ? 'radius' : 'center', paneOffset: paneOffset,
+    width: box.width, split: comparingCharts,
+    startX: at.x, startY: at.y, before: JSON.parse(JSON.stringify(manualAnchor.draft)) };
+  try { chart.setPointerCapture(e.pointerId); } catch (_) {}
+  return true;
+}
+function moveAnchorPreview(e) {
+  var d = anchorPreviewDrag;
+  if (!d || d.id !== e.pointerId) return false;
+  var ref = centerRef(), box = chart.getBoundingClientRect();
+  if (!ref || !manualAnchor.check(previewAuthority()) || d.width !== box.width || d.split !== comparingCharts) {
+    cancelAnchorPreviewDrag(); scheduleRender(true); return true;
+  }
+  var at = previewPointer(e, d.paneOffset), ppm = chartPpm();
+  // Keep the source pane fixed; crossing the seam must never teleport the draft.
+  var paneWidth = comparingCharts ? box.width / 2 : box.width;
+  if (at.x < 0 || at.x > paneWidth || at.y < 0 || at.y > box.height) return true;
+  var dx = (at.x - d.startX) / ppm, dy = (at.y - d.startY) / ppm;
+  if (d.kind === 'radius') {
+    // Drag from the perimeter along any bearing; at 12 o'clock the same
+    // distance gives the same radius as at the original east-side handle.
+    manualAnchor.resize(Math.max(0.1, Math.round(Math.hypot(d.before.zone.radius + dx, dy) * 10) / 10));
+  } else {
+    var start = d.before.position, q = toXY(start.lat, ref.lon + ((start.lon - ref.lon + 540) % 360 - 180), ref);
+    var p = fromXY(q.x + dx, q.y - dy, ref);
+    p.lon = ((p.lon % 360 + 540) % 360) - 180;
+    manualAnchor.move(p);
+  }
+  scheduleRender(true);
+  return true;
+}
 function glueTo(m, v) {   // pan so meter point m sits under viewBox point v
   var ppm = chartPpm();
   view.mx = m.x - (v.x - VB.cx) / ppm;
@@ -3116,15 +3254,24 @@ chart.addEventListener('pointerdown', function (e) {
   panPt = { x: e.clientX, y: e.clientY, id: e.pointerId, on: false };
   lpStart = { x: e.clientX, y: e.clientY };
   clearTimeout(lpTimer);
-  if (!measure.on) lpTimer = setTimeout(function () {
+  if (e.pointerType !== 'mouse') lpTimer = setTimeout(function () {
+    heldUntil = Date.now() + 1400;
     var target = aisPress && aisPress.id;
     aisPress = null; lpStart = null; panPt = null;
-    if (target) selectAis(target, false);
+    if (target) selectAis(target, true);
     else openMenu(e.clientX, e.clientY);
   }, 550);
 });
 chart.addEventListener('pointermove', function (e) {
+  if (moveAnchorPreview(e)) return;
   if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (measureDrag && measureDrag.id === e.pointerId) {
+    if (Math.hypot(e.clientX-measureDrag.x,e.clientY-measureDrag.y) >= 3 || measureDrag.moved) {
+      var point = chartPoint(evToVb(e.clientX,e.clientY));
+      if (point) { measureDrag.preview = point; measureDrag.moved = true; scheduleRender(true); }
+    }
+    return;
+  }
   if (edDrag && edDrag.id === e.pointerId && routeEditorActive()) {
     var a2 = centerRef(); if (!a2) return;
     var m2 = vbToM(evToVb(e.clientX, e.clientY));
@@ -3162,8 +3309,23 @@ chart.addEventListener('pointermove', function (e) {
   }
   if (lpStart && Math.hypot(e.clientX - lpStart.x, e.clientY - lpStart.y) > 12) { clearTimeout(lpTimer); lpStart = null; }
 });
-['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) {
+['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture'].forEach(function (ev) {
   chart.addEventListener(ev, function (e) {
+    if (anchorPreviewDrag && anchorPreviewDrag.id === e.pointerId) {
+      if (ev === 'pointerup') anchorPreviewDrag = null;
+      else cancelAnchorPreviewDrag();
+      return;
+    }
+    if (measureDrag && measureDrag.id === e.pointerId) {
+      if (ev === 'pointerup' && measureDrag.moved) measure.place(measureDrag.preview,measureDrag.key);
+      measureDrag = null; scheduleRender(true);
+    }
+    if (ev === 'pointerup' && Date.now() >= heldUntil && !measure.on && !ED.on && !manualAnchor.draft &&
+        !pinch && !edDrag && panPt && panPt.id === e.pointerId && !panPt.on &&
+        Math.hypot(e.clientX-panPt.x,e.clientY-panPt.y)<=6 &&
+        (!aisPress && (window.PalomaWeather?.pickPoint?.(e.clientX,e.clientY)||window.PalomaWeather?.pickStation?.(e.clientX,e.clientY)))) {
+      cancelChartGesture(); return;
+    }
     if (measure.on && ev === 'pointerup' && !pinch && !edDrag &&
         panPt && panPt.id === e.pointerId && !panPt.on) pickMeasurePoint(e);
     if (aisPress && aisPress.pointer === e.pointerId) {
@@ -3188,18 +3350,27 @@ chart.addEventListener('pointermove', function (e) {
     clearTimeout(lpTimer); lpStart = null;
   });
 });
+chart.addEventListener('lostpointercapture', function (e) {
+  if (anchorPreviewDrag && anchorPreviewDrag.id === e.pointerId) cancelAnchorPreviewDrag();
+});
 chart.addEventListener('wheel', function (e) {
+  if (chartInteractionBlocked(e.clientX)) return;
   e.preventDefault();
+  if (anchorPreviewDrag) return;
   var v = evToVb(e.clientX, e.clientY);
   var m = vbToM(v);
-  cfg.zoom = clamp(cfg.zoom * Math.exp(-e.deltaY * 0.0018), ZOOM_MIN, ZOOM_MAX);
+  cfg.zoom = clampChartZoom(clampChartZoom(cfg.zoom) * Math.exp(-e.deltaY * 0.0018));
   glueTo(m, v);   // zoom about the cursor
   scheduleRender(true);
   clearTimeout(wheelSaveT);
   wheelSaveT = setTimeout(saveCfg, 600);
 }, { passive: false });
-chart.addEventListener('contextmenu', function (e) { e.preventDefault(); openMenu(e.clientX, e.clientY); });
-chart.addEventListener('click', closeMenu);
+chart.addEventListener('contextmenu', function (e) {
+  e.preventDefault();
+  if (!touches.size && Date.now() >= heldUntil) openMenu(e.clientX, e.clientY);
+});
+window.addEventListener('blur', function() { clearTimeout(lpTimer); lpStart = null; closeMenu(); });
+
 
 /* ---------- controls ---------- */
 $('ancBtn').addEventListener('click', function () { cfg.anchorSet ? raiseAnchor() : dropAnchor(); render(); });
@@ -3325,8 +3496,9 @@ function syncTaskPanels() {
   syncChartReadings();
 }
 function showChartSurface(name) {
+  if (name) { stopAnchorPreview(false); window.PalomaWeather?.close(false); }
   if (chartSurface === 'measure' && name !== 'measure') {
-    measure.on = false; measure.a = null; measure.b = null;
+    measure.on = false; measureDrag = null; measure.clear();
     $('measurePanel').hidden = true;
   }
   chartSurface = name;
@@ -3523,12 +3695,41 @@ $('themeBtn').addEventListener('click', function () {
   saveCfg(); render();
 });
 $('radSlider').addEventListener('input', function (e) { radiusDraft = +e.target.value; cfg.anchorRadiusDefault = radiusDraft; saveCfg(); render(); });
-$('anchorApply').addEventListener('click', function () { if (anchorWatch.snapshot.on && anchorWatch.snapshot.zone && anchorWatch.snapshot.zone.type === 'circle') anchorCommand('setZone', { zone: { type: 'circle', radius: radiusDraft } }); });
+$('anchorApply').addEventListener('click', function () {
+  // Dedicated legacy radius action only. Map preview edits never touch radiusDraft.
+  if (mayApplyLegacyRadius()) anchorCommand('setZone', {zone:{type:'circle', radius:radiusDraft}});
+});
+$('anchorPreviewBtn').addEventListener('click', function () { startAnchorPreview(); });
+$('anchorPreviewCancel').addEventListener('click', function () { stopAnchorPreview(true); });
+['anchorPreviewLat', 'anchorPreviewLon', 'anchorPreviewRadius'].forEach(function (id) {
+  $(id).addEventListener('change', function () {
+    if (!manualAnchor.check(previewAuthority())) { scheduleRender(true); return; }
+    if (this.checkValidity() && Number.isFinite(this.valueAsNumber)) {
+      if (id === 'anchorPreviewRadius') manualAnchor.resize(this.valueAsNumber);
+      else {
+        var p = Object.assign({}, manualAnchor.draft.position);
+        p[id === 'anchorPreviewLat' ? 'lat' : 'lon'] = this.valueAsNumber;
+        manualAnchor.move(p);
+      }
+    }
+    renderAnchorPreview(centerRef(), chartPpm(), true);
+  });
+});
+document.addEventListener('keydown', function (e) {
+  if (manualAnchor.draft && e.key === 'Escape' && !document.querySelector('dialog[open]')) {
+    e.preventDefault(); e.stopImmediatePropagation(); stopAnchorPreview(true);
+  }
+}, true);
+document.addEventListener('visibilitychange', function () { if (document.hidden && manualAnchor.draft) stopAnchorPreview(false); });
 var trackSliderTimer;
 $('winSlider').addEventListener('input', function (e) { cfg.windowMin = winFromSlider(+e.target.value); saveCfg();clearTimeout(trackSliderTimer);trackSliderTimer=setTimeout(fetchRecordedTracks,250);render(); });
-$('zoomIn').addEventListener('click', function () { applyZoom(1.6); saveCfg(); });
-$('zoomOut').addEventListener('click', function () { applyZoom(1 / 1.6); saveCfg(); });
-$('ctrBtn').addEventListener('click', followBoat);
+$('zoomIn').addEventListener('click', function () { if (chart3D) chart3D.map.zoomIn(); else { applyZoom(1.6); saveCfg(); } });
+$('zoomOut').addEventListener('click', function () { if (chart3D) chart3D.map.zoomOut(); else { applyZoom(1 / 1.6); saveCfg(); } });
+$('ctrBtn').addEventListener('click', function () {
+  if (!chart3D) { followBoat(); return; }
+  var position = liveCameraPosition();
+  if (position) chart3D.map.jumpTo({center:[position.lon, position.lat]});
+});
 
 $('gpsChip').addEventListener('click', function () {
   cfg.posSrc = cfg.posSrc === 'sk' ? 'ipad' : 'sk';

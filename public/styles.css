@@ -1240,12 +1240,12 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
    ========================================================================== */
 .helm-hdr{min-height:52px;gap:16px;flex-wrap:nowrap;padding:0;justify-content:flex-start}
 .hdr-right{margin-left:auto}
-.wordmark{display:inline-flex;align-items:baseline;gap:8px;font-family:'Silkscreen',monospace;
-  font-size:15px;line-height:1;font-weight:700;letter-spacing:1.4px;color:var(--ink);white-space:nowrap}
+.wordmark{display:inline-flex;align-items:baseline;gap:8px;font-family:var(--font-label);
+  font-size:15px;line-height:1;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink);white-space:nowrap}
 .wordmark .wm-slash{color:var(--sub);letter-spacing:0}
 .mode-switch{display:flex;align-items:center;gap:2px;padding:2px;border:1px solid var(--line);
   border-radius:10px;background:var(--panel);flex:0 0 auto}
-.mode-opt{font-family:'Space Grotesk',sans-serif;font-size:13.5px;font-weight:500;line-height:1;
+.mode-opt{font-family:var(--font-ui);font-size:13.5px;font-weight:500;line-height:1;
   color:var(--sub);background:none;border:0;border-radius:8px;padding:0 10px;min-height:44px;min-width:44px;
   cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .15s,color .15s}
 .mode-opt:hover{color:var(--ink)}
@@ -1253,7 +1253,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
 .mode-opt:focus-visible,.hdr-menu:focus-visible,.sb-btn:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
 .hdr-right{gap:12px;flex:0 0 auto;display:flex;align-items:center}
 #connChip{border:0;background:none;padding:0;min-height:44px;gap:7px;display:inline-flex;
-  align-items:center;font-family:'Silkscreen',monospace;font-size:10px;letter-spacing:.8px;color:var(--sub)}
+  align-items:center;font-family:var(--font-label);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--sub)}
 #connChip .ic{width:20px;height:20px;min-width:20px;min-height:20px}
 #connChip.live{color:var(--cy)}
 #connChip.warn{color:var(--am)}
@@ -1271,7 +1271,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
 .helm-menu .pdot::before{width:8px;height:8px;margin:0;flex:none}
 .helm-menu .pdot.on{background:var(--glow)}
 .helm-menu .pdot.on::before{background:var(--cy);border-color:var(--cy)}
-.pdot-t{font-family:'Space Grotesk',sans-serif;font-size:14px;color:var(--ink);white-space:nowrap}
+.pdot-t{font-family:var(--font-ui);font-size:14px;color:var(--ink);white-space:nowrap}
 .helm-menu #gpsChip,.helm-menu .hm-row{width:100%;min-height:44px;justify-content:flex-start;gap:10px;
   border:0;background:none;padding:0 10px;border-radius:8px;font-size:12px;color:var(--ink);text-align:left}
 .helm-menu #gpsChip{cursor:pointer}
@@ -1282,14 +1282,14 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
   margin:0 calc(-1 * (16px + env(safe-area-inset-right))) calc(-1 * (16px + env(safe-area-inset-bottom))) calc(-1 * (16px + env(safe-area-inset-left)))}
 .sb-cell{display:flex;flex-direction:column;justify-content:center;gap:3px;min-width:0}
 .sb-cell .lbl{font-size:10px;letter-spacing:1px}
-.sb-v{font-family:'Chivo Mono',monospace;font-size:14px;font-weight:500;color:var(--ink);
+.sb-v{font-family:var(--font-mono);font-size:14px;font-weight:500;color:var(--ink);
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 .sb-next{flex:1 1 auto}
 .sb-sep{width:1px;background:var(--line);align-self:stretch;margin:10px 0}
 .sb-actions{display:flex;align-items:center;gap:8px;flex:0 0 auto}
 .sb-btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;
   border:1px solid var(--line);border-radius:10px;background:none;color:var(--ink);
-  font-family:'Space Grotesk',sans-serif;font-size:13px;cursor:pointer;white-space:nowrap}
+  font-family:var(--font-ui);font-size:13px;cursor:pointer;white-space:nowrap}
 .sb-btn .ic{width:20px;height:20px;min-width:20px;min-height:20px}
 @media(min-width:720px){.statusbar{display:flex}}
 

@@ -1009,10 +1009,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
 #chartPage[data-chart-layout="compact"] #chartPanel{flex:0 1 44%}
 #chartPage[data-chart-layout="compact"] #gaugesCol{flex:1;width:auto;min-width:0}
 .app.mapfs{gap:0;padding:0}
-.app.mapfs>header{display:flex;gap:12px;padding:calc(6px + env(safe-area-inset-top)) 8px 6px}
 .app.mapfs .statusbar{padding:0 8px;margin:0}
-/* The design keeps the shell in full-chart mode; hiding it there left the mode
-   switch and the menu (pages, Setup, theme) unreachable. */
 #chartPage[data-chart-layout="full"]{gap:0;overflow:hidden}
 #chartPage[data-chart-layout="full"] #chartPanel{flex:1;height:auto}
 .app.mapfs #chartPanel{border:0;border-radius:0}
@@ -1347,8 +1344,8 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
 
 /* Full-chart and phone layouts keep the shell too. The old rule removed the
    header there, which left a phone with no route to Setup, the theme or the
-   other pages; the design collapses the header rather than dropping it. */
-.app.mapfs>header{display:flex;padding:0 8px}
+   other pages, and hid the mode switch in full chart; the design keeps both. */
+.app.mapfs>header{display:flex;padding:calc(6px + env(safe-area-inset-top)) 8px 6px}
 
 /* phone: no wordmark (the mode switch takes the left edge), the status dot loses
    its label, the clock and one 44 px menu stay. */

@@ -1357,6 +1357,92 @@ test('the 3D planning view mirrors an active watch alarm', async t => {
 });
 
 
+// The shell's mode switch is the redesign's primary navigation: it must set the
+// view mode, mirror it on <body data-mode>, survive a reload within the session,
+// and announce the change on the event the weather layer already listens to.
+test('helm shell: mode switch drives data-mode, session memory and the weather field mode', async t => {
+  const { page } = await setup(t, { viewport: { width: 1024, height: 768 } });
+  await page.waitForSelector('#boatG[data-position="fresh"]');
+  assert.equal(await page.locator('#appTitle').textContent(), 'PALOMA//HELM');
+  assert.equal(await page.locator('.mode-opt').count(), 3);
+  assert.equal(await page.locator('#statusBar').isVisible(), true, 'status bar is present at helm width');
+  await page.evaluate(() => { window.__modes = []; window.addEventListener('paloma-map-mode', e => window.__modes.push(e.detail)); });
+  await page.getByRole('button', { name: 'Sail', exact: true }).click();
+  assert.equal(await page.evaluate(() => document.body.dataset.mode), 'sail');
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.mapMode), 'underway');
+  assert.deepEqual(await page.evaluate(() => window.__modes), ['underway'], 'the weather layer hears the mode');
+  // Weather follows: open the drawer against the fixture feed and watch the
+  // pane's own mode change with the switch, not only the DOM attribute.
+  await page.evaluate(() => window.PalomaWeather.open());
+  await page.evaluate(() => window.PalomaWeather.configure({ manifestUrl: '/weather/manifest.json' }));
+  await page.waitForFunction(() => window.PalomaWeather.field().layer);
+  assert.equal(await page.evaluate(() => window.PalomaWeather.field().mode), 'sail');
+  await page.getByRole('button', { name: 'Anchor', exact: true }).click();
+  await page.waitForFunction(() => window.PalomaWeather.field().mode === 'anchor');
+  assert.equal(await page.evaluate(() => document.body.dataset.mode), 'anchor');
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.mapMode), 'anchor');
+  // Plan is its own mode on <body> and plans with the sail weather defaults.
+  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  assert.equal(await page.evaluate(() => document.body.dataset.mode), 'plan');
+  assert.equal(await page.evaluate(() => window.PalomaWeather.field().mode), 'sail');
+  assert.equal(await page.locator('.mode-opt[data-set-mode="plan"]').getAttribute('aria-pressed'), 'true');
+  // Full chart keeps the shell: the mode switch and the menu must stay reachable.
+  await page.locator('#sbFull').click();
+  await page.waitForFunction(() => document.getElementById('app').classList.contains('mapfs'));
+  assert.equal(await page.locator('#modeSwitch').isVisible(), true, 'mode switch survives full chart');
+  assert.equal(await page.locator('#helmMenuBtn').isVisible(), true, 'menu survives full chart');
+  await page.locator('#sbFull').click();
+  await page.waitForFunction(() => !document.getElementById('app').classList.contains('mapfs'));
+  if (process.env.PALOMA_PROOF_DIR) {
+    const proof = process.env.PALOMA_PROOF_DIR;
+    // Night is the design's reference theme: day -> night.
+    await page.locator('#helmMenuBtn').click();
+    await page.locator('#themeBtn').click();
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Anchor', exact: true }).click();
+    await page.waitForTimeout(350);
+    await page.screenshot({ path: path.join(proof, 'shell-1024-anchor.png') });
+    await page.getByRole('button', { name: 'Sail', exact: true }).click();
+    await page.waitForTimeout(350);
+    await page.screenshot({ path: path.join(proof, 'shell-1024-sail.png') });
+    await page.locator('#helmMenuBtn').click();
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: path.join(proof, 'shell-1024-menu.png') });
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  }
+  // Session memory: a reload keeps the choice; a fresh device starts at anchor.
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('#boatG[data-position="fresh"]');
+  assert.equal(await page.evaluate(() => document.body.dataset.mode), 'plan');
+  assert.equal(await page.locator('.mode-opt[data-set-mode="plan"]').getAttribute('aria-pressed'), 'true');
+});
+
+test('helm shell: phone keeps the switch, dot, clock and menu and drops the status bar', async t => {
+  const { page } = await setup(t, { viewport: { width: 390, height: 844 }, hasTouch: true });
+  await page.waitForSelector('#boatG[data-position="fresh"]');
+  assert.equal(await page.locator('#appTitle').isVisible(), false, 'no wordmark on a phone');
+  assert.equal(await page.locator('.mode-opt').count(), 3);
+  assert.equal(await page.locator('#clock').isVisible(), true);
+  assert.equal(await page.locator('#helmMenuBtn').isVisible(), true);
+  assert.equal(await page.locator('#statusBar').isVisible(), false, 'status bar needs 720 px');
+  // The menu is the only route to the other pages, Setup and the theme.
+  await page.locator('#helmMenuBtn').click();
+  assert.equal(await page.locator('.pdot').count(), 3);
+  await page.locator('.pdot').nth(1).click();
+  await page.waitForFunction(() => document.querySelectorAll('.pdot')[1].classList.contains('on'));
+  assert.equal(await page.locator('.pdot').nth(1).getAttribute('aria-current'), 'page');
+  if (process.env.PALOMA_PROOF_DIR) {
+    await page.locator('#helmMenuBtn').click();
+    await page.locator('#themeBtn').click();
+    await page.keyboard.press('Escape');
+    await page.locator('#helmMenuBtn').click();
+    await page.locator('.pdot').nth(0).click();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: path.join(process.env.PALOMA_PROOF_DIR, 'shell-390-anchor.png') });
+  }
+});
+
 // The chrome draws its icons. A borrowed font glyph carries the text font's
 // weight, baseline and shape, which is why the chrome read as assembled rather
 // than designed — and the triangle it used for AIS traffic means "warning" in

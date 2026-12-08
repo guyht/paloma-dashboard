@@ -1730,6 +1730,11 @@ function renderNavChrome(a, ppm) {
   var info = label ? label + (nextRange ? ' · ' + fmtDist(nextRange.metres) + ' to next point' : '') : '';
   if (status.textContent !== info) status.textContent = info;
   status.hidden = !info || measure.on;
+  // The status bar carries the same leg as one line: "WP2 · 2.3 nm".
+  if (el.sbNext) {
+    var leg = label ? label + (nextRange ? ' · ' + fmtDist(nextRange.metres) : '') : '—';
+    if (el.sbNext.textContent !== leg) el.sbNext.textContent = leg;
+  }
   $('measurePanel').hidden = !measure.on;
   var summary = measure.replace ? 'Choose the new ' + (measure.replace === 'a' ? 'start' : 'end') + ' point.' :
     !measure.a ? 'Choose the starting point.' : !measure.b ? 'Choose the end point.' : measureText(measure.a, measure.b);
@@ -2364,8 +2369,53 @@ var el = {};
  'fuelRemainingTxt','fuelPercentTxt','fuelEstimateNote','fuelLevelBar',
  'wmToggle','wmNote','wmHoursTxt','wmLitresTxt','genStatus','genHoursTxt','genFuelTxt',
  'tidePanel',
- 'trSolDay','trSolHr','trBatt','trCabin','trHumidity','histAge','histRefresh','tw24h','tw3d','tw7d'
+ 'trSolDay','trSolHr','trBatt','trCabin','trHumidity','histAge','histRefresh','tw24h','tw3d','tw7d',
+ 'sbMode','sbNext'
 ].forEach(function (k) { el[k] = $(k); });
+
+/* ---------- helm mode: Plan / Sail / Anchor ----------
+ * The segmented control is the shell's primary navigation and, until this
+ * handler existed, it was inert markup. It sets the chart view mode
+ * (cfg.mapMode), mirrors it on <body data-mode> for anything that keys off the
+ * planning/sailing/at-anchor distinction, and announces it on the event the
+ * weather layer already listens to so the field default follows the mode
+ * (sail/plan -> wind, anchor -> swell). Remembered for the session, not the
+ * device: a newly opened helm starts where the boat is. */
+var HELM_MODES = ['plan', 'sail', 'anchor'];
+var lastMapModeEmit = null;
+function helmModeFromCfg(mode) { return mode === 'underway' ? 'sail' : 'anchor'; }
+/** One place that writes the chart view mode and tells the layers about it. */
+function emitMapMode(mapMode) {
+  document.documentElement.dataset.mapMode = mapMode;
+  if (lastMapModeEmit === mapMode) return;
+  lastMapModeEmit = mapMode;
+  window.dispatchEvent(new CustomEvent('paloma-map-mode', { detail: mapMode }));
+}
+function setHelmMode(mode, opts) {
+  if (HELM_MODES.indexOf(mode) < 0) mode = helmModeFromCfg(cfg.mapMode);
+  opts = opts || {};
+  var mapMode = mode === 'anchor' ? 'anchor' : 'underway';
+  document.body.dataset.mode = mode;
+  if (cfg.mapMode !== mapMode) {
+    cfg.mapMode = mapMode;
+    if (opts.save !== false) saveCfg();
+  }
+  emitMapMode(mapMode);
+  try { sessionStorage.setItem('paloma-helm-mode', mode); } catch (e) {}
+  var options = document.querySelectorAll('.mode-opt');
+  for (var i = 0; i < options.length; i++) {
+    var on = options[i].dataset.setMode === mode;
+    options[i].classList.toggle('on', on);
+    options[i].setAttribute('aria-pressed', String(on));
+  }
+  if (el.sbMode) el.sbMode.textContent = mode.toUpperCase();
+  if (opts.render !== false) render();
+}
+(function initHelmMode() {
+  var saved = null;
+  try { saved = sessionStorage.getItem('paloma-helm-mode'); } catch (e) {}
+  setHelmMode(HELM_MODES.indexOf(saved) >= 0 ? saved : helmModeFromCfg(cfg.mapMode), { render: false, save: false });
+})();
 
 /* Recorded history rides the same live state, chart camera and rail as the
  * live view. Its data comes only from the Signal K history API. */
@@ -2410,8 +2460,7 @@ function render(mapOnly) {
 
   // status chips
   var live = t - S.lastDelta < 10000;
-  iconLabel(el.connChip, live ? 'status-live' : (S.sockState === 'CLOSED' ? 'status-offline' : 'status-wait'),
-    live ? 'SIGNALK LIVE' : (S.sockState === 'CLOSED' ? 'SIGNALK OFFLINE' : 'CONNECTING'));
+  iconLabel(el.connChip, live ? 'status-live' : (S.sockState === 'CLOSED' ? 'status-offline' : 'status-wait'), 'SIGNAL K');
   el.connChip.className = 'chip' + (live ? ' live' : S.sockState === 'CLOSED' ? ' warn' : '');
   // GPS chip shows the selected source's health; tap it to toggle iPad <-> boat
   var gtxt, gcls = 'chip';
@@ -2588,8 +2637,7 @@ function render(mapOnly) {
   var modeName = underway ? 'underway' : 'anchor';
   if (el.modeBtn.dataset.mode !== modeName) {
     el.modeBtn.dataset.mode = modeName;
-    document.documentElement.dataset.mapMode = modeName;
-    window.dispatchEvent(new CustomEvent('paloma-map-mode', { detail: modeName }));
+    emitMapMode(modeName);
     el.modeBtn.innerHTML = underway ? icon('route-passage', 20) + '<span class="ic-t">UNDERWAY</span>'
       : icon('anchor', 20) + '<span class="ic-t">ANCHOR</span>';
   }
@@ -4184,8 +4232,7 @@ $('uwClearMark').addEventListener('click', function () {
 });
 /* View mode is a device preference and never changes the server watch. */
 $('modeBtn').addEventListener('click', function () {
-  cfg.mapMode = cfg.mapMode === 'underway' ? 'anchor' : 'underway';
-  saveCfg(); render();
+  setHelmMode(cfg.mapMode === 'underway' ? 'anchor' : 'sail');
 });
 // Do not infer the current view from the last save of the legacy gauges flag:
 // the legacy app always persisted it, even when the user never set a view.
@@ -4312,6 +4359,18 @@ function syncMapFs() {
   }
   $('chartCompactBtn').textContent = layout === 'compact' ? 'Split view' : chartPhone.matches || chartRailed() ? 'Gauges' : 'Compact gauges';
   $('chartCompactBtn').setAttribute('aria-pressed', String(layout === 'compact'));
+  // The status bar's expand button names where it takes you, like the chart's.
+  var sbFullToggle = $('sbFull');
+  if (sbFullToggle) {
+    var sbLabel = full ? 'Gauges' : 'Full chart';
+    var sbSpan = sbFullToggle.querySelector('span');
+    if (sbSpan && sbSpan.textContent !== sbLabel) sbSpan.textContent = sbLabel;
+    // Only write when the label really changed: this runs on every map frame.
+    if (sbFullToggle.dataset.full !== String(full)) {
+      sbFullToggle.dataset.full = String(full);
+      sbFullToggle.setAttribute('aria-label', full ? 'Return to gauges' : 'Expand chart');
+    }
+  }
   // Measured last: the gauges label can widen the rail, and the drawers follow it.
   syncRailWidth();
 }
@@ -4640,6 +4699,30 @@ $('themeBtn').addEventListener('click', function () {
     if (e.target.closest('button')) setOpen(false);
   });
 })();
+/* The segmented control was inert markup until this handler: wire it to
+   setHelmMode and let Left/Right move through the three modes. */
+(function () {
+  var group = document.getElementById('modeSwitch');
+  if (!group) return;
+  group.addEventListener('click', function (e) {
+    var opt = e.target.closest('.mode-opt');
+    if (opt) setHelmMode(opt.dataset.setMode);
+  });
+  group.addEventListener('keydown', function (e) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    var opts = [].slice.call(group.querySelectorAll('.mode-opt'));
+    var at = opts.indexOf(document.activeElement);
+    if (at < 0) return;
+    e.preventDefault();
+    var next = opts[(at + (e.key === 'ArrowRight' ? 1 : opts.length - 1)) % opts.length];
+    next.focus();
+    setHelmMode(next.dataset.setMode);
+  });
+})();
+/* The status bar's two actions are the same commands as the chart's own
+   Follow and Chart controls, so there is one handler for each decision. */
+$('sbCentre').addEventListener('click', function () { $('ctrBtn').click(); });
+$('sbFull').addEventListener('click', function () { $('gaugeBtn').click(); });
 $('radSlider').addEventListener('input', function (e) { radiusDraft = +e.target.value; cfg.anchorRadiusDefault = radiusDraft; saveCfg(); render(); });
 $('anchorApply').addEventListener('click', function () {
   // Dedicated legacy radius action only. Map preview edits never touch radiusDraft.

@@ -96,8 +96,13 @@ export function isobars(grid: PressureGrid, interval = 4, thresholds?: number[])
     const lines: [number, number][][] = [];
     for (const polygon of shape.coordinates) {
       for (const ring of polygon as [number, number][][]) {
-        for (const run of interiorRuns(ring, grid.width, grid.height)) {
-          lines.push(run.map(([x, y]) => toLonLat(grid, x, y)));
+        const runs = interiorRuns(ring, grid.width, grid.height);
+        if (runs.length) {
+          for (const run of runs) lines.push(run.map(([x, y]) => toLonLat(grid, x, y)));
+        } else if (ring.length > 1) {
+          // A level that follows the whole border strips to nothing. Drawing the
+          // ring is better than drawing no isobar at all.
+          lines.push(ring.map(([x, y]) => toLonLat(grid, x, y)));
         }
       }
     }

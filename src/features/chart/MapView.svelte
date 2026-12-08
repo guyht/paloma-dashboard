@@ -11,6 +11,7 @@
   import { signalk } from '../../lib/signalk/client';
   import { loadGrid, loadManifest, frameAt, defaultLayerFor, type Manifest } from '../weather/manifest';
   import { clearField, drawField } from '../weather/FieldLayer';
+  import { clearIsobars, drawIsobars } from '../weather/IsobarLayer';
   import { helm } from '../../next/state.svelte';
 
   let { server = '' }: { server?: string } = $props();
@@ -25,7 +26,7 @@
      must work whether or not the chart catalogue answers. */
   async function toggleWeather() {
     if (!map) return;
-    if (weatherOn) { clearField(map); weatherOn = false; return; }
+    if (weatherOn) { clearField(map); clearIsobars(map); weatherOn = false; return; }
     weatherBusy = true;
     try {
       manifest ??= await loadManifest(server);
@@ -34,6 +35,13 @@
       const frame = frameAt(layer, Date.now());
       const grid = await loadGrid(server, frame);
       weatherOn = drawField(map, layer, grid, manifest.bounds);
+      // Pressure is contoured as well as tinted: isobars are what a sailor reads.
+      const pressure = manifest.layers.find((l) => l.kind === 'pressure');
+      if (pressure && weatherOn) {
+        const pFrame = frameAt(pressure, Date.now());
+        const pGrid = await loadGrid(server, pFrame);
+        drawIsobars(map, pressure, pGrid, manifest.bounds);
+      }
     } catch {
       weatherOn = false;
     } finally {
@@ -98,6 +106,9 @@
     }
     map.addControl(new NavigationControl({ showCompass: true }), 'top-right');
     map.addControl(new ScaleControl({ unit: 'nautical' }), 'bottom-right');
+    // Exposed for the e2e suite: asserting on rendered layers needs a handle,
+    // and querying the canvas tells us nothing about what MapLibre drew.
+    (window as unknown as { __palomaMap?: Map }).__palomaMap = map;
     map.on('load', load);
 
     // Follow the vessel until the helm takes the camera; a helm that drifts back

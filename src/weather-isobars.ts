@@ -208,9 +208,19 @@ export function placeIsobarLabels(
     }
     candidates.sort((a, b) => Math.hypot(a.x - viewWidth / 2, a.y - viewHeight / 2) - Math.hypot(b.x - viewWidth / 2, b.y - viewHeight / 2))
     let placed = 0
+    // One number per contour. Marching squares hands us many short segments of
+    // the same line, so a second label on the nearest neighbouring segment
+    // lands a few pixels away and reads as a duplicate ("1028 1028"). Keep the
+    // second label only when it is far enough along the line to carry new
+    // information — the mockup spreads repeats, it does not stack them.
+    const sameLevel: IsobarLabel[] = []
     for (const candidate of candidates) {
       if (placed >= 2) break
-      if (place(candidate.x, candidate.y, text, 'value', measure(text) + 8, 17)) placed++
+      if (sameLevel.some(other => Math.hypot(other.x + other.width / 2 - candidate.x, other.y + other.height / 2 - candidate.y) < Math.max(96, viewWidth * 0.16))) continue
+      if (place(candidate.x, candidate.y, text, 'value', measure(text) + 8, 17)) {
+        placed++
+        sameLevel.push(labels[labels.length - 1])
+      }
     }
   }
   return labels

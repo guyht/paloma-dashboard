@@ -265,10 +265,9 @@ test('field overlay: multiply over water, land untouched, opacity slider, cached
   assert.ok(frames.every(value => value < lum0 - (lum0 - lum55) * 0.35), 'no flash to the bare chart during the switch: ' + frames.map(v => v.toFixed(1)).join(','))
   await page.waitForFunction(() => window.PalomaWeather.field()?.clip === 'water')
 
-  // Scrubbing keeps the map moving: at 1024 px this must stay at 30 fps on a
-  // GPU. Software rasterisation (SwiftShader in CI, llvmpipe headless) cannot
-  // reach that, so there the field must not be the ceiling: the scrub rate is
-  // compared with the same page's idle rate instead.
+  // Scrubbing must keep 30 fps at 1024 px. Software rasterisation can cap the
+  // whole page below that; there the field must not be the ceiling, so a scrub
+  // rate within two-thirds of the same page's idle rate is also accepted.
   const fps = await countFrames(page, true)
   const software = await page.evaluate(() => {
     const gl = document.createElement('canvas').getContext('webgl')
@@ -276,8 +275,8 @@ test('field overlay: multiply over water, land untouched, opacity slider, cached
     const name = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : ''
     return /swiftshader|llvmpipe|software|mesa offscreen/i.test(String(name))
   })
-  if (software) assert.ok(fps >= idleFps * 0.65, 'scrub frame rate at 1024 px: ' + fps + ' fps, idle ' + idleFps)
-  else assert.ok(fps >= 30, 'scrub frame rate at 1024 px: ' + fps + ' fps')
+  assert.ok(fps >= 30 || (software && fps >= idleFps * 0.65),
+    'scrub frame rate at 1024 px: ' + fps + ' fps, idle ' + idleFps + (software ? ' (software)' : ''))
   console.log('SCRUB', JSON.stringify({ fps, idleFps, software, decodeMs: state.decode }))
 
   if (process.env.PALOMA_FIELD_PROOF_DIR) {

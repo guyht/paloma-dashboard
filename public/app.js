@@ -2254,6 +2254,9 @@ var history = window.PalomaHistory ? PalomaHistory.create({
 if (history) window.__palomaHistory = history;   // integration/debug handle for the shared axis
 if (history && $('historyBtn')) $('historyBtn').addEventListener('click', function () {
   var open = !$('chartWrap').classList.contains('axis-open');
+  // History is a mode, not a drawer: close the tool palette so the amber
+  // banner sits over the chart instead of over an open panel.
+  if (open && chartSurface) closeChartSurface(false);
   $('chartWrap').classList.toggle('axis-open', open);
   this.setAttribute('aria-pressed', open ? 'true' : 'false');
   if (open) history.open(); else { history.close(); }
@@ -4050,7 +4053,7 @@ function placeChartControls(mode) {
   var mobile = mode === 'phone', full = mode === 'rail';
   chartWrap.prepend(chartToolbar);
   var group = full ? rail : quickTools;
-  group.append($('chartToolsBtn'), $('chartMeasureBtn'), $('chartWeatherBtn'), $('anchorPreviewBtn'), $('chartInstrumentsBtn'));
+  group.append($('chartToolsBtn'), $('chartMeasureBtn'), $('chartWeatherBtn'), $('anchorPreviewBtn'), $('chartInstrumentsBtn'), $('historyBtn'));
   // Routes is a primary planning tool, not a drawer item: on the helm widths it
   // sits in the toolbar, one tap from the chart. The phone toolbar is already a
   // single full row that clips, so there it stays in the Tools drawer.

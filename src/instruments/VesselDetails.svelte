@@ -22,7 +22,7 @@
       <path d="M319 304L319 339L425 339L425 304Z M442 305L442 338L522 336L522 308Z M548 312L548 331L577 330L577 314Z M605 316L605 327L629 325L629 318Z"/>
       <circle cx="354" cy="322" r="12"/><path d="M373 303V341 M742 290V353 M736 290H748 M736 353H748" stroke="var(--sub)"/>
     </g>
-    <g data-instrument="geometry" class="vessel-dimension" fill="var(--sub)"><text x="405" y="291" text-anchor="middle" id="sketchLength">LOA {metres(reading.length)}</text><text x="758" y="326" id="sketchBeam">{metres(reading.beam)}</text><text x="78" y="321">DECK</text><text x="78" y="345" style="font-size:10px">ILLUSTRATIVE</text></g>
+    <g data-instrument="geometry" class="vessel-dimension" fill="var(--sub)"><text x="405" y="291" text-anchor="middle" id="sketchLength">LOA {metres(reading.length)}</text><text x="758" y="326" id="sketchBeam">{metres(reading.beam)}</text><text x="78" y="321">DECK</text><text x="78" y="345" style="font-size:12px">ILLUSTRATIVE</text></g>
   </svg>
   <div class="sensor-note">Illustrative sailing profile · dimensions from SignalK. Exact make/model is owner-supplied below.</div>
   <form id="vesselProfile" class="vessel-profile">

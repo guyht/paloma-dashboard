@@ -141,12 +141,21 @@ async function openWeather(page, origin) {
   await page.waitForSelector('#chartWeatherDrawer[data-clip="water"]')
 }
 
+async function openChart(page, { touch = false } = {}) {
+  // The tap-path tests must not lose their first tap to a not-yet-bound
+  // listener: wait for the app module, then for the chart to finish covering.
+  await page.waitForFunction(() => window.PalomaWeather, null, { timeout: 60000 })
+  if (touch) await page.locator('#gaugeBtn').tap()
+  else await page.locator('#gaugeBtn').click()
+  await page.waitForFunction(() => document.querySelector('#primaryRaster')?.dataset.coverage === 'complete', null, { timeout: 60000 })
+}
+
 test('layer sheet: grouped tiles, honest badges, one field at a time, independent overlays, per-mode memory', async t => {
   const { page, origin } = await setup(t)
   await openWeather(page, origin)
   await page.locator('#weatherLayersBtn').click()
   await page.waitForSelector('#weatherLayerSheet:not([hidden])')
-  if (process.env.PALOMA_LAYER_SHEET_DIR) await page.screenshot({ path: path.join(process.env.PALOMA_LAYER_SHEET_DIR, 'sheet-1024.png') })
+  if (process.env.PALOMA_LAYER_SHEET_DIR) await page.screenshot({ path: path.join(process.env.PALOMA_LAYER_SHEET_DIR, 'sheet-1024.png'), animations: 'disabled' })
 
   // Structure: the sheet is three groups holding every layer, and no chip row
   // survives beside it.
@@ -280,4 +289,78 @@ test('layer sheet on the phone: one column, every tile a thumb target, reasons v
   const done = await page.locator('#weatherLayerSheet .weather-sheet-done').boundingBox()
   assert.ok(done.y + done.height <= 844, 'the Done button is on screen: ' + JSON.stringify(done))
   if (process.env.PALOMA_LAYER_SHEET_DIR) await page.screenshot({ path: path.join(process.env.PALOMA_LAYER_SHEET_DIR, 'sheet-phone.png') })
+})
+
+// WX-5b: the field sheet must be reachable in two taps from the chart on the
+// phone. The chart bar has no room for another icon at 390 px, so the Tools
+// palette carries a `Field · <field>` tool that opens the drawer with the sheet
+// already up. Tools → Weather → Layers was three taps where the spec allows two.
+for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
+  test('phone field sheet: two taps from the chart at ' + viewport.width + '×' + viewport.height, async t => {
+    const { page, origin } = await setup(t, { viewport, hasTouch: true })
+    await page.goto(origin + mount, { waitUntil: 'domcontentloaded' })
+    await openChart(page, { touch: true })
+    await page.evaluate(() => window.PalomaWeather.configure({ manifestUrl: '/weather/manifest.json' }))
+    assert.equal(await page.locator('#chartWeatherDrawer').isHidden(), true, 'the weather drawer starts closed')
+    // Count real taps on buttons from the chart surface; no evaluate shortcuts.
+    await page.evaluate(() => {
+      window.__taps = []
+      document.addEventListener('click', event => {
+        const button = event.target.closest('button')
+        if (button) window.__taps.push(button.id || button.className)
+      }, true)
+    })
+
+    // Tap 1 opens the Tools palette; tap 2 is the Field tool itself.
+    await page.locator('#mobileChartToolsBtn').tap()
+    await page.waitForSelector('#mobileChartTools:not([hidden])')
+    const fieldTool = page.locator('#mobileFieldBtn')
+    assert.equal(await fieldTool.isVisible(), true, 'the palette carries a field tool')
+    assert.match((await fieldTool.textContent()).trim(), /^Field · /, 'the tool reads Field · <field>, never Layers')
+
+    // Only one visible control is called Layers on this screen, and it is the
+    // chart-source picker, not the field sheet.
+    const layersNames = await page.evaluate(() => [...document.querySelectorAll('#mobileChartTools .tbtn, #chartToolsBtn, #weatherLayersBtn')]
+      .filter(el => el.offsetParent !== null && el.getClientRects().length)
+      .map(el => ({ id: el.id, text: el.textContent.trim() })))
+    assert.equal(layersNames.filter(name => /^Layers\b/.test(name.text)).length, 1, 'one Layers control: ' + JSON.stringify(layersNames))
+    assert.equal(layersNames.find(name => /^Layers\b/.test(name.text)).id, 'chartToolsBtn', 'Layers still means the chart layers: ' + JSON.stringify(layersNames))
+
+    await fieldTool.tap()
+    await page.waitForSelector('#weatherLayerSheet:not([hidden])')
+    await page.waitForSelector('#chartWeatherDrawer')
+    const taps = await page.evaluate(() => window.__taps.slice())
+    assert.deepEqual(taps, ['mobileChartToolsBtn', 'mobileFieldBtn'], 'two taps, chart → sheet: ' + JSON.stringify(taps))
+    // The sheet is the real one, from this entry point, in one field at a time.
+    assert.equal(await page.locator('#weatherLayerSheet .weather-tile').count(), 13)
+    assert.equal(await page.locator('#weatherLayerSheet .weather-tile.on').count(), 1, 'one field at a time')
+    const box = await page.locator('#weatherLayerSheet').boundingBox()
+    assert.ok(box.y >= 0 && box.y + box.height <= viewport.height + 1, 'the sheet is on screen: ' + JSON.stringify(box))
+    // The drawer's own button names the field, not the layers.
+    assert.match((await page.locator('#weatherLayersBtn').textContent()).trim(), /^Field · /, 'the drawer button is Field · <field>')
+    // And the opacity row no longer repeats "Field" inside the same drawer.
+    assert.equal((await page.locator('.weather-field label').first().textContent()).trim(), 'Opacity')
+  })
+}
+
+test('helm field sheet: still two taps, now on a control named Field', async t => {
+  const { page, origin } = await setup(t)
+  await page.goto(origin + mount, { waitUntil: 'domcontentloaded' })
+  await openChart(page)
+  await page.evaluate(() => window.PalomaWeather.configure({ manifestUrl: '/weather/manifest.json' }))
+  assert.equal(await page.locator('#chartWeatherDrawer').isHidden(), true, 'the weather drawer starts closed')
+  await page.evaluate(() => {
+    window.__taps = []
+    document.addEventListener('click', event => {
+      const button = event.target.closest('button')
+      if (button) window.__taps.push(button.id || button.className)
+    }, true)
+  })
+  // From the chart bar: Weather → Field, the same two taps as Weather → Layers
+  // before the rename.
+  await page.locator('#chartWeatherBtn').click()
+  await page.waitForSelector('#chartWeatherDrawer')
+  await page.locator('#weatherLayersBtn').click()
+  await page.waitForSelector('#weatherLayerSheet:not([hidden])')
+  assert.deepEqual(await page.evaluate(() => window.__taps.slice()), ['chartWeatherBtn', 'weatherLayersBtn'])
 })

@@ -4133,7 +4133,8 @@ function setChartLayout(layout) {
   scheduleRender();
 }
 function syncTaskPanels() {
-  quickTools.hidden = chartSurface !== 'tools';
+  quickTools.hidden = chartSurface !== 'tools'
+  if (chartSurface === 'tools') syncFieldTool();
   $('chartTools').hidden = chartSurface !== 'layers';
   $('rteScrim').hidden = chartSurface !== 'routes';
   var instruments = chartSurface === 'instruments';
@@ -4164,8 +4165,31 @@ $('chartWeatherBtn').addEventListener('click', function () {
   closeChartSurface(false);
   window.PalomaWeather?.open($('chartWeatherBtn').getClientRects().length ? $('chartWeatherBtn') : quickToolsBtn);
 });
+// The phone's Field tool is the one-tap route to the weather layer sheet: the
+// chart bar cannot carry another icon button at 390 px (33 px of slack), so the
+// second tap lives in the Tools palette instead of a third inside the drawer.
+function syncFieldTool() {
+  var drawer = $('weatherLayersBtn'), tool = $('mobileFieldBtn');
+  if (!drawer || !tool) return;
+  tool.setAttribute('aria-expanded', drawer.getAttribute('aria-expanded') || 'false');
+}
+// The weather pane owns the field name; the palette tool only mirrors it, so it
+// always reads the same as the drawer's own button.
+window.addEventListener('paloma-weather-field', function (e) {
+  var tool = $('mobileFieldBtn');
+  if (!tool || !e.detail?.label) return;
+  var label = tool.querySelector('.ic-t') || tool;
+  if (label.textContent !== e.detail.label) label.textContent = e.detail.label;
+  tool.dataset.layer = e.detail.layer;
+});
+$('mobileFieldBtn').addEventListener('click', function () {
+  stopAnchorPreview(false);
+  closeChartSurface(false);
+  window.PalomaWeather?.fieldSheet(quickToolsBtn);
+});
 window.addEventListener('paloma-weather-change', function (e) {
   $('chartWeatherBtn').setAttribute('aria-expanded', String(e.detail));
+  syncFieldTool();
 });
 $('watchSummary').addEventListener('click', function () {
   toggleChartSurface('readings');

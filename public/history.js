@@ -477,9 +477,11 @@ var PalomaHistory = (function () {
     }
 
     /* ---------- rail ---------- */
-    function badge(card) {
+    function badge(card, on) {
       if (!card) return;
-      card.classList.add('history-recorded-card');
+      // The tag says "what you see on this card was recorded", so it must come
+      // off when the cursor moves to an instant the card has no data for.
+      card.classList.toggle('history-recorded-card', !!on);
     }
     function setText(el, value) { if (el && el.textContent !== value) el.textContent = value; }
 
@@ -548,13 +550,12 @@ var PalomaHistory = (function () {
         [['soc', 'volt', 'amps', 'power'], ['houseGauge']]
       ];
       sources.forEach(function (pair) {
-        if (!pair[0].some(has)) return;
         var card = null;
         pair[1].some(function (id) { card = document.getElementById(id); return !!card; });
-        if (card) badge(card);
+        if (card) badge(card, pair[0].some(has));
       });
       var s = document.querySelector('#gaugesCol .card');
-      if (s && (has('windSpd') || has('windAng') || has('trueWind') || has('trueWindDirection'))) badge(s);
+      if (s) badge(s, has('windSpd') || has('windAng') || has('trueWind') || has('trueWindDirection'));
     }
 
     /* ---------- lifecycle ---------- */

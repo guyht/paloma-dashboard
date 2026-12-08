@@ -64,17 +64,23 @@ function historyJson(url) {
     }
   }
   const gapFrom = from + (to - from) * 0.35, gapTo = from + (to - from) * 0.45;
+  // A band where nothing the wind card draws was recorded: the tag must go.
+  const quietFrom = from + (to - from) * 0.56, quietTo = from + (to - from) * 0.70;
   const rows = [];
   let i = 0;
   for (let t = Math.ceil(from / 60000) * 60000; t <= to; t += 60000, i++) {
     const row = [new Date(t).toISOString()];
     for (const v of values) {
       const p = v.path;
-      if (MULTI && MULTI_SOURCES[p]) { row.push(multiValue(p, v.$source, i, t >= gapFrom && t < gapTo)); continue; }
+      if (MULTI && MULTI_SOURCES[p]) {
+        const quiet = t >= quietFrom && t < quietTo;
+        row.push(multiValue(p, v.$source, i, quiet || (t >= gapFrom && t < gapTo)));
+        continue;
+      }
       if (p === 'navigation.position') row.push([-79.95 + i * 0.00000006, 9.36 + i * 0.00000003]);
       else if (p === 'environment.wind.speedApparent') row.push(WIND);
-      else if (p === 'environment.wind.speedTrue') row.push(MULTI ? 4.0 : TRUEWIND);
-      else if (p === 'environment.wind.directionTrue') row.push(MULTI ? 3.5 : 4.3);
+      else if (p === 'environment.wind.speedTrue') row.push(MULTI ? (t >= quietFrom && t < quietTo ? null : 4.0) : TRUEWIND);
+      else if (p === 'environment.wind.directionTrue') row.push(MULTI ? (t >= quietFrom && t < quietTo ? null : 3.5) : 4.3);
       else if (p === 'environment.wind.angleApparent') row.push(0.9);
       else if (p === 'navigation.speedOverGround') row.push(SOG);
       else if (p === 'navigation.courseOverGroundTrue') row.push(COG);
@@ -255,6 +261,12 @@ async function run(engine, name, viewport) {
     await waitText('#windSpd', '9.7');
     await waitText('#uwSog', '3.9');
     assert.equal(await text('#uwCog'), '138°');
+
+    // A band with nothing recorded for the wind card: the tag comes off again.
+    await page.evaluate(t => window.__palomaHistory.setTime(t), await at(0.62));
+    await waitText('#windSpd', '—');
+    await waitText('#trueWindSpd', '—');
+    assert.equal(await page.locator('#windCard').evaluate(el => el.classList.contains('history-recorded-card')), false);
 
     const multiDir = process.env.PALOMA_PROOF_DIR;
     if (multiDir) {

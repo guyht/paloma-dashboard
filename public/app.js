@@ -143,7 +143,7 @@ var cfg = Object.assign({
   // only matters when opened from file:// or a dev static server
   skHost: location.hostname && /^https?:$/.test(location.protocol) ? location.host : 'localhost:3000',
   boatName: 'VESSEL',
-  theme: 'auto',
+  theme: 'day',
   radius: 35,
   windowMin: 12 * 60,
   zoom: 1,
@@ -4405,7 +4405,7 @@ $('snoozeBtn').addEventListener('click', function () { S.snoozeUntil = Date.now(
 $('muteBtn').addEventListener('click', function () { cfg.muted = !cfg.muted; saveCfg(); render(); });
 $('gustBtn').addEventListener('click', function () { S.gust = windKn(); render(); });
 $('themeBtn').addEventListener('click', function () {
-  cfg.theme = { auto: 'day', day: 'night', night: 'auto' }[cfg.theme] || 'auto';
+  cfg.theme = { day: 'night', night: 'auto', auto: 'day' }[cfg.theme] || 'day';
   saveCfg(); render();
 });
 $('radSlider').addEventListener('input', function (e) { radiusDraft = +e.target.value; cfg.anchorRadiusDefault = radiusDraft; saveCfg(); render(); });

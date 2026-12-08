@@ -370,7 +370,7 @@ test('cold offline navigation restores the shell, bundled worker and version 1 t
   await cold.waitForFunction(() => document.querySelector('#chartSourceStatus').textContent.includes('saved catalogue'));
   assert.equal(await cold.locator('#boatG[data-position="fresh"]').count(), 0);
   const faces = await cold.evaluate(async () => {
-    const specs = ['400 16px "Silkscreen"', '600 40px "Chivo Mono"', '500 16px "Space Grotesk"'];
+    const specs = ['400 16px "Space Grotesk"', '600 40px "Chivo Mono"', '500 16px "Space Grotesk"'];
     return Promise.all(specs.map(async spec => (await document.fonts.load(spec)).map(face => face.status)));
   });
   assert.deepEqual(faces, [['loaded'], ['loaded'], ['loaded']]);
@@ -1453,4 +1453,48 @@ test('instrument labels sit on the 12 px floor and their cards grow instead of c
   assert.ok(bandUp.cards.every(card => card.over <= 2 && card.ox <= 1), 'cards fit their contents with the alarm band up');
   assert.ok(bandUp.outside <= 1, 'rail box stays inside the page with the alarm band up');
   assert.deepEqual((await labels()).filter(label => label.px < 12), []);
+});
+
+test('design tokens hold: day by default, one grotesk, no pixel font, nothing under 10 px', async t => {
+  const { page } = await setup(t, { webgl: false, enabledItems: ['battery', 'solar', 'climate', 'energy'] });
+  await page.waitForSelector('#primaryChartUnavailable');
+  await page.waitForFunction(() => !document.getElementById('app').classList.contains('night'));
+  const audit = () => page.evaluate(() => {
+    const out = { night: document.getElementById('app').classList.contains('night'), small: [], arial: [], pixel: [], families: {} };
+    for (const el of document.querySelectorAll('body *')) {
+      const own = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
+      const r = el.getBoundingClientRect();
+      if (!own || r.width < 1 || r.height < 1) continue;
+      const cs = getComputedStyle(el);
+      const text = el.textContent.trim().slice(0, 24);
+      if (parseFloat(cs.fontSize) < 10) out.small.push({ text, px: cs.fontSize });
+      if (/silkscreen/i.test(cs.fontFamily)) out.pixel.push(text);
+      if (/arial/i.test(cs.fontFamily)) out.arial.push({ text, family: cs.fontFamily });
+      out.families[cs.fontFamily] = (out.families[cs.fontFamily] || 0) + 1;
+    }
+    // Form controls carry their value in the UA font unless the sheet says otherwise.
+    for (const el of document.querySelectorAll('input,select,textarea,button')) {
+      const family = getComputedStyle(el).fontFamily;
+      if (/arial/i.test(family)) out.arial.push({ text: el.id || el.tagName, family });
+    }
+    return out;
+  });
+  const raf = () => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+  for (const [width, height] of [[1024, 768], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await raf();
+    for (const night of [false, true]) {
+      if (night) await page.evaluate(() => document.getElementById('app').classList.add('night'));
+      await raf();
+      const state = await audit();
+      const where = `${width}x${height} ${night ? 'night' : 'day'}`;
+      assert.equal(state.night, night, `theme state at ${where}`);
+      assert.deepEqual(state.small, [], `no visible text under 10 px at ${where}`);
+      assert.deepEqual(state.pixel, [], `no Silkscreen text at ${where}`);
+      assert.deepEqual(state.arial, [], `no Arial text at ${where}`);
+      assert.ok(Object.keys(state.families).some(f => /Space Grotesk/.test(f)), `grotesk in use at ${where}`);
+      assert.ok(Object.keys(state.families).some(f => /Chivo Mono/.test(f)), `mono in use at ${where}`);
+    }
+    await page.evaluate(() => document.getElementById('app').classList.remove('night'));
+  }
 });

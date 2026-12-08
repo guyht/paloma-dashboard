@@ -1,0 +1,191 @@
+// History playback proof. Every boat/external request is intercepted.
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import http from 'node:http';
+import path from 'node:path';
+import { chromium, webkit } from 'playwright';
+import { sources, fixture } from './helpers/vessel-fixture.mjs';
+
+const root = path.resolve(import.meta.dirname, '../public');
+const MODE = process.env.HISTORY_DEGRADED === '1' ? 'degraded' : 'full';
+const server = http.createServer(async (req, res) => {
+  try {
+    const pathname = new URL(req.url, 'http://localhost').pathname;
+    const name = path.resolve(root, '.' + (pathname === '/' ? '/index.html' : pathname));
+    if (!name.startsWith(root + path.sep)) throw Error('Invalid path');
+    res.setHeader('content-type', ({ '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css',
+      '.svg': 'image/svg+xml', '.woff2': 'font/woff2' })[path.extname(name)] || 'application/octet-stream');
+    res.end(await fs.readFile(name));
+  } catch { res.writeHead(404).end(); }
+});
+await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+const origin = `http://127.0.0.1:${server.address().port}`;
+
+const WIND = 9.78, TRUEWIND = 8.0, DEPTH = 24.6, SOC = 0.78, POWER = -420, SOG = 3.5, COG = 3.7;
+
+function historyJson(url) {
+  const paths = url.searchParams.get('paths').split(',');
+  const from = Date.parse(url.searchParams.get('from')), to = Date.parse(url.searchParams.get('to'));
+  const values = paths.map(p => ({ path: p, method: p === 'navigation.position' ? 'first' : 'average' }));
+  const rows = [];
+  let i = 0;
+  for (let t = Math.ceil(from / 60000) * 60000; t <= to; t += 60000, i++) {
+    const row = [new Date(t).toISOString()];
+    for (const p of paths) {
+      if (p === 'navigation.position') row.push([-79.95 + i * 0.00000006, 9.36 + i * 0.00000003]);
+      else if (p === 'environment.wind.speedApparent') row.push(WIND);
+      else if (p === 'environment.wind.speedTrue') row.push(TRUEWIND);
+      else if (p === 'environment.wind.directionTrue') row.push(4.3);
+      else if (p === 'environment.wind.angleApparent') row.push(0.9);
+      else if (p === 'navigation.speedOverGround') row.push(SOG);
+      else if (p === 'navigation.courseOverGroundTrue') row.push(COG);
+      else if (p === 'navigation.headingTrue') row.push(COG);
+      else if (p === 'environment.depth.belowKeel') row.push(DEPTH);
+      else if (p === 'electrical.batteries.house.power') row.push(POWER);
+      else if (p.includes('stateOfCharge')) row.push(SOC);
+      else if (p.includes('voltage')) row.push(26.4);
+      else if (p.includes('current')) row.push(-4.2);
+      else row.push(null);
+    }
+    rows.push(row);
+  }
+  return { context: 'vessels.self', range: { from: url.searchParams.get('from'), to: url.searchParams.get('to') }, values, data: rows };
+}
+
+async function run(engine, name, viewport) {
+  const browser = await engine.launch();
+  const context = await browser.newContext({ viewport, hasTouch: false, serviceWorkers: 'block' });
+  await context.addInitScript(() => {
+    if (!localStorage.getItem('paloma.aw.cfg')) localStorage.setItem('paloma.aw.cfg', JSON.stringify({
+      boatName: 'PALOMA', anchorSet: true, anchor: { lat: 9.3604, lon: -79.9491 }, radius: 600, windowMin: 720
+    }));
+  });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  let stream;
+  const sendDelta = (ws, source, values) => ws.send(JSON.stringify({
+    context: 'vessels.urn:mrn:imo:mmsi:368087130',
+    updates: [{ $source: source, timestamp: new Date().toISOString(),
+      values: Object.entries(values).map(([path, value]) => ({ path, value })) }] }));
+  const sendLive = (ws) => {
+    sendDelta(ws, 'ngt.12', { 'environment.wind.speedApparent': 3.0, 'environment.wind.angleApparent': 0.9 });
+    sendDelta(ws, 'ngt.1', { 'environment.wind.speedTrue': 2.5, 'environment.wind.directionTrue': 3.5 });
+    sendDelta(ws, 'ngt.35', { 'environment.depth.belowKeel': 5.2 });
+    sendDelta(ws, 'ngt.11', { 'navigation.position': { latitude: 9.3601, longitude: -79.9499 },
+      'navigation.headingTrue': 2.0, 'navigation.speedOverGround': 0.5, 'navigation.courseOverGroundTrue': 2.0 });
+    sendDelta(ws, 'venus.com.victronenergy.battery.512', { 'electrical.batteries.house.power': 1492,
+      'electrical.batteries.house.voltage': 26.4, 'electrical.batteries.house.current': 55 });
+    sendDelta(ws, 'venus.com.victronenergy.battery.279', { 'electrical.batteries.smartshunt.capacity.stateOfCharge': 0.65 });
+  };
+  await context.routeWebSocket('**/*', ws => {
+    stream = ws;
+    ws.send(JSON.stringify({ self: 'urn:mrn:imo:mmsi:368087130' }));
+    ws.onMessage(() => {});
+  });
+  const data = fixture();
+  await page.route('**/*', async route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== origin) return route.abort();
+    const p = url.pathname;
+    if (p === '/signalk/v2/api/history/values') {
+      if (MODE === 'degraded') return route.fulfill({ status: 503, json: { error: 'history unavailable' } });
+      return route.fulfill({ json: historyJson(url) });
+    }
+    if (p === '/signalk/v1/api/vessels/self') return route.fulfill({ json: data });
+    if (p === '/signalk/v1/api/vessels') return route.fulfill({ json: {} });
+    if (p === '/signalk/v1/api/sources') return route.fulfill({ json: sources });
+    if (p === '/signalk/v1/api/vessels/self/track') return route.fulfill({ json: { type: 'MultiLineString', context: 'vessels.urn:mrn:imo:mmsi:368087130', isSelf: true, name: 'Paloma', coordinates: [], times: [] } });
+    if (p.startsWith('/signalk/')) return route.fulfill({ status: 404, json: {} });
+    return route.continue();
+  });
+  await page.goto(origin, { waitUntil: 'networkidle' });
+  await page.waitForSelector('#historyBtn', { state: 'attached' });
+  const liveTimer = setInterval(() => { if (stream) sendLive(stream); }, 400);
+  const narrow = viewport.width < 520;
+  const phone = false;
+  const liveWind = phone ? '#grWind' : '#windSpd';
+  const liveWindText = phone ? '6' : '5.8';
+  const recWind = phone ? '#grWind' : '#windSpd';
+  const recWindText = phone ? '19' : '19.0';
+  await page.waitForTimeout(1200);
+  if (!narrow) await page.waitForFunction(({ sel, text }) => document.querySelector(sel)?.textContent === text,
+    { sel: liveWind, text: liveWindText }, { timeout: 15000 })
+    .catch(async e => { console.log('wind now', await page.locator('#windSpd').textContent(), 'conn', await page.locator('#connChip').textContent(), errors); throw e; });
+  clearInterval(liveTimer);
+
+  if (phone) await page.evaluate(() => document.querySelector('#historyBtn').click());
+  else await page.click('#historyBtn');
+  await page.waitForSelector('#chartWrap.axis-open .time-axis');
+  if (MODE === 'degraded') {
+    await page.waitForFunction(() => document.querySelector('.time-axis')?.classList.contains('unavailable'));
+    assert.equal(await page.locator('.ta-empty').isVisible(), true);
+    assert.equal(await page.locator('.ta-past').evaluate(el => el.classList.contains('void')), true);
+    assert.equal(await page.locator('#historyBanner').isVisible(), false);
+    // A scrub attempt in the degraded state must not fabricate a history mode.
+    const box = await page.locator('.ta-track').boundingBox();
+    await page.mouse.move(box.x + box.width * 0.33, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.12, box.y + box.height / 2, { steps: 8 });
+    await page.mouse.up();
+    assert.equal(await page.locator('#historyBanner').isVisible(), false);
+    if (!narrow) assert.equal(await page.locator(liveWind).textContent(), liveWindText);
+    console.log(`${name} ${viewport.width}x${viewport.height}: degraded greyed state OK (${errors.length} page errors)`);
+    assert.deepEqual(errors, []);
+    await browser.close();
+    return;
+  }
+
+  // Wait for the first recorded window.
+  await page.waitForFunction(() => window.PalomaHistory && !document.querySelector('.time-axis').classList.contains('unavailable'));
+  const box = await page.locator('.ta-track').boundingBox();
+  await page.mouse.move(box.x + box.width * 0.333, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.18, box.y + box.height / 2, { steps: 12 });
+  await page.mouse.up();
+
+  await page.waitForSelector('#historyBanner:not([hidden])');
+  await page.waitForFunction(({ sel, text }) => document.querySelector(sel)?.textContent === text,
+    { sel: recWind, text: recWindText });
+  assert.equal(await page.locator('#historyBanner').isVisible(), true);
+  assert.match(await page.locator('#historyBanner').textContent(), /VIEWING HISTORY/);
+  assert.equal(await page.locator('#depthTxt').textContent(), '24.6');
+  assert.equal(await page.locator('#housePowerTxt').textContent(), '-420 W');
+  assert.equal(await page.locator('#socTxt').textContent(), '78%');
+  assert.equal(await page.locator('#uwSog').textContent(), '6.8');
+  assert.equal(await page.locator('#historyG .hist-boat').count(), 1);
+  assert.equal(await page.locator('#historyG .hist-track.solid').count(), 1);
+  assert.equal(await page.locator('#historyG .hist-track.dashed').count(), 1);
+  assert.equal(await page.locator('#boatG').evaluate(el => el.classList.contains('history-live-ghost')), true);
+  assert.equal(await page.locator('.history-recorded-card').count() > 0, true);
+
+  // Leaving history restores live values.
+  const shotDir = process.env.PALOMA_PROOF_DIR;
+  if (shotDir) { await fs.mkdir(shotDir, { recursive: true }); await page.screenshot({ path: path.join(shotDir, `history-${viewport.width}.png`), animations: 'disabled' }); }
+  if (narrow) await page.evaluate(() => document.querySelector('#historyBanner .history-back').click());
+  else await page.click('#historyBanner .history-back');
+  if (!narrow) {
+    await page.waitForFunction(({ sel, text }) => document.querySelector(sel)?.textContent === text,
+      { sel: liveWind, text: liveWindText });
+    assert.equal(await page.locator(liveWind).textContent(), liveWindText);
+    assert.equal(await page.locator('#depthTxt').textContent(), '5.2');
+  }
+  assert.equal(await page.locator('#historyBanner').isVisible(), false);
+  assert.equal(await page.locator('#historyG .hist-boat').count(), 0);
+  assert.equal(await page.locator('#boatG').evaluate(el => el.classList.contains('history-live-ghost')), false);
+
+  assert.deepEqual(errors, []);
+  console.log(`${name} ${viewport.width}x${viewport.height}: history scrub, recorded rail, ghost/track and back-to-live OK`);
+  await browser.close();
+}
+
+try {
+  const engines = process.env.PALOMA_WEBKIT ? [webkit] : [chromium];
+  for (const engine of engines) {
+    for (const viewport of [{ width: 1024, height: 768 }, { width: 390, height: 844 }]) {
+      await run(engine, engine === chromium ? 'Chromium' : 'WebKit', viewport);
+    }
+  }
+} finally {
+  server.close();
+}

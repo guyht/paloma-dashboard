@@ -104,6 +104,14 @@ async function run(engine, name, viewport) {
   const liveTimer = setInterval(() => { if (stream) sendLive(stream); }, 400);
   const narrow = viewport.width < 520;
   const phone = false;
+  // History lives in the chart tool palette with the other chart tools, so on
+  // layouts that keep the palette closed it takes one extra tap to reach.
+  await page.waitForSelector('#historyBtn', { state: 'attached' });
+  if (!(await page.locator('#historyBtn').isVisible())) {
+    await page.evaluate(() => document.querySelector('#mobileChartToolsBtn').click());
+    await page.waitForSelector('#mobileChartToolsBtn[aria-expanded="true"]');
+    assert.equal(await page.locator('#historyBtn').isVisible(), true);
+  }
   const liveWind = phone ? '#grWind' : '#windSpd';
   const liveWindText = phone ? '6' : '5.8';
   const recWind = phone ? '#grWind' : '#windSpd';

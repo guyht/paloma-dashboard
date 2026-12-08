@@ -126,6 +126,9 @@ export class TimeAxis {
 
   get isPlaying() { return this.playing }
 
+  /** Model frame times last supplied by the host (read-only copy). */
+  get frames() { return this.frameTimes.slice() }
+
   /** Host selects the live-edge reference (real now, or a synthetic preview run). */
   setAnchor(anchor: number) {
     if (!Number.isFinite(anchor) || anchor === this.anchor) return

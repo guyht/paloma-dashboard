@@ -330,21 +330,17 @@ class WeatherPane {
     const first=layer.frames[0].valid,last=lastValid(layer)
     return last>first?Math.min(1,Math.max(0,(time-first)/(last-first))):0
   }
-  // Real forecasts use the wall clock. A stale synthetic preview is centred
-  // on its own run so the fixed −24…+48 window still shows its frames.
-  private axisAnchorFor(layer:Layer) {
-    const now=Date.now(),last=lastValid(layer)
-    if(now>last+6*HOUR) return layer.frames[0].valid+Math.min(12*HOUR,(last-layer.frames[0].valid)/2)
-    return now
-  }
+  // Real forecasts use the wall clock. A stale synthetic preview is anchored
+  // on the frame it opens with, so the fixed −24…+48 window still shows its
+  // own run instead of clamping the cursor to a wall clock years later.
   private syncAxis(layer:Layer) {
-    const anchor=this.axisAnchorFor(layer)
+    const initial=layer.kind==='observed'?lastValid(layer):layer.frames[0].valid
+    const anchor=Date.now()>lastValid(layer)+6*HOUR ? initial : Date.now()
     this.axis.setAnchor(anchor)
     this.playWindow=layer.frames.map(f=>f.valid)
     this.axis.setFrames(this.playWindow,{allowPast:false})
-    const target=layer.kind==='observed'?lastValid(layer):anchor
-    this.axis.setTime(target,{emit:false,snap:false})
-    this.position=this.positionFor(target,layer)
+    this.axis.setTime(initial,{emit:false,snap:false})
+    this.position=this.positionFor(this.axis.time,layer)
   }
   private async paint() {
     if(!this.visible) return
@@ -667,6 +663,7 @@ class WeatherPane {
     },140)
   }
   /** Debug/proof surface: what the renderer is actually showing. */
+  timeAxis() { return this.axis }
   fieldState() {
     return {
       layer:this.active,
@@ -762,4 +759,4 @@ export function attachWeatherMap(map:MapLibre) {pane.setMap(map)}
 export function detachWeatherMap(map:MapLibre) {pane.detach(map)}
 /** Chart tiles the field is water-clipped and multiplied against. */
 export function setWeatherChart(tiles:ChartTiles) {pane.setChart(tiles)}
-Object.assign(window,{PalomaWeather:{open:(returnTo?:HTMLElement)=>pane.open(returnTo),close:(restore?:boolean)=>pane.close(restore),configure:(options:{manifestUrl:string|null})=>pane.configure(options.manifestUrl),field:()=>pane.fieldState(),texture:()=>pane.texture()}})
+Object.assign(window,{PalomaWeather:{open:(returnTo?:HTMLElement)=>pane.open(returnTo),close:(restore?:boolean)=>pane.close(restore),configure:(options:{manifestUrl:string|null})=>pane.configure(options.manifestUrl),field:()=>pane.fieldState(),texture:()=>pane.texture(),axis:()=>pane.timeAxis()}})

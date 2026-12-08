@@ -254,9 +254,8 @@ test('field overlay: multiply over water, land untouched, opacity slider, cached
   // Frame switch cross-fades: no sample may drop back to the bare chart.
   const frames = []
   await page.evaluate(() => {
-    const slider = document.querySelector('.weather-drawer .weather-time input[type="range"]')
-    slider.value = '1000'
-    slider.dispatchEvent(new Event('input', { bubbles: true }))
+    const axis = window.PalomaWeather.axis()
+    axis.setTime(axis.frames.at(-1), { emit: true, snap: false })
   })
   for (let i = 0; i < 10; i++) {
     frames.push(seaLuminance(PNG.sync.read(await page.screenshot({ clip: box }))))
@@ -299,15 +298,16 @@ async function setOpacity(page, value, clip) {
 
 async function countFrames(page, scrub = false) {
   return page.evaluate(scrubbing => {
-    const slider = document.querySelector('.weather-drawer .weather-time input[type="range"]')
     let frames = 0
+    const axis = window.PalomaWeather?.axis?.()
+    const times = scrubbing ? (axis?.frames ?? []) : []
     const start = performance.now()
     return new Promise(resolve => {
       const step = () => {
         frames++
-        if (scrubbing && slider) {
-          slider.value = String(Math.round((performance.now() - start) % 900 / 900 * 1000))
-          slider.dispatchEvent(new Event('input', { bubbles: true }))
+        if (times.length) {
+          const index = Math.floor((performance.now() - start) / 90) % times.length
+          axis.setTime(times[index], { emit: true, snap: false })
         }
         if (performance.now() - start < 1000) requestAnimationFrame(step)
         else resolve(frames)

@@ -122,12 +122,18 @@ async function setup(t, { webgl = true, depthEnabled = true, localUsage = false,
     if (p === '/weather/wind1.json') return json({values:[15,15,15,15],north:[5,5,5,5]});
     if (p === '/weather/rain0.json') return json({values:[30,30,30,30]});
     if (p === '/weather/strike0.json') return json({points:[[-79.95,9.38,weatherRun]]});
-    if (p === '/weather/isobars.json') return json({
-      v:1,source:'Isobar fixture provider',maxAgeMinutes:180,layers:{
-        wind:{run:weatherRun,bounds:weatherBounds,width:2,height:2,frames:[{valid:weatherRun,url:'wind0.json'}]},
-        pressure:{run:weatherRun,bounds:isobarBounds,width:25,height:19,frames:[{valid:weatherRun,url:'pressure0.json?wx3=1'}]}
-      }
-    });
+    if (p === '/weather/isobars.json') {
+      // The test sizes the pressure grid to the live chart view (query box) so
+      // the fixture is deterministic at any zoom or CI viewport.
+      const box = ['w','s','e','n'].map(key => Number(url.searchParams.get(key)));
+      const bounds = box.every(Number.isFinite) && box[2] > box[0] && box[3] > box[1] ? box : isobarBounds;
+      return json({
+        v:1,source:'Isobar fixture provider',maxAgeMinutes:180,layers:{
+          wind:{run:weatherRun,bounds:weatherBounds,width:2,height:2,frames:[{valid:weatherRun,url:'wind0.json'}]},
+          pressure:{run:weatherRun,bounds,width:25,height:19,frames:[{valid:weatherRun,url:'pressure0.json?wx3=1'}]}
+        }
+      });
+    }
     if (p === '/weather/pressure0.json') return json(isobarGrid);
     if (p === '/fixture/style.json') return json({
       version: 8, sources: {
@@ -1232,9 +1238,15 @@ test('isobars overlay draws labelled 4 hPa bands, one real low, and toggles with
   await page.getByRole('button',{name:'Weather',exact:true}).click();
   const drawer = page.locator('.weather-drawer');
   await drawer.locator('[role=status]').filter({hasText:'Simulated colors'}).waitFor();
-  // Point the drawer at a feed whose pressure grid carries one closed low.
+  // Point the drawer at a feed whose pressure grid carries one closed low,
+  // sized to the chart's actual view so the fixture is zoom-independent.
+  await page.waitForFunction(()=>window.PalomaWeather?.field?.().bounds);
+  const view = await page.evaluate(()=>window.PalomaWeather.field().bounds);
+  const [vw,vs,ve,vn] = view;
+  const box = [vw+(ve-vw)*.05, vs+(vn-vs)*.05, ve-(ve-vw)*.05, vn-(vn-vs)*.05];
+  const query = ['w','s','e','n'].map((key,index)=>key+'='+box[index]).join('&');
   await drawer.getByRole('button',{name:'Feed',exact:true}).click();
-  await drawer.getByLabel('Weather manifest URL').fill('/weather/isobars.json');
+  await drawer.getByLabel('Weather manifest URL').fill('/weather/isobars.json?'+query);
   await drawer.getByRole('button',{name:'Load feed',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('.weather-drawer')?.textContent?.includes('Isobar fixture provider'),null,{timeout:5000});
   await page.waitForFunction(()=>document.querySelector('.weather-drawer')?.dataset.isobars==='on',null,{timeout:5000});

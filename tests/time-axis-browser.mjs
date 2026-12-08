@@ -1,27 +1,22 @@
 // Focused browser proof for the shared TimeAxis at helm width (1024 px).
 // One component, two hosts; drag, now-pin, play loop, back-to-now.
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
 import test from 'node:test'
 import { chromium, webkit } from 'playwright'
+import { createServer } from 'vite'
 
 const port = 5199
 const origin = `http://127.0.0.1:${port}`
 
+// Run the Vite dev server in-process. A spawned `npx vite` child survives a
+// SIGTERM to npx and keeps the runner's stdout pipe open, which hangs CI.
 async function startServer() {
-  const child = spawn('npx', ['vite', '--port', String(port), '--strictPort', '--host', '127.0.0.1'], {
-    cwd: process.cwd(), stdio: ['ignore', 'pipe', 'pipe']
+  const server = await createServer({
+    logLevel: 'error',
+    server: { port, strictPort: true, host: '127.0.0.1' }
   })
-  const deadline = Date.now() + 30_000
-  while (Date.now() < deadline) {
-    try {
-      const response = await fetch(origin + '/tests/time-axis.html')
-      if (response.ok) return child
-    } catch {}
-    await new Promise(resolve => setTimeout(resolve, 200))
-  }
-  child.kill('SIGTERM')
-  throw new Error('Vite fixture server did not start')
+  await server.listen()
+  return server
 }
 
 test('TimeAxis: smooth 1024 px scrub, frozen now-pin, looping play, two hosts', async t => {
@@ -112,6 +107,6 @@ test('TimeAxis: smooth 1024 px scrub, frozen now-pin, looping play, two hosts', 
     assert.deepEqual(errors, [])
   } finally {
     await browser.close()
-    server.kill('SIGTERM')
+    await server.close()
   }
 })

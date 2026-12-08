@@ -34,25 +34,25 @@
   gap: 8px;
   padding: 7px 10px;
   border-radius: 8px;
-  background: rgba(26, 18, 5, .97);
-  border: 1px solid rgba(201, 138, 30, .55);
-  color: #f0c070;
-  font-family: var(--mono, ui-monospace, monospace);
+  background: var(--chrome, rgba(26, 18, 5, .97));
+  border: 1px solid color-mix(in srgb, var(--chrome-warn, #f0c070) 55%, transparent);
+  color: var(--chrome-warn, #f0c070);
+  font-family: var(--font-mono, ui-monospace, monospace);
   font-size: 10.5px;
   letter-spacing: .09em;
   white-space: nowrap;
 }
 .history-banner svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .history-banner b { font-weight: 700; letter-spacing: .12em; }
-.history-banner .history-when { color: #f7dfae; font-weight: 600; letter-spacing: .04em; }
+.history-banner .history-when { color: var(--chrome-warn-soft, #f7dfae); font-weight: 600; letter-spacing: .04em; }
 .history-banner .history-back {
-  border: 1px solid rgba(201, 138, 30, .55);
+  border: 1px solid color-mix(in srgb, var(--chrome-warn, #f0c070) 55%, transparent);
   background: transparent;
-  color: #f0c070;
+  color: var(--chrome-warn, #f0c070);
   border-radius: 5px;
   padding: 3px 7px;
   font-family: inherit;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 700;
   letter-spacing: .08em;
   cursor: pointer;
@@ -65,7 +65,7 @@
 #historyG .hist-boat { fill: #edf5f7; stroke: #0b141a; stroke-width: 1.8; opacity: .95; }
 #historyG .hist-boat-mark { fill: #c98a1e; }
 #historyG .hist-stamp-bg { fill: rgba(8, 14, 18, .9); stroke: rgba(201, 138, 30, .4); }
-#historyG .hist-stamp { fill: #f0c070; font-family: var(--mono, ui-monospace, monospace); font-size: 10px; font-weight: 700; }
+#historyG .hist-stamp { fill: var(--chrome-warn, #f0c070); font-family: var(--font-mono, ui-monospace, monospace); font-size: 10px; font-weight: 700; }
 
 /* the live boat is the ghost while the recorded one is on the cursor */
 #boatG.history-live-ghost { opacity: .45; }
@@ -83,10 +83,10 @@ body.history-mode .card { position: relative; }
   position: absolute;
   top: 9px;
   right: 10px;
-  font-family: var(--mono, ui-monospace, monospace);
-  font-size: 8px;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 10px;
   letter-spacing: .09em;
-  color: #a97418;
+  color: var(--am);
 }
 /* The tag owns the card's top-right corner; the label must stop short of it or
    the two collide ("DEPTH · BELOW RECORDED KEEL"). */
@@ -107,7 +107,7 @@ body.history-mode .gaugeRail .grail .mono { color: #a97418; }
 @media (max-width: 520px) {
   /* Keep the explicit VIEWING HISTORY wordmark and its one exit; the axis
      bubble already carries the instant being shown. */
-  .history-banner { top: 62px; gap: 6px; font-size: 9.5px; padding: 6px 8px; }
+  .history-banner { top: 62px; gap: 6px; font-size: 10px; padding: 6px 8px; }
   .history-banner .history-when { display: none; }
   .time-axis[data-host="history"] { height: 78px; }
 }

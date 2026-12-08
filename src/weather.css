@@ -5,7 +5,7 @@
   max-height:calc(100% - var(--weather-bottom) - 2.5rem); overflow:auto; overscroll-behavior:contain;
   display:grid; gap:.55rem; padding:.75rem .85rem;
   color:#eff7ef; background:#11282cef; border:1px solid #5c803f;
-  border-radius:10px; box-shadow:0 4px 24px #0008; font-size:13px; text-align:start;
+  border-radius:10px; box-shadow:0 4px 24px var(--shadow, #0008); font-size:13px; text-align:start;
 }
 .weather-drawer[hidden], .weather-source-form[hidden] { display:none; }
 .weather-head, .weather-categories, .weather-time, .weather-strip, .weather-legend { display:flex; align-items:center; gap:.45rem; }
@@ -64,7 +64,7 @@
   width:min(1020px,calc(100vw - 1.5rem)); max-height:calc(100dvh - 1.5rem); overflow:hidden;
   display:flex; flex-direction:column;
   background:#0e161c; border:1px solid rgba(255,255,255,.16); border-radius:16px;
-  box-shadow:0 30px 80px #000a; color:#edf5f7; font-size:13px; text-align:start;
+  box-shadow:0 30px 80px var(--shadow, #000a); color:#edf5f7; font-size:13px; text-align:start;
 }
 .weather-sheet[hidden], .weather-sheet-scrim[hidden] { display:none; }
 /* The header and the Done button never scroll away; the tiles do. */
@@ -77,7 +77,7 @@
   border:1px solid rgba(255,255,255,.14); border-radius:9px; background:transparent; color:rgba(237,245,247,.7); }
 .weather-sheet-body { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; padding:.9rem 1.1rem .35rem; }
 .weather-sheet-group h3, .weather-sheet-overlays h3 {
-  margin:0 0 .5rem; font-size:9px; letter-spacing:.16em; text-transform:uppercase; color:rgba(237,245,247,.42); font-weight:650;
+  margin:0 0 .5rem; font-size:10px; letter-spacing:.16em; text-transform:uppercase; color:rgba(237,245,247,.42); font-weight:650;
 }
 .weather-tile { display:flex; align-items:center; gap:10px; width:100%; margin:0 0 .45rem; padding:.5rem .55rem;
   border:1px solid rgba(255,255,255,.1); border-radius:10px; background:rgba(255,255,255,.03); color:inherit;
@@ -93,12 +93,12 @@
 .weather-ic { fill:none; stroke:currentColor; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round; flex:none; }
 .weather-tile-copy { display:block; min-width:0; flex:1; }
 .weather-tile-name { display:block; font-size:12px; font-weight:650; line-height:1.15; }
-.weather-tile-sub { display:block; margin-top:3px; font-family:ui-monospace,"SF Mono",Menlo,monospace; font-size:8.5px;
+.weather-tile-sub { display:block; margin-top:3px; font-family:var(--font-mono, ui-monospace, Menlo, monospace); font-size:10px;
   letter-spacing:.06em; color:rgba(237,245,247,.45); overflow-wrap:anywhere; }
 .weather-tile.on .weather-tile-sub { color:rgba(13,26,32,.5); }
 .weather-tile-swatch { width:34px; height:8px; border-radius:2px; flex:none; }
 .weather-tile.off .weather-tile-swatch { display:none; }
-.weather-tile-badge { font-family:ui-monospace,"SF Mono",Menlo,monospace; font-size:7.5px; letter-spacing:.08em;
+.weather-tile-badge { font-family:var(--font-mono, ui-monospace, Menlo, monospace); font-size:10px; letter-spacing:.08em;
   padding:2px 5px; border-radius:3px; background:rgba(255,255,255,.1); color:rgba(237,245,247,.6); flex:none; }
 .weather-tile.on .weather-tile-badge { background:rgba(13,26,32,.1); color:rgba(13,26,32,.6); }
 .weather-tile-badge.warn { background:rgba(201,138,30,.2); color:#e0a45a; }

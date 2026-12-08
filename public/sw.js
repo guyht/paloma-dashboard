@@ -119,7 +119,6 @@ var SHELL = [
   'fonts/ChivoMono-400.woff2',
   'fonts/ChivoMono-500.woff2',
   'fonts/ChivoMono-600.woff2',
-  'fonts/Silkscreen-400.woff2',
   'fonts/SpaceGrotesk-400.woff2',
   'fonts/SpaceGrotesk-500.woff2',
   'fonts/SpaceGrotesk-600.woff2',

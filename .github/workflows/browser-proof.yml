@@ -31,6 +31,7 @@ jobs:
         shell: bash
         env:
           PALOMA_PROOF_DIR: ${{ runner.temp }}/dashboard-browser
+          PALOMA_UI_SCREENSHOTS: ${{ runner.temp }}/dashboard-browser
         run: |
           mkdir -p "$PALOMA_PROOF_DIR"
           git rev-parse HEAD > "$PALOMA_PROOF_DIR/commit.txt"

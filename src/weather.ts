@@ -676,10 +676,11 @@ class WeatherPane {
     const map=this.map,manifest=this.manifest
     if(!this.isobarState||!this.visible||!map||!manifest){this.clearIsobars();return}
     // While a finger is on the timeline the field is redrawn at half resolution;
-    // keep the last isobar overlay, hidden so the extra raster does not cost
-    // composite frames, and redraw it once the scrub settles.
+    // the overlay is re-added once the scrub settles.
     if(this.scrub){
-      if(map.getLayer(isobarId)) map.setLayoutProperty(isobarId,'visibility','none')
+      // Take the overlay out of the composite entirely while a finger is on the
+      // timeline; it is redrawn from cache when the scrub settles.
+      if(map.getLayer(isobarId)){clearLayer(map,isobarId);this.isobarCanvas=null}
       return
     }
     const layer=manifest.layers.pressure
@@ -689,7 +690,6 @@ class WeatherPane {
     const view=map.getBounds()
     const key=[layer.id,layer.run,layer.bounds.join(','),layer.width,layer.height,stamp.a,view.getWest(),view.getSouth(),view.getEast(),view.getNorth()].join('|')
     if(key===this.isobarKey&&map.getLayer(isobarId)){
-      map.setLayoutProperty(isobarId,'visibility','visible')
       this.panel.dataset.isobars='on'
       return
     }

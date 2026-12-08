@@ -101,26 +101,68 @@ button,input,select,textarea{font-family:inherit}
 /* Anchor band: app level, directly under the header and outside #pages. #pages
    carries a transform, so anything inside it is trapped below .scrim{z-index:20}
    and an open panel could hide a live alarm. It is hidden until the watch is
-   armed or an alarm is up, so an idle dashboard spends no height on it. */
-.anchor-band{position:relative;z-index:40;display:none;align-items:center;flex-wrap:wrap;gap:4px 18px;
-  padding:6px 12px;background:var(--panel);border:1px solid var(--line);border-radius:10px}
-.anchor-band.watch,.anchor-band:has(#alarmChip:not([hidden])){display:flex}
-.ab-watch{display:flex;align-items:center;gap:7px;padding-right:14px;border-right:1px solid var(--line);
-  font-family:var(--font-label);font-size:10px;letter-spacing:1px;color:var(--cy);white-space:nowrap}
+   armed, an alarm is up, or the anchor API cannot be read at all (a blind watch
+   must still be visible), so an idle dashboard spends no height on it. */
+.anchor-band{position:relative;z-index:40;display:none;align-items:center;flex-wrap:wrap;gap:6px 22px;
+  padding:8px 14px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.anchor-band.open{display:flex}
+.ab-watch{display:flex;align-items:baseline;gap:7px;padding-right:16px;border-right:1px solid var(--line);
+  font-family:var(--font-label);font-size:10px;font-weight:600;letter-spacing:.12em;color:var(--am);white-space:nowrap}
+.ab-watch.off{color:var(--sub)}
 .ab-watch.stale{color:var(--am)}
-.ab-dot{width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}
-.ab-cell{display:flex;flex-direction:column;gap:1px;min-width:0}
-.ab-cell .lbl{font-size:10px;letter-spacing:.7px;white-space:nowrap}
-.ab-v{font:400 18px/1.1 var(--font-ui);color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
-.ab-v.warn{color:var(--am)}.ab-v.bad{color:var(--red)}.ab-v.dim{color:var(--sub)}
+.ab-dot{width:8px;height:8px;border-radius:50%;background:currentColor;flex:none;align-self:center}
+.ab-since{font-family:var(--font-mono);font-size:15px;font-weight:300;letter-spacing:.5px;
+  color:var(--ink);font-variant-numeric:tabular-nums}
+.ab-cells{display:flex;align-items:flex-end;flex-wrap:wrap;gap:4px 20px;min-width:0}
+.ab-cell{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ab-cell .lbl{font-family:var(--font-label);font-weight:600;font-size:10px;letter-spacing:.1em;white-space:nowrap}
+/* Light, large numerals: the band is read at a glance across the helm. */
+.ab-v{font:400 26px/1 var(--font-ui);color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ab-v.dim{color:var(--sub)}
+.ab-reason{flex:1 1 100%;order:9;font-family:var(--font-ui);font-size:11px;line-height:1.2;color:var(--sub);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ab-acts{display:flex;align-items:center;gap:8px;margin-left:auto}
+.ab-act{font-family:var(--font-label);font-size:10px;font-weight:600;letter-spacing:.08em;
+  gap:4px;padding:0 12px;min-width:44px;min-height:44px;color:var(--ink);border-color:var(--line)}
+.ab-act:disabled{color:var(--sub);opacity:.6;cursor:default}
+.ab-ne{min-width:20px;min-height:20px;width:20px;height:20px;stroke-width:1.75}
+.ab-radius{flex:1 1 100%;order:8;display:flex;align-items:center;gap:10px;padding-top:6px;border-top:1px solid var(--line)}
+.ab-radius .slider{flex:1;min-width:120px;min-height:44px}
+.ab-radius-out{font-size:18px;min-width:64px}
+.ab-note{font-family:var(--font-ui);font-size:11px;color:var(--sub);line-height:1.2;min-width:0;flex:1 1 auto}
 .anchor-band .nav-alarm{flex:0 0 auto;max-width:100%}
 @media(max-width:600px){
-  .anchor-band.watch,.anchor-band:has(#alarmChip:not([hidden])){
-    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;gap:4px 10px;padding:6px 9px}
-  .anchor-band .nav-alarm{grid-column:1/-1;justify-self:start;margin-bottom:2px}
-  .ab-watch{border-right:0;padding-right:0;grid-column:1/-1}
-  .ab-v{font-size:15px}
-  .ab-cell .lbl{font-size:10px;white-space:normal;line-height:1.15}
+  /* A phone has no room for a second dashboard: the watch and its actions share
+     the first row, the seven values take two, the reason closes the band. */
+  .anchor-band.open{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:6px 10px}
+  .anchor-band .nav-alarm{flex:0 0 auto;margin-bottom:0;order:0}
+  .ab-watch{flex:0 0 auto;border-right:0;padding-right:0;order:0}
+  .ab-acts{flex:0 0 auto;margin-left:auto;width:auto;order:1}
+  .ab-act{flex:0 0 auto;justify-content:center;padding:0 10px}
+  .ab-cells{flex:1 1 100%;order:2;display:flex;flex-wrap:wrap;gap:6px 10px;min-width:0}
+  .ab-cell{flex:1 1 21%;min-width:0}
+  .ab-v{font-size:18px}
+  .ab-cell .lbl{font-size:9px;white-space:normal;line-height:1.1;letter-spacing:.06em;overflow-wrap:anywhere}
+  .ab-reason,.ab-radius{flex:1 1 100%}
+  .ab-reason{white-space:normal;order:3}
+}
+/* Below the design's 390 px phone the band must not eat the chart: the seven
+   cells scroll sideways in one row instead of stacking into three. The same
+   compaction applies to short landscape screens, where a 140 px band would
+   leave the chart smaller than the weather drawer. */
+@media(max-width:380px),(max-height:520px){
+  .ab-cells{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;gap:4px 16px;flex:1 1 100%}
+  .ab-cells::-webkit-scrollbar{display:none}
+  .ab-cell{flex:0 0 auto;flex-direction:row;align-items:baseline;gap:5px}
+  .ab-v{font-size:17px}
+  .ab-cell .lbl{font-size:9px;letter-spacing:.05em;white-space:nowrap}
+  .ab-reason{order:1}
+}
+@media(max-height:520px){
+  .ab-watch{order:0}
+  .ab-acts{order:1;margin-left:auto}
+  .ab-cells{order:2}
+  .ab-reason{order:3;flex:1 1 100%}
 }
 #gpsChip{cursor:pointer;-webkit-tap-highlight-color:transparent}
 @keyframes blink{50%{opacity:.45}}

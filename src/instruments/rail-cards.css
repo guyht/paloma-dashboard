@@ -264,3 +264,13 @@
 @media (max-height: 820px) {
   #gaugesCol .rail-spark-box { max-height: 24px }
 }
+
+/* At the helm's 1024x768 the six design cards overflow the rail by ~80 px.
+   The 24 h sparkline is the only elastic element: give it 20 px instead of 34
+   on short viewports so all six cards fit above the status bar without
+   scrolling. Nothing is removed — the line is still there, just shorter. */
+@media (min-width:720px) and (max-height:820px){
+  #gaugesCol{gap:0 !important}
+  #gaugesCol > .card{padding-top:3px !important;padding-bottom:3px !important}
+  #gaugesCol .rail-spark-box{height:12px !important}
+}

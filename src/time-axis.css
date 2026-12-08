@@ -137,6 +137,10 @@
   line-height: 1;
 }
 .ta-day-end .ta-day-label { left: auto; right: 4px; }
+/* A six-hour mark exactly on the axis start/end would centre half its hour
+   outside the rail; pin the label inside on the edge it overflows. */
+.ta-hour-start .ta-hour-label { left: 0; transform: none; }
+.ta-hour-end .ta-hour-label { left: auto; right: 0; transform: none; }
 .ta-now {
   position: absolute;
   top: 2px;

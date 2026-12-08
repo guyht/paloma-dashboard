@@ -207,3 +207,49 @@ test('TimeAxis at 390 px: hour row suppressed, one row, no label collisions', as
     await server.close()
   }
 })
+
+// A six-hour mark that lands exactly on the axis end is the case a real helm
+// hits for six hours a day: the hour label is centred on the tick, so half of
+// it sits past the rail. CI caught this at 12:10 UTC; the anchor is set to a
+// boundary here so the check does not depend on when the suite runs.
+test('TimeAxis: an hour mark on the axis end keeps its label on the rail', async t => {
+  const server = await startServer()
+  const browser = await chromium.launch()
+  try {
+    const page = await browser.newPage({ viewport: { width: 1100, height: 760 }, deviceScaleFactor: 1 })
+    const errors = []
+    page.on('pageerror', error => errors.push(error.message))
+    await page.goto(origin + '/tests/time-axis.html')
+    await page.waitForFunction(() => window.axis && document.querySelector('.time-axis'))
+    const boundary = await page.evaluate(() => {
+      const d = new Date()
+      d.setMinutes(0, 0, 0)
+      d.setHours(d.getHours() - (d.getHours() % 6))
+      const anchor = d.getTime()
+      window.axis.setAnchor(anchor)
+      return anchor
+    })
+    await page.waitForTimeout(200)
+    const state = await page.evaluate(() => {
+      const railBox = document.querySelector('.ta-rail').getBoundingClientRect()
+      const grab = sel => [...document.querySelectorAll(sel)]
+        .filter(el => getComputedStyle(el).display !== 'none')
+        .map(el => ({ text: el.textContent, left: el.getBoundingClientRect().left, right: el.getBoundingClientRect().right }))
+      return {
+        rail: { left: railBox.left, right: railBox.right },
+        hours: grab('.ta-hour-label'),
+        clamped: document.querySelectorAll('.ta-hour-start, .ta-hour-end').length
+      }
+    })
+    assert.ok(state.hours.length >= 8, 'the window still carries its hour labels: ' + JSON.stringify(state))
+    for (const hour of state.hours) {
+      assert.ok(hour.left >= state.rail.left - 1 && hour.right <= state.rail.right + 1,
+        `hour label "${hour.text}" stays inside the rail at a boundary anchor (${boundary}): ${JSON.stringify(state)}`)
+    }
+    assert.ok(state.clamped >= 1, 'the boundary hour label is pinned inside the rail: ' + JSON.stringify(state))
+    assert.deepEqual(errors, [])
+  } finally {
+    await browser.close()
+    await server.close()
+  }
+})

@@ -1,0 +1,11 @@
+[Unit]
+Description=Refresh Paloma's open-meteo weather feed every six hours
+
+[Timer]
+OnCalendar=*-*-* 00,06,12,18:20:00 UTC
+Persistent=true
+RandomizedDelaySec=300
+Unit=paloma-weather-openmeteo.service
+
+[Install]
+WantedBy=timers.target

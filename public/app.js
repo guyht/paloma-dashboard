@@ -4126,6 +4126,14 @@ var controlsRailed = null;
 var measureOrigin = null;
 var quickTools = $('mobileChartTools'), quickToolsBtn = $('mobileChartToolsBtn');
 var rail = $('chartToolRail'), chartToolbar = $('chartToolbar');
+// The basemap switch only has room on the helm when the chart is tall enough to
+// hold the toolbar, its own 44 px box and the camera stack without touching.
+// Measured by a ResizeObserver, never per frame: a clientHeight read inside
+// render() is a forced layout, and that throttles the scrub.
+if (window.ResizeObserver) new ResizeObserver(function (entries) {
+  var h = Math.round(entries[0].contentRect.height || 0);
+  if (h) $('chartPage').dataset.chromeFit = h >= 380 ? 'on' : 'off';
+}).observe(chartWrap);
 var routesHome = $('rteScrim').parentElement;
 var triggerIds = { tools:'mobileChartToolsBtn', layers:'chartToolsBtn', routes:'rteBtn',
   measure:'chartMeasureBtn', instruments:'chartInstrumentsBtn', readings:'watchSummary' };

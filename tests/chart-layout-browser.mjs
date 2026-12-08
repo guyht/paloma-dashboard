@@ -31,7 +31,9 @@ const origin = 'http://127.0.0.1:'+server.address().port;
 
 // Every visible leaf control on the chart page, plus every intersecting pair.
 // Containers (a group holding its own buttons) are deliberately not measured:
-// one box around three buttons is not an overlap, it is a wrapper.
+// one box around three buttons is not an overlap, it is a wrapper. Each box is
+// clipped by its scrolling ancestors first, so a tool scrolled out of the rail
+// is not counted as sitting on top of the chart.
 const audit = page => page.evaluate(() => {
   const shown = el => {
     const cs = getComputedStyle(el);
@@ -39,12 +41,28 @@ const audit = page => page.evaluate(() => {
     if (el.closest('[hidden]')) return false;
     return el.getClientRects().length > 0;
   };
+  const clippedRect = el => {
+    const r = el.getBoundingClientRect();
+    let box = { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+    for (let p = el.parentElement; p; p = p.parentElement) {
+      const cs = getComputedStyle(p);
+      if (!/auto|scroll|hidden/.test(cs.overflowY + cs.overflowX)) continue;
+      const pr = p.getBoundingClientRect();
+      if (!pr.width || !pr.height) continue;
+      box = { left: Math.max(box.left, pr.left), top: Math.max(box.top, pr.top),
+        right: Math.min(box.right, pr.right), bottom: Math.min(box.bottom, pr.bottom) };
+    }
+    return box;
+  };
   const boxes = [];
   for (const el of document.querySelectorAll('#chartPage button, #chartPage select, #chartPage input')) {
     if (!shown(el)) continue;
     const r = el.getBoundingClientRect();
     if (r.width < 1 || r.height < 1) continue;
-    boxes.push({ id: el.id || el.tagName.toLowerCase(), x:r.x, y:r.y, right:r.right, bottom:r.bottom,
+    const box = clippedRect(el);
+    const visible = Math.max(0, box.right - box.left) * Math.max(0, box.bottom - box.top);
+    if (visible < r.width * r.height * 0.5) continue;   // mostly scrolled out of view
+    boxes.push({ id: el.id || el.tagName.toLowerCase(), x:box.left, y:box.top, right:box.right, bottom:box.bottom,
       w:+r.width.toFixed(1), h:+r.height.toFixed(1), label:(el.textContent || '').trim().slice(0,24) });
   }
   const hits = [];
@@ -147,6 +165,17 @@ try {
     assert.ok(tiles.some(tile => tile.text === name), 'the palette carries ' + name + ': ' + JSON.stringify(tiles));
   }
   assert.ok(tiles.some(tile => /^Field · /.test(tile.text)), 'the phone field sheet is one tap inside the palette: ' + JSON.stringify(tiles));
+
+  // Other helm shapes the same chrome must survive: a shorter window pulls the
+  // camera column up into the basemap switch, which is how this audit earned its
+  // keep at 1024x768 with the status bar taking 48 px off the chart.
+  for (const [width, height] of [[1280, 800], [1024, 600], [1100, 700], [800, 600]]) {
+    await page.setViewportSize({ width, height });
+    await settle(page, true);
+    const sweep = await audit(page);
+    assert.equal(sweep.rail, 'on', width + 'x' + height + ' carries the rail');
+    assert.deepEqual(sweep.hits, [], 'no overlapping controls at ' + width + 'x' + height + ': ' + JSON.stringify(sweep.hits));
+  }
 
   assert.deepEqual(errors, []);
   console.log('Chart layout: rail at 1024 with five visible tools, palette below 720, four separate 44 px map controls, zero rect intersections at 1024x768, 844x390 and 390x844.');

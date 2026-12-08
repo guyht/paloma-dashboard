@@ -1167,6 +1167,14 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
 }
 
 .map-sources{position:absolute;z-index:4;right:8px;top:50%;transform:translateY(-50%);display:grid;gap:3px}
+/* On the helm the basemap switch stacks above the camera column instead of being
+   centred: at 1024x768 the chart is 527 px tall, and a centred 44 px button ran
+   6.7 px into the follow button. The column is 4 x 44 px + 3 x 8 px gaps = 200 px
+   tall and sits 48 px (12 px toolbar inset + 36 px) off the chart's bottom edge. */
+#chartPage:not([data-controls="phone"]) .map-sources{top:auto;bottom:calc(48px + 200px + 12px);transform:none}
+/* Shorter charts cannot hold the toolbar, the switch and the camera stack: the
+   switch steps aside (the Layers sheet still owns the chart source). */
+#chartPage[data-chrome-fit="off"]:not([data-controls="phone"]) .map-sources{display:none}
 .map-sources .tbtn{min-height:44px;max-width:116px;background:var(--panel);font:600 12px var(--font-ui)}
 .map-sources .tbtn[aria-pressed="true"]{border-color:var(--cy);color:var(--cy)}
 

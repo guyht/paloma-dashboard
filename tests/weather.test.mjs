@@ -37,7 +37,7 @@ test('forecast interpolation requires a suitable gap; observed steps snap to act
 test('preview deterministic/provenance, real staleness, point coverage and lightning',()=>{
   const p=preview()
   assert.equal(p.preview,true)
-  assert.deepEqual(Object.keys(p.layers),['wind','gust','wave','current'])
+  assert.deepEqual(Object.keys(p.layers),['wind','gust','wave','current','pressure','precip'])
   assert.equal(status(p,p.layers.wind,0),'Synthetic preview')
   const m=parseManifest(raw,base)
   assert.equal(status(m,m.layers.wind,Date.parse(run)+121*60000),'Stale forecast')
@@ -47,4 +47,22 @@ test('preview deterministic/provenance, real staleness, point coverage and light
   assert.equal(g.kind,'observed')
   assert.throws(()=>parseFrame({points:[[-80,9,'not-a-date']]},g,Date.parse(run)))
   assert.deepEqual(parseFrame({points:[]},g,Date.parse(run)),{points:[]})
+})
+
+test('pressure and precip grids carry their own physical ranges',()=>{
+  const manifest=parseManifest({v:1,source:'Open-Meteo',maxAgeMinutes:120,layers:{
+    pressure:{run,bounds:[-82,7,-77,11],width:2,height:2,frames:[{valid:run,url:'p.json'}]},
+    precip:{run,bounds:[-82,7,-77,11],width:2,height:2,frames:[{valid:run,url:'r.json'}]}
+  }},base)
+  const pressure=manifest.layers.pressure
+  assert.equal(pressure.kind,'forecast')
+  assert.equal(pressure.width,2)
+  assert.deepEqual(Array.from(parseFrame({values:[1004,1012,1020,1028]},pressure).values),[1004,1012,1020,1028])
+  // A pressure grid is scalar: no north component is invented.
+  assert.equal('north' in parseFrame({values:[1004,1012,1020,1028]},pressure),false)
+  assert.throws(()=>parseFrame({values:[1004,1012,1020,5000]},pressure))
+  assert.throws(()=>parseFrame({values:[1004,1012,1020,865]},pressure))
+  const precip=manifest.layers.precip
+  assert.deepEqual(Array.from(parseFrame({values:[0,0.5,2,20]},precip).values),[0,0.5,2,20])
+  assert.throws(()=>parseFrame({values:[0,0.5,2,-1]},precip))
 })

@@ -1,22 +1,27 @@
 import './weather.css'
 import { advanceThroughField, flowBudget, traceTail, type FlowPoint } from './weather-flow'
+import { isobarCentres, isobars, joinSegments, placeIsobarLabels, type IsobarCentre, type IsobarLevel } from './weather-isobars'
 import type * as GeoJSON from 'geojson'
 import type { Map as MapLibre, CanvasSource, GeoJSONSource } from 'maplibre-gl'
 import { type Bounds, type Grid, type Layer, type LayerId, type Manifest, type WeatherFrame, coverage, layerIds, parseFrame, parseManifest, preview, previewFrame, sample, status, timeline, weatherUrl } from './weather-data'
 import { FieldCanvas, landMask, paintField, sampleChart, type ChartTiles, type Texture } from './weather-field'
 
 const fillId='paloma-weather-field', glyphId='paloma-weather-vectors', strikeId='paloma-weather-lightning', flowId='paloma-weather-flow'
-export const isWeatherLayer = (id?:string) => id===fillId||id===glyphId||id===strikeId||id===flowId
+const isobarSourceId='paloma-weather-isobars-source', isobarHaloId='paloma-weather-isobars-halo', isobarLineId='paloma-weather-isobars'
+const weatherLayerIds=[fillId,isobarHaloId,isobarLineId,flowId,glyphId,strikeId]
+export const isWeatherLayer = (id?:string) => id!==undefined && weatherLayerIds.includes(id)
 export function weatherAboveBasemap(map:MapLibre,id:string) {
-  const first=[fillId,glyphId,strikeId].find(candidate=>map.getLayer(candidate))
+  const first=weatherLayerIds.find(candidate=>map.getLayer(candidate))
   if(first&&map.getLayer(id)) map.moveLayer(id,first)
 }
-const labels:Record<LayerId,string>={wind:'Wind',gust:'Gusts',wave:'Waves',current:'Currents',radar:'Radar',lightning:'Lightning'}
+const labels:Record<LayerId,string>={wind:'Wind',gust:'Gusts',wave:'Waves',current:'Currents',pressure:'Pressure',precip:'Rain',radar:'Radar',lightning:'Lightning'}
 const scales:Record<LayerId,{stops:number[];colors:string[];unit:string}>={
   wind:{stops:[0,10,20,30,40,55],colors:['#205b79','#23b9ab','#c6d756','#ffad52','#ee6269','#a85ccd'],unit:'kn'},
   gust:{stops:[0,15,25,35,45,60],colors:['#205b79','#23b9ab','#c6d756','#ffad52','#ee6269','#a85ccd'],unit:'kn'},
   wave:{stops:[0,1,2,3,5,8],colors:['#205b79','#258aaa','#36c4ba','#bcda75','#ffaf67','#e46491'],unit:'m'},
   current:{stops:[0,.5,1,2,3,4],colors:['#2c547d','#347ec1','#4db9e0','#66d9d4','#d2d97d','#ffab77'],unit:'kn'},
+  pressure:{stops:[976,996,1008,1016,1024,1036],colors:['#5a3d7a','#3f6d9a','#4f9fa6','#a8c98c','#e8cf8a','#c9905f'],unit:'hPa'},
+  precip:{stops:[0,.5,2,5,10,20],colors:['#1d5c78','#2b87a6','#3fb4a5','#8ed07a','#e6d566','#e07a5f'],unit:'mm/h'},
   radar:{stops:[5,15,25,35,45,55],colors:['#559ed2','#32c99a','#90d453','#efd959','#f08a4e','#c95088'],unit:'dBZ'},
   lightning:{stops:[0,5,10,15],colors:['#fff0a0','#ffad5b','#e47c8b','#a77cb6'],unit:'min old'}
 }
@@ -130,6 +135,15 @@ class WeatherPane {
   private feedMessage=element('p')
   private previewButton=button('Use preview')
   private lastFocus:HTMLElement|null=null
+  private isobarOn=true
+  private isobarToggle=element('input')
+  private isobarLegend=element('div')
+  private isobarLabels=element('div')
+  private isobarAbort:AbortController|null=null
+  private isobarLevels:IsobarLevel[]=[]
+  private isobarCentres:IsobarCentre[]=[]
+  private isobarFrameKey=''
+  private isobarMove=0
 
   constructor() {
     this.panel.className='weather-drawer'
@@ -168,6 +182,20 @@ class WeatherPane {
     }
     fieldLabel.append(this.opacityInput);fieldRow.append(fieldLabel,this.opacityOut)
     this.legend.className='weather-legend'
+    const isobarLabel=element('label')
+    this.isobarToggle.type='checkbox';this.isobarToggle.checked=true;this.isobarToggle.disabled=true
+    this.isobarToggle.id='chartWeatherIsobars'
+    this.isobarToggle.onchange=()=>{
+      // Toggling only adds or removes the contour overlay; the field raster is
+      // never touched, so a toggle costs no frame decode or repaint.
+      this.isobarOn=this.isobarToggle.checked
+      if(!this.isobarOn) this.clearIsobars()
+      else void this.refreshIsobars()
+    }
+    isobarLabel.append(this.isobarToggle,document.createTextNode(' Isobars every 4 hPa'))
+    this.isobarLegend.className='weather-isobars-toggle'
+    this.isobarLegend.append(isobarLabel)
+    this.isobarLabels.className='weather-isobar-markers'
     this.sourceNote.className='weather-meta'
     this.viewport.className='weather-viewport'
     this.viewport.setAttribute('role','status')
@@ -180,7 +208,7 @@ class WeatherPane {
     const submit=element('button','Load feed');submit.type='submit'
     this.feedMessage.className='weather-feed-message'
     this.sourceForm.append(label,submit,this.previewButton,this.feedMessage)
-    this.panel.append(bar,this.categories,timelineRow,fieldRow,this.strip,this.legend,this.sourceNote,this.viewport,this.sourceForm)
+    this.panel.append(bar,this.categories,timelineRow,fieldRow,this.strip,this.legend,this.isobarLegend,this.sourceNote,this.viewport,this.sourceForm)
     this.closeButton.onclick=()=>this.close()
     this.change.onclick=()=>{
       this.sourceForm.hidden=!this.sourceForm.hidden
@@ -236,10 +264,14 @@ class WeatherPane {
       this.map.off('movestart',this.onMoveStart)
       this.map.off('webglcontextlost',this.onContextLost)
       this.map.off('webglcontextrestored',this.onContextRestored)
+      this.map.off('move',this.onMapMove)
+      this.map.off('resize',this.onMapMove)
       clearTimeout(this.panTimer)
       this.frameAbort?.abort()
+      this.isobarAbort?.abort()
       this.pending=false
       this.clear()
+      this.isobarLabels.remove()
     }
     this.map=map
     this.flowBlocked=false
@@ -249,6 +281,12 @@ class WeatherPane {
     map?.on('movestart',this.onMoveStart)
     map?.on('webglcontextlost',this.onContextLost)
     map?.on('webglcontextrestored',this.onContextRestored)
+    if(map){
+      map.on('move',this.onMapMove)
+      map.on('resize',this.onMapMove)
+      const canvasContainer=map.getCanvasContainer()
+      map.getContainer().insertBefore(this.isobarLabels,canvasContainer.nextSibling)
+    }
     if(this.visible) void this.paint()
   }
   detach(map:MapLibre){if(map===this.map)this.setMap(null)}
@@ -342,12 +380,13 @@ class WeatherPane {
     try{
       const pair=await Promise.all([this.getFrame(layer,stamp.a,ctrl.signal),stamp.a===stamp.b?null:this.getFrame(layer,stamp.b,ctrl.signal)])
       if(ctrl.signal.aborted||map!==this.map) return
-      if('points' in pair[0]) this.drawStrikes(map,pair[0].points,stamp.valid)
+      if('points' in pair[0]) { this.drawStrikes(map,pair[0].points,stamp.valid); this.clearIsobars() }
       else {
         const a=pair[0], b=pair[1]&&'values' in pair[1]?pair[1]:a
         await this.drawField(map,layer,a,b,stamp.mix,stamp.a+'-'+stamp.b+'-'+stamp.mix.toFixed(3))
       }
       this.displayValid=stamp.valid
+      if('values' in pair[0]) void this.refreshIsobars(stamp.valid)
     }catch {
       if(ctrl.signal.aborted) return
       this.clear()
@@ -456,6 +495,114 @@ class WeatherPane {
     if(!u||!mix) return u
     const v=sample(l,b,lon,lat)
     return v?[u[0]+(v[0]-u[0])*mix,u[1]+(v[1]-u[1])*mix] as const:null
+  }
+  /* --- isobars -----------------------------------------------------------
+   * A pressure overlay independent of the active field: the contour pass reads
+   * the `pressure` layer's own frame for the displayed time, so isobars stay put
+   * when the field switches from wind to waves, and toggling them never touches
+   * the field raster (no putImageData, no frame decode).
+   */
+  private onMapMove=()=>{
+    if(!this.isobarLevels.length&&!this.isobarCentres.length) return
+    if(this.isobarMove) return
+    this.isobarMove=requestAnimationFrame(()=>{this.isobarMove=0;this.positionIsobars()})
+  }
+  private nearestPressure(layer:Layer,valid:number|null) {
+    const target=valid??timeline(layer,this.position).valid
+    let best=0,delta=Infinity
+    for(let i=0;i<layer.frames.length;i++){
+      const d=Math.abs(layer.frames[i].valid-target)
+      if(d<delta){delta=d;best=i}
+    }
+    return best
+  }
+  private async refreshIsobars(valid:number|null=this.displayValid) {
+    const map=this.map, layer=this.manifest?.layers.pressure
+    this.isobarToggle.disabled=!layer
+    if(!this.isobarOn||!this.visible||!map||!layer){this.clearIsobars();return}
+    const index=this.nearestPressure(layer,valid)
+    const key=layer.id+':'+index
+    if(key===this.isobarFrameKey&&this.isobarLevels.length){this.raiseIsobars();this.positionIsobars();return}
+    const ctrl=new AbortController()
+    this.isobarAbort?.abort();this.isobarAbort=ctrl
+    let frame:WeatherFrame
+    try { frame=await this.getFrame(layer,index,ctrl.signal) } catch { return }
+    if(ctrl.signal.aborted||map!==this.map||!this.isobarOn||!this.visible) return
+    if(!('values' in frame)) return
+    this.isobarLevels=isobars(layer,frame,4)
+    this.isobarCentres=isobarCentres(layer,frame)
+    this.isobarFrameKey=key
+    this.drawIsobars()
+    this.positionIsobars()
+  }
+  private drawIsobars() {
+    const map=this.map
+    if(!map||!map.getStyle()) return
+    const features:GeoJSON.Feature[]=this.isobarLevels.map(level=>({
+      type:'Feature',properties:{level:level.level},
+      geometry:{type:'MultiLineString',coordinates:joinSegments(level.lines)}
+    }))
+    const data:GeoJSON.FeatureCollection={type:'FeatureCollection',features}
+    const existing=map.getSource<GeoJSONSource>(isobarSourceId)
+    if(existing){existing.setData(data);this.raiseIsobars();return}
+    map.addSource(isobarSourceId,{type:'geojson',data})
+    // Paper-chart ink: a light halo under a dark hairline stays readable over
+    // any field tint, and is never confused with the chart's own contours.
+    map.addLayer({id:isobarHaloId,type:'line',source:isobarSourceId,layout:{'line-cap':'round','line-join':'round'},
+      paint:{'line-color':'#f7fbf0','line-width':['interpolate',['linear'],['zoom'],3,2.6,8,3.6],'line-opacity':.7,'line-blur':.5}})
+    map.addLayer({id:isobarLineId,type:'line',source:isobarSourceId,layout:{'line-cap':'round','line-join':'round'},
+      paint:{'line-color':'#122c33','line-width':['interpolate',['linear'],['zoom'],3,1,8,1.4],'line-opacity':.92}})
+    this.raiseIsobars()
+  }
+  private raiseIsobars() {
+    const map=this.map
+    if(!map||!map.getStyle()) return
+    // Above the field raster and flow trails, below wind glyphs and lightning;
+    // routes, waypoints and AIS are drawn above the whole weather stack.
+    const anchor=[glyphId,strikeId].find(id=>map.getLayer(id))
+    for(const id of [isobarHaloId,isobarLineId]) if(map.getLayer(id)){
+      if(anchor) map.moveLayer(id,anchor);else map.moveLayer(id)
+    }
+  }
+  private positionIsobars() {
+    const map=this.map, container=this.isobarLabels
+    container.replaceChildren()
+    if(!map||!this.isobarOn) return
+    const width=map.getContainer().clientWidth, height=map.getContainer().clientHeight
+    if(width<2||height<2) return
+    const project=(lon:number,lat:number):[number,number]=>{
+      const point=map.project([lon,lat])
+      return [point.x,point.y]
+    }
+    const reserved=[]
+    for(const centre of this.isobarCentres){
+      const [x,y]=project(centre.lon,centre.lat)
+      if(!Number.isFinite(x)||!Number.isFinite(y)||x<10||y<10||x>width-10||y>height-10) continue
+      const chip=element('span',centre.kind)
+      chip.className='weather-isobar-centre'
+      chip.dataset.kind=centre.kind
+      chip.style.left=(x-10)+'px';chip.style.top=(y-10)+'px'
+      chip.title=(centre.kind==='L'?'Low ':'High ')+centre.value.toFixed(0)+' hPa'
+      container.append(chip)
+      reserved.push({level:centre.kind==='L'?0:1,x:x-10,y:y-10,w:20,h:20})
+    }
+    const labels=placeIsobarLabels(this.isobarLevels,project,{width,height,reserved})
+    for(const label of labels){
+      const chip=element('span',String(label.level))
+      chip.className='weather-isobar-chip'
+      chip.dataset.level=String(label.level)
+      chip.style.left=label.x+'px';chip.style.top=label.y+'px'
+      container.append(chip)
+    }
+  }
+  private clearIsobars() {
+    this.isobarAbort?.abort();this.isobarAbort=null
+    this.isobarLevels=[];this.isobarCentres=[];this.isobarFrameKey=''
+    this.isobarLabels.replaceChildren()
+    const map=this.map
+    if(!map||!map.getStyle()) return
+    for(const id of [isobarLineId,isobarHaloId]) if(map.getLayer(id)) map.removeLayer(id)
+    if(map.getSource(isobarSourceId)) map.removeSource(isobarSourceId)
   }
   private onContextLost=()=>{
     this.endFlow(false)
@@ -615,6 +762,7 @@ class WeatherPane {
   }
   private clear() {
     this.endFlow()
+    this.clearIsobars()
     const map=this.map
     if(map?.isStyleLoaded()||map?.getStyle()) for(const id of [glyphId,strikeId]) clearLayer(map,id)
     if(this.fadeRaf){cancelAnimationFrame(this.fadeRaf);this.fadeRaf=0}
@@ -763,6 +911,7 @@ class WeatherPane {
       this.strip.append(element('span',timeText.format(l.frames[0].valid)),element('span',timeText.format(lastValid(l))))
     }
     this.freshness.textContent=l&&this.manifest?status(this.manifest,l):'No feed'
+    this.isobarToggle.disabled=!this.manifest?.layers.pressure
     this.play.disabled=this.slider.disabled=!l||l.frames.length<2
     this.updateClock(l?timeline(l,this.position).valid:null)
     this.refreshCoverage()

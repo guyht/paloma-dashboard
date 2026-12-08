@@ -1,6 +1,6 @@
 export type Bounds = [number,number,number,number]
-export type LayerId = 'wind'|'gust'|'wave'|'current'|'radar'|'lightning'
-export const layerIds: LayerId[] = ['wind','gust','wave','current','radar','lightning']
+export type LayerId = 'wind'|'gust'|'wave'|'current'|'pressure'|'precip'|'radar'|'lightning'
+export const layerIds: LayerId[] = ['wind','gust','wave','current','pressure','precip','radar','lightning']
 export type Frame = {valid:number;url:string}
 export type Layer = {id:LayerId;kind:'forecast'|'observed';run:number|null;bounds:Bounds;width:number;height:number;frames:Frame[]}
 export type Manifest = {source:string;maxAgeMinutes:number;layers:Partial<Record<LayerId,Layer>>;preview:boolean}
@@ -89,8 +89,11 @@ export function parseFrame(value:unknown,layer:Layer,valid=0):WeatherFrame {
       return n
     }))
   }
-  const max=layer.id==='current'?20:layer.id==='wave'?45:layer.id==='radar'?100:150
-  const min=isFlow(layer.id)?-max:layer.id==='radar'?-40:0
+  // Pressure is mean-sea-level hPa, precip is mm/h. Both bands are deliberately
+  // wide so a real frame is never rejected on a rare reading; the grid is still
+  // bounded so a corrupt frame cannot produce absurd contours.
+  const max=layer.id==='pressure'?1100:layer.id==='precip'?200:layer.id==='current'?20:layer.id==='wave'?45:layer.id==='radar'?100:150
+  const min=layer.id==='pressure'?870:isFlow(layer.id)?-max:layer.id==='radar'?-40:0
   const values=component(r.values,min,max)
   return isFlow(layer.id)?{values,north:component(r.north,min,max)}:{values}
 }
@@ -133,7 +136,7 @@ export function status(m:Manifest,l:Layer,now=Date.now()) {
 export function preview():Manifest {
   const layers:Manifest['layers']={}
   const run=Date.UTC(2026,11,1,12)
-  for(const id of ['wind','gust','wave','current'] as const) {
+  for(const id of ['wind','gust','wave','current','pressure','precip'] as const) {
     layers[id]={id,kind:'forecast',run,width:57,height:37,bounds:[-100,-5,-48,29],frames:Array.from({length:13},(_,i)=>({valid:run+i*3*3600000,url:''}))}
   }
   return {preview:true,source:'Caribbean demo',maxAgeMinutes:1,layers}
@@ -151,6 +154,10 @@ export function previewFrame(l:Layer,index:number):Grid {
     if(l.id==='gust') values[p]=4+18*mass+8*ripple
     if(l.id==='wave') values[p]=.4+3*mass+1.7*band*ripple
     if(l.id==='current') { values[p]=-1.2*mass+.8*ripple;north![p]=.55*Math.sin(x*.18-y*.15+t) }
+    // A synthetic synoptic pattern: a trough to the south-west and a ridge to
+    // the north-east, so the preview always carries real extrema for isobars.
+    if(l.id==='pressure') values[p]=1013+11*Math.sin((x/(l.width-1)-.3)*Math.PI*1.4)*Math.cos((y/(l.height-1)-.55)*Math.PI*1.1)-6*(1-Math.min(1,d*3))
+    if(l.id==='precip') values[p]=Math.max(0,3.5*mass*ripple+.6*band)
   }
   return {values,north}
 }

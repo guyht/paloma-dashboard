@@ -57,6 +57,8 @@ Observed layers step at the reported timestamps and do not blend.
 | gust | values array: peak speed in m/s |
 | wave | values array: significant wave height in m |
 | current | values and north arrays: east/north components in m/s; mask all land cells upstream |
+| pressure | values array: mean-sea-level pressure in hPa (870–1100 accepted) |
+| precip | values array: precipitation rate in mm/h (0–200 accepted) |
 | radar | values array: reflectivity in dBZ; no run, valid time is observation time |
 | lightning | points array of [longitude, latitude, UTC timestamp] for detections in the preceding 15 minutes; no grid or run |
 
@@ -80,6 +82,18 @@ The drawn grid is one colourised raster, not a WMS layer. `src/weather-field.ts`
 - the chart sample is cached per view, and the baked texture per frame, so a time change cross-fades two cached textures over 200 ms instead of flashing.
 
 Without a readable chart under the view the field is not painted at all — the drawer says it is waiting for the chart rather than tinting unverified land. While the timeline is being dragged the nearest frame is shown at half resolution and the particle flow pauses; the 260 ms settle repaints at full resolution.
+
+## Isobars
+
+When the feed carries a `pressure` layer, the panel offers **Isobars every
+4 hPa** (on by default). Isobars are drawn from that layer's own frame at the
+displayed time, whatever field is selected, as thin dark lines with a light
+halo and a pressure label on each contour. A label is dropped rather than
+stacked when it would collide, so two labels never overlap at any width. `L`
+and `H` badges mark a single-grid-cell local minimum or maximum inside the
+domain; a monotonic slope or a flat patch carries no badge. Toggling isobars
+never re-decodes or repaints the colour field. Isobars sit above the field and
+the flow trails and below wind glyphs, lightning, routes, waypoints and AIS.
 
 ## Panama feed rollout (not connected in this build)
 

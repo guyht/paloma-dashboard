@@ -104,8 +104,24 @@ async function setup(t, { webgl = true, depthEnabled = true, localUsage = false,
     if (p === '/weather/manifest.json') return json({
       v:1,source:'Browser fixture provider',maxAgeMinutes:180,layers:{
         wind:{run:weatherRun,bounds:weatherBounds,width:2,height:2,frames:[{valid:weatherRun,url:'wind0.json'},{valid:weatherNext,url:'wind1.json'}]},
+        pressure:{run:weatherRun,bounds:weatherBounds,width:8,height:8,frames:[{valid:weatherRun,url:'pressure0.json'}]},
         radar:{bounds:weatherBounds,width:2,height:2,frames:[{valid:weatherRun,url:'rain0.json'}]},
         lightning:{bounds:weatherBounds,frames:[{valid:weatherRun,url:'strike0.json'}]}
+      }
+    });
+    if (p === '/weather/pressure0.json') {
+      // One closed low centred on the boat. On a 3-degree domain the contours
+      // are large on screen at harbour zoom, so labels are measurable.
+      const values=[];
+      for(let y=0;y<21;y++)for(let x=0;x<21;x++){
+        const dx=(x/20-.5)*3, dy=(y/20-.5)*2.4;
+        values.push(Math.round((1016-16*Math.exp(-(dx*dx+dy*dy)/1.2))*10)/10);
+      }
+      return json({values});
+    }
+    if (p === '/weather/isobars.json') return json({
+      v:1,source:'Synoptic pressure fixture',maxAgeMinutes:180,layers:{
+        pressure:{run:weatherRun,bounds:[position.longitude-1.5,position.latitude-1.2,position.longitude+1.5,position.latitude+1.2],width:21,height:21,frames:[{valid:weatherRun,url:'pressure0.json'}]}
       }
     });
     if (p === '/weather/wind0.json') return json({values:[4,4,4,4],north:[0,0,0,0]});
@@ -1088,6 +1104,69 @@ test('Weather is visibly rendered in MapLibre, browsable by touch-width slider, 
       assert.equal(await drawer.getAttribute('data-flow'),'animated','regional flow remains animated through capture');
       await new Promise(resolve=>setTimeout(resolve,75));
     }
+  }
+});
+
+test('isobars: 4 hPa contours, non-colliding labels, no field repaint on toggle', async t => {
+  const { page } = await setup(t,{viewport:{width:1024,height:768}});
+  await page.waitForSelector('#boatG[data-position="fresh"]');
+  await page.locator('#gaugeBtn').click();
+  await page.waitForSelector('#primaryRaster[data-renderer="maplibre"][data-coverage="complete"]');
+  // Pull back until the 3-degree pressure domain fills the chart, so contours
+  // and labels are on screen at a measurable size.
+  const chartBox=await page.locator('#primaryRaster').boundingBox();
+  await page.mouse.move(chartBox.x+chartBox.width/2,chartBox.y+chartBox.height/2);
+  for(let i=0;i<6;i++){await page.mouse.wheel(0,900);await page.waitForTimeout(150)}
+  // Count the field's only raster upload path before the weather opens.
+  await page.evaluate(()=>{
+    window.__putImageData=0;
+    const original=CanvasRenderingContext2D.prototype.putImageData;
+    CanvasRenderingContext2D.prototype.putImageData=function(...args){window.__putImageData++;return original.apply(this,args)};
+  });
+  await openChartTools(page);
+  await page.getByRole('button',{name:'Weather',exact:true}).click();
+  const drawer=page.locator('.weather-drawer');
+  const status=drawer.locator('[role=status]');
+  await status.filter({hasText:'Simulated colors'}).waitFor();
+  await page.evaluate(()=>window.PalomaWeather.configure({manifestUrl:'/weather/isobars.json'}));
+  await drawer.locator('.weather-meta').filter({hasText:'Synoptic pressure fixture'}).waitFor();
+  await page.waitForSelector('.weather-drawer[data-frame="2026-12-01T12:00:00.000Z"]');
+  await page.waitForSelector('.weather-isobar-chip');
+
+  // Every chip is a real 4 hPa multiple, all inside the chart, none overlapping.
+  const chips=await page.evaluate(()=>[...document.querySelectorAll('.weather-isobar-chip')].map(el=>{
+    const r=el.getBoundingClientRect();
+    return {level:Number(el.dataset.level),x:r.x,y:r.y,w:r.width,h:r.height};
+  }));
+  assert.ok(chips.length>=2,'several isobars are labelled on a 1024 px chart');
+  for(const chip of chips) assert.equal(chip.level%4,0,'labels read 4 hPa multiples');
+  for(let i=0;i<chips.length;i++)for(let j=i+1;j<chips.length;j++){
+    const a=chips[i],b=chips[j];
+    const hit=a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h;
+    assert.equal(hit,false,`labels ${a.level} and ${b.level} must not collide at 1024 px`);
+  }
+
+  // A single L at the real minimum; the monotone rise to the edges has no H.
+  assert.equal(await page.locator('.weather-isobar-centre[data-kind="L"]').count(),1);
+  assert.equal(await page.locator('.weather-isobar-centre[data-kind="H"]').count(),0);
+
+  // Toggling isobars off and on must not redraw the field raster.
+  const painted=await page.evaluate(()=>window.__putImageData);
+  const toggle=drawer.locator('#chartWeatherIsobars');
+  await toggle.uncheck();
+  await page.waitForSelector('.weather-isobar-chip',{state:'detached'});
+  assert.equal(await page.locator('.weather-isobar-centre').count(),0,'centres go with the overlay');
+  const enabled=Date.now();
+  await toggle.check();
+  await page.waitForSelector('.weather-isobar-chip');
+  const latency=Date.now()-enabled;
+  assert.ok(latency<1000,`isobars come back within 1 s of enabling (${latency} ms)`);
+  assert.equal(await page.evaluate(()=>window.__putImageData),painted,'the toggle never repaints the field');
+
+  if(process.env.PALOMA_WEATHER_PROOF_DIR){
+    await drawer.getByRole('button',{name:'Close',exact:true}).click();
+    await drawer.waitFor({state:'hidden'});
+    await page.screenshot({path:path.join(process.env.PALOMA_WEATHER_PROOF_DIR,'isobars-1024.png')});
   }
 });
 

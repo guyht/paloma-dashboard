@@ -140,3 +140,114 @@ export function isobarCentres(layer: Layer, grid: Grid, radius = 2, prominence =
   }
   return picked
 }
+
+// Marching squares emits one independent segment per cell. Joining segments
+// that share an endpoint turns them back into real polylines, so a label can
+// sit at a fraction of a contour instead of an arbitrary cell midpoint.
+export function joinSegments(segments: [number, number][][]): [number, number][][] {
+  const key = (p: [number, number]) => p[0].toFixed(7) + ',' + p[1].toFixed(7)
+  const ends = new Map<string, number[]>()
+  segments.forEach((segment, index) => {
+    for (const point of [segment[0], segment[1]]) {
+      const k = key(point)
+      const list = ends.get(k)
+      if (list) list.push(index)
+      else ends.set(k, [index])
+    }
+  })
+  const used = new Uint8Array(segments.length)
+  const joined: [number, number][][] = []
+  for (let start = 0; start < segments.length; start++) {
+    if (used[start]) continue
+    used[start] = 1
+    const chain: [number, number][] = [...segments[start]]
+    // Extend forwards, then backwards, while a segment touches the current end.
+    for (const forward of [true, false]) {
+      let cursor = forward ? chain[chain.length - 1] : chain[0]
+      while (true) {
+        const candidates = (ends.get(key(cursor)) ?? []).filter(i => !used[i])
+        const next = candidates[0]
+        if (next === undefined) break
+        used[next] = 1
+        const segment = segments[next]
+        const tail = key(segment[0]) === key(cursor) ? segment[1] : segment[0]
+        if (forward) chain.push(tail)
+        else chain.unshift(tail)
+        cursor = tail
+        if (chain.length > 4000) break
+      }
+    }
+    joined.push(chain)
+  }
+  return joined
+}
+
+export type IsobarLabel = { level: number; x: number; y: number; w: number; h: number }
+export type ScreenPoint = [number, number]
+export type LabelOptions = {
+  width: number
+  height: number
+  chipWidth?: number
+  chipHeight?: number
+  gap?: number
+  margin?: number
+  limit?: number
+  reserved?: IsobarLabel[]
+}
+
+const overlaps = (a: IsobarLabel, b: IsobarLabel, gap: number) =>
+  a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap
+
+// Labels are placed greedily in screen space and dropped rather than stacked,
+// so two labels can never collide at any zoom or viewport width.
+export function placeIsobarLabels(
+  levels: IsobarLevel[],
+  project: (lon: number, lat: number) => ScreenPoint,
+  options: LabelOptions
+): IsobarLabel[] {
+  const { width, height } = options
+  const w = options.chipWidth ?? 34, h = options.chipHeight ?? 15
+  const gap = options.gap ?? 4, margin = options.margin ?? 6, limit = options.limit ?? 28
+  const placed: IsobarLabel[] = [...(options.reserved ?? [])]
+  const labels: IsobarLabel[] = []
+  const order = [...levels].sort((a, b) => a.level - b.level)
+  for (const level of order) {
+    if (labels.length >= limit) break
+    const polylines = joinSegments(level.lines)
+      .map(line => ({ line, screen: line.map(([lon, lat]) => project(lon, lat)) }))
+      .filter(p => p.screen.some(([x, y]) => Number.isFinite(x) && Number.isFinite(y)))
+    // Prefer the longest contour so a label lands on the readable part.
+    polylines.sort((a, b) => b.screen.length - a.screen.length)
+    for (const { screen } of polylines) {
+      const lengths: number[] = [0]
+      for (let i = 1; i < screen.length; i++) {
+        lengths.push(lengths[i - 1] + Math.hypot(screen[i][0] - screen[i - 1][0], screen[i][1] - screen[i - 1][1]))
+      }
+      const total = lengths[lengths.length - 1]
+      if (total < 36) continue
+      let candidate: IsobarLabel | null = null
+      // Sample the contour at twelve points around its length, starting at the
+      // middle. A closed ring at high zoom can be larger than the viewport, so
+      // a few fixed anchors can all land off-screen; twelve finds an on-screen arc.
+      const fractions=[0.5,0.4167,0.5833,0.3333,0.6667,0.25,0.75,0.1667,0.8333,0.0833,0.9167,0.0]
+      for (const fraction of fractions) {
+        const target = total * fraction
+        let i = 1
+        while (i < lengths.length - 1 && lengths[i] < target) i++
+        const [x, y] = screen[i]
+        if (!Number.isFinite(x) || !Number.isFinite(y)) continue
+        const box = { level: level.level, x: x - w / 2, y: y - h / 2, w, h }
+        if (box.x < margin || box.y < margin || box.x + w > width - margin || box.y + h > height - margin) continue
+        if (placed.some(other => overlaps(box, other, gap))) continue
+        candidate = box
+        break
+      }
+      if (candidate) {
+        placed.push(candidate)
+        labels.push(candidate)
+        break
+      }
+    }
+  }
+  return labels
+}

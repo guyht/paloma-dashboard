@@ -35,6 +35,24 @@
 .weather-source-form input { min-width:0; width:100%; font-size:16px; }
 .weather-feed-message { flex-basis:100%; margin:0; font-size:11px; }
 .weather-feed-message:empty { display:none; }
+.weather-isobars-toggle { display:flex; align-items:center; }
+.weather-isobars-toggle label { display:flex; align-items:center; gap:.4rem; font-size:11px; color:#dbe9e3; }
+.weather-isobars-toggle input { width:16px; height:16px; margin:0; accent-color:#c3de8e; }
+/* Isobar labels are DOM chips, not map symbols: no glyphs server is needed and
+   the reserved box in placeIsobarLabels matches the rendered size exactly. */
+.weather-isobar-markers { position:absolute; inset:0; overflow:hidden; pointer-events:none; }
+.weather-isobar-markers > span { position:absolute; box-sizing:border-box; display:block; }
+.weather-isobar-chip {
+  width:34px; height:15px; text-align:center;
+  font:600 10px/13px ui-monospace,SFMono-Regular,Menlo,monospace;
+  color:#eef7ee; background:#16323ae8; border:1px solid #eef7eeb0; border-radius:3px;
+}
+.weather-isobar-centre {
+  width:20px; height:20px; text-align:center;
+  font:700 12px/18px ui-monospace,SFMono-Regular,Menlo,monospace;
+  color:#fff5e6; background:#8d3131e8; border:1px solid #ffe9d2; border-radius:50%;
+}
+.weather-isobar-centre[data-kind="H"] { background:#1d4f7ae8; }
 @media (pointer:coarse) {
   .weather-drawer button { min-height:44px; }
 }
@@ -45,5 +63,4 @@
 @media (max-width:480px) {
   .weather-drawer { --weather-bottom:max(5.55rem,var(--chart-status-edge,0px),calc(env(safe-area-inset-bottom) + 4.5rem)); }
   .weather-categories { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); }
-  .weather-categories button:nth-child(n+5) { grid-column:span 2; }
 }

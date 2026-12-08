@@ -185,20 +185,20 @@ async function setup(t, { webgl = true, depthEnabled = true, localUsage = false,
   t.after(() => browser.close());
   const context = await browser.newContext({ viewport, hasTouch, deviceScaleFactor });
   await context.route(/^https?:/, route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
-  let socket;
+  let socket, connections = 0, silent = false;
   await context.routeWebSocket('**/*', ws => {
     if (!online || new URL(ws.url()).host !== new URL(origin).host) return ws.close();
-    socket = ws;
+    socket = ws; connections++;
     const self = 'vessels.urn:mrn:signalk:uuid:fixture';
     let feed;
     ws.onMessage(message => {
       if (feed || JSON.parse(String(message)).context !== 'vessels.self') return;
       ws.send(JSON.stringify({ self }));
-      const publishFix = () => ws.send(JSON.stringify({ context: self, updates: [{
+      const publishFix = () => { if (!silent) ws.send(JSON.stringify({ context: self, updates: [{
         timestamp: new Date().toISOString(), $source: 'fixture.gps', values: [
           { path: 'navigation.position', value: position }, { path: 'navigation.headingTrue', value: 0.5 },
         ],
-      }] }));
+      }] })); };
       publishFix();
       feed = setInterval(publishFix, 2000);
       feed.unref();
@@ -223,6 +223,8 @@ async function setup(t, { webgl = true, depthEnabled = true, localUsage = false,
   t.after(() => { assert.deepEqual(attemptedWrites, []); assert.deepEqual(errors, []); });
   return { page: await open(), open, context,
     offline() { online = false; return context.setOffline(true); },
+    silentSocket() { silent = true; return () => { silent = false; }; },
+    connections: () => connections,
     replaceChartAndReconnect() {
       catalogue[chartIds[0]].name = 'Reconnected chart';
       socket.close();
@@ -841,6 +843,37 @@ test('styled and raster charts both refuse to render without WebGL', async t => 
   await page.selectOption('#chartSource', chartIds[0]);
   await page.waitForFunction(() => document.querySelector('#chartSourceStatus').textContent.includes('Pi tiles + device cache · WebGL unavailable'));
   assert.equal(await page.locator('#chart image').count(), 0);
+});
+
+test('a silent socket reconnects without a reload', async t => {
+  const app = await setup(t);
+  const page = app.page;
+  await page.waitForSelector('#boatG[data-position="fresh"]');
+  const before = app.connections();
+  const timeOrigin = await page.evaluate(() => performance.timeOrigin);
+  const restore = app.silentSocket();   // OPEN socket that stops delivering deltas
+  // 30 s of silence trips the watchdog, which reconnects within its 5 s tick.
+  for (let i = 0; i < 20 && app.connections() === before; i++) await new Promise(resolve => setTimeout(resolve, 2500));
+  restore();
+  assert.ok(app.connections() > before, 'a new socket replaced the silent one');
+  await page.waitForSelector('#boatG[data-position="fresh"]');
+  assert.equal(await page.evaluate(() => performance.timeOrigin), timeOrigin, 'same document, no reload');
+});
+
+test('measure reports great-circle distance and initial true bearing', async t => {
+  const { page } = await setup(t);
+  await page.waitForSelector('#boatG[data-position="fresh"]');
+  if (await page.locator('#mobileChartTools').evaluate(el => el.hidden)) await page.evaluate(() => document.querySelector('#mobileChartToolsBtn').click());
+  await page.locator('#chartMeasureBtn').click();
+  await page.waitForSelector('#measurePanel:not([hidden])');
+  const chart = await page.locator('#chart').boundingBox();
+  await page.mouse.click(chart.x + chart.width * 0.4, chart.y + chart.height * 0.5);
+  await page.mouse.click(chart.x + chart.width * 0.55, chart.y + chart.height * 0.55);
+  await page.waitForFunction(() => /\btrue$/.test(document.getElementById('measureResult').textContent));
+  assert.match(await page.locator('#measureResult').textContent(),
+    /^(0 m · bearing unavailable|\d+(?:\.\d+)? (?:m|nm|km) · \d+° true)$/);
+  await page.locator('#measureReset').click();
+  await page.waitForFunction(() => document.getElementById('measureStart').disabled);
 });
 
 test('paired same-origin collector accepts local interaction batches', async t => {

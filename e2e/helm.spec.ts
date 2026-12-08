@@ -134,3 +134,13 @@ test('the layer sheet switches the weather layer', async ({ page }) => {
   await expect(sheet).toBeHidden();
   await expect(page.getByRole('button', { name: 'Pressure' })).toBeVisible();
 });
+
+test('the history panel opens and explains itself when there is no provider', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'History' }).click();
+
+  const panel = page.getByRole('region', { name: 'Recorded history' });
+  await expect(panel).toBeVisible();
+  // Either a chart or a reason — never a blank panel.
+  await expect(panel).toContainText(/last 24 h|recorded history|history provider/i);
+});

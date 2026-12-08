@@ -13,6 +13,7 @@
   import { clearField, drawField } from '../weather/FieldLayer';
   import { clearIsobars, drawIsobars } from '../weather/IsobarLayer';
   import TimeAxis from '../weather/TimeAxis.svelte';
+  import HistoryPanel from '../history/HistoryPanel.svelte';
   import { helm } from '../../next/state.svelte';
 
   let { server = '' }: { server?: string } = $props();
@@ -27,6 +28,7 @@
   let activeLayer: Layer | null = null;
   let layers = $state<Layer[]>([]);
   let sheetOpen = $state(false);
+  let historyOpen = $state(false);
 
   /** Choose a layer and repaint; the sheet is a view of the same state. */
   async function chooseLayer(layer: Layer) {
@@ -150,6 +152,21 @@
 
 <div class="relative h-full w-full overflow-hidden rounded-xl border border-rule bg-[#dfe9ea]">
   <div bind:this={host} class="h-full w-full"></div>
+
+  <button
+    type="button"
+    onclick={() => (historyOpen = !historyOpen)}
+    aria-pressed={historyOpen}
+    class="absolute left-[104px] top-2 z-10 inline-flex h-9 items-center rounded-lg border border-rule bg-panel/95 px-3 text-[12px] font-medium text-ink shadow-sm aria-[pressed=true]:bg-ink aria-[pressed=true]:text-panel"
+  >
+    History
+  </button>
+
+  {#if historyOpen}
+    <div class="absolute bottom-2 left-2 z-20 w-[340px] max-w-[calc(100%-1rem)]">
+      <HistoryPanel server={server} />
+    </div>
+  {/if}
 
   <button
     type="button"

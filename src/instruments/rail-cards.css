@@ -1,0 +1,122 @@
+/* ---------------------------------------------------------------------------
+   RAIL CARDS — the structure shared by the instrument rail's cards (CLIMATE,
+   NEXT WAYPOINT). Layout only: every type size and face comes from the role
+   classes in rail-theme.css (.rail-num / .rail-label / .rail-unit), so a card
+   cannot pick its own scale and nothing here can drop under the 10 px floor.
+
+   Structure (12-r4-default-page.png):
+
+     .r-head   label left, reading age right, on one line that never clips
+     .r-trio   three value/label columns, one row         (CLIMATE)
+     .r-val    numeral + unit on the baseline             (NEXT WAYPOINT)
+     .r-line   mono reference line, "BRG 208° · ETA 17:04"
+     .r-foot   ruled footer, "then WP3 2.3 nm"
+   --------------------------------------------------------------------------- */
+/* CLIMATE and NEXT WAYPOINT are full-width cards in the design; the rail's
+   two-up row is DEPTH + COURSE. Spanning both grid columns here keeps the card
+   structure right whichever cards the assemble step puts around it. */
+#gaugesCol #climateCard,
+#gaugesCol #waypointCard {
+  grid-column: 1 / -1;
+  /* A card is never shorter than its own content: when the rail is tight it
+     scrolls, it does not clip a reading. */
+  min-height: min-content;
+}
+
+#gaugesCol .r-head,
+#gaugesCol .r-trio,
+#gaugesCol .r-val,
+#gaugesCol .r-line,
+#gaugesCol .r-foot {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+}
+
+#gaugesCol .r-head {
+  justify-content: space-between;
+  gap: 8px;
+}
+/* The header label is a single line by contract: the old AIR card clipped
+   "Sensors live" because the row had no room and wrapped. Now the label holds
+   one line and the age slot is the only thing allowed to give. */
+#gaugesCol .r-head .rail-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+#gaugesCol .r-age {
+  flex: none;
+  font-family: var(--rail-font-mono);
+  font-size: max(var(--rail-min-size), var(--rail-secondary-size));
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--sub);
+}
+/* An old reading is the one thing on this card a glance must not miss. The
+   sheet's global .stale grey would hide it, so the age slot keeps its ink. */
+#gaugesCol .r-age.stale { color: var(--am) !important; opacity: 1; }
+#gaugesCol .r-age.vstale { color: var(--red) !important; opacity: 1; }
+
+#gaugesCol .r-trio {
+  justify-content: flex-start;
+  gap: 32px;
+  margin-top: 2px;
+}
+#gaugesCol .r-trio-col {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  /* A column is as wide as its widest line: the value or its label, whichever
+     is longer. Letting it shrink squeezes "HUMID" out of its own box. */
+  flex: none;
+}
+
+#gaugesCol .r-val {
+  gap: 4px;
+}
+/* The unit sits on the numeral's baseline, a step down from it. */
+#gaugesCol .r-val .rail-unit {
+  align-self: flex-end;
+  padding-bottom: 2px;
+}
+/* In the design's three-up row the unit is raised to the numeral's cap height,
+   like a superscript ("25.1°C" rather than "25.1 °c" on the floor). */
+#gaugesCol .r-trio .rail-unit {
+  align-self: flex-start;
+  line-height: 1;
+  padding-top: 3px;
+}
+
+#gaugesCol .r-line {
+  gap: 5px;
+  margin-top: 2px;
+}
+#gaugesCol .r-mono {
+  font-family: var(--rail-font-mono);
+  font-size: max(var(--rail-min-size), var(--rail-secondary-size));
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  white-space: nowrap;
+}
+#gaugesCol .r-dot {
+  color: var(--sub);
+  font-family: var(--rail-font-mono);
+  font-size: max(var(--rail-min-size), var(--rail-secondary-size));
+}
+
+#gaugesCol .r-foot {
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+#gaugesCol .r-foot .rail-label {
+  flex: none;
+  text-transform: none;
+  letter-spacing: 0;
+}

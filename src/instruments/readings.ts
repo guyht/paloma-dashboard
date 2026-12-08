@@ -1,4 +1,7 @@
-export interface Reading { value: number | null; age: number }
+/* `seconds` is the true age of the reading: the design's rail cards print it in
+   the header's right-hand slot ("9 s"). `age` is the coarse stale tier that
+   drives the grey/grey-red colouring; the two are different questions. */
+export interface Reading { value: number | null; age: number; seconds?: number }
 export interface Wind {
   apparent: Reading; direction: Reading; trueSpeed: Reading; trueDirection: Reading; gust: number | null;
 }
@@ -9,12 +12,31 @@ export interface Solar {
   watts: Reading; amps: Reading; yieldWh: number | null; states: string[];
   arrays: { watts: Reading; amps: Reading }[];
 }
+/* CLIMATE: the design's three ambient readings — air temperature, sea-water
+   temperature and relative humidity — not the old inside/outside pair. */
 export interface Climate {
-  inside: Reading; humidity: Reading; outside: Reading; outsideHumidity: Reading; status: string;
+  air: Reading; water: Reading; humidity: Reading; status: string;
+}
+/* NEXT WAYPOINT: where the active course (or the local mark) is sending us.
+   `following` is the leg after it, when the server course has one. */
+export interface Waypoint {
+  name: string; distance: number | null; bearing: number | null; eta: number | null;
+  following: { name: string; distance: number } | null; age: number; seconds?: number;
 }
 export const missing: Reading = { value: null, age: 0 };
 export function age(r: Reading) { return r.age === 2 ? 'vstale' : r.age === 1 ? 'stale' : ''; }
 export function decimal(v: number | null, precision = 1) { return v === null ? '—' : v.toFixed(precision); }
+/* The rail card headers carry a reading count in their top-right corner — the
+   design prints the age of the card's own reading there ("9 s", "2 s"). With no
+   reading there is nothing to age, so the slot shows an em dash rather than a
+   confident zero. */
+export function ageText(r: Reading): string {
+  if (r.value === null || r.seconds === undefined || r.seconds === null) return '—';
+  const s = Math.max(0, Math.round(r.seconds));
+  if (s < 60) return s + ' s';
+  if (s < 3600) return Math.round(s / 60) + ' m';
+  return Math.round(s / 3600) + ' h';
+}
 export function signed(v: number | null, precision: number) {
   return v === null ? '—' : (v >= 0 ? '+' : '') + (precision === 0 ? Math.round(v) : v.toFixed(precision));
 }

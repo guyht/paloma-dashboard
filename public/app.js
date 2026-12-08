@@ -1540,11 +1540,19 @@ function renderNavChrome(a, ppm) {
   if (status.textContent !== info) status.textContent = info;
   status.hidden = !info || measure.on;
   $('measurePanel').hidden = !measure.on;
-  var summary = !measure.a ? 'Tap the starting point.' : !measure.b ? 'Tap the end point.' : measureText(measure.a, measure.b);
+  var summary = measure.replace ? 'Choose the new ' + (measure.replace === 'a' ? 'start' : 'end') + ' point.' :
+    !measure.a ? 'Choose the starting point.' : !measure.b ? 'Choose the end point.' : measureText(measure.a, measure.b);
+  $('measureStart').disabled = !measure.a;
+  $('measureEnd').disabled = !measure.b;
+  $('measureReset').disabled = !measure.a && !measure.b;
+  $('measureStart').setAttribute('aria-pressed', String(measure.replace === 'a'));
+  $('measureEnd').setAttribute('aria-pressed', String(measure.replace === 'b'));
   if ($('measureResult').textContent !== summary) $('measureResult').textContent = summary;
   var glyph = '';
   if (a && measure.on && measure.a) {
-    var first = toXY(measure.a.lat, measure.a.lon, a), second = measure.b && toXY(measure.b.lat, measure.b.lon, a);
+    var p1 = measureDrag && measureDrag.key === 'a' ? measureDrag.preview : measure.a;
+    var p2 = measureDrag && measureDrag.key === 'b' ? measureDrag.preview : measure.b;
+    var first = chartOffset(p1, a), second = p2 && chartOffset(p2, a);
     var x1 = VB.cx + first.x * ppm, y1 = VB.cy - first.y * ppm;
     if (second) {
       var x2 = VB.cx + second.x * ppm, y2 = VB.cy - second.y * ppm;
@@ -1565,24 +1573,36 @@ function measureText(a, b) {
   var theta = Math.atan2(Math.sin(dl) * Math.cos(q), Math.cos(p) * Math.sin(q) - Math.sin(p) * Math.cos(q) * Math.cos(dl));
   return fmtDist(d) + ' · ' + compass(Math.round((theta * R2D + 360) % 360) % 360) + ' true';
 }
+function chartPoint(v) {
+  var ref = centerRef();
+  if (!ref || v.x < 0 || v.x > VB.w || v.y < 0 || v.y > VB.h) return null;
+  var m = vbToM(v), p = fromXY(m.x, m.y, ref);
+  p.lon = ((p.lon + 180) % 360 + 360) % 360 - 180;
+  return validPoint(p) ? p : null;
+}
 function pickMeasurePoint(e) {
-  var a = centerRef();
-  if (!a) return;
-  var m = vbToM(evToVb(e.clientX, e.clientY)), p = fromXY(m.x, m.y, a);
-  if (!Number.isFinite(p.lat) || Math.abs(p.lat) > 90 || !Number.isFinite(p.lon)) return;
-  if (!measure.a || measure.b) { measure.a = p; measure.b = null; }
-  else measure.b = p;
-  scheduleRender(true);
+  if (measure.place(chartPoint(evToVb(e.clientX, e.clientY)))) scheduleRender(true);
+}
+function chartOffset(point, ref) {
+  var relative = ((point.lon-ref.lon+180)%360+360)%360-180;
+  return toXY(point.lat,ref.lon+relative,ref);
+}
+function chartPixel(point, ref) {
+  var metres = chartOffset(point, ref), ppm = chartPpm();
+  return { x: VB.cx + (metres.x-view.mx)*ppm, y: VB.cy - (metres.y-view.my)*ppm };
+}
+function measureEndpointHit(e) {
+  var v = evToVb(e.clientX, e.clientY), ref = centerRef(), hit = null, best = e.pointerType === 'touch' ? 22 : 12;
+  if (!ref || measure.replace || !measure.b) return null;
+  ['a','b'].forEach(function (key) {
+    var p = chartPixel(measure[key], ref), d = Math.hypot(p.x-v.x,p.y-v.y);
+    if (d <= best) { best = d; hit = key; }
+  });
+  return hit;
 }
 function finishMeasure() {
-  if (controlsMode === 'dashboard' && measureOrigin === 'chartMeasureBtn') {
-    showChartSurface('tools');
-    $('chartMeasureBtn').focus({ preventScroll:true });
-  } else {
-    closeChartSurface(false);
-    var button = controlsMode === 'phone' ? quickToolsBtn : measureOrigin === 'measureBtn' ? $('rteBtn') : $('chartMeasureBtn');
-    (button.getClientRects().length ? button : quickToolsBtn).focus({ preventScroll:true });
-  }
+  closeChartSurface(!measureReturnToChart);
+  if (measureReturnToChart) chart.focus({preventScroll:true});
 }
 function viewCenter(a) { return (view.mx || view.my) ? fromXY(view.mx, view.my, a) : a; }
 
@@ -3577,16 +3597,23 @@ $('rteClose').addEventListener('click', closeRoutes);
 $('rteScrim').addEventListener('click', function (e) { if (e.target === $('rteScrim')) closeRoutes(); });
 $('rteTools').addEventListener('toggle', function () { if (!$('rteScrim').hidden) renderRouteList(); });
 function startMeasure() {
+  if (!centerRef() || $('chartStage').classList.contains('chart-blocked')) return;
   if (measure.on) { finishMeasure(); return; }
-  measureOrigin = this.id;
-  measure.on = true; measure.a = null; measure.b = null;
+  measureReturnToChart = this.id === 'chart';
+  measure.on = true; measure.clear();
   showChartSurface('measure');
   $('measurePanel').hidden = false;
   $('measureDone').focus({ preventScroll:true });
 }
-$('measureBtn').addEventListener('click', startMeasure);
 $('chartMeasureBtn').addEventListener('click', startMeasure);
 $('measureDone').addEventListener('click', finishMeasure);
+$('measureReset').addEventListener('click', function() { measure.clear(); measureDrag = null; chart.focus(); scheduleRender(true); });
+['a','b'].forEach(function(key,i) {
+  $(i ? 'measureEnd' : 'measureStart').addEventListener('click', function() {
+    measure.replace = key; chart.focus(); scheduleRender(true);
+  });
+});
+$('measureBtn').addEventListener('click', startMeasure);
 $('rteNew').addEventListener('click', function () { if (cfg.token) edStart(null); });
 $('rteStopNav').addEventListener('click', function () {
   btnBusy(this, clearCourse().then(renderRouteList), 'STOPPED');

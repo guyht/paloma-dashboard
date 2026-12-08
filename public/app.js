@@ -469,6 +469,43 @@ function renderServerNavigation(t) {
   if (!el.alarmChip.hidden && $('anchorMessage').textContent === el.alarmChip.textContent) $('anchorMessage').hidden = true;
   el.alarmBtns.hidden = !(S.alarm || warning);
   el.muteBtn.textContent = cfg.muted ? 'UNMUTE THIS DEVICE' : 'MUTE THIS DEVICE';
+  renderAnchorBand(snap, active, known, stale, safety, t);
+}
+
+// True bearing from the boat to the anchor, in degrees.
+function bearingBetween(from, to) {
+  var rad = Math.PI / 180, p1 = from.lat * rad, p2 = to.lat * rad, dl = (to.lon - from.lon) * rad;
+  return (Math.atan2(Math.sin(dl) * Math.cos(p2),
+    Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl)) / rad + 360) % 360;
+}
+
+// The app-level band carries real geometry only — distance from the anchor,
+// metres to the zone edge (or how far outside it the boat is) and the true
+// bearing to the anchor. Anything unknown is an em dash, never a guess.
+function renderAnchorBand(snap, active, known, stale, safety, t) {
+  if (!el.anchorBand) return;
+  el.anchorBand.dataset.on = active || safety ? 'true' : 'false';
+  el.anchorBand.classList.toggle('alarm', !!safety);
+  el.bandTag.textContent = !known ? 'ANCHOR UNKNOWN' : !active ? 'NO WATCH ARMED' : stale ? 'WATCH · STALE' : 'WATCH';
+  var dist = Number.isFinite(S.dist) ? S.dist : null;
+  if (dist == null) {
+    el.bandDist.textContent = '—'; el.bandDistUnit.textContent = 'm';
+  } else if (dist >= 1000) {
+    el.bandDist.textContent = (dist / 1000).toFixed(2); el.bandDistUnit.textContent = 'km';
+  } else {
+    el.bandDist.textContent = dist.toFixed(1); el.bandDistUnit.textContent = 'm';
+  }
+  var radius = active && snap && snap.zone ? PalomaAnchor.zoneExtent(snap.zone) : null;
+  var toBoundary = dist != null && Number.isFinite(radius) && radius > 0 ? radius - dist : null;
+  el.bandToK.textContent = toBoundary != null && toBoundary < 0 ? 'Outside by' : 'To boundary';
+  if (toBoundary == null) {
+    el.bandTo.textContent = '—';
+  } else {
+    var m = Math.abs(toBoundary);
+    el.bandTo.textContent = m >= 1000 ? (m / 1000).toFixed(2) + ' km' : m.toFixed(1) + ' m';
+  }
+  var boat = S.cur && t - S.lastFixT < GPS_FRESH_MS ? S.cur : null;
+  el.bandBrg.textContent = active && boat && snap && snap.position ? Math.round(bearingBetween(boat, snap.position)) + '°' : '—';
 }
 function renderWatchSummary(underway, snapshot, fresh) {
   var title, value;
@@ -2086,6 +2123,7 @@ var el = {};
 ['app','clock','themeBtn','connChip','gpsChip','chartLbl','trackLbl','zoneF','zoneL','trkG','ancG','boatG',
  'panG','aisG','ctrBtn',
  'distNum','distUnit','radLbl','winLbl','alarmChip','alarmBtns','muteBtn','ancBtn','menuBtn','menuWrap',
+ 'anchorBand','bandTag','bandDist','bandDistUnit','bandToK','bandTo','bandBrg',
  'modeBtn','gaugeBtn','gaugesCol','markG','llG','ringG','predG',
  'ctlAnchor','ctlUnderway','resG','ctlEdit','edName','edInfo','edHint','edDelPt','edSave','uwSog','uwCog','uwTws','uwMarkGrp',
  'edCtx','edCtxNum','edCtxName','edMove','edInsert','edWaypoint','edUndoMove','edUndo','edRedo','edCancel','edLive','edSnap',

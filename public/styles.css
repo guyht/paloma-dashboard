@@ -732,7 +732,47 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
 #radSlider{min-width:0;max-width:100%}
 @media(max-width:500px){.nav-state-row{font-size:9px;gap:3px 8px}#anchorApply{font-size:9px;padding:4px}.ctl .btn.warn{font-size:8px;padding:5px}}
 
-.nav-alarm{flex-basis:100%;font-size:11px;padding:6px 10px;white-space:normal;max-width:100%;overflow-wrap:anywhere}
+.nav-alarm{font-size:11px;padding:6px 10px;white-space:normal;max-width:100%;overflow-wrap:anywhere}
+
+/* Anchor state is a safety surface, so it is a full-width band in the app
+   column under the header — in every layout and on every width. It lives in
+   the root stacking context and above every panel scrim (z 20), so no open
+   panel can cover a live alarm; inside #pages (transform: stacking context)
+   no z-index could escape. The band stays out of the chart status row, whose
+   height therefore never changes when an alarm is raised. */
+.anchor-band{display:none;position:relative;z-index:30;flex:none;flex-wrap:wrap;align-items:center;
+  gap:10px 22px;min-height:52px;padding:8px 14px;background:var(--panel);border:1px solid var(--line);
+  border-bottom:3px solid var(--am);border-radius:10px;color:var(--ink)}
+.anchor-band[data-on="true"],.anchor-band:has(.nav-alarm:not([hidden])){display:flex}
+.anchor-band .ab-tag{display:flex;align-items:center;gap:8px;font-family:'Silkscreen',monospace;font-size:11px;
+  letter-spacing:1px;color:var(--am);min-width:0}
+.anchor-band .ab-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--am);box-shadow:0 0 8px var(--am)}
+.anchor-band .ab-n{display:flex;flex-direction:column;gap:2px;min-width:0}
+.anchor-band .ab-k{font-family:'Silkscreen',monospace;font-size:9px;letter-spacing:1px;color:var(--sub);text-transform:uppercase}
+.anchor-band .ab-v{display:block;font-family:'Chivo Mono',monospace;font-size:18px;font-weight:600;line-height:1.1;
+  color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.anchor-band .ab-n.hero .ab-v{font-size:24px;color:var(--am)}
+.anchor-band .ab-v small{font-size:11px;font-weight:500;opacity:.65;margin-left:2px}
+.anchor-band .ab-grow{flex:1 1 0;min-width:0}
+.anchor-band .nav-alarm{flex:0 0 auto;margin-left:auto;font-family:'Space Grotesk',sans-serif;font-size:13px;
+  font-weight:700;line-height:1.3;padding:9px 12px;min-height:40px;display:flex;align-items:center;
+  border-radius:8px;letter-spacing:.01em}
+.anchor-band.alarm{background:color-mix(in srgb,var(--red) 14%,var(--panel));border-color:var(--red);border-bottom-color:var(--red)}
+.anchor-band.alarm .ab-tag{color:var(--red)}
+.anchor-band.alarm .ab-dot{background:var(--red);box-shadow:0 0 10px var(--red)}
+.anchor-band.alarm .ab-n.hero .ab-v{color:var(--red)}
+.app.mapfs .anchor-band{border-radius:0;border-left:0;border-right:0;
+  padding-left:calc(14px + env(safe-area-inset-left));padding-right:calc(14px + env(safe-area-inset-right))}
+@media(max-width:600px),(max-height:500px) and (orientation:landscape){
+  .anchor-band{gap:8px 14px;padding:7px 10px;min-height:44px}
+  .anchor-band .ab-v{font-size:16px}.anchor-band .ab-n.hero .ab-v{font-size:20px}
+  .anchor-band .nav-alarm{font-size:12px;padding:8px 10px;min-height:36px;flex:1 1 100%;justify-content:center}
+}
+/* On a phone the alarm wraps onto its own line, so the band reserves that line
+   in both states: raising an alarm changes its colour and text, never the
+   height of the chart underneath it. 97px is one row of values (35) + the
+   alarm line (36) + gap and padding; the band still grows if either is taller. */
+@media(max-width:600px){.anchor-band{min-height:97px;align-content:center}}
 
 /* Fresh running equipment and shared, manually calibrated diesel estimate. */
 .equipment-panel.running{border-color:var(--cy);background:color-mix(in srgb,var(--cy) 9%,var(--panel));box-shadow:inset 3px 0 0 var(--cy)}
@@ -922,9 +962,6 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
     background:var(--panel);color:var(--ink);font:600 12px/1.35 'Space Grotesk',sans-serif
   }
   #chartPage[data-controls="rail"] #chartPanel .chart-status{inset:auto auto 12px 50%;max-width:calc(100% - 390px)}
-  #chartPanel .chart-status:has(.nav-alarm:not([hidden])):not(:has(span:not([hidden]))){
-    background:none;padding:0;border:0
-  }
   #chartPage[data-chart-layout="compact"] .chart-status{top:64px;max-width:calc(100% - 24px)}
   #chartReadings{max-height:38dvh}
 }
@@ -980,7 +1017,11 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
 #chartWrap>#rteScrim #rteList{max-height:none!important;overflow:visible!important}
 #chartPage[data-controls="rail"] #chartWrap>#instrumentsDrawer{--drawer-width:430px;max-height:min(78dvh,calc(100% - 90px))}
 #instrumentsDrawer .chart-tools-heading{position:sticky;top:-10px;z-index:1;padding:4px 0 8px;background:var(--panel)}
-#instrumentsDrawer #gaugesCol{width:100%;grid-template-rows:170px 225px 165px;gap:8px}
+/* Rows keep the helm geometry but grow for a card whose contents are taller
+   than its share (the wind card does at narrow drawer widths); the drawer
+   itself already scrolls, so a taller row costs a scroll, never a clipped
+   reading. */
+#instrumentsDrawer #gaugesCol{width:100%;grid-template-rows:minmax(170px,auto) minmax(225px,auto) minmax(165px,auto);gap:8px}
 #chartPage:not([data-controls="phone"]) #measurePanel{inset:var(--drawer-top) auto auto var(--drawer-left)}
 
 /* Reserve the same edges for optional navigation overlays in both chart modes. */

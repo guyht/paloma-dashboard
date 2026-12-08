@@ -43,3 +43,7 @@
   .weather-categories { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); }
   .weather-categories button:nth-child(n+5) { grid-column:span 2; }
 }
+
+/* The shared TimeAxis docks to the chart edge, not the drawer. */
+.weather-axis-host{position:absolute;inset:auto 0 0 0;z-index:8;pointer-events:auto}
+.weather-drawer{--weather-bottom:max(4.75rem,calc(var(--chart-status-edge,0px) + 4.5rem))}

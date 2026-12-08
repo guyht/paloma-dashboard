@@ -1,5 +1,7 @@
 import './weather.css'
 import { advanceThroughField, flowBudget, traceTail, type FlowPoint } from './weather-flow'
+import { TimeAxis } from './time-axis'
+import { HOUR } from './time-axis-model'
 import type * as GeoJSON from 'geojson'
 import type { Map as MapLibre, CanvasSource, GeoJSONSource } from 'maplibre-gl'
 import { type Bounds, type Grid, type Layer, type LayerId, type Manifest, type WeatherFrame, coverage, layerIds, parseFrame, parseManifest, preview, previewFrame, sample, status, timeline, weatherUrl } from './weather-data'
@@ -71,7 +73,6 @@ function element<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string):HTML
   return el
 }
 function button(label:string) { const el=element('button',label);el.type='button';return el }
-const timeText=new Intl.DateTimeFormat(undefined,{weekday:'short',hour:'numeric',minute:'2-digit',timeZoneName:'short'})
 const utcText=(stamp:number)=>new Date(stamp).toISOString().slice(0,16).replace('T',' ')+' UTC'
 const lastValid=(layer:Layer)=>layer.frames[layer.frames.length-1].valid
 const motion=window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -85,10 +86,6 @@ class WeatherPane {
   private frameAbort:AbortController|null=null
   private manifestAbort:AbortController|null=null
   private visible=false
-  private playing=false
-  private clock=0
-  private raf=0
-  private lastDraw=0
   private position=0
   private active:LayerId='wind'
   private displayValid:number|null=null
@@ -116,16 +113,15 @@ class WeatherPane {
   private sourceNote=element('div')
   private freshness=element('span')
   private viewport=element('span')
-  private slider=element('input')
-  private marker=element('output')
-  private play=button('Play')
-  private strip=element('div')
   private legend=element('div')
   private sourceForm=element('form')
   private input=element('input')
   private feedMessage=element('p')
   private previewButton=button('Use preview')
   private lastFocus:HTMLElement|null=null
+  private axisHost=element('div')
+  private axis:TimeAxis
+  private playWindow:number[]=[]
 
   constructor() {
     this.panel.className='weather-drawer'
@@ -139,13 +135,6 @@ class WeatherPane {
     left.append(this.heading,this.freshness);bar.append(left,this.change,this.closeButton)
     this.categories.className='weather-categories'
     this.categories.setAttribute('aria-label','Weather layers')
-    const timelineRow=element('div')
-    timelineRow.className='weather-time'
-    this.slider.type='range';this.slider.min='0';this.slider.max='1000';this.slider.value='0'
-    this.slider.setAttribute('aria-label','Weather time')
-    this.marker.className='weather-marker'
-    this.strip.className='weather-strip'
-    timelineRow.append(this.play,this.slider,this.marker)
     this.legend.className='weather-legend'
     this.sourceNote.className='weather-meta'
     this.viewport.className='weather-viewport'
@@ -159,7 +148,15 @@ class WeatherPane {
     const submit=element('button','Load feed');submit.type='submit'
     this.feedMessage.className='weather-feed-message'
     this.sourceForm.append(label,submit,this.previewButton,this.feedMessage)
-    this.panel.append(bar,this.categories,timelineRow,this.strip,this.legend,this.sourceNote,this.viewport,this.sourceForm)
+    this.panel.append(bar,this.categories,this.legend,this.sourceNote,this.viewport,this.sourceForm)
+    this.axisHost.className='weather-axis-host'
+    this.axis=new TimeAxis(this.axisHost,{host:'weather',allowPast:false,onTime:time=>{
+      if(!this.visible) return
+      const layer=this.manifest?.layers[this.active]
+      if(!layer) return
+      this.position=this.positionFor(time,layer)
+      void this.paint()
+    }})
     this.closeButton.onclick=()=>this.close()
     this.change.onclick=()=>{
       this.sourceForm.hidden=!this.sourceForm.hidden
@@ -168,10 +165,6 @@ class WeatherPane {
     }
     this.sourceForm.onsubmit=(e)=>{e.preventDefault();this.configure(this.input.value.trim())}
     this.previewButton.onclick=()=>this.configure(null)
-    this.slider.oninput=()=>{
-      this.stop();this.position=Number(this.slider.value)/1000;void this.paint()
-    }
-    this.play.onclick=()=>{if(this.playing) this.stop();else this.start()}
     this.panel.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();this.close()}})
     document.addEventListener('visibilitychange',()=>{
       if(document.hidden){this.stop();this.endFlow()}
@@ -186,9 +179,12 @@ class WeatherPane {
   open(returnTo?: HTMLElement) {
     const stage=document.getElementById('chartWrap')??document.body
     if(!this.panel.isConnected) stage.append(this.panel)
+    if(this.axisHost.parentElement!==stage) stage.append(this.axisHost)
+    this.axis.mount(this.axisHost)
     if(this.visible) {this.close();return}
     this.lastFocus=returnTo ?? (document.activeElement instanceof HTMLElement?document.activeElement:null)
     this.visible=true;this.panel.hidden=false;this.panel.id='chartWeatherDrawer'
+    this.axis.show()
     window.dispatchEvent(new CustomEvent('paloma-weather-change',{detail:true}))
     this.input.value=this.manifestUrl??''
     this.closeButton.focus({preventScroll:true})
@@ -198,6 +194,7 @@ class WeatherPane {
     if(!this.visible) return
     this.visible=false;this.panel.hidden=true;this.sourceForm.hidden=true;this.change.setAttribute('aria-expanded','false')
     this.stop();this.frameAbort?.abort();this.manifestAbort?.abort();this.pending=false;clearTimeout(this.panTimer)
+    this.axis.hide();this.axisHost.remove()
     this.clear();if(restore)this.lastFocus?.focus({preventScroll:true});this.lastFocus=null
     window.dispatchEvent(new CustomEvent('paloma-weather-change',{detail:false}))
   }
@@ -256,8 +253,10 @@ class WeatherPane {
       this.redrawControls();return
     }
     if(!this.manifest.layers[this.active]) this.active=layerIds.find(id=>this.manifest?.layers[id])??'wind'
-    this.position=this.manifest.layers[this.active]?.kind==='observed'?1:0
     this.frameFault=''
+    const layer=this.manifest.layers[this.active]
+    if(layer) this.syncAxis(layer)
+    else {this.position=0;this.axis.setFrames([])}
     this.redrawControls()
     await this.paint()
   }
@@ -298,13 +297,33 @@ class WeatherPane {
     if(this.frames.size>4) this.frames.delete(this.frames.keys().next().value!)
     return result
   }
+  private positionFor(time:number,layer:Layer) {
+    const first=layer.frames[0].valid,last=lastValid(layer)
+    return last>first?Math.min(1,Math.max(0,(time-first)/(last-first))):0
+  }
+  // Real forecasts use the wall clock. A stale synthetic preview is centred
+  // on its own run so the fixed −24…+48 window still shows its frames.
+  private axisAnchorFor(layer:Layer) {
+    const now=Date.now(),last=lastValid(layer)
+    if(now>last+6*HOUR) return layer.frames[0].valid+Math.min(12*HOUR,(last-layer.frames[0].valid)/2)
+    return now
+  }
+  private syncAxis(layer:Layer) {
+    const anchor=this.axisAnchorFor(layer)
+    this.axis.setAnchor(anchor)
+    this.playWindow=layer.frames.map(f=>f.valid)
+    this.axis.setFrames(this.playWindow,{allowPast:false})
+    const target=layer.kind==='observed'?lastValid(layer):anchor
+    this.axis.setTime(target,{emit:false,snap:false})
+    this.position=this.positionFor(target,layer)
+  }
   private async paint() {
     if(!this.visible) return
     this.frameAbort?.abort();this.pending=false
     const layer=this.manifest?.layers[this.active]
     const map=this.map
     const stamp=layer?timeline(layer,this.position):null
-    this.slider.value=String(Math.round(this.position*1000))
+    if(stamp) this.axis.setTime(stamp.valid,{emit:false,snap:false})
     this.updateClock(stamp?.valid??null)
     if(!layer||!stamp||!map){this.refreshCoverage();return}
     this.frameFault=''
@@ -529,36 +548,8 @@ class WeatherPane {
     if(map?.isStyleLoaded()||map?.getStyle()) for(const id of [glyphId,strikeId,fillId]) clearLayer(map,id)
     this.loadedCanvas=null;this.fillKey='';this.displayValid=null;this.field=null
   }
-  private start(){
-    const layer=this.manifest?.layers[this.active]
-    if(!layer||layer.frames.length<2||document.hidden||!this.map||!this.inView(layer,this.map))return
-    if(this.position>=.999){this.position=0;void this.paint()}
-    this.playing=true;this.clock=performance.now()-this.position*12_000;this.lastDraw=0
-    this.play.textContent='Pause';this.play.setAttribute('aria-pressed','true')
-    const step=(time:number)=>{
-      if(!this.playing)return
-      if(time-this.lastDraw>=(layer.kind==='observed'||reduced()?600:115)) {
-        const current=Math.min(1,(time-this.clock)/12_000)
-        const old=timeline(layer,this.position)
-        const next=timeline(layer,current)
-        // Don't cancel in-flight frames just because the RAF clock advanced.
-        // Slow feeds wait on the next frame rather than race past it.
-        const ready=!this.pending
-        if(ready&&next.valid!==old.valid){this.position=current;void this.paint()}
-        if(current===1&&ready){
-          this.position=1;this.slider.value='1000';this.stop();return
-        }
-        if(!ready)this.clock=time-this.position*12_000
-        this.lastDraw=time
-      }
-      this.raf=requestAnimationFrame(step)
-    }
-    this.raf=requestAnimationFrame(step)
-  }
-  private stop() {
-    if(this.raf) cancelAnimationFrame(this.raf)
-    this.raf=0;this.playing=false;this.play.textContent='Play';this.play.setAttribute('aria-pressed','false')
-  }
+  private start(){ this.axis.play() }
+  private stop(){ this.axis.pause() }
   private inView(layer:Layer,map:MapLibre) {
     const b=map.getBounds()
     return coverage(layer,[b.getWest(),b.getSouth(),b.getEast(),b.getNorth()] as Bounds)
@@ -594,9 +585,6 @@ class WeatherPane {
     else this.panel.dataset.frame=new Date(display).toISOString()
   }
   private updateClock(valid:number|null) {
-    const title=valid===null?'No weather time':timeText.format(valid)
-    if(this.marker.textContent!==title)this.marker.textContent=title
-    this.slider.setAttribute('aria-valuetext',title)
     const l=this.manifest?.layers[this.active], m=this.manifest
     if(!m||!l||valid===null){this.sourceNote.textContent='';return}
     const reference=l.run??lastValid(l)
@@ -617,13 +605,13 @@ class WeatherPane {
       tab.onclick=()=>{
         if(this.active===id)return
         this.stop();this.clear();this.active=id
-        this.position=this.manifest?.layers[id]?.kind==='observed'?1:0
+        const next=this.manifest?.layers[id]
+        if(next) this.syncAxis(next); else {this.position=0;this.axis.setFrames([])}
         this.redrawControls();this.categories.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus({preventScroll:true});void this.paint()
       }
       this.categories.append(tab)
     }
     this.legend.replaceChildren()
-    this.strip.replaceChildren()
     if(l){
       const {stops,colors,unit}=scales[this.active]
       const rail=element('div')
@@ -635,10 +623,8 @@ class WeatherPane {
       }
       const meaning:Partial<Record<LayerId,string>>={wind:'kn · direction of flow',gust:'kn · peak gust',wave:'m · significant height',current:'kn · direction of flow',lightning:'min since detection'}
       this.legend.append(rail,element('span',meaning[this.active]??unit))
-      this.strip.append(element('span',timeText.format(l.frames[0].valid)),element('span',timeText.format(lastValid(l))))
     }
     this.freshness.textContent=l&&this.manifest?status(this.manifest,l):'No feed'
-    this.play.disabled=this.slider.disabled=!l||l.frames.length<2
     this.updateClock(l?timeline(l,this.position).valid:null)
     this.refreshCoverage()
   }

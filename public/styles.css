@@ -1294,3 +1294,6 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
   #clock.hdr-clock{display:block}
   .helm-menu{width:min(264px,calc(100vw - 24px))}
 }
+
+/* TEMPORARY PROBE (do not merge): hide the rail to isolate the scrub-fps drop */
+#chartToolRail{display:none !important}

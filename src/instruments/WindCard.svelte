@@ -28,7 +28,7 @@
     <div class="grow wind-true"><span class="lbl">TRUE DIR</span><span class="{age(reading.trueDirection)} midnum" id="trueDirTxt">{direction(reading.trueDirection.value)}</span></div>
     <div class="grow"><span class="lbl">MAX GUST</span><span class="midnum" style="color:var(--am)"><span id="gustTxt">{decimal(reading.gust)}</span> <span class="unit">kn</span></span></div>
     <div class="col" style="margin-top:auto;gap:2px">
-      <div class="lbl" style="font-size:8px">MAX GUST / HR · 12H · DIR ↑</div>
+      <div class="lbl">MAX GUST / HR · 12H · DIR ↑</div>
       <HourlyBars kind="gust" {history}/>
     </div>
   </div>

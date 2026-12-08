@@ -6,7 +6,7 @@
 
 <div class="ais-inspect-heading">
   <h2 id="aisInspectTitle">{reading.title}</h2>
-  <button class="tbtn" type="button" id="aisInspectClose" aria-label="Close AIS details">✕</button>
+  <button class="tbtn" type="button" id="aisInspectClose" aria-label="Close AIS details"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M6.4 6.4 17.6 17.6M17.6 6.4 6.4 17.6"/></svg></button>
 </div>
 <div id="aisInspectMeta">{reading.meta}</div>
 <dl>

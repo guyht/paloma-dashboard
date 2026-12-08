@@ -22,18 +22,18 @@
   <div class="fx ac gap12 hdrid"><div class="px fs14 fw7" id="appTitle">ANCHOR//WATCH</div><div class="lbl" id="boatName">VESSEL</div></div>
   <div class="pgdots"><button class="pdot on" aria-label="anchor watch page"></button><button class="pdot" aria-label="energy page"></button><button class="pdot" aria-label="boat info page"></button></div>
   <div class="fx ac gap10 hdrctl">
-    <button class="chip" id="gpsChip" type="button" title="Switch boat and device GPS source">GPS …</button>
-    <div class="chip" id="connChip">◌ CONNECTING</div>
+    <button class="chip" id="gpsChip" type="button" title="Switch boat and device GPS source"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/><path d="M7.6 7.6a6.2 6.2 0 0 0 0 8.8M16.4 16.4a6.2 6.2 0 0 0 0-8.8"/><path d="M4.6 4.6a10.5 10.5 0 0 0 0 14.8M19.4 19.4a10.5 10.5 0 0 0 0-14.8" stroke-dasharray="2.6 2.6"/></svg><span class="ic-t">GPS …</span></button>
+    <div class="chip" id="connChip"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="6.6"/></svg><span class="ic-t">CONNECTING</span></div>
     <div class="mono fs16 fw5" id="clock">--:--</div>
-    <button class="tbtn" id="themeBtn">☼ AUTO</button>
-    <button class="tbtn" id="setBtn">⚙ SETUP</button>
+    <button class="tbtn" id="themeBtn"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4.2"/><path d="M12 1.9v2.2M12 19.9v2.2M22.1 12h-2.2M4.1 12H1.9M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6M19.1 19.1l-1.6-1.6M6.5 6.5 4.9 4.9"/></svg><span class="ic-t">AUTO</span></button>
+    <button class="tbtn" id="setBtn"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.6v2.6M12 18.8v2.6M21.4 12h-2.6M5.2 12H2.6M18.6 5.4l-1.9 1.9M7.3 16.7l-1.9 1.9M18.6 18.6l-1.9-1.9M7.3 7.3 5.4 5.4"/></svg><span class="ic-t">SETUP</span></button>
   </div>
 </header>
 <!-- Anchor state lives at app level, outside the transformed #pages stack, so a
      modal scrim can never cover a live alarm. The full band (distance, radius,
      drift, depth) is the next UI step; it starts by carrying the alarm. -->
 <div id="anchorBand" class="anchor-band" role="group" aria-label="Anchor watch">
-  <div class="chip alrm nav-alarm" id="alarmChip" role="alert" hidden>⚠ ANCHOR ALARM</div>
+  <div class="chip alrm nav-alarm" id="alarmChip" role="alert" hidden><svg class="ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M12 3.6 21.2 19.6H2.8L12 3.6Z"/><path d="M12 9.4v4.4"/><circle cx="12" cy="16.6" r=".9" fill="currentColor" stroke="none"/></svg><span class="ic-t">ANCHOR ALARM</span></div>
 </div>
 
 <main class="f1 posrel ohide" style="min-height:0">
@@ -45,20 +45,20 @@
       <div class="pbar" role="group" aria-label="Chart controls">
         <div class="chart-camera" role="group" aria-label="Chart camera">
         <button class="tbtn" id="ctrBtn" type="button" aria-label="Center on boat">Center</button>
-        <button class="tbtn" id="zoomOut" type="button" aria-label="Zoom out">&minus;</button>
-        <button class="tbtn" id="zoomIn" type="button" aria-label="Zoom in">+</button>
+        <button class="tbtn" id="zoomOut" type="button" aria-label="Zoom out"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><circle cx="10.4" cy="10.4" r="7.1"/><path d="M15.4 15.4 20.4 20.4"/><path d="M6.6 10.4h7.6" stroke-width="2.2"/></svg></button>
+        <button class="tbtn" id="zoomIn" type="button" aria-label="Zoom in"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><circle cx="10.4" cy="10.4" r="7.1"/><path d="M15.4 15.4 20.4 20.4"/><path d="M10.4 6.6v7.6M6.6 10.4h7.6" stroke-width="2.2"/></svg></button>
         </div>
         <button class="tbtn" id="exploreChart" type="button" aria-pressed="false" title="Toggle 3D relief on the current chart" disabled>3D</button>
         <button type="button" class="tbtn" id="anchorPreviewBtn" aria-controls="anchorPreviewPanel" aria-expanded="false" hidden>Anchor preview</button>
-        <button class="tbtn" id="chartWeatherBtn" type="button" aria-expanded="false" aria-controls="chartWeatherDrawer">Weather</button>
-        <button class="tbtn" id="chartToolsBtn" type="button" aria-expanded="false" aria-controls="chartTools"><svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8l9-5 9 5-9 5z M3 12l9 5 9-5 M3 16l9 5 9-5"/></svg>Layers</button>
-        <button class="tbtn" id="rteBtn" aria-controls="rteScrim" aria-expanded="false" type="button"><svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 17l4-10 6 10 4-10 M3 17h4v4H3z M17 3h4v4h-4z"/></svg><span>Routes</span></button>
-        <button class="tbtn" id="chartMeasureBtn" aria-controls="measurePanel" aria-pressed="false" type="button" hidden><svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 16L16 3l5 5L8 21z M8 11l3 3 M12 7l3 3"/></svg>Measure</button>
-        <button class="tbtn" id="chartInstrumentsBtn" aria-controls="instrumentsDrawer" aria-expanded="false" type="button" hidden><svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 17a9 9 0 1 1 18 0v2H3z M12 15l5-6 M5 13h2 M12 6v2"/></svg>Instruments</button>
+        <button class="tbtn" id="chartWeatherBtn" type="button" aria-expanded="false" aria-controls="chartWeatherDrawer"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path d="M7.4 14.8a3.9 3.9 0 0 1 .5-7.8 5.2 5.2 0 0 1 9.8 1.5 3.2 3.2 0 0 1-.6 6.3H7.4Z"/><path d="M7.6 19.2h2.2M12.4 19.2h4.4"/></svg><span class="ic-t">Weather</span></button>
+        <button class="tbtn" id="chartToolsBtn" type="button" aria-expanded="false" aria-controls="chartTools"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path d="M12 3.2 2.8 8.1 12 13l9.2-4.9L12 3.2Z"/><path d="M2.8 12.4 12 17.3l9.2-4.9"/></svg><span class="ic-t">Layers</span></button>
+        <button class="tbtn" id="rteBtn" aria-controls="rteScrim" aria-expanded="false" type="button"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><circle cx="4.4" cy="19.6" r="1.9"/><circle cx="19.6" cy="4.4" r="1.9"/><path d="M7.1 18.9c3.2-.9 2.4-4.6 5.3-5.4 3.3-.9 3.1-4.4 5.2-5.3" stroke-dasharray="2.4 2.4"/></svg><span class="ic-t">Routes</span></button>
+        <button class="tbtn" id="chartMeasureBtn" aria-controls="measurePanel" aria-pressed="false" type="button" hidden><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><g transform="rotate(-45 12 12)"><rect x="2.6" y="9.5" width="18.8" height="5" rx="1.2"/><path d="M6.6 9.5v2.3M9.6 9.5v1.7M12.6 9.5v2.3M15.6 9.5v1.7M18.6 9.5v2.3"/></g></svg><span class="ic-t">Measure</span></button>
+        <button class="tbtn" id="chartInstrumentsBtn" aria-controls="instrumentsDrawer" aria-expanded="false" type="button" hidden><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><rect x="2.8" y="4.6" width="18.4" height="14.8" rx="2.4"/><path d="M15.4 4.6v14.8"/><path d="M17.9 8.6h1.1M17.9 12h1.1M17.9 15.4h1.1"/></svg><span class="ic-t">Instruments</span></button>
         <button class="tbtn" id="chartCompactBtn" type="button" aria-pressed="false" title="Show gauges with a compact chart">Gauges</button>
         <button class="tbtn" id="chartPanelBtn" type="button" aria-controls="chartReadings" aria-expanded="false">Readings</button>
         <button class="tbtn" id="mobileChartToolsBtn" type="button" aria-expanded="false" aria-controls="mobileChartTools" hidden>Tools</button>
-        <button class="tbtn" id="gaugeBtn" type="button" aria-pressed="false">Full chart</button>
+        <button class="tbtn" id="gaugeBtn" type="button" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path d="M9.4 3.6H3.6v5.8"/><path d="M14.6 3.6h5.8v5.8"/><path d="M20.4 14.6v5.8h-5.8"/><path d="M3.6 14.6v5.8h5.8"/></svg><span>Full chart</span></button>
       </div>
     </div>
     <div class="nav-state-row chart-status noshrink">
@@ -110,7 +110,7 @@
            the map fills the panel at any aspect instead of letterboxing -->
       <div id="comparisonLabels" hidden><span id="primarySourceLabel"></span><span id="comparisonSourceLabel"></span></div>
       <div class="map-sources" role="group" aria-label="Basemap controls">
-          <button class="tbtn" id="chartToggle" type="button" title="Switch between two configured charts">⇄ SATELLITE</button>
+          <button class="tbtn" id="chartToggle" type="button" title="Switch between two configured charts"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M12 3.2 2.8 8.1 12 13l9.2-4.9L12 3.2Z"/><path d="M2.8 12.4 12 17.3l9.2-4.9"/></svg><span class="ic-t">SATELLITE</span></button>
         <button class="tbtn" id="compareCharts" aria-pressed="false" hidden>Side by side</button>
       </div>
       <div id="chartStage">
@@ -190,7 +190,7 @@
       </aside>
       <button id="watchSummary" class="watch-summary" type="button" aria-controls="chartReadings" aria-expanded="false">
         <span id="watchSummaryTitle">Anchor watch</span><strong id="watchSummaryValue">—</strong>
-        <span class="watch-chevron" aria-hidden="true">⌃</span>
+        <span class="watch-chevron" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M8.2 15.2 12 11.4l3.8 3.8"/></svg></span>
       </button>
       <div id="chartScale" role="img" aria-label="Chart distance scale"><span></span></div>
       <div id="activeLegBadge" class="chart-nav-chip" hidden></div>
@@ -201,14 +201,14 @@
         <small id="mapPosition"></small>
         <div id="mapActionTargets"></div>
         <div id="mapActionButtons"></div>
-        <button class="cmenub" id="menuBtn">⚓ SET ANCHOR HERE</button>
-        <button class="cmenub" id="menuMarkBtn">⊹ SET MARK HERE</button>
+        <button class="cmenub" id="menuBtn"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M12 6.8v12.4"/><circle cx="12" cy="4.3" r="2.1"/><path d="M8.2 9.2h7.6"/><path d="M6.2 14.2c0 3.2 2.6 5.2 5.8 5.2s5.8-2 5.8-5.2"/><path d="M6.2 14.2 4.6 12.4M6.2 14.2l-2.3.4M17.8 14.2l1.6-1.8M17.8 14.2l2.3.4"/></svg><span class="ic-t">SET ANCHOR HERE</span></button>
+        <button class="cmenub" id="menuMarkBtn"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M12 3.4 20.6 12 12 20.6 3.4 12 12 3.4Z"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/></svg><span class="ic-t">SET MARK HERE</span></button>
         <button class="cmenub" id="menuClose" type="button">Close map actions</button>
       </div>
     </div>
     <div id="chartReadings" class="chart-readings noshrink">
       <div class="chart-readings-heading">
-        <button class="tbtn tab" id="modeBtn" type="button">⚓ ANCHOR</button>
+        <button class="tbtn tab" id="modeBtn" type="button"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M12 6.8v12.4"/><circle cx="12" cy="4.3" r="2.1"/><path d="M8.2 9.2h7.6"/><path d="M6.2 14.2c0 3.2 2.6 5.2 5.8 5.2s5.8-2 5.8-5.2"/><path d="M6.2 14.2 4.6 12.4M6.2 14.2l-2.3.4M17.8 14.2l1.6-1.8M17.8 14.2l2.3.4"/></svg><span class="ic-t">ANCHOR</span></button>
         <span id="chartLbl" class="lbl">ANCHOR WATCH</span>
         <span id="trackLbl" class="lbl">TRACK</span>
         <span id="tracksStatus" role="status">Tracks: loading…</span>
@@ -299,7 +299,7 @@
   <section class="energy-page f1">
     <div class="energy-heading">
       <div class="lbl">HOUSE ENERGY <span class="sub">· PANAMA TIME</span></div>
-      <div class="energy-window"><button class="tbtn tab on" id="tw24h">24H</button><button class="tbtn tab" id="tw3d">3D</button><button class="tbtn tab" id="tw7d">7D</button><span class="chip" id="histAge">NO HISTORY</span><button class="tbtn" id="histRefresh" aria-label="Refresh history">⟳</button></div>
+      <div class="energy-window"><button class="tbtn tab on" id="tw24h">24H</button><button class="tbtn tab" id="tw3d">3D</button><button class="tbtn tab" id="tw7d">7D</button><span class="chip" id="histAge">NO HISTORY</span><button class="tbtn" id="histRefresh" aria-label="Refresh history"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M20.4 12a8.4 8.4 0 1 1-2.5-5.9"/><path d="M20.4 3.8v4.6h-4.6"/></svg></button></div>
     </div>
     <p id="noEnergyItems" hidden>Enable battery, solar, climate or equipment in boat.json to display readings here.</p>
     <div class="equipment-strip">
@@ -363,8 +363,8 @@
     </div>
     <details id="rteTools" open><summary>Route builder</summary>
       <div class="fx ac gap8" style="flex-wrap:wrap">
-        <button class="btn" id="rteNew">＋ NEW ROUTE</button>
-        <button class="btn" id="wptFromMark">＋ WAYPOINT FROM MARK</button>
+        <button class="btn" id="rteNew"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M12 4.6v14.8M4.6 12h14.8"/></svg><span class="ic-t">NEW ROUTE</span></button>
+        <button class="btn" id="wptFromMark"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M12 4.6v14.8M4.6 12h14.8"/></svg><span class="ic-t">WAYPOINT FROM MARK</span></button>
       </div>
     </details>
     <div class="hr m0"></div>

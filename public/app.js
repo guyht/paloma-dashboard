@@ -1998,6 +1998,21 @@ function resolveChartPair() {
   });
   if (pair.length === 2) mapCharts.pair = pair;
 }
+/* The tile zoom this view actually needs. A chart whose deepest real level is
+ * far below it would paint a blurred blow-up, so the catalogue prefers one that
+ * can paint the view. */
+function chartZoomNeed() {
+  var a = centerRef();
+  return a ? idealTileZ(a.lat, chartPpm()) : 0;
+}
+function chartPaintDepth(chart) {
+  if (!chart || chart.kind === 'style') return -1;
+  return chart.paintMax === undefined ? chart.maxzoom : chart.paintMax;
+}
+function deepestChart() {
+  return mapCharts.rows.filter(function (c) { return c.available && c.kind !== 'style'; })
+    .reduce(function (best, c) { return !best || chartPaintDepth(c) > chartPaintDepth(best) ? c : best; }, null);
+}
 function restoreChartCatalogue() {
   mapCharts.server = skUrl(''); mapCharts.signature = ''; mapCharts.offline = true;
   var saved = LS.get(chartStoreKey(), {}), resources = Object.create(null);
@@ -2027,6 +2042,11 @@ function loadChartLayer() {
       var first = mapCharts.rows.find(function(c){return c.id===mapCharts.pair[0]&&c.available;}) || mapCharts.rows.find(function (c) { return c.available; });
       mapCharts.selected = first ? first.id : '__chs__';
     }
+    // A chart that cannot paint this view's zoom would only show a blurred
+    // blow-up of a shallower level; prefer the deepest chart the server has.
+    var chosen = selectedMapChart(), need = chartZoomNeed(), deep = deepestChart();
+    if (chosen && chosen.kind !== 'style' && deep && chartPaintDepth(deep) > chartPaintDepth(chosen) &&
+        need - (chartPaintDepth(chosen) + 1) > 2) mapCharts.selected = deep.id;
     saveChartCatalogue(); activateMapChart();
   }).catch(function () {
     if (server !== skUrl('')) return;

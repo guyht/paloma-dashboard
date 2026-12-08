@@ -30,3 +30,14 @@ test('history playback degrades to the greyed state without a recording endpoint
   assert.equal(code, 0, out);
   assert.match(out, /degraded greyed state OK/);
 });
+
+// Amber is the "not live" mark and nothing else: card labels keep their live
+// ink, only the banner, the RECORDED tags and the axis past band stay amber.
+for (const theme of ['day', 'night']) {
+  test(`history amber scope: ${theme} labels keep their ink and only the live-state marks are amber`, { timeout: 240000 }, async () => {
+    const { code, out } = await run({ HISTORY_AMBER: '1', HISTORY_THEME: theme });
+    assert.equal(code, 0, out);
+    assert.match(out, /amber scope OK/);
+    assert.equal((out.match(/amber scope OK/g) || []).length, 2, out);
+  });
+}

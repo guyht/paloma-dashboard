@@ -71,8 +71,11 @@
 #boatG.history-live-ghost { opacity: .45; }
 #boatG.history-live-ghost path { stroke-dasharray: 3 3; fill: none; stroke: #edf5f7; }
 
-body.history-mode .gauges .lbl,
-body.history-mode .chart-readings .lbl { color: #a97418; }
+/* Amber is a state mark, not a label ink: ordinary card and readout labels
+   keep their normal colour so "WIND" never reads as "not live". The amber
+   that remains on a history screen is the banner, the RECORDED tags, the
+   axis past band, the recorded stamp on the chart and the instrument's own
+   standing condition marks (wind TRUE, MAX GUST, XTE, drift). */
 body.history-mode .card { position: relative; }
 .gauges .card.history-recorded-card { position: relative; }
 .gauges .card.history-recorded-card::after {
@@ -86,6 +89,17 @@ body.history-mode .card { position: relative; }
   color: #a97418;
 }
 body.history-mode .gaugeRail .grail .mono { color: #a97418; }
+
+/* The recorded span of the shared axis. Amber runs from the oldest recorded
+   instant to the now pin, so the past band is the axis' one amber mark and
+   the empty past stays the grey hatch. */
+.time-axis[data-host="history"] .ta-rail {
+  background: linear-gradient(90deg, rgba(201, 138, 30, .55) 0, rgba(201, 138, 30, .22) var(--ta-now), rgba(201, 138, 30, 0) var(--ta-now)) 0 19px / 100% 8px no-repeat;
+}
+.time-axis[data-host="history"].unavailable .ta-rail { background: none; }
+.night .time-axis[data-host="history"] .ta-rail {
+  background-image: linear-gradient(90deg, rgba(255, 176, 46, .62) 0, rgba(255, 176, 46, .26) var(--ta-now), rgba(255, 176, 46, 0) var(--ta-now));
+}
 
 @media (max-width: 520px) {
   /* Keep the explicit VIEWING HISTORY wordmark and its one exit; the axis

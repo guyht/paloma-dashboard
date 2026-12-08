@@ -89,7 +89,11 @@ mkdir -p "$package_dir"
 # --delete makes the installed tree exactly the archive; boat.json and the
 # release metadata are excluded from deletion and from overwriting so an
 # install can never move the vessel's own configuration or lose the receipt.
-rsync -a --delete \
+# --checksum, not rsync's default size+mtime quick check: npm gives every file
+# in the archive the same fixed 1985 timestamp, so a rebuilt bundle with the same
+# byte length was silently skipped and the helm kept the previous build while
+# index.html moved — a hybrid tree that every file hash agreed with.
+rsync -ac --delete \
   --exclude 'public/boat.json' \
   --exclude 'RELEASE.json' \
   "$staging/" "$package_dir/"

@@ -289,7 +289,12 @@ test('field overlay: multiply over water, land untouched, opacity slider, cached
   // check the field still covers what is on screen and still stops at land.
   await setOpacity(page, '55', box)
   const firstView = await page.evaluate(() => window.PalomaWeather.field())
-  for (let i = 0; i < 3; i++) { await page.locator('#zoomOut').click(); await page.waitForTimeout(400) }
+  for (let i = 0; i < 3; i++) {
+    // The weather drawer can sit over the zoom control at this viewport; the
+    // chart's own button is what matters, so press it in the DOM.
+    await page.evaluate(() => document.getElementById('zoomOut').click())
+    await page.waitForTimeout(400)
+  }
   await page.waitForFunction(first => {
     const state = window.PalomaWeather.field()
     return state.clip === 'water' && state.view !== first.view

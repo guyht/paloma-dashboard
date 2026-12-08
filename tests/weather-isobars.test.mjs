@@ -119,3 +119,20 @@ test('isobar labels never overlap each other at 1024 px', () => {
       'crowded labels overlap: ' + a.text + ' / ' + b.text)
   }
 })
+
+test('a repeated label on the same contour is spread, never stacked', () => {
+  // Marching squares emits many short segments per line: a whole 4 hPa band
+  // arrives as a chain of 12 px pieces. Two labels on neighbouring pieces read
+  // as a duplicate number ("1028 1028") and the mockup never shows that.
+  const segments = []
+  for (let i = 0; i < 40; i++) segments.push([[-82 + i * .04, 9], [-82 + (i + 1) * .04, 9]])
+  const levels = [{ level: 1028, lines: segments }]
+  const project = (lon, lat) => [(lon + 82) / 5 * 1024, (11 - lat) / 4 * 768]
+  const labels = placeIsobarLabels(levels, [], project, text => text.length * 6.6, 1024, 768)
+  assert.ok(labels.length >= 1, 'at least one label is placed')
+  for (let i = 0; i < labels.length; i++) for (let j = i + 1; j < labels.length; j++) {
+    const a = labels[i], b = labels[j]
+    const distance = Math.hypot(a.x + a.width / 2 - (b.x + b.width / 2), a.y + a.height / 2 - (b.y + b.height / 2))
+    assert.ok(distance >= 96, 'same-level labels sit ' + Math.round(distance) + ' px apart')
+  }
+})

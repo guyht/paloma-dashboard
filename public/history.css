@@ -85,6 +85,9 @@ body.history-mode .card { position: relative; }
   letter-spacing: .09em;
   color: #a97418;
 }
+/* The tag owns the card's top-right corner; the label must stop short of it or
+   the two collide ("DEPTH · BELOW RECORDED KEEL"). */
+.gauges .card.history-recorded-card > .lbl { padding-right: 62px; }
 body.history-mode .gaugeRail .grail .mono { color: #a97418; }
 
 @media (max-width: 520px) {

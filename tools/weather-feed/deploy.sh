@@ -29,10 +29,11 @@ ssh "$host" 'systemctl --user start paloma-weather-openmeteo.service; systemctl 
 
 echo "== check the served path the app asks for"
 ssh "$host" 'set -e
-  url="http://127.0.0.1:3000/paloma-dashboard/weather/manifest.json"
-  code=$(curl -s -o /tmp/wx-manifest.json -w "%{http_code}" "$url")
+  base=https://127.0.0.1:3000/paloma-dashboard
+  url="$base/weather/manifest.json"
+  code=$(curl -sk -o /tmp/wx-manifest.json -w "%{http_code}" "$url")
   echo "$url -> $code"
   [ "$code" = 200 ] || { echo "not served"; exit 1; }
   node -e "const m=require(\"/tmp/wx-manifest.json\");const ids=Object.keys(m.layers||{});console.log(\"layers:\",ids.length,ids.join(\",\"));if(ids.length<4)process.exit(1)"
-  obs=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:3000/paloma-dashboard/weather/observations/manifest.json)
+  obs=$(curl -sk -o /dev/null -w "%{http_code}" "$base/weather/observations/manifest.json")
   echo "observations -> $obs"'

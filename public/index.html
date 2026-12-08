@@ -29,6 +29,12 @@
     <button class="tbtn" id="setBtn">⚙ SETUP</button>
   </div>
 </header>
+<!-- Anchor state lives at app level, outside the transformed #pages stack, so a
+     modal scrim can never cover a live alarm. The full band (distance, radius,
+     drift, depth) is the next UI step; it starts by carrying the alarm. -->
+<div id="anchorBand" class="anchor-band" role="group" aria-label="Anchor watch">
+  <div class="chip alrm nav-alarm" id="alarmChip" role="alert" hidden>⚠ ANCHOR ALARM</div>
+</div>
 
 <main class="f1 posrel ohide" style="min-height:0">
 <div class="pages" id="pages">
@@ -56,7 +62,6 @@
       </div>
     </div>
     <div class="nav-state-row chart-status noshrink">
-      <div class="chip alrm nav-alarm" id="alarmChip" role="alert" hidden>⚠ ANCHOR ALARM</div>
       <span id="anchorStatus" role="status">Anchor: UNKNOWN</span>
       <span id="chartSourceStatus" role="status">Loading SignalK charts…</span>
       <span id="chartWarning" role="status" hidden></span>

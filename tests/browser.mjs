@@ -477,7 +477,6 @@ test('saved viewport tiles survive trimming, reload and loss of the Pi', async t
 
 test('one Tools palette keeps Layers and Routes reachable across chart layouts', async t => {
   const { page } = await setup(t);
-  const tools = page.locator('#mobileChartToolsBtn');
   const expand = page.locator('#gaugeBtn');
   const instruments = page.locator('#chartInstrumentsBtn');
   await page.waitForSelector('#boatG[data-position="fresh"]');
@@ -495,6 +494,9 @@ test('one Tools palette keeps Layers and Routes reachable across chart layouts',
   for (const [width,height] of [[390,844], [375,667], [844,390], [1200,820]]) {
     await page.setViewportSize({ width, height });
     for (const full of [false, true]) {
+      // The trigger is the popup on phones and the rail button otherwise.
+      const tools = (await page.locator('#mobileChartToolsBtn').isVisible())
+        ? page.locator('#mobileChartToolsBtn') : page.locator('#chartToolsBtn');
       if (full) await expand.click();
       await tools.click({ timeout: 3000 });
       for (const id of ['#chartToolsBtn', '#rteBtn']) {
@@ -507,7 +509,8 @@ test('one Tools palette keeps Layers and Routes reachable across chart layouts',
       const measure = await page.locator('#chartMeasureBtn').boundingBox();
       if (controls === 'phone') assert.equal(measure, null, '#chartMeasureBtn stays out of the phone palette');
       else assert.ok(measure && measure.width >= 44 && measure.height >= 44, '#chartMeasureBtn');
-      assert.equal(await instruments.isVisible(), full);
+      // Instruments are a rail-layout drawer; phones reach the gauges via Gauges/Readings.
+      assert.equal(await instruments.isVisible(), controls === 'rail');
       assert.ok(await alarmVisible(), 'alarm stays unobscured with Tools open');
       if (full && process.env.PALOMA_UI_SCREENSHOTS)
         await page.screenshot({ path: path.join(process.env.PALOMA_UI_SCREENSHOTS, 'tools-' + width + '.png'), animations: 'disabled' });
@@ -520,7 +523,7 @@ test('one Tools palette keeps Layers and Routes reachable across chart layouts',
       assert.equal(await page.locator('#rteScrim').getAttribute('aria-labelledby'), 'chartRoutesTitle');
       assert.ok(await alarmVisible(), 'alarm stays unobscured with Routes open');
       await page.keyboard.press('Escape');
-      if (full) {
+      if (full && controls === 'rail') {
         await tools.click();
         await instruments.click();
         await page.locator('#instrumentsDrawer #gaugesCol').waitFor({ state: 'visible' });
@@ -535,6 +538,9 @@ test('one Tools palette keeps Layers and Routes reachable across chart layouts',
           await page.screenshot({ path: path.join(process.env.PALOMA_UI_SCREENSHOTS, 'instruments-' + width + '.png'), animations: 'disabled' });
         await page.keyboard.press('Escape');
         assert.equal(await tools.evaluate(el => el === document.activeElement), true);
+        await expand.click();
+      } else if (full) {
+        // No instrument drawer on this layout; still collapse the full chart.
         await expand.click();
       }
     }

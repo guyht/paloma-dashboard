@@ -2230,6 +2230,34 @@ var el = {};
  'tidePanel',
  'trSolDay','trSolHr','trBatt','trCabin','trHumidity','histAge','histRefresh','tw24h','tw3d','tw7d'
 ].forEach(function (k) { el[k] = $(k); });
+
+/* Recorded history rides the same live state, chart camera and rail as the
+ * live view. Its data comes only from the Signal K history API. */
+var history = window.PalomaHistory ? PalomaHistory.create({
+  baseUrl: function () { return skUrl(''); },
+  headers: function () { return skHeaders(false); },
+  pathFor: pathFor,
+  toXY: toXY,
+  ref: centerRef,
+  ppm: chartPpm,
+  vb: function () { return VB; },
+  panG: function () { return el.panG; },
+  boatG: function () { return el.boatG; },
+  aisG: function () { return el.aisG; },
+  livePos: function () { return S.cur; },
+  chartWrap: function () { return $('chartWrap'); },
+  header: function () { return document.querySelector('header'); },
+  headerAnchor: function () { return document.querySelector('header .hdrctl'); },
+  els: function () { return el; },
+  scheduleRender: function () { scheduleRender(); }
+}) : null;
+if (history) window.__palomaHistory = history;   // integration/debug handle for the shared axis
+if (history && $('historyBtn')) $('historyBtn').addEventListener('click', function () {
+  var open = !$('chartWrap').classList.contains('axis-open');
+  $('chartWrap').classList.toggle('axis-open', open);
+  this.setAttribute('aria-pressed', open ? 'true' : 'false');
+  if (open) history.open(); else { history.close(); }
+});
 function render(mapOnly) {
   var _r0 = performance.now();
   var t = Date.now();
@@ -2335,6 +2363,9 @@ function render(mapOnly) {
     el.boatG.setAttribute('transform', 'translate(' + (VB.cx + b.x * ppm).toFixed(1) + ' ' + (VB.cy - b.y * ppm).toFixed(1) + ')' + (bow == null ? '' : ' rotate(' + bow + ')'));
   } else el.boatG.setAttribute('display', 'none');
 
+  // Recorded track and ghost boat sit above the chart, below the live tools.
+  if (history) history.renderChart();
+
   timed('resources', function () { renderResources(a, ppm); });
 
   // mark to steer to (drawn in both modes — it is where you are going either way)
@@ -2405,6 +2436,7 @@ function render(mapOnly) {
   timed('tideGauge', renderTideGauge);
   timed('bank', function () { renderBank(t); });
   timed('trends', function () { renderTrends(t); });
+  if (history) history.renderRail();
 
   if (!$('scrim').hidden && dbgOn) renderDebug();
   perfMark('render:full', performance.now() - _r0);

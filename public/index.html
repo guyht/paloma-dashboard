@@ -52,13 +52,29 @@
      alarm; it is shown whenever the watch is armed or an alarm is up. -->
 <div id="anchorBand" class="anchor-band" role="group" aria-label="Anchor watch">
   <div class="chip alrm nav-alarm" id="alarmChip" role="alert" hidden><svg class="ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M12 3.6 21.2 19.6H2.8L12 3.6Z"/><path d="M12 9.4v4.4"/><circle cx="12" cy="16.6" r=".9" fill="currentColor" stroke="none"/></svg><span class="ic-t">ANCHOR ALARM</span></div>
-  <div class="ab-watch" id="abWatch"><span class="ab-dot" aria-hidden="true"></span><span id="abWatchLbl">WATCH</span></div>
-  <div class="ab-cell"><span class="lbl">FROM ANCHOR</span><span class="ab-v" id="abFrom">—</span></div>
-  <div class="ab-cell"><span class="lbl">TO BOUNDARY</span><span class="ab-v" id="abBoundary">—</span></div>
-  <div class="ab-cell"><span class="lbl">BEARING</span><span class="ab-v" id="abBearing">—</span></div>
-  <div class="ab-cell"><span class="lbl">DRIFT · 10 MIN</span><span class="ab-v" id="abDrift">—</span></div>
-  <div class="ab-cell"><span class="lbl">DEPTH</span><span class="ab-v" id="abDepth">—</span></div>
-  <div class="ab-cell"><span class="lbl" id="abRadiusLbl">RADIUS</span><span class="ab-v" id="abRadius">—</span></div>
+  <div class="ab-watch" id="abWatch"><span class="ab-dot" aria-hidden="true"></span><span id="abWatchLbl">WATCH</span><span class="ab-since" id="abSince" hidden></span></div>
+  <div class="ab-cells">
+    <div class="ab-cell"><span class="lbl">FROM ANCHOR</span><span class="ab-v" id="abFrom">—</span></div>
+    <div class="ab-cell"><span class="lbl">TO BOUNDARY</span><span class="ab-v" id="abBoundary">—</span></div>
+    <div class="ab-cell"><span class="lbl">BEARING</span><span class="ab-v" id="abBearing">—</span></div>
+    <div class="ab-cell"><span class="lbl">DRIFT · 10 MIN</span><span class="ab-v" id="abDrift">—</span></div>
+    <div class="ab-cell"><span class="lbl">DEPTH</span><span class="ab-v" id="abDepth">—</span></div>
+    <div class="ab-cell"><span class="lbl">SWING</span><span class="ab-v" id="abSwing">—</span></div>
+    <div class="ab-cell"><span class="lbl">MAX</span><span class="ab-v" id="abMax">—</span></div>
+  </div>
+  <span class="ab-reason" id="abReason" role="status" hidden></span>
+  <div class="ab-acts">
+    <button class="tbtn ab-act" id="abRadiusBtn" type="button" aria-controls="abRadiusRow" aria-expanded="false">Change radius<svg class="ic ab-ne" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M7.4 16.6 16.6 7.4"/><path d="M9.4 7.4h7.2v7.2"/></svg></button>
+    <button class="tbtn ab-act" id="abDisarmBtn" type="button" disabled>Disarm</button>
+  </div>
+  <div class="ab-radius" id="abRadiusRow" hidden>
+    <label class="lbl" for="abRadiusRange">WATCH RADIUS</label>
+    <input class="slider" id="abRadiusRange" type="range" min="1" max="100" step="1">
+    <output class="ab-v ab-radius-out" id="abRadiusOut" for="abRadiusRange">—</output>
+    <button class="tbtn" id="abRadiusApply" type="button" disabled>Apply</button>
+    <span class="ab-note" id="abRadiusNote"></span>
+    <button class="tbtn" id="abRadiusDone" type="button">Done</button>
+  </div>
 </div>
 
 <main class="f1 posrel ohide" style="min-height:0">

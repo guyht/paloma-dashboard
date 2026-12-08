@@ -143,7 +143,7 @@ var cfg = Object.assign({
   // only matters when opened from file:// or a dev static server
   skHost: location.hostname && /^https?:$/.test(location.protocol) ? location.host : 'localhost:3000',
   boatName: 'VESSEL',
-  theme: 'auto',
+  theme: 'day',
   radius: 35,
   windowMin: 12 * 60,
   zoom: 1,
@@ -523,11 +523,26 @@ function fmtBandMetres(m) {
   return m >= 1000 ? (m / 1000).toFixed(2) + ' km' : Math.round(m) + ' m';
 }
 // The band is the safety surface, so it states only what it can stand behind:
-// every cell falls back to an em dash rather than inventing a reading.
+// every cell falls back to an em dash rather than inventing a reading. It is
+// app level and stays up while the watch is armed, an alarm is raised, or the
+// anchor API cannot be read at all — a blind watch must not be a silent one.
+function fmtWatchSince(ms) {
+  if (!Number.isFinite(ms) || ms < 0) return '';
+  var minutes = Math.floor(ms / 60000), hours = Math.floor(minutes / 60);
+  return hours + ':' + String(minutes % 60).padStart(2, '0');
+}
 function renderAnchorBand(t) {
   var snap = anchorWatch.snapshot, active = !!(snap && snap.on === true);
+  var unknown = !snap || snap.on === null, reason = anchorWatch.reason || '';
+  // A short landscape phone has no room for the band as a block: there the
+  // blind state waits for the chart's status strip, while an armed watch or a
+  // live alarm still takes the screen it needs.
+  var shortScreen = window.matchMedia('(max-height:520px)').matches;
+  var open = active || !el.alarmChip.hidden || (unknown && !shortScreen);
+  if (!open && el.abRadiusRow && !el.abRadiusRow.hidden) setRadiusRow(false);
   el.anchorBand.classList.toggle('watch', active);
-  if (!active && el.alarmChip.hidden) return;
+  el.anchorBand.classList.toggle('open', open);
+  if (!open) return;
   var stale = anchorWatch.lastReceived === null || t - anchorWatch.lastReceived > 45000;
   var zone = snap && snap.zone, circle = !!(zone && zone.type === 'circle' && Number.isFinite(zone.radius));
   var dist = anchorDistance(), radius = circle ? zone.radius : null;
@@ -535,28 +550,41 @@ function renderAnchorBand(t) {
   var bearing = fix && from ? bearingTo(fix, from) : null;
   var drift = anchorDriftKn();
   var depth = depthM();
-  el.abWatch.className = 'ab-watch' + (stale || S.sockState !== 'OPEN' ? ' stale' : '');
-  el.abWatchLbl.textContent = stale ? 'WATCH STALE'
-    : S.sockState !== 'OPEN' ? 'WATCH OFFLINE' : active ? 'WATCH' : 'WATCH OFF';
-  el.abFrom.textContent = fmtBandMetres(dist);
-  el.abFrom.className = 'ab-v' + (dist == null ? ' dim' : radius && dist > radius ? ' bad' : radius && dist > radius * .8 ? ' warn' : '');
-  if (circle && dist != null) {
-    var left = radius - dist;
-    el.abBoundary.textContent = fmtBandMetres(Math.max(0, left));
-    el.abBoundary.className = 'ab-v' + (left <= 0 ? ' bad' : left < radius * .2 ? ' warn' : '');
-  } else {
-    el.abBoundary.textContent = '—';
-    el.abBoundary.className = 'ab-v dim';
-  }
-  el.abBearing.textContent = bearing == null ? '—' : Math.round(bearing) % 360 + '°';
-  el.abBearing.className = 'ab-v' + (bearing == null ? ' dim' : '');
-  el.abDrift.textContent = drift ? drift.kn.toFixed(1) + ' kn' : '—';
-  el.abDrift.className = 'ab-v' + (!drift || Date.now() - drift.at > 120000 ? ' dim' : '');
-  el.abDepth.textContent = depth == null ? '—' : depth.toFixed(1) + ' m';
-  el.abDepth.className = 'ab-v' + (depth == null || isStale('depth') ? ' dim' : '');
-  el.abRadiusLbl.textContent = circle || !zone ? 'RADIUS' : 'ZONE';
-  el.abRadius.textContent = circle ? Math.round(radius) + ' m' : zone ? zone.type.toUpperCase() : '—';
-  el.abRadius.className = 'ab-v' + (circle || zone ? '' : ' dim');
+  el.abWatch.className = 'ab-watch' + (active ? '' : ' off') + (stale || S.sockState !== 'OPEN' ? ' stale' : '');
+  el.abWatchLbl.textContent = unknown ? 'WATCH UNKNOWN'
+    : S.sockState !== 'OPEN' ? 'WATCH OFFLINE' : stale ? 'WATCH STALE' : active ? 'WATCH' : 'WATCH OFF';
+  var since = active && anchorWatch.since ? fmtWatchSince(t - anchorWatch.since) : '';
+  el.abSince.textContent = since;
+  el.abSince.hidden = !since;
+  // Only em dashes and the reason: no coloured guesswork in a safety band.
+  var put = function (node, text) { node.textContent = text; node.className = 'ab-v' + (text === '—' ? ' dim' : ''); };
+  put(el.abFrom, fmtBandMetres(dist));
+  put(el.abBoundary, circle && dist != null ? fmtBandMetres(Math.max(0, radius - dist)) : '—');
+  put(el.abBearing, bearing == null ? '—' : Math.round(bearing) % 360 + '°');
+  put(el.abDrift, drift ? drift.kn.toFixed(1) + ' kn' : '—');
+  put(el.abDepth, depth == null ? '—' : depth.toFixed(1) + ' m');
+  put(el.abSwing, circle && dist != null ? Math.round(Math.min(100, Math.max(0, dist / radius * 100))) + '%' : '—');
+  put(el.abMax, Number.isFinite(snap && snap.max) ? fmtBandMetres(snap.max) : '—');
+  el.abReason.textContent = unknown ? (reason || 'Anchor state unavailable') : reason;
+  el.abReason.hidden = !el.abReason.textContent;
+  var usable = anchorWatch.usable() && S.sockState === 'OPEN' && !unknown;
+  el.abDisarmBtn.disabled = !(usable && active) || !!anchorWatch.pending;
+  renderAnchorRadius();
+}
+// The radius row lives inside the band so it works in every layout, including
+// full-chart mode where the chart's own anchor strip is gone.
+function renderAnchorRadius() {
+  if (el.abRadiusRow.hidden) return;
+  var slider = el.abRadiusRange;
+  slider.min = Math.min(1, Math.floor(radiusDraft)); slider.max = Math.max(100, Math.ceil(radiusDraft / 100) * 100); slider.step = '1';
+  if (document.activeElement !== slider) slider.value = radiusDraft;
+  el.abRadiusOut.textContent = Math.round(radiusDraft) + ' m';
+  var may = mayApplyLegacyRadius();
+  el.abRadiusApply.disabled = !may;
+  el.abRadiusApply.hidden = !anchorWatch.snapshot || anchorWatch.snapshot.on !== true;
+  el.abRadiusNote.textContent = !may
+    ? 'Draft only: this Signal K has no confirmed atomic anchor-update guard.'
+    : '';
 }
 function renderServerNavigation(t) {
   var snap = anchorWatch.snapshot, known = snap && snap.on !== null;
@@ -570,11 +598,14 @@ function renderServerNavigation(t) {
   $('tracksStatus').title = recordedTracks.error || (recordedTracks.loadedAt ? 'Fetched ' + new Date(recordedTracks.loadedAt).toLocaleString() : 'Waiting for the own-vessel identity');
   $('anchorStatus').textContent = !known ? 'Anchor: UNKNOWN' : 'SignalK anchor: ' + (active ? 'ON' : 'OFF') +
     (active ? ' · ' + (snap.zone ? snap.zone.type : 'invalid zone') + (!snap.position ? ' · anchor position unavailable' : '') : '') + (stale ? ' · stale' : '') + (S.sockState !== 'OPEN' ? ' · disconnected' : '');
-  $('anchorMessage').textContent = anchorWatch.message || (snap && snap.notification && snap.notification.message) || '';
+  // The band already states the watch and, when the API is missing, the one
+  // short reason; repeating either here is the duplicated line this replaced.
   $('tracksStatus').hidden = !recordedTracks.error && !oldTracks;
+  var bandUp = el.anchorBand.classList.contains('open');
   var unverified = active && (!snap.notification || !snap.zone || !snap.position || stale || S.sockState !== 'OPEN');
-  $('anchorStatus').hidden = !!known && !stale && S.sockState === 'OPEN' && !unverified;
+  $('anchorStatus').hidden = bandUp || (!!known && !stale && S.sockState === 'OPEN' && !unverified);
   if (unverified) $('anchorStatus').textContent += ' · alarm status unverified';
+  $('anchorMessage').textContent = anchorWatch.message || (snap && snap.notification && snap.notification.message) || (!bandUp ? anchorWatch.reason || '' : '');
   $('anchorMessage').hidden = !$('anchorMessage').textContent || /^watching[ .…]*$/i.test($('anchorMessage').textContent);
   var usable = anchorWatch.usable() && S.sockState === 'OPEN', pending = !!anchorWatch.pending;
   var label = pending ? 'ANCHOR PENDING…' : !known ? 'ANCHOR UNKNOWN' : active ? 'RAISE ANCHOR' : 'DROP ANCHOR';
@@ -2235,7 +2266,8 @@ var el = {};
 ['app','clock','themeBtn','connChip','gpsChip','chartLbl','trackLbl','zoneF','zoneL','trkG','ancG','boatG',
  'panG','aisG','ctrBtn',
  'distNum','distUnit','radLbl','winLbl','alarmChip','alarmBtns','muteBtn','ancBtn','menuBtn','menuWrap',
- 'anchorBand','abWatch','abWatchLbl','abFrom','abBoundary','abBearing','abDrift','abDepth','abRadius','abRadiusLbl',
+ 'anchorBand','abWatch','abWatchLbl','abFrom','abBoundary','abBearing','abDrift','abDepth','abSwing','abMax',
+ 'abSince','abReason','abRadiusBtn','abDisarmBtn','abRadiusRow','abRadiusRange','abRadiusOut','abRadiusApply','abRadiusNote','abRadiusDone',
  'modeBtn','gaugeBtn','gaugesCol','markG','llG','ringG','predG',
  'ctlAnchor','ctlUnderway','resG','ctlEdit','edName','edInfo','edHint','edDelPt','edSave','uwSog','uwCog','uwTws','uwMarkGrp',
  'edCtx','edCtxNum','edCtxName','edMove','edInsert','edWaypoint','edUndoMove','edUndo','edRedo','edCancel','edLive','edSnap',
@@ -4450,14 +4482,60 @@ $('snoozeBtn').addEventListener('click', function () { S.snoozeUntil = Date.now(
 $('muteBtn').addEventListener('click', function () { cfg.muted = !cfg.muted; saveCfg(); render(); });
 $('gustBtn').addEventListener('click', function () { S.gust = windKn(); render(); });
 $('themeBtn').addEventListener('click', function () {
-  cfg.theme = { auto: 'day', day: 'night', night: 'auto' }[cfg.theme] || 'auto';
+  cfg.theme = { day: 'night', night: 'auto', auto: 'day' }[cfg.theme] || 'day';
   saveCfg(); render();
 });
+/* The helm menu holds Setup, the page tabs, the GPS source and the theme, so it
+   must open: prior to this the shell shipped the button and the container with
+   no handler, leaving those controls unreachable. */
+(function () {
+  var btn = document.getElementById('helmMenuBtn'), menu = document.getElementById('helmMenu');
+  if (!btn || !menu) return;
+  function setOpen(open) {
+    menu.hidden = !open;
+    btn.setAttribute('aria-expanded', String(open));
+  }
+  btn.addEventListener('click', function (e) { e.stopPropagation(); setOpen(menu.hidden); });
+  document.addEventListener('pointerdown', function (e) {
+    if (menu.hidden || menu.contains(e.target) || btn.contains(e.target)) return;
+    setOpen(false);
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !menu.hidden) { setOpen(false); btn.focus(); }
+  });
+  menu.addEventListener('click', function (e) {
+    if (e.target.closest('button')) setOpen(false);
+  });
+})();
 $('radSlider').addEventListener('input', function (e) { radiusDraft = +e.target.value; cfg.anchorRadiusDefault = radiusDraft; saveCfg(); render(); });
 $('anchorApply').addEventListener('click', function () {
   // Dedicated legacy radius action only. Map preview edits never touch radiusDraft.
   if (mayApplyLegacyRadius()) anchorCommand('setZone', {zone:{type:'circle', radius:radiusDraft}});
 });
+/* Anchor band actions. They live at app level, so the same two buttons work in
+   split, full-chart and phone without the chart strip being on screen. */
+function setRadiusRow(open) {
+  el.abRadiusRow.hidden = !open;
+  el.abRadiusBtn.setAttribute('aria-expanded', String(open));
+  if (open) {
+    renderAnchorRadius();
+    el.abRadiusRange.focus({ preventScroll: true });
+  } else el.abRadiusBtn.focus({ preventScroll: true });
+}
+el.abRadiusBtn.addEventListener('click', function () { setRadiusRow(el.abRadiusRow.hidden); });
+el.abRadiusRange.addEventListener('input', function (e) {
+  radiusDraft = +e.target.value;
+  cfg.anchorRadiusDefault = radiusDraft;
+  saveCfg();
+  el.abRadiusOut.textContent = Math.round(radiusDraft) + ' m';
+  renderAnchorRadius();
+  render();
+});
+el.abRadiusApply.addEventListener('click', function () {
+  if (mayApplyLegacyRadius()) anchorCommand('setZone', { zone: { type: 'circle', radius: radiusDraft } });
+});
+el.abRadiusDone.addEventListener('click', function () { setRadiusRow(false); });
+el.abDisarmBtn.addEventListener('click', function () { if (!el.abDisarmBtn.disabled) anchorCommand('raise', {}); });
 $('anchorPreviewBtn').addEventListener('click', function () { startAnchorPreview(); });
 $('anchorPreviewCancel').addEventListener('click', function () { stopAnchorPreview(true); });
 ['anchorPreviewLat', 'anchorPreviewLon', 'anchorPreviewRadius'].forEach(function (id) {

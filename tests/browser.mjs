@@ -25,6 +25,17 @@ async function openChartTools(page, { touch = false } = {}) {
   if (touch) await trigger.tap(); else await trigger.click();
 }
 
+// Setup and the page tabs live in the helm menu (1.7.9 shell). Click through it
+// when the control is not already on screen.
+async function helmClick(page, selector, index) {
+  const target = index === undefined ? page.locator(selector) : page.locator(selector).nth(index);
+  if (!(await target.isVisible())) {
+    await page.locator('#helmMenuBtn').click();
+    await page.waitForFunction(() => !document.getElementById('helmMenu').hidden);
+  }
+  await target.click();
+}
+
 function tile(z, x, y, source) {
   const size = 256 * 2 ** z;
   const radians = position.latitude * Math.PI / 180;
@@ -42,7 +53,7 @@ function tile(z, x, y, source) {
 }
 
 async function setup(t, { webgl = true, depthEnabled = true, localUsage = false, enabledItems = [], receiver, seedFixture, relief, anchor, viewport = { width: 1200, height: 820 }, hasTouch = false, deviceScaleFactor = 1 } = {}) {
-  const profile = JSON.parse(await fs.readFile(path.join(root, 'boat.json')));
+  const profile = JSON.parse(await fs.readFile(path.join(root, 'boat.default.json')));
   profile.localUsage = localUsage;
   if (relief) profile.relief = relief;
   profile.items.depth.enabled = depthEnabled;
@@ -170,7 +181,7 @@ async function setup(t, { webgl = true, depthEnabled = true, localUsage = false,
     }
     if (p === '/signalk/v2/api/resources/charts') return json(catalogue);
     if (anchor && p === '/signalk/v1/api/vessels/self/navigation/anchor')
-      return json({state:watchReading('on'),position:watchReading(position),watchZone:watchReading(anchor),currentRadius:watchReading(12)});
+      return json({state:watchReading('on'),position:watchReading(position),watchZone:watchReading(anchor),currentRadius:watchReading(12),maxRadius:watchReading(31)});
     if (anchor && p === '/signalk/v1/api/vessels/self/notifications/navigation/anchor')
       return json(watchReading(watchNotification));
     if (p === '/signalk/v1/api/vessels/self') {
@@ -241,6 +252,9 @@ async function setup(t, { webgl = true, depthEnabled = true, localUsage = false,
   const open = async () => {
     const page = await context.newPage();
     await page.goto(origin + mount, { waitUntil: 'domcontentloaded' });
+    // Measure and screenshot the design as it ships, not a fallback-font preview:
+    // the type roles depend on the self-hosted faces being ready.
+    await page.evaluate(() => document.fonts.ready);
     return page;
   };
   t.after(() => { assert.deepEqual(attemptedWrites, []); assert.deepEqual(errors, []); });
@@ -370,7 +384,7 @@ test('cold offline navigation restores the shell, bundled worker and version 1 t
   await cold.waitForFunction(() => document.querySelector('#chartSourceStatus').textContent.includes('saved catalogue'));
   assert.equal(await cold.locator('#boatG[data-position="fresh"]').count(), 0);
   const faces = await cold.evaluate(async () => {
-    const specs = ['400 16px "Silkscreen"', '600 40px "Chivo Mono"', '500 16px "Space Grotesk"'];
+    const specs = ['400 16px "Space Grotesk"', '600 40px "Chivo Mono"', '500 16px "Space Grotesk"'];
     return Promise.all(specs.map(async spec => (await document.fonts.load(spec)).map(face => face.status)));
   });
   assert.deepEqual(faces, [['loaded'], ['loaded'], ['loaded']]);
@@ -461,7 +475,7 @@ test('saved viewport tiles survive trimming, reload and loss of the Pi', async t
   await page.waitForSelector('#boatG[data-position="fresh"]');
   // Setup snapshots its layer options when the offline regions disclosure opens.
   await page.waitForSelector(`#chartSource option[value="${chartIds[0]}"]:enabled`, { state: 'attached' });
-  await page.locator('#setBtn').click();
+  await helmClick(page, '#setBtn');
   await page.locator('#offlineRegions summary').click();
   await page.locator('#regionSource').selectOption(chartIds[0]);
   await page.locator('#regionName').fill('Harbour');
@@ -491,7 +505,7 @@ test('saved viewport tiles survive trimming, reload and loss of the Pi', async t
   }, url);
   assert.deepEqual(tile, [200, 'image/png']);
   await cold.waitForFunction(() => document.querySelector('#deviceCacheStatus').dataset.state === 'controlled');
-  await cold.locator('#setBtn').click(); await cold.locator('#offlineRegions summary').click();
+  await helmClick(cold, '#setBtn'); await cold.locator('#offlineRegions summary').click();
   await cold.waitForFunction(text => document.querySelector('#regionList').textContent.includes(text), savedHarbour);
   if (process.env.PALOMA_PROOF_DIR) {
     await fs.mkdir(process.env.PALOMA_PROOF_DIR, { recursive: true });
@@ -501,20 +515,23 @@ test('saved viewport tiles survive trimming, reload and loss of the Pi', async t
 
 
 test('one Tools palette keeps Layers and Routes reachable across chart layouts', async t => {
-  const { page } = await setup(t);
+  const app = await setup(t, { anchor: { type: 'circle', radius: 40 } });
+  const { page } = app;
   const expand = page.locator('#gaugeBtn');
   const instruments = page.locator('#chartInstrumentsBtn');
-  await page.waitForSelector('#boatG[data-position="fresh"]');
+  await page.waitForSelector('#boatG[data-position="fresh"]', { state: 'attached' });
   const alarm = page.locator('#alarmChip');
-  // Feed a layout-only sustained alarm, with no anchor event or Signal K writes.
-  await alarm.evaluate(el => {
-    const show = () => { el.hidden = false; el.textContent = '⚠ ANCHOR ALARM'; };
-    new MutationObserver(() => { if (el.hidden) show(); }).observe(el, { attributeFilter: ['hidden'] });
-    show();
-  });
+  // A real alarm from the anchor watch: the chip now lives in the app-level band,
+  // so the band is up and armed for every layout the loop below walks through.
+  await page.waitForFunction(() => document.getElementById('anchorBand').classList.contains('watch'));
+  app.anchorAlarm();
+  await page.waitForFunction(() => !document.getElementById('alarmChip').hidden);
   const alarmVisible = () => alarm.evaluate(el => {
     const rect = el.getBoundingClientRect();
-    return rect.width > 0 && el === document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+    const at = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+    // The chip is a composed control (drawn icon + label), so the point under its
+    // centre is one of its own children when it is the topmost thing there.
+    return rect.width > 0 && !!at && el.contains(at);
   });
   for (const [width,height] of [[390,844], [375,667], [844,390], [1024,768], [1200,820]]) {
     await page.setViewportSize({ width, height });
@@ -630,7 +647,7 @@ for (const [width, height] of [[390, 844], [844, 390]]) test('phone Layers panel
 test('anchor band carries the watch at app level and survives night mode and 150% text', async t => {
   const app = await setup(t, { anchor: { type: 'circle', radius: 40 } });
   const { page } = app;
-  await page.waitForSelector('#boatG[data-position="fresh"]');
+  await page.waitForSelector('#boatG[data-position="fresh"]', { state: 'attached' });
   await page.waitForFunction(() => document.querySelector('#anchorBand').classList.contains('watch'));
   app.delta(6.4, sounder);
   await page.waitForFunction(() => document.querySelector('#abDepth').textContent === '6.4 m');
@@ -640,12 +657,23 @@ test('anchor band carries the watch at app level and survives night mode and 150
   });
   assert.deepEqual(placement, { parent: 'app', inPages: false, z: '40' });
   const cells = await page.evaluate(() => Object.fromEntries(
-    ['abFrom','abBoundary','abBearing','abDrift','abDepth','abRadius'].map(id => [id, document.getElementById(id).textContent])));
+    ['abFrom','abBoundary','abBearing','abDrift','abDepth','abSwing','abMax'].map(id => [id, document.getElementById(id).textContent])));
   assert.equal(cells.abFrom, '12 m', 'distance from the anchor');
   assert.equal(cells.abBoundary, '28 m', 'metres left to the boundary');
-  assert.equal(cells.abRadius, '40 m', 'watch radius');
+  assert.equal(cells.abSwing, '30%', 'share of the watch radius the boat has used');
+  assert.equal(cells.abMax, '31 m', 'furthest swing this watch');
   assert.match(cells.abBearing, /^\d{1,3}°$/, 'bearing to the anchor');
   assert.match(cells.abDepth, /^\d+\.\d m$/);
+  // Both band actions are app-level and thumb-sized, whatever the layout.
+  const acts = await page.evaluate(() => ['abRadiusBtn', 'abDisarmBtn'].map(id => {
+    const button = document.getElementById(id), rect = button.getBoundingClientRect();
+    return { id, w: rect.width, h: rect.height, disabled: button.disabled };
+  }));
+  for (const act of acts) {
+    assert.ok(act.w >= 44 && act.h >= 44, `${act.id} is a 44 px target (${act.w}x${act.h})`);
+  }
+  assert.equal(acts.find(act => act.id === 'abDisarmBtn').disabled, false, 'Disarm is live while the watch is armed');
+  assert.equal(acts.find(act => act.id === 'abRadiusBtn').disabled, false, 'Change radius is always reachable');
   // The alarm moved out of the status row, so raising it must not reflow that row.
   const rowHeight = () => page.locator('#chartPanel .nav-state-row').evaluate(el => el.getBoundingClientRect().height);
   const alarmVisible = () => page.locator('#alarmChip').evaluate(chip => {
@@ -686,6 +714,80 @@ test('anchor band carries the watch at app level and survives night mode and 150
       await fs.mkdir(process.env.PALOMA_PROOF_DIR, { recursive: true });
       await page.screenshot({ path: path.join(process.env.PALOMA_PROOF_DIR, `anchor-band-${width}x${height}.png`), animations: 'disabled' });
     }
+  }
+});
+
+test('anchor band degrades to em dashes and one short reason when the anchor API is missing', async t => {
+  // No anchor option: both anchor endpoints 404 exactly as on the live helm,
+  // whose Signal K has no navigation.anchor node (hoekens-anchor-alarm only).
+  const { page } = await setup(t);
+  await page.waitForSelector('#anchorBand', { state: 'attached' });
+  await page.waitForFunction(() => {
+    const band = document.getElementById('anchorBand');
+    return !!band && band.classList.contains('open');
+  }, null, { timeout: 45000 });
+  await page.waitForFunction(() => {
+    const reason = document.getElementById('abReason');
+    return !!reason && /Anchor API/.test(reason.textContent);
+  }, null, { timeout: 45000 });
+
+  const state = await page.evaluate(() => ({
+    fields: ['abFrom','abBoundary','abBearing','abDrift','abDepth','abSwing','abMax'].map(id => document.getElementById(id).textContent),
+    reason: document.getElementById('abReason').textContent,
+    watch: document.getElementById('abWatchLbl').textContent,
+    // The raw, doubled line this replaced must not appear anywhere on the page.
+    body: document.body.innerText,
+    statusHidden: document.getElementById('anchorStatus').hidden,
+    actions: ['abRadiusBtn','abDisarmBtn'].map(id => {
+      const button = document.getElementById(id), rect = button.getBoundingClientRect();
+      return { id, w: rect.width, h: rect.height, disabled: button.disabled };
+    }),
+  }));
+  assert.deepEqual(state.fields, ['—','—','—','—','—','—','—'], 'every field blanks rather than guessing');
+  assert.equal(state.watch, 'WATCH UNKNOWN');
+  assert.equal(state.reason, 'Anchor API not on this Signal K (404)', 'one short reason, stated once');
+  assert.equal((state.body.match(/Anchor API not on this Signal K/g) || []).length, 1, 'the reason is not duplicated');
+  assert.doesNotMatch(state.body, /unavailable; Anchor/i, 'no message concatenated onto itself');
+  assert.doesNotMatch(state.body, /\(404\)[\s\S]*\(404\)/, 'no repeated HTTP status text');
+  assert.equal(state.statusHidden, true, 'the chart status row no longer repeats the band');
+  for (const action of state.actions) {
+    assert.ok(action.w >= 44 && action.h >= 44, `${action.id} stays a 44 px target while degraded (${action.w}x${action.h})`);
+  }
+  assert.equal(state.actions.find(action => action.id === 'abDisarmBtn').disabled, true, 'Disarm is honestly disabled without an anchor API');
+  assert.equal(state.actions.find(action => action.id === 'abRadiusBtn').disabled, false, 'Change radius stays reachable');
+
+  for (const [width, height] of [[1024, 768], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const band = await page.evaluate(() => {
+      const node = document.getElementById('anchorBand'), rect = node.getBoundingClientRect();
+      const reason = document.getElementById('abReason');
+      return { w: rect.width, h: rect.height, right: rect.right, bottom: rect.bottom,
+        lines: Math.round(reason.getBoundingClientRect().height / parseFloat(getComputedStyle(reason).lineHeight) || 1),
+        scroll: node.scrollWidth - node.clientWidth };
+    });
+    assert.ok(band.w > 0 && band.h > 0, `band present at ${width}x${height}`);
+    assert.ok(band.right <= width + 1 && band.bottom <= height, `band inside the viewport at ${width}x${height}`);
+    assert.ok(band.scroll <= 1, `band does not overflow at ${width}x${height}`);
+    assert.ok(band.lines <= 2, `reason reads as at most two short lines at ${width}x${height}`);
+  }
+  // Full-chart mode is where an alarm matters most: the band must survive it.
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  if (!await page.evaluate(() => document.getElementById('app').classList.contains('mapfs'))) {
+    await page.evaluate(() => document.getElementById('gaugeBtn').click());
+  }
+  await page.waitForFunction(() => document.getElementById('app').classList.contains('mapfs'));
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  const full = await page.evaluate(() => {
+    const node = document.getElementById('anchorBand'), rect = node.getBoundingClientRect();
+    return { w: rect.width, visible: rect.height > 0 && rect.width > 0 && rect.bottom <= innerHeight };
+  });
+  assert.ok(full.visible, 'band stays up in full-chart mode');
+  assert.ok(full.w >= 900, `band spans the width in full-chart mode (${full.w})`);
+  if (process.env.PALOMA_PROOF_DIR) {
+    await fs.mkdir(process.env.PALOMA_PROOF_DIR, { recursive: true });
+    await page.screenshot({ path: path.join(process.env.PALOMA_PROOF_DIR, 'anchor-band-degraded-fullchart.png'), animations: 'disabled' });
   }
 });
 
@@ -886,7 +988,7 @@ test('wind, bank, solar, climate and vessel cards display Signal K readings acro
   const app = await setup(t, { webgl: false, enabledItems: ['battery', 'solar', 'climate', 'energy'] });
   const { page } = app;
   await page.waitForSelector('#primaryChartUnavailable');
-  const profile = JSON.parse(await fs.readFile(path.join(root, 'boat.json')));
+  const profile = JSON.parse(await fs.readFile(path.join(root, 'boat.default.json')));
   const signals = Object.assign({}, ...Object.values(profile.items).map(item => item.signals));
   const sample = (key, value) => ({ path: signals[key].path, value });
   const values = Object.entries({ windSpd: 5, windAng: 0, soc: 0.15, shuntPower: 0,
@@ -907,7 +1009,7 @@ test('wind, bank, solar, climate and vessel cards display Signal K readings acro
   assert.equal(await page.locator('#humTxt').textContent(), '0');
   assert.equal(await page.locator('#boatIdentity').textContent(), 'Fixture vessel');
   assert.equal(await page.locator('#boatDraft').textContent(), '1.50 m');
-  await page.locator('.pdot').nth(1).click();
+  await helmClick(page, '.pdot', 1);
   await page.waitForFunction(() => document.querySelector('#bankSocTxt').textContent === '15.0%');
   assert.equal(await page.locator('#bankPowerTxt').textContent(), '-24 W');
   await page.waitForFunction(() => document.querySelector('#energyLoadW').textContent === '45 W');
@@ -921,7 +1023,7 @@ test('Pi region submission sends selected bounds and reports partial provider co
     totalTiles:4, cachedTiles:1, downloadedTiles:2, failedTiles:1}};
   const {page} = await setup(t, {seedFixture:fixture});
   await page.waitForSelector('#boatG[data-position="fresh"]');
-  await page.locator('#setBtn').click(); await page.locator('#offlineRegions summary').click();
+  await helmClick(page, '#setBtn'); await page.locator('#offlineRegions summary').click();
   await page.locator('#regionSource').selectOption(chartIds[0]);
   await page.locator('#regionMin').fill('2'); await page.locator('#regionMax').fill('3');
   await page.locator('#regionSeed').click();
@@ -936,7 +1038,7 @@ test('Pi region submission sends selected bounds and reports partial provider co
 test('feedback can mark a screen area and retain a local comment across reload', async t => {
   const { page } = await setup(t, { localUsage: true, webgl: false });
   await page.waitForSelector('#primaryChartUnavailable');
-  await page.locator('#setBtn').click();
+  await helmClick(page, '#setBtn');
   await page.locator('#addFeedback').click();
   await page.mouse.move(150, 180);
   await page.mouse.down();
@@ -947,7 +1049,7 @@ test('feedback can mark a screen area and retain a local comment across reload',
   await page.locator('.feedback-picker').waitFor({state:'detached'});
   await page.reload();
   await page.waitForSelector('#primaryChartUnavailable');
-  await page.locator('#setBtn').click();
+  await helmClick(page, '#setBtn');
   await page.getByText(/— Increase contrast here/).waitFor();
   const downloaded = page.waitForEvent('download');
   await page.locator('#exportUsage').click();
@@ -1012,7 +1114,7 @@ test('paired same-origin collector accepts local interaction batches', async t =
   });
   await page.reload();
   await page.waitForSelector('#primaryChartUnavailable');
-  await page.locator('#setBtn').click();
+  await helmClick(page, '#setBtn');
   await page.getByText('Saved on device and synced to this Signal K server').waitFor();
   for(let i=0;i<40 && !receiver.some(row=>row.events.some(e=>e.kind==='click'));i++)
     await new Promise(resolve=>setTimeout(resolve,250));
@@ -1452,6 +1554,10 @@ test('instrument labels sit on the 12 px floor and their cards grow instead of c
     const outside = railBox.bottom - (pageBox.top + Math.max(rail.parentElement.clientHeight, rail.parentElement.scrollHeight)) - 1;
     return { cards, overlap, scroll: rail.scrollHeight - rail.clientHeight, outside };
   });
+  // This fixture has no anchor API, so the degraded band stands at the top by
+  // design; the rail geometry below is what the assertion calls "the band down",
+  // so take the band out of the layout for the measurement.
+  await page.evaluate(() => { document.getElementById('anchorBand').hidden = true; });
   for (const [width, height] of [[1024, 768], [390, 844]]) {
     await page.setViewportSize({ width, height });
     await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
@@ -1471,7 +1577,7 @@ test('instrument labels sit on the 12 px floor and their cards grow instead of c
       assert.equal(state.overlap, false, `wind card rows do not overlap at ${width}x${height}`);
       assert.ok(state.outside <= 1, `rail stays inside the page at ${width}x${height}`);
       if (width === 1024) assert.ok(state.scroll <= 2,
-        `instrument rail fits 1024x768 with the band down: ${state.scroll} px over`);
+        `instrument rail fits 1024x768 with the band down: ${state.scroll} px over ${JSON.stringify(state.cards)}`);
       if (shots)
         await page.screenshot({ path: path.join(shots, 'instruments-' + width + (night ? '-night' : '-day') + '.png'), animations: 'disabled' });
     }
@@ -1482,6 +1588,7 @@ test('instrument labels sit on the 12 px floor and their cards grow instead of c
   // viewport cannot hold all five at 12 px.
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.evaluate(() => {
+    document.getElementById('anchorBand').hidden = false;
     const chip = document.getElementById('alarmChip');
     const show = () => { chip.hidden = false; chip.textContent = 'ANCHOR ALARM'; };
     new MutationObserver(() => { if (chip.hidden) show(); }).observe(chip, { attributeFilter: ['hidden'] });
@@ -1493,4 +1600,48 @@ test('instrument labels sit on the 12 px floor and their cards grow instead of c
   assert.ok(bandUp.cards.every(card => card.over <= 2 && card.ox <= 1), 'cards fit their contents with the alarm band up');
   assert.ok(bandUp.outside <= 1, 'rail box stays inside the page with the alarm band up');
   assert.deepEqual((await labels()).filter(label => label.px < 12), []);
+});
+
+test('design tokens hold: day by default, one grotesk, no pixel font, nothing under 10 px', async t => {
+  const { page } = await setup(t, { webgl: false, enabledItems: ['battery', 'solar', 'climate', 'energy'] });
+  await page.waitForSelector('#primaryChartUnavailable');
+  await page.waitForFunction(() => !document.getElementById('app').classList.contains('night'));
+  const audit = () => page.evaluate(() => {
+    const out = { night: document.getElementById('app').classList.contains('night'), small: [], arial: [], pixel: [], families: {} };
+    for (const el of document.querySelectorAll('body *')) {
+      const own = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
+      const r = el.getBoundingClientRect();
+      if (!own || r.width < 1 || r.height < 1) continue;
+      const cs = getComputedStyle(el);
+      const text = el.textContent.trim().slice(0, 24);
+      if (parseFloat(cs.fontSize) < 10) out.small.push({ text, px: cs.fontSize });
+      if (/silkscreen/i.test(cs.fontFamily)) out.pixel.push(text);
+      if (/arial/i.test(cs.fontFamily)) out.arial.push({ text, family: cs.fontFamily });
+      out.families[cs.fontFamily] = (out.families[cs.fontFamily] || 0) + 1;
+    }
+    // Form controls carry their value in the UA font unless the sheet says otherwise.
+    for (const el of document.querySelectorAll('input,select,textarea,button')) {
+      const family = getComputedStyle(el).fontFamily;
+      if (/arial/i.test(family)) out.arial.push({ text: el.id || el.tagName, family });
+    }
+    return out;
+  });
+  const raf = () => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+  for (const [width, height] of [[1024, 768], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await raf();
+    for (const night of [false, true]) {
+      if (night) await page.evaluate(() => document.getElementById('app').classList.add('night'));
+      await raf();
+      const state = await audit();
+      const where = `${width}x${height} ${night ? 'night' : 'day'}`;
+      assert.equal(state.night, night, `theme state at ${where}`);
+      assert.deepEqual(state.small, [], `no visible text under 10 px at ${where}`);
+      assert.deepEqual(state.pixel, [], `no Silkscreen text at ${where}`);
+      assert.deepEqual(state.arial, [], `no Arial text at ${where}`);
+      assert.ok(Object.keys(state.families).some(f => /Space Grotesk/.test(f)), `grotesk in use at ${where}`);
+      assert.ok(Object.keys(state.families).some(f => /Chivo Mono/.test(f)), `mono in use at ${where}`);
+    }
+    await page.evaluate(() => document.getElementById('app').classList.remove('night'));
+  }
 });

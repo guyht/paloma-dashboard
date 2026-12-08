@@ -47,7 +47,7 @@ const grids = {
 }
 
 async function setup(t, { viewport = { width: 1024, height: 768 }, hasTouch = false } = {}) {
-  const profile = JSON.parse(await fs.readFile(path.join(root, 'boat.json')))
+  const profile = JSON.parse(await fs.readFile(path.join(root, 'boat.default.json')))
   profile.items.depth.enabled = true
   const errors = [], tiles = new Map()
   const catalogue = { [chartId]: {

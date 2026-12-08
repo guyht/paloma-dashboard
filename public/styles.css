@@ -53,9 +53,28 @@ input,textarea,select,.other,.note,.dbg td.val{-webkit-touch-callout:default;
 .chip.alrm{color:#fff;background:var(--red);border-color:var(--red);animation:blink 1s steps(2) infinite}
 /* Anchor band: app level, directly under the header and outside #pages. #pages
    carries a transform, so anything inside it is trapped below .scrim{z-index:20}
-   and an open panel could hide a live alarm. */
-.anchor-band{position:relative;z-index:40;display:flex;align-items:center;gap:8px;padding:0 8px}
-.anchor-band:empty{display:none}
+   and an open panel could hide a live alarm. It is hidden until the watch is
+   armed or an alarm is up, so an idle dashboard spends no height on it. */
+.anchor-band{position:relative;z-index:40;display:none;align-items:center;flex-wrap:wrap;gap:4px 18px;
+  padding:6px 12px;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.anchor-band.watch,.anchor-band:has(#alarmChip:not([hidden])){display:flex}
+.ab-watch{display:flex;align-items:center;gap:7px;padding-right:14px;border-right:1px solid var(--line);
+  font-family:'Silkscreen',monospace;font-size:10px;letter-spacing:1px;color:var(--cy);white-space:nowrap}
+.ab-watch.stale{color:var(--am)}
+.ab-dot{width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}
+.ab-cell{display:flex;flex-direction:column;gap:1px;min-width:0}
+.ab-cell .lbl{font-size:9px;letter-spacing:.7px;white-space:nowrap}
+.ab-v{font:500 17px/1.1 'Chivo Mono',monospace;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ab-v.warn{color:var(--am)}.ab-v.bad{color:var(--red)}.ab-v.dim{color:var(--sub)}
+.anchor-band .nav-alarm{flex:0 0 auto;max-width:100%}
+@media(max-width:600px){
+  .anchor-band.watch,.anchor-band:has(#alarmChip:not([hidden])){
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;gap:4px 10px;padding:6px 9px}
+  .anchor-band .nav-alarm{grid-column:1/-1;justify-self:start;margin-bottom:2px}
+  .ab-watch{border-right:0;padding-right:0;grid-column:1/-1}
+  .ab-v{font-size:15px}
+  .ab-cell .lbl{font-size:8px;white-space:normal;line-height:1.15}
+}
 #gpsChip{cursor:pointer;-webkit-tap-highlight-color:transparent}
 @keyframes blink{50%{opacity:.45}}
 .tbtn{font-family:'Silkscreen',monospace;font-size:10px;padding:6px 10px;border-radius:6px;border:1px solid var(--line);background:none;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;-webkit-tap-highlight-color:transparent}

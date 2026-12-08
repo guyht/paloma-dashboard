@@ -491,7 +491,7 @@ test('one Tools palette keeps Layers and Routes reachable across chart layouts',
     const rect = el.getBoundingClientRect();
     return rect.width > 0 && el === document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
   });
-  for (const [width,height] of [[390,844], [375,667], [844,390], [1200,820]]) {
+  for (const [width,height] of [[390,844], [375,667], [844,390], [1024,768], [1200,820]]) {
     await page.setViewportSize({ width, height });
     for (const full of [false, true]) {
       if (full) await expand.click();
@@ -558,6 +558,68 @@ test('one Tools palette keeps Layers and Routes reachable across chart layouts',
         // No instrument drawer on this layout; still collapse the full chart.
         await expand.click();
       }
+    }
+  }
+});
+
+test('anchor band carries the watch at app level and survives night mode and 150% text', async t => {
+  const app = await setup(t, { anchor: { type: 'circle', radius: 40 } });
+  const { page } = app;
+  await page.waitForSelector('#boatG[data-position="fresh"]');
+  await page.waitForFunction(() => document.querySelector('#anchorBand').classList.contains('watch'));
+  app.delta(6.4, sounder);
+  await page.waitForFunction(() => document.querySelector('#abDepth').textContent === '6.4 m');
+  const placement = await page.evaluate(() => {
+    const band = document.getElementById('anchorBand');
+    return { parent: band.parentElement.id, inPages: !!band.closest('#pages'), z: getComputedStyle(band).zIndex };
+  });
+  assert.deepEqual(placement, { parent: 'app', inPages: false, z: '40' });
+  const cells = await page.evaluate(() => Object.fromEntries(
+    ['abFrom','abBoundary','abBearing','abDrift','abDepth','abRadius'].map(id => [id, document.getElementById(id).textContent])));
+  assert.equal(cells.abFrom, '12 m', 'distance from the anchor');
+  assert.equal(cells.abBoundary, '28 m', 'metres left to the boundary');
+  assert.equal(cells.abRadius, '40 m', 'watch radius');
+  assert.match(cells.abBearing, /^\d{1,3}°$/, 'bearing to the anchor');
+  assert.match(cells.abDepth, /^\d+\.\d m$/);
+  // The alarm moved out of the status row, so raising it must not reflow that row.
+  const rowHeight = () => page.locator('#chartPanel .nav-state-row').evaluate(el => el.getBoundingClientRect().height);
+  const alarmVisible = () => page.locator('#alarmChip').evaluate(chip => {
+    const rect = chip.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0 && chip === document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+  });
+  const raiseAlarm = () => page.evaluate(() => {
+    const chip = document.getElementById('alarmChip');
+    const show = () => { chip.hidden = false; chip.textContent = '⚠ ANCHOR ALARM'; };
+    new MutationObserver(() => { if (chip.hidden) show(); }).observe(chip, { attributeFilter: ['hidden'] });
+    show();
+  });
+  for (const [width, height] of [[390,844], [1024,768]]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const withoutAlarm = await rowHeight();
+    await raiseAlarm();
+    await page.waitForFunction(() => !document.getElementById('alarmChip').hidden);
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.equal(await rowHeight(), withoutAlarm, `alarm does not reflow the status row at ${width}x${height}`);
+    for (const night of [true, false]) {
+      await page.evaluate(value => document.getElementById('app').classList.toggle('night', value), night);
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      assert.ok(await alarmVisible(), `alarm visible in ${night ? 'night' : 'day'} mode at ${width}x${height}`);
+      // 150% text: the band must wrap rather than clip, and the alarm must stay on screen.
+      await page.evaluate(() => { document.getElementById('app').style.zoom = '1.5'; });
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      assert.ok(await alarmVisible(), `alarm visible at 150% text, ${night ? 'night' : 'day'}, ${width}x${height}`);
+      const fits = await page.evaluate(() => {
+        const band = document.getElementById('anchorBand');
+        return band.scrollWidth <= band.clientWidth + 1 &&
+          [...band.querySelectorAll('.ab-v,.ab-cell .lbl')].every(node => node.scrollWidth <= node.clientWidth + 1);
+      });
+      assert.ok(fits, `band fits its cells at 150% text, ${night ? 'night' : 'day'}, ${width}x${height}`);
+      await page.evaluate(() => { document.getElementById('app').style.zoom = ''; });
+    }
+    if (process.env.PALOMA_PROOF_DIR) {
+      await fs.mkdir(process.env.PALOMA_PROOF_DIR, { recursive: true });
+      await page.screenshot({ path: path.join(process.env.PALOMA_PROOF_DIR, `anchor-band-${width}x${height}.png`), animations: 'disabled' });
     }
   }
 });

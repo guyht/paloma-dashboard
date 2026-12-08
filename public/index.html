@@ -30,10 +30,18 @@
   </div>
 </header>
 <!-- Anchor state lives at app level, outside the transformed #pages stack, so a
-     modal scrim can never cover a live alarm. The full band (distance, radius,
-     drift, depth) is the next UI step; it starts by carrying the alarm. -->
+     modal scrim can never cover a live alarm. The band carries the numbers a
+     watch is steered by (distance, boundary, bearing, drift, depth) plus the
+     alarm; it is shown whenever the watch is armed or an alarm is up. -->
 <div id="anchorBand" class="anchor-band" role="group" aria-label="Anchor watch">
   <div class="chip alrm nav-alarm" id="alarmChip" role="alert" hidden>⚠ ANCHOR ALARM</div>
+  <div class="ab-watch" id="abWatch"><span class="ab-dot" aria-hidden="true"></span><span id="abWatchLbl">WATCH</span></div>
+  <div class="ab-cell"><span class="lbl">FROM ANCHOR</span><span class="ab-v" id="abFrom">—</span></div>
+  <div class="ab-cell"><span class="lbl">TO BOUNDARY</span><span class="ab-v" id="abBoundary">—</span></div>
+  <div class="ab-cell"><span class="lbl">BEARING</span><span class="ab-v" id="abBearing">—</span></div>
+  <div class="ab-cell"><span class="lbl">DRIFT · 10 MIN</span><span class="ab-v" id="abDrift">—</span></div>
+  <div class="ab-cell"><span class="lbl">DEPTH</span><span class="ab-v" id="abDepth">—</span></div>
+  <div class="ab-cell"><span class="lbl" id="abRadiusLbl">RADIUS</span><span class="ab-v" id="abRadius">—</span></div>
 </div>
 
 <main class="f1 posrel ohide" style="min-height:0">

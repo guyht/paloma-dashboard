@@ -421,6 +421,67 @@ function mayApplyLegacyRadius() {
     state.notification === 'normal' && snap.on === true && snap.zone && snap.zone.type === 'circle' &&
     Number.isFinite(radiusDraft) && radiusDraft > 0 && radiusDraft !== snap.zone.radius;
 }
+function anchorDistance() {
+  if (!anchorWatch.snapshot || anchorWatch.snapshot.on !== true || S.posLost) return null;
+  return Number.isFinite(S.dist) && S.dist >= 0 ? S.dist : null;
+}
+// Displacement over the last ten minutes, from the Signal K track. A watch
+// drifts for hours, so the rate matters far more than the total swing.
+function anchorDriftKn() {
+  var latest = null, earlier = null, nowT = Date.now(), horizon = nowT - 600000;
+  if (recordedTracks.source === 'unavailable') return null;
+  recordedTracks.segments.forEach(function (rows) {
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i], at = row[0];
+      if (!Number.isFinite(at) || at > nowT) continue;
+      if (!latest || at > latest[0]) latest = row;
+      if (at <= horizon && (!earlier || at > earlier[0])) earlier = row;
+    }
+  });
+  if (!latest || !earlier || latest[0] - earlier[0] < 120000) return null;
+  var minutes = (latest[0] - earlier[0]) / 60000;
+  return { kn: distM(earlier[1], earlier[2], latest[1], latest[2]) / minutes * 60 / 1852, at: latest[0] };
+}
+function fmtBandMetres(m) {
+  if (!Number.isFinite(m)) return '—';
+  return m >= 1000 ? (m / 1000).toFixed(2) + ' km' : Math.round(m) + ' m';
+}
+// The band is the safety surface, so it states only what it can stand behind:
+// every cell falls back to an em dash rather than inventing a reading.
+function renderAnchorBand(t) {
+  var snap = anchorWatch.snapshot, active = !!(snap && snap.on === true);
+  el.anchorBand.classList.toggle('watch', active);
+  if (!active && el.alarmChip.hidden) return;
+  var stale = anchorWatch.lastReceived === null || t - anchorWatch.lastReceived > 45000;
+  var zone = snap && snap.zone, circle = !!(zone && zone.type === 'circle' && Number.isFinite(zone.radius));
+  var dist = anchorDistance(), radius = circle ? zone.radius : null;
+  var fix = boatFix(), from = snap && snap.position;
+  var bearing = fix && from ? bearingTo(fix, from) : null;
+  var drift = anchorDriftKn();
+  var depth = depthM();
+  el.abWatch.className = 'ab-watch' + (stale || S.sockState !== 'OPEN' ? ' stale' : '');
+  el.abWatchLbl.textContent = stale ? 'WATCH STALE'
+    : S.sockState !== 'OPEN' ? 'WATCH OFFLINE' : active ? 'WATCH' : 'WATCH OFF';
+  el.abFrom.textContent = fmtBandMetres(dist);
+  el.abFrom.className = 'ab-v' + (dist == null ? ' dim' : radius && dist > radius ? ' bad' : radius && dist > radius * .8 ? ' warn' : '');
+  if (circle && dist != null) {
+    var left = radius - dist;
+    el.abBoundary.textContent = fmtBandMetres(Math.max(0, left));
+    el.abBoundary.className = 'ab-v' + (left <= 0 ? ' bad' : left < radius * .2 ? ' warn' : '');
+  } else {
+    el.abBoundary.textContent = '—';
+    el.abBoundary.className = 'ab-v dim';
+  }
+  el.abBearing.textContent = bearing == null ? '—' : Math.round(bearing) % 360 + '°';
+  el.abBearing.className = 'ab-v' + (bearing == null ? ' dim' : '');
+  el.abDrift.textContent = drift ? drift.kn.toFixed(1) + ' kn' : '—';
+  el.abDrift.className = 'ab-v' + (!drift || Date.now() - drift.at > 120000 ? ' dim' : '');
+  el.abDepth.textContent = depth == null ? '—' : depth.toFixed(1) + ' m';
+  el.abDepth.className = 'ab-v' + (depth == null || isStale('depth') ? ' dim' : '');
+  el.abRadiusLbl.textContent = circle || !zone ? 'RADIUS' : 'ZONE';
+  el.abRadius.textContent = circle ? Math.round(radius) + ' m' : zone ? zone.type.toUpperCase() : '—';
+  el.abRadius.className = 'ab-v' + (circle || zone ? '' : ' dim');
+}
 function renderServerNavigation(t) {
   var snap = anchorWatch.snapshot, known = snap && snap.on !== null;
   var stale = anchorWatch.lastReceived === null || t - anchorWatch.lastReceived > 45000;
@@ -469,6 +530,7 @@ function renderServerNavigation(t) {
   if (!el.alarmChip.hidden && $('anchorMessage').textContent === el.alarmChip.textContent) $('anchorMessage').hidden = true;
   el.alarmBtns.hidden = !(S.alarm || warning);
   el.muteBtn.textContent = cfg.muted ? 'UNMUTE THIS DEVICE' : 'MUTE THIS DEVICE';
+  renderAnchorBand(t);
 }
 function renderWatchSummary(underway, snapshot, fresh) {
   var title, value;
@@ -2086,6 +2148,7 @@ var el = {};
 ['app','clock','themeBtn','connChip','gpsChip','chartLbl','trackLbl','zoneF','zoneL','trkG','ancG','boatG',
  'panG','aisG','ctrBtn',
  'distNum','distUnit','radLbl','winLbl','alarmChip','alarmBtns','muteBtn','ancBtn','menuBtn','menuWrap',
+ 'anchorBand','abWatch','abWatchLbl','abFrom','abBoundary','abBearing','abDrift','abDepth','abRadius','abRadiusLbl',
  'modeBtn','gaugeBtn','gaugesCol','markG','llG','ringG','predG',
  'ctlAnchor','ctlUnderway','resG','ctlEdit','edName','edInfo','edHint','edDelPt','edSave','uwSog','uwCog','uwTws','uwMarkGrp',
  'edCtx','edCtxNum','edCtxName','edMove','edInsert','edWaypoint','edUndoMove','edUndo','edRedo','edCancel','edLive','edSnap',

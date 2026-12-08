@@ -900,6 +900,9 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
   outline:2px solid var(--cy);outline-offset:-3px}
 .chart-tools{position:absolute;left:8px;top:4px;z-index:7;width:min(400px,calc(100% - 16px));max-height:min(310px,57dvh);overflow:auto;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;box-shadow:0 5px 18px #0005}
 .chart-tools-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+/* Route back to the palette, shown where the palette is a separate surface (phone). */
+.chart-tools-heading strong{flex:1 1 auto}
+.chart-tools-back{gap:6px}
 .chart-tools .chart-source-row{padding:4px 0 8px}
 .chart-tools #chartSource{flex:1 1 190px}
 .chart-layer-buttons{display:flex;gap:6px;flex-wrap:wrap}

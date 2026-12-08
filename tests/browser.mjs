@@ -1249,8 +1249,9 @@ test('isobars overlay draws labelled 4 hPa bands, one real low, and toggles with
   await drawer.getByLabel('Weather manifest URL').fill('/weather/isobars.json?'+query);
   await drawer.getByRole('button',{name:'Load feed',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('.weather-drawer')?.textContent?.includes('Isobar fixture provider'),null,{timeout:5000});
-  // Wait for the fixture's own draw, not the preview overlay that was already
-  // on screen when the feed was replaced.
+  // Isobars are off until switched on (the layer sheet owns per-mode defaults).
+  await drawer.getByLabel('Isobars').check();
+  // Wait for the fixture's own draw, not any previous overlay.
   await page.waitForFunction(()=>Number(document.querySelector('.weather-drawer')?.dataset.isobarlabels||0)>0,null,{timeout:5000});
   const read = () => page.evaluate(()=>{
     const data = document.querySelector('.weather-drawer')?.dataset ?? {};

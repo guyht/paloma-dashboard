@@ -145,7 +145,7 @@ class WeatherPane {
   private lastFocus:HTMLElement|null=null
   private isobarToggle=element('input')
   private isobarCanvas:HTMLCanvasElement|null=null
-  private isobarState=true
+  private isobarState=false
   private isobarAbort:AbortController|null=null
   private isobarFrames=new Map<string,Grid>()
   private isobarKey=''

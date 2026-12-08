@@ -36,6 +36,8 @@ export class TimeAxis {
   private readonly playButton: HTMLButtonElement
   private readonly nowButton: HTMLButtonElement
   private readonly readout: HTMLElement
+  private readonly livePrefix: HTMLElement
+  private readonly readoutTime: HTMLElement
   private readonly options: Options
   private hostElement: HTMLElement | null = null
   private anchor: number
@@ -101,6 +103,14 @@ export class TimeAxis {
     this.readout = document.createElement('output')
     this.readout.className = 'ta-readout'
     this.readout.setAttribute('aria-live', 'off')
+    // The live prefix keeps its slot when the cursor leaves the live edge, so
+    // the readout — and therefore the rail next to it — never changes width
+    // mid-scrub.
+    this.livePrefix = document.createElement('span')
+    this.livePrefix.className = 'ta-live'
+    this.livePrefix.textContent = 'Live · '
+    this.readoutTime = document.createElement('span')
+    this.readout.append(this.livePrefix, this.readoutTime)
 
     const meta = document.createElement('div')
     meta.className = 'ta-meta'
@@ -114,7 +124,7 @@ export class TimeAxis {
     this.rail.addEventListener('pointerup', this.up)
     this.rail.addEventListener('pointercancel', this.up)
     this.rail.addEventListener('keydown', this.key)
-    this.onResize = () => this.render()
+    this.onResize = () => { this.render(); this.markDayOverflow() }
     window.addEventListener('resize', this.onResize)
     host.append(this.element)
     this.hostElement = host
@@ -344,7 +354,9 @@ export class TimeAxis {
       const text = timeText.format(this.cursorTimeValue)
       this.cursorTime.textContent = clockText.format(this.cursorTimeValue)
       this.rail.setAttribute('aria-valuetext', text)
-      this.readout.textContent = (live ? 'Live · ' : '') + text
+      this.readoutTime.textContent = text
+      this.livePrefix.dataset.on = String(live)
+      this.livePrefix.setAttribute('aria-hidden', 'true')
     }
     this.element.dataset.live = String(live)
     this.element.dataset.playing = String(this.playing)
@@ -367,8 +379,41 @@ export class TimeAxis {
       const mark = document.createElement('span')
       mark.className = tick.major ? 'ta-day' : 'ta-hour'
       mark.style.left = (tick.fraction * 100).toFixed(4) + '%'
-      if (tick.label) mark.textContent = tick.label
+      if (tick.major) {
+        if (tick.label) {
+          // Day names get their own span so a boundary at the right edge can be
+          // flipped inside the rail instead of running under the Now button.
+          const text = document.createElement('span')
+          text.className = 'ta-day-label'
+          text.textContent = tick.label
+          mark.append(text)
+        }
+      } else if (tick.hour) {
+        // The tick mark stays a 1 px hairline; the hour rides with it so CSS can
+        // hide the text on the phone rail without losing the mark.
+        const text = document.createElement('span')
+        text.className = 'ta-hour-label'
+        text.textContent = tick.hour
+        mark.append(text)
+      }
       this.ticks.append(mark)
+    }
+    this.markDayOverflow()
+  }
+
+  /**
+   * A day name at the far right would otherwise run past the rail into the Now
+   * button; flip it to end-align with its own tick. Runs only when the tick row
+   * is rebuilt or the rail is resized, never on a scrub frame.
+   */
+  private markDayOverflow() {
+    const marks = Array.from(this.ticks.querySelectorAll<HTMLElement>('.ta-day'))
+    for (const mark of marks) mark.classList.remove('ta-day-end')
+    const edge = this.ticks.getBoundingClientRect().right
+    if (edge <= 0) return
+    for (const mark of marks) {
+      const text = mark.firstElementChild as HTMLElement | null
+      if (text && text.getBoundingClientRect().right > edge - 2) mark.classList.add('ta-day-end')
     }
   }
 }

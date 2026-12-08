@@ -32,6 +32,38 @@ test('TimeAxis: smooth 1024 px scrub, frozen now-pin, looping play, two hosts', 
     const box = await rail.boundingBox()
     assert.ok(box.width > 800, 'the axis spans the chart bottom edge at 1024 px')
 
+    // WX-4: every six-hour mark carries its hour, the day names keep their own
+    // row, and no two labels (hour or day) share a pixel at helm width.
+    const labelRects = await page.evaluate(() => {
+      const grab = sel => [...document.querySelectorAll(sel)]
+        .filter(el => getComputedStyle(el).display !== 'none')
+        .map(el => {
+          const r = el.getBoundingClientRect()
+          return { text: el.textContent, left: r.left, right: r.right, top: r.top, bottom: r.bottom }
+        })
+      const railBox = document.querySelector('.ta-rail').getBoundingClientRect()
+      return {
+        hours: grab('.ta-hour-label'),
+        days: grab('.ta-day-label'),
+        marks: document.querySelectorAll('.ta-hour').length,
+        rail: { left: railBox.left, right: railBox.right, height: railBox.height }
+      }
+    })
+    assert.ok(labelRects.marks >= 9, 'the window still carries its six-hour marks')
+    assert.equal(labelRects.hours.length, labelRects.marks, 'every six-hour mark shows its hour')
+    for (const label of labelRects.hours) {
+      assert.match(label.text, /^\d{2}$/, 'hour text is a 24 h clock hour with no minutes')
+      assert.ok(label.left >= labelRects.rail.left - 1 && label.right <= labelRects.rail.right + 1, 'hour labels stay on the rail')
+    }
+    const allLabels = [...labelRects.hours, ...labelRects.days]
+    for (let i = 0; i < allLabels.length; i++) {
+      for (let j = i + 1; j < allLabels.length; j++) {
+        const a = allLabels[i], b = allLabels[j]
+        const overlap = a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5
+        assert.ok(!overlap, `labels "${a.text}" and "${b.text}" overlap at 1024 px`)
+      }
+    }
+
     const pin = await page.evaluate(() => {
       const el = document.querySelector('.ta-now')
       const rail = document.querySelector('.ta-rail').getBoundingClientRect()
@@ -65,6 +97,10 @@ test('TimeAxis: smooth 1024 px scrub, frozen now-pin, looping play, two hosts', 
       return (el.getBoundingClientRect().left - rail.left) / rail.width
     })
     assert.ok(Math.abs(pinDuring - 1 / 3) < 0.002, 'the now-pin never moves while scrubbing')
+    const boxAfter = await rail.boundingBox()
+    for (const key of ['x', 'y', 'width', 'height']) {
+      assert.ok(Math.abs(boxAfter[key] - box[key]) < 0.5, `scrubbing must not move the rail (${key})`)
+    }
 
     // Back to now is always present and returns the cursor to the live edge.
     const nowButton = page.getByRole('button', { name: 'Back to now' })
@@ -104,6 +140,67 @@ test('TimeAxis: smooth 1024 px scrub, frozen now-pin, looping play, two hosts', 
     assert.equal(await page.locator('#bottomBar').isVisible(), true)
     const bar = await page.locator('#bottomBar').boundingBox()
     assert.equal(bar.height, 44, 'the previous bottom bar is unchanged when the axis leaves the chart')
+    assert.deepEqual(errors, [])
+  } finally {
+    await browser.close()
+    await server.close()
+  }
+})
+
+// WX-4 at phone size: the rail is ~245 px for 13 marks, so the hour row stands
+// down and the day names plus the cursor bubble carry the time.
+test('TimeAxis at 390 px: hour row suppressed, one row, no label collisions', async t => {
+  const server = await startServer()
+  const browser = await (process.env.PALOMA_BROWSER === 'webkit' ? webkit : chromium).launch()
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })
+    const errors = []
+    page.on('pageerror', error => errors.push(error.message))
+    await page.goto(origin + '/tests/time-axis.html')
+    await page.waitForFunction(() => window.axis && document.querySelector('.time-axis'))
+    // The fixture chart is a fixed 1024 px stage; make it phone-wide like the
+    // real weather host, then let the axis re-place its labels.
+    await page.addStyleTag({ content: '#chart{width:100vw!important} #history{width:100vw!important}' })
+    await page.evaluate(() => window.dispatchEvent(new Event('resize')))
+    await page.waitForTimeout(100)
+
+    const state = await page.evaluate(() => {
+      const railBox = document.querySelector('.ta-rail').getBoundingClientRect()
+      const axisBox = document.querySelector('.time-axis').getBoundingClientRect()
+      const nowBox = document.querySelector('.ta-nowbtn').getBoundingClientRect()
+      const grab = sel => [...document.querySelectorAll(sel)]
+        .filter(el => getComputedStyle(el).display !== 'none')
+        .map(el => {
+          const r = el.getBoundingClientRect()
+          return { text: el.textContent, left: r.left, right: r.right, top: r.top, bottom: r.bottom }
+        })
+      return {
+        rail: { left: railBox.left, right: railBox.right, width: railBox.width, height: railBox.height },
+        axisHeight: axisBox.height,
+        nowButton: { left: nowBox.left, right: nowBox.right, top: nowBox.top, bottom: nowBox.bottom },
+        hours: grab('.ta-hour-label'),
+        days: grab('.ta-day-label'),
+        marks: document.querySelectorAll('.ta-hour').length
+      }
+    })
+    assert.ok(state.rail.width < 320, 'the phone rail is narrow')
+    assert.equal(state.hours.length, 0, 'hour labels are suppressed below 520 px')
+    assert.ok(state.marks >= 9, 'the six-hour marks themselves stay')
+    assert.ok(state.axisHeight <= 70, 'the axis stays one row')
+    assert.ok(state.days.length >= 2, 'day names still label the window')
+    for (const day of state.days) {
+      assert.ok(day.left >= state.rail.left - 1 && day.right <= state.rail.right + 1, `day label "${day.text}" stays inside the rail`)
+      const hitsNow = day.left < state.nowButton.right - 0.5 && state.nowButton.left < day.right - 0.5 &&
+        day.top < state.nowButton.bottom - 0.5 && state.nowButton.top < day.bottom - 0.5
+      assert.ok(!hitsNow, `day label "${day.text}" must not run under the Now button`)
+    }
+    for (let i = 0; i < state.days.length; i++) {
+      for (let j = i + 1; j < state.days.length; j++) {
+        const a = state.days[i], b = state.days[j]
+        const overlap = a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5
+        assert.ok(!overlap, `day labels "${a.text}" and "${b.text}" overlap at 390 px`)
+      }
+    }
     assert.deepEqual(errors, [])
   } finally {
     await browser.close()

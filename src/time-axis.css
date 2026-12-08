@@ -60,7 +60,7 @@
 
 .ta-rail {
   position: relative;
-  height: 44px;
+  height: 48px;
   min-width: 0;
   touch-action: none;
   cursor: ew-resize;
@@ -106,18 +106,37 @@
   height: 12px;
   background: rgba(255, 255, 255, .24);
 }
+/* Hour text under each six-hour mark; the day row stays below it. `top` is
+   measured from the 1 px tick, which itself starts at 17 px in the rail. */
+.ta-hour-label {
+  position: absolute;
+  top: 9px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #c8d8d5;
+  font-size: 9px;
+  line-height: 1;
+  letter-spacing: .02em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 .ta-day {
   position: absolute;
-  top: 30px;
+  top: 37px;
   width: 1px;
   height: 12px;
   background: rgba(255, 255, 255, .5);
+}
+.ta-day-label {
+  position: absolute;
+  top: 0;
+  left: 4px;
   color: var(--ta-muted);
   font-size: 10px;
   white-space: nowrap;
-  text-indent: 4px;
   line-height: 1;
 }
+.ta-day-end .ta-day-label { left: auto; right: 4px; }
 .ta-now {
   position: absolute;
   top: 2px;
@@ -175,6 +194,9 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+/* Reserved slot: hidden, not removed, so the readout width never jumps. */
+.ta-live { visibility: hidden; }
+.ta-live[data-on="true"] { visibility: visible; }
 .ta-nowbtn {
   min-height: 28px;
   padding: 0 10px;
@@ -197,6 +219,12 @@
   .ta-meta { min-width: 0; }
   .ta-readout { display: none; }
   .ta-past span { display: none; }
+}
+/* Phone rail (~245 px for 13 ticks): the day names and the cursor bubble carry
+   the time, so the hour row would only collide. Suppress it, keep the marks. */
+@media (max-width: 520px) {
+  .ta-hour-label { display: none; }
+  .ta-day { top: 30px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .time-axis * { animation: none !important; transition: none !important; }

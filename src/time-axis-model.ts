@@ -12,7 +12,15 @@ export const SPAN_HOURS = PAST_HOURS + FUTURE_HOURS
 /** 24 / 72 — the now-pin never moves while scrubbing. */
 export const NOW_FRACTION = PAST_HOURS / SPAN_HOURS
 
-export type Tick = { time: number; fraction: number; major: boolean; label: string }
+export type Tick = {
+  time: number
+  fraction: number
+  major: boolean
+  /** Day-boundary text ("Today"/"Tmrw"/weekday); empty on six-hour ticks. */
+  label: string
+  /** 24 h clock hour on six-hour ticks ("14", "02"); empty on day boundaries. */
+  hour: string
+}
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 
@@ -98,6 +106,8 @@ export function nextPlaybackTime(current: number, frames: readonly number[], anc
 }
 
 const WEEKDAY = new Intl.DateTimeFormat('en-GB', { weekday: 'short' })
+/** 24 h clock, no minutes. Local time, plain arithmetic so ICU cannot pick 24:00. */
+const hourText = (time: number) => String(new Date(time).getHours()).padStart(2, '0')
 const DAY = 86_400_000
 
 const dayStart = (time: number) => {
@@ -124,6 +134,7 @@ export function axisTicks(anchor: number): Tick[] {
     const offset = Math.round((day - anchorDay) / DAY)
     const fraction = fractionAt(time, anchor)
     let label = ''
+    let hour = ''
     if (major) {
       const text = offset === 0 ? 'Today'
         : offset === 1 ? 'Tmrw'
@@ -131,8 +142,12 @@ export function axisTicks(anchor: number): Tick[] {
         : WEEKDAY.format(time)
       // Do not stack two day labels when the window starts just after midnight.
       if (fraction - lastLabel > 0.14) { label = text; lastLabel = fraction }
+    } else {
+      // Every six-hour mark carries its hour; the day boundary's own tick keeps
+      // the day name instead, so the two never share an x position.
+      hour = hourText(time)
     }
-    ticks.push({ time, fraction, major, label })
+    ticks.push({ time, fraction, major, label, hour })
   }
   return ticks
 }

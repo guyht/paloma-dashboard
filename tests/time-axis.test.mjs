@@ -82,3 +82,29 @@ test('day boundaries and six-hourly ticks span the whole window', () => {
   const labelled = ticks.filter(tick => tick.label).map(tick => tick.fraction)
   for (let i = 1; i < labelled.length; i++) assert.ok(labelled[i] - labelled[i - 1] > 0.14)
 })
+
+test('every six-hour mark carries its 24 h hour, day boundaries carry the day name', () => {
+  for (const base of [anchor, new Date(2026, 11, 7, 0, 0, 0, 0).getTime(), new Date(2026, 2, 29, 23, 30, 0, 0).getTime()]) {
+    const ticks = axisTicks(base)
+    const minors = ticks.filter(tick => !tick.major)
+    assert.ok(minors.length >= 8, 'the window spans several six-hour marks')
+    for (const tick of minors) {
+      assert.match(tick.hour, /^(0\d|1\d|2[0-3])$/, '24 h clock, no minutes')
+      assert.equal(Number(tick.hour), new Date(tick.time).getHours())
+      assert.equal(tick.label, '', 'a six-hour mark does not also claim the day row')
+    }
+    for (const tick of ticks.filter(tick => tick.major)) assert.equal(tick.hour, '')
+    // Hour text never sits on the same x as a day name, so the two rows are
+    // distinct labels rather than two strings stacked on one tick.
+    const dayFractions = new Set(ticks.filter(tick => tick.label).map(tick => tick.fraction))
+    for (const tick of minors) assert.ok(!dayFractions.has(tick.fraction))
+    // Six-hourly across the whole window (absolute steps, so a DST edge is fine).
+    for (let i = 1; i < ticks.length; i++) assert.equal(ticks[i].time - ticks[i - 1].time, 6 * HOUR)
+    // Two minors in a row are six hours apart in local time as well.
+    for (let i = 1; i < minors.length; i++) {
+      if (minors[i].time - minors[i - 1].time === 6 * HOUR) {
+        assert.equal((Number(minors[i].hour) - Number(minors[i - 1].hour) + 24) % 24, 6)
+      }
+    }
+  }
+})

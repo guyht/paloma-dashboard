@@ -45,13 +45,13 @@ try {
   await page.goto(origin);
   await page.waitForSelector('#boatG[data-position="fresh"]');
   await page.locator('#gaugeBtn').click();
-  await page.locator('#mobileChartToolsBtn').click();
+  if (!(await page.locator('#chartToolsBtn').isVisible())) await page.locator('#mobileChartToolsBtn').click();
   await page.locator('#rteBtn').click();
-  await page.locator('#rteList .resrow').filter({hasText:'Reef passage'}).getByRole('button',{name:'Show on chart'}).click();
+  await page.locator('#rteList .resrow').filter({hasText:'Reef passage'}).getByRole('button',{name:'Show',exact:true}).click();
   await page.waitForSelector('#resG .wpt', {state:'attached'});
   const chart = page.locator('#chart');
-  await page.locator('#mobileChartToolsBtn').click();
-  await page.locator('#mapActionsBtn').click();
+  await chart.focus();
+  await page.keyboard.press('Shift+F10');
   await page.getByLabel('Map target').selectOption({label:'Route: Reef passage'});
   await page.getByRole('button',{name:'Measure this leg'}).click();
   const summary = page.locator('#measureResult');
@@ -82,14 +82,14 @@ try {
   await page.waitForFunction(() => /090° true/.test(document.querySelector('#measureResult').textContent));
   await page.keyboard.press('Escape');
   assert.equal(await chart.evaluate(el => el === document.activeElement),true);
-  await page.locator('#mobileChartToolsBtn').click();
+  if (!(await page.locator('#chartToolsBtn').isVisible())) await page.locator('#mobileChartToolsBtn').click();
   await page.locator('#rteBtn').click();
-  await page.locator('#rteList .resrow').filter({hasText:'Reef passage'}).getByRole('button',{name:'Show on chart'}).click();
+  await page.locator('#rteList .resrow').filter({hasText:'Reef passage'}).getByRole('button',{name:'Show',exact:true}).click();
   await chart.focus();
   await page.keyboard.press('Shift+F10');
   await page.getByLabel('Map target').selectOption({label:'Route: Reef passage'});
-  await page.getByRole('button',{name:'Edit a copy of this route'}).click();
-  await page.waitForFunction(() => document.querySelector('#edName').textContent.includes('Reef passage copy'));
+  await page.getByRole('button',{name:'Edit this route'}).click();
+  await page.waitForFunction(() => document.querySelector('#edName').textContent.includes('Reef passage'));
   await page.locator('#edCancel').click();
   // Closing the draft changes chart geometry on the next render. Use the final plotted marker.
   await page.evaluate(() => new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));

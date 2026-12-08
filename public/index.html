@@ -328,13 +328,17 @@
   </section>
 
   <section class="gauges" id="gaugesCol">
-    <div data-instrument="wind" class="card span2 posrel" id="windCard"></div>
+    <div data-instrument="wind" class="card rail-card span2 posrel" id="windCard"></div>
 
-    <div data-instrument="depth" class="card" id="depthCard"></div>
+    <!-- DEPTH and COURSE are the design's 2-up pair: the rail grid is two
+         columns, so they sit side by side and each reads as a half-width card. -->
+    <div data-instrument="depth" class="card rail-card" id="depthCard"></div>
 
-    <div class="card" data-instrument="battery" id="houseGauge"></div>
+    <div class="card rail-card" id="courseCard"></div>
 
-    <div class="card" data-instrument="solar" id="solarGauge"></div>
+    <!-- One POWER card for battery + solar (12-r4): full rail width, shown when
+         either the bank or the arrays are configured, as the two old cards were. -->
+    <div class="card span2" data-instrument="battery solar" id="powerCard"></div>
 
     <div data-instrument="climate" class="card" id="climateCard"></div>
 

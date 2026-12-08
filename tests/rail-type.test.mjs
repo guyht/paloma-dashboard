@@ -85,3 +85,41 @@ test('rail role classes consume the tokens instead of restating type', () => {
   // Form controls get the label face inside the rail as well as at sheet level.
   assert.match(theme, /#gaugesCol :is\(button, input, select, textarea\)\s*\{\s*font-family:\s*var\(--rail-font-label\)/);
 });
+
+// ---- the design cards built on those tokens (RAIL-3) ----------------------
+
+const cards = read('src/instruments/rail-cards.css');
+const cardSources = ['src/instruments/WindCard.svelte', 'src/DepthCard.svelte', 'src/instruments/CourseCard.svelte'];
+
+test('rail card structure restates no type: sizes and faces come from the tokens', () => {
+  // rail-cards.css is boxes plus one role that reuses the label tokens. Any
+  // size it does state has to be floored on --rail-min-size, and a face must
+  // come from a token, so it can never become a second source of rail type.
+  assert.doesNotMatch(cards, /font-family\s*:\s*['"]/);
+  for (const value of [...cards.matchAll(/font-size:\s*([^;}]+)/g)].map(m => m[1])) {
+    assert.match(value, /max\(var\(--rail-min-size\)/, 'rail card size ' + value + ' is floored');
+  }
+  // The lowercase secondary role takes the label tokens, floor included.
+  const word = /#gaugesCol \.rail-word \{([^}]*)\}/.exec(cards)[1];
+  assert.match(word, /font-size:\s*max\(var\(--rail-min-size\),\s*var\(--rail-label-size\)\)/);
+  assert.doesNotMatch(word, /text-transform/, '.rail-word is the mockup lower case, not caps');
+});
+
+test('the reworked cards use rail roles, never their own type or the old dial', () => {
+  for (const file of cardSources) {
+    const source = read(file);
+    assert.doesNotMatch(source, /font-size\s*:/, file + ' sets no font size of its own');
+    assert.doesNotMatch(source, /font-family\s*:/, file + ' sets no face of its own');
+    assert.match(source, /class="rail-(head|val|line|foot)"/, file + ' uses the card structure');
+    assert.match(source, /rail-(num|label|unit|secondary|word)/, file + ' uses rail role classes');
+  }
+  const wind = read('src/instruments/WindCard.svelte');
+  assert.doesNotMatch(wind, /WIND<\/div>/, 'the old WIND heading is gone');
+  assert.doesNotMatch(wind, /RST GUST|gustBtn/, 'the reset-gust control is gone');
+  assert.doesNotMatch(wind, /<circle|needle|ticksG/, 'the compass dial is gone');
+  assert.match(read('src/DepthCard.svelte'), /rail-label">Depth</, 'DEPTH is the short one-line label');
+  // No sparkline draws text: the old chart scaled its axis labels down to ~5 px.
+  const spark = read('src/instruments/Spark.svelte');
+  assert.doesNotMatch(spark, /<text/, 'the sparkline draws no in-chart text');
+  assert.match(spark, /rail-word/, 'its caption is a rail role at the label size');
+});

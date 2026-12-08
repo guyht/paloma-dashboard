@@ -180,7 +180,7 @@ async function run(engine, name, viewport) {
     liveInk = await page.evaluate(() => {
       const color = s => { const el = document.querySelector(s); return el ? getComputedStyle(el).color : null; };
       return {
-        gauge: color('#gaugesCol .lbl'),
+        gauge: color('#gaugesCol .rail-label'),
         readings: color('#chartReadings .lbl'),
         cards: [...document.querySelectorAll('#gaugesCol .card')].map(c => {
           const r = c.getBoundingClientRect();
@@ -235,7 +235,9 @@ async function run(engine, name, viewport) {
     // dense column, not from the sparse one the provider lists first.
     await page.evaluate(t => window.__palomaHistory.setTime(t), await at(0.10));
     await waitText('#windSpd', '9.7');
-    assert.equal(await text('#dirTxt'), 'S 166°');
+    // The card no longer draws a compass: the footer carries the apparent angle
+    // off the bow (52° starboard here) rather than a compass direction.
+    assert.equal(await text('#windAngleTxt'), '52° S');
     assert.equal(await text('#uwSog'), '3.9');
     assert.equal(await text('#uwCog'), '138°');
     assert.equal(await text('#trueWindSpd'), '7.8');
@@ -247,7 +249,7 @@ async function run(engine, name, viewport) {
     await page.evaluate(t => window.__palomaHistory.setTime(t), await at(0.40));
     await waitText('#windSpd', '—');
     await waitText('#trueWindSpd', '7.8');
-    assert.equal(await text('#dirTxt'), '—');
+    assert.equal(await text('#windAngleTxt'), '—');
     assert.equal(await page.locator('#windCard').evaluate(el => el.classList.contains('history-recorded-card')), true);
 
     // And the dense binding holds further along the window too.
@@ -279,8 +281,11 @@ async function run(engine, name, viewport) {
   assert.equal(await page.locator('#historyBanner').isVisible(), true);
   assert.match(await page.locator('#historyBanner').textContent(), /VIEWING HISTORY/);
   assert.equal(await page.locator('#depthTxt').textContent(), '24.6');
-  assert.equal(await page.locator('#housePowerTxt').textContent(), '-420 W');
-  assert.equal(await page.locator('#socTxt').textContent(), '78%');
+  // The rail's POWER card shows the recorded SOC in its numeral and its bar,
+  // and nothing the recording does not hold (the solar wattage reads '—').
+  assert.equal(await page.locator('#socTxt').textContent(), '78');
+  assert.match(await page.locator('#powerCard .pw-track').getAttribute('aria-valuenow'), /^7[78]$/);
+  assert.equal(await page.locator('#totW').textContent(), '—');
   assert.equal(await page.locator('#uwSog').textContent(), '6.8');
   assert.equal(await page.locator('#historyG .hist-boat').count(), 1);
   assert.equal(await page.locator('#historyG .hist-track.solid').count(), 1);
@@ -299,7 +304,7 @@ async function run(engine, name, viewport) {
       const rail = document.querySelector('.time-axis[data-host="history"] .ta-rail');
       const banner = document.querySelector('#historyBanner');
       return {
-        gauge: color('#gaugesCol .lbl'),
+        gauge: color('#gaugesCol .rail-label'),
         readings: color('#chartReadings .lbl'),
         banner: banner ? getComputedStyle(banner).color : null,
         tag: after ? after.color : null,

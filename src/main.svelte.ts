@@ -3,7 +3,7 @@ import DepthCard from './DepthCard.svelte';
 import { depthHistory, type DepthReading, type DepthHour } from './depth';
 
 const props = $state<{ reading: DepthReading; history: DepthHour[] }>({
-  reading: { belowKeel: null, waterline: null, keel: null, bow: null, waterCelsius: null, depthAge: 1, temperatureAge: 1 },
+  reading: { belowKeel: null, waterline: null, keel: null, bow: null, waterCelsius: null, min1h: null, seconds: null, depthAge: 1, temperatureAge: 1 },
   history: []
 });
 

@@ -5,6 +5,10 @@ export interface DepthReading {
   keel: number | null;
   bow: number | null;
   waterCelsius: number | null;
+  /** Shallowest sounding of the last hour, for the card's "min 1 h" line. */
+  min1h?: number | null;
+  /** Seconds since the sounder last reported, for the card's age label. */
+  seconds?: number | null;
   depthAge: 0 | 1 | 2;
   temperatureAge: 0 | 1 | 2;
 }

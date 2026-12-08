@@ -1189,12 +1189,19 @@ function receivePacket(d) {
           if (kn != null) {
             kn *= KN;
             if (S.gust == null || kn > S.gust) S.gust = kn;
+            // Ten minutes is the window a "gust" reading means on the rail.
+            gustWindow.push([t, kn]);
+            while (gustWindow.length && t - gustWindow[0][0] > 600000) gustWindow.shift();
             var bw = hourBucket(t);
             if (kn > bw.g) { bw.g = kn; hbDirty = true; }
           }
         } else if (k === 'windAng') {
           var wa = numOr(v.value);   // radians; vector-sum for the hourly mean direction
           if (wa != null) { var ba = hourBucket(t); ba.sx += Math.sin(wa); ba.sy += Math.cos(wa); ba.n++; hbDirty = true; }
+        } else if (k === 'sog') {
+          // Mean SOG per hour, for the COURSE card's 24 h line.
+          var skn = numOr(v.value);
+          if (skn != null) { var bp = hourBucket(t); bp.ps = (bp.ps || 0) + skn * KN; bp.pn = (bp.pn || 0) + 1; hbDirty = true; }
         } else if (k === 'depth') {
           var dm = numOr(v.value);
           if (dm != null) { var bd = hourBucket(t); bd.ds += dm; bd.dn++; hbDirty = true; }
@@ -1436,7 +1443,7 @@ setInterval(wxMaybeRefresh, 60000);
 var HIST_WINS = { '24h': 86400000, '3d': 259200000, '7d': 604800000 };
 var HIST_KEYS = ['soc', 'epochSoc', 'volt', 'power', 'inverterW', 'itemp', 'hum', 'otemp', 'ohum', 'wtemp', 'solarW', 'loadW', 'engineChargeW', 'charger1W', 'charger2W', 'charger1V', 'charger1A', 'charger2V', 'charger2A'];
 var HIST = { win: '24h', series: {}, from: 0, to: 0, loadedAt: 0, busy: false, err: false, rev: 0, analysis: null };
-var histInflight = null;
+var histInflight = null, histKickAt = 0;
 function histQuery(paths, fromMs, toMs, resSec) {
   if (!paths.length) return Promise.resolve({});
   var url = skUrl('/signalk/v2/api/history/values?paths=' + encodeURIComponent(paths.map(function (path) { return path + ':average'; }).join(',')) +
@@ -2683,6 +2690,11 @@ function render(mapOnly) {
   // rail none of them are on screen. The other pages' renderers below still
   // run — they have their own page guards.
   if (cfg.gaugesOpen || curPage === PAGE_BATT) renderBattery(t);
+  // The POWER card projects tonight from the record, so the rail needs the
+  // history the energy page used to be the only consumer of. One attempt a
+  // minute at most: when the endpoint is missing, a per-tick retry would keep
+  // the connection busy forever.
+  if (cfg.gaugesOpen && !HIST.busy && !HIST.loadedAt && t - histKickAt > 60000) { histKickAt = t; histFetch(); }
   if (cfg.gaugesOpen) timed('gaugeCards', function () { renderGaugeCards(t); });
 
   timed('tideGauge', renderTideGauge);
@@ -2695,9 +2707,12 @@ function render(mapOnly) {
 }
 
 function reading(key, value) {
-  // The card headers print how old their own reading is ("9 s" in the design),
-  // so a reading carries its true age as well as its stale tier.
-  return { value: value, age: staleLevel(key), seconds: D[key] ? (Date.now() - D[key].t) / 1000 : null };
+  // `seconds` is how old the source's last report is, which is the age the rail
+  // prints ("3 s"), and `age` is the coarse stale tier that colours it. A clock
+  // that reports the future is clamped, not trusted.
+  var d = D[key];
+  return { value: value, age: staleLevel(key),
+    seconds: d && d.t ? Math.max(0, Math.round((Date.now() - d.t) / 1000)) : null };
 }
 function numeric(key) { return reading(key, numOr(dVal(key))); }
 function renderBattery(t) {
@@ -2705,6 +2720,19 @@ function renderBattery(t) {
     soc: reading('soc', bankSoc()), secondary: reading('epochSoc', Paloma.epochSoc(D, t)),
     volts: numeric('volt'), amps: numeric('amps'), power: numeric('power')
   });
+  // The POWER card's projections, both from the boat's own record: tonight's
+  // draw is the typical night's consumption at the bank's present voltage, and
+  // the sunrise SOC is that same night's learned SOC drop taken off now.
+  var avg = HIST.analysis && HIST.analysis.averages ? HIST.analysis.averages.one : null;
+  var volts = numOr(dVal('volt'));
+  var nightKWh = avg && numOr(avg.nightKWh);
+  var ah = nightKWh != null && nightKWh > 0 && volts != null && volts > 1 ? nightKWh * 1000 / volts : null;
+  var drop = HIST.loadedAt ? PalomaEnergy.nightSocDrop(HIST.series, t) : null;
+  var soc = bankSoc();
+  var sunrise = drop != null && soc != null ? Math.max(0, Math.min(1, soc - drop)) : null;
+  // Paloma reports no per-circuit load, so the fridge draw stays an em dash
+  // until one is wired; it is never inferred from the total DC load.
+  window.PalomaInstruments.overnight({ ah: ah, sunrise: sunrise, fridge: null });
 }
 function renderGaugeCards(t) {
   // wind
@@ -2716,15 +2744,30 @@ function renderGaugeCards(t) {
   var tws = numOr(dVal('trueWind')), twd = numOr(dVal('trueWindDirection'));
   twd = twd == null ? null : (twd * R2D % 360 + 360) % 360;
   var gauges = window.PalomaInstruments;
+  // "gust" is a short peak, not the session: the highest apparent wind of the
+  // last ten minutes, which is what a gust reading means on the rail.
+  var gustKn = gustPeak10m(Date.now());
+  var awaRad = numOr(dVal('windAng'));
   gauges.wind({
     apparent: reading('windSpd', wkn), direction: { value: wdg, age: Math.max(staleLevel('windAng'), staleLevel('hdg')) },
-    trueSpeed: reading('trueWind', tws == null ? null : tws * KN), trueDirection: reading('trueWindDirection', twd), gust: S.gust
+    apparentAngle: reading('windAng', awaRad == null ? null : awaRad * R2D),
+    trueSpeed: reading('trueWind', tws == null ? null : tws * KN), trueDirection: reading('trueWindDirection', twd),
+    gust: gustKn
   });
 
-  var depths = depthsM();
+  var depths = depthsM(), keelNow = depthM(), nowTick = Date.now();
+  // "min 1 h": the shallowest sounding of the last hour, sampled as the rail
+  // renders and dropped as it ages out. A stale sounder contributes nothing,
+  // and the 24 h line beside it is the hourly mean from the shared history.
+  if (keelNow != null && staleLevel('depth') === 0) depthHour.push([nowTick, keelNow]);
+  while (depthHour.length && nowTick - depthHour[0][0] > 3600000) depthHour.shift();
+  var min1h = null;
+  depthHour.forEach(function (row) { if (min1h == null || row[1] < min1h) min1h = row[1]; });
   window.PalomaDepth.update({
-    belowKeel: depthM(), waterline: depths.wl, keel: depths.keel, bow: depths.bow,
-    waterCelsius: tempC('wtemp'), depthAge: staleLevel('depth'), temperatureAge: staleLevel('wtemp')
+    belowKeel: keelNow, waterline: depths.wl, keel: depths.keel, bow: depths.bow,
+    waterCelsius: tempC('wtemp'), depthAge: staleLevel('depth'), temperatureAge: staleLevel('wtemp'),
+    min1h: keelNow == null ? null : min1h,
+    seconds: D.depth && D.depth.t ? Math.max(0, Math.round((nowTick - D.depth.t) / 1000)) : null
   });
 
   // The primary SOC and electrical bank can have independent sources.
@@ -2764,7 +2807,21 @@ function renderGaugeCards(t) {
     eta: wpDist != null && sogKn != null && sogKn > 0.3 ? Date.now() + wpDist / 1852 / sogKn * 3600000 : null,
     following: have ? courseFollowing() : null,
     age: have ? Math.max(staleLevel('pos'), staleLevel('cog')) : 1,
-    seconds: have && S.lastFixT ? (Date.now() - S.lastFixT) / 1000 : null
+    seconds: have && S.lastFixT ? Math.max(0, Math.round((Date.now() - S.lastFixT) / 1000)) : null
+  });
+
+  // COURSE — course over ground, and what it is worth: SOG, and VMG toward the
+  // mark being steered to. With no mark, VMG is the component along the true
+  // wind angle, which is what "are we getting upwind" means under sail.
+  var cogDeg = cogRad == null ? null : ((cogRad * R2D) % 360 + 360) % 360;
+  var vmg = null;
+  if (sogKn != null && cogDeg != null) {
+    if (target && S.cur) vmg = sogKn * Math.cos((bearingTo(S.cur, target) - cogDeg) * D2R);
+    else { var windNow = trueWind(); if (windNow && windNow.twa != null) vmg = sogKn * Math.cos(windNow.twa * D2R); }
+  }
+  gauges.course({
+    cog: reading('cog', cogDeg), sog: reading('sog', sogKn),
+    vmg: { value: vmg, age: Math.max(staleLevel('cog'), staleLevel('sog')), seconds: null }
   });
 
   var nowMs = Date.now();
@@ -2775,6 +2832,16 @@ function renderGaugeCards(t) {
   }
 }
 var hourChartsAt = 0;
+// [epoch ms, below-keel metres] for the last hour, for the rail's "min 1 h".
+var depthHour = [];
+// [epoch ms, apparent wind kn] for the last ten minutes, for the rail's "gust".
+var gustWindow = [];
+function gustPeak10m(nowMs) {
+  while (gustWindow.length && nowMs - gustWindow[0][0] > 600000) gustWindow.shift();
+  var peak = null;
+  gustWindow.forEach(function (row) { if (peak == null || row[1] > peak) peak = row[1]; });
+  return peak;
+}
 
 /* ---------- laylines ----------
  * Wind FROM twd, so close-hauled headings are twd +/- theta. With my TWA sign
@@ -4838,7 +4905,9 @@ $('pairBtn').addEventListener('click', function () {
 });
 $('snoozeBtn').addEventListener('click', function () { S.snoozeUntil = Date.now() + 300000; stopSiren(); });
 $('muteBtn').addEventListener('click', function () { cfg.muted = !cfg.muted; saveCfg(); render(); });
-$('gustBtn').addEventListener('click', function () { S.gust = windKn(); render(); });
+// The rail has no gust reset any more: the card's "gust" is a rolling ten-minute
+// peak and its sparkline peak is read off the 24 h history, so there is nothing
+// to reset by hand.
 $('themeBtn').addEventListener('click', function () {
   cfg.theme = { day: 'night', night: 'auto', auto: 'day' }[cfg.theme] || 'day';
   saveCfg(); render();

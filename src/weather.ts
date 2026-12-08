@@ -669,15 +669,23 @@ class WeatherPane {
     const map=this.map,manifest=this.manifest
     if(!this.isobarState||!this.visible||!map||!manifest){this.clearIsobars();return}
     // While a finger is on the timeline the field is redrawn at half resolution;
-    // keep the last isobar overlay and redraw it once the scrub settles.
-    if(this.scrub) return
+    // keep the last isobar overlay, hidden so the extra raster does not cost
+    // composite frames, and redraw it once the scrub settles.
+    if(this.scrub){
+      if(map.getLayer(isobarId)) map.setLayoutProperty(isobarId,'visibility','none')
+      return
+    }
     const layer=manifest.layers.pressure
     if(!layer){this.clearIsobars();this.panel.dataset.isobars='unavailable';return}
     const stamp=timeline(layer,this.position)
     if(!this.inView(layer,map)){this.clearIsobars();return}
     const view=map.getBounds()
     const key=[layer.id,layer.run,layer.bounds.join(','),layer.width,layer.height,stamp.a,view.getWest(),view.getSouth(),view.getEast(),view.getNorth()].join('|')
-    if(key===this.isobarKey&&map.getLayer(isobarId)){this.panel.dataset.isobars='on';return}
+    if(key===this.isobarKey&&map.getLayer(isobarId)){
+      map.setLayoutProperty(isobarId,'visibility','visible')
+      this.panel.dataset.isobars='on'
+      return
+    }
     this.isobarAbort?.abort()
     const ctrl=new AbortController()
     this.isobarAbort=ctrl
@@ -770,6 +778,7 @@ class WeatherPane {
       map.addSource(isobarId,{type:'canvas',canvas,animate:false,coordinates})
       map.addLayer({id:isobarId,type:'raster',source:isobarId,paint:{'raster-opacity':1,'raster-fade-duration':0}},before)
     }
+    map.setLayoutProperty(isobarId,'visibility','visible')
     this.isobarLevels=levels
     this.isobarCentresData=centres
     map.triggerRepaint()
@@ -851,6 +860,7 @@ class WeatherPane {
       mask:this.maskSamples,
       debug:this.fieldCanvas.debug,
       view:this.lastView,
+      bounds:this.map?(()=>{const b=this.map!.getBounds();return [b.getWest(),b.getSouth(),b.getEast(),b.getNorth()]})():null,
       width:this.fieldTexture?.width??0,
       height:this.fieldTexture?.height??0
     }

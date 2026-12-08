@@ -19,6 +19,10 @@
 .weather-drawer button:disabled { color:#a6b7b8; border-style:dashed; background:transparent; opacity:.62; }
 .weather-drawer button:focus-visible, .weather-drawer input:focus-visible { outline:2px solid #c3e096; outline-offset:2px; }
 .weather-time input[type="range"] { flex:1; min-width:40px; margin:0; height:36px; accent-color:#c3de8e; touch-action:pan-y; }
+.weather-field { display:flex; align-items:center; gap:.45rem; }
+.weather-field label { display:flex; flex:1; align-items:center; gap:.45rem; font-size:11px; color:#c6d9d5; }
+.weather-field input[type="range"] { flex:1; min-width:40px; margin:0; height:36px; accent-color:#c3de8e; touch-action:pan-y; }
+.weather-field .weather-marker { min-width:4ch; }
 .weather-marker { min-width:7ch; text-align:right; font-variant-numeric:tabular-nums; font-weight:650; }
 .weather-strip { justify-content:space-between; margin-top:-.48rem; color:#b1c8c5; font-size:10px; }
 .weather-swatches { display:flex; max-width:16rem; flex:1; min-width:0; }

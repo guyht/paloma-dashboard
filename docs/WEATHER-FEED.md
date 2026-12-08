@@ -70,6 +70,17 @@ the latest frame. The panel shows the exact selected UTC frame and the
 latest source age. Neither missing radar nor an empty lightning frame
 establishes safe conditions.
 
+## Field renderer
+
+The drawn grid is one colourised raster, not a WMS layer. `src/weather-field.ts` bakes it as `chart × tint` per pixel, with alpha 0 wherever the chart underneath is land, and the map draws that texture at `raster-opacity`. Drawing `chart × tint` over the chart at opacity *a* is exactly a multiply at *a*, so:
+
+- contours, soundings and coastline stay dark through the wash (a dark chart pixel times a tint is still dark);
+- land is never tinted, because its alpha is 0;
+- the opacity slider (0–100 %, default 55 %, remembered per browser) is a paint property, so no rebake is needed to change it;
+- the chart sample is cached per view, and the baked texture per frame, so a time change cross-fades two cached textures over 200 ms instead of flashing.
+
+Without a readable chart under the view the field is not painted at all — the drawer says it is waiting for the chart rather than tinting unverified land. While the timeline is being dragged the nearest frame is shown at half resolution and the particle flow pauses; the 260 ms settle repaints at full resolution.
+
 ## Panama feed rollout (not connected in this build)
 
 1. Use the [Signal K Weather API](https://demo.signalk.org/documentation/Developing/REST_APIs/Weather_API.html) for its configured-provider point forecasts, observations and warnings, and normal Signal K data for actual ON-BOAT wind. Discover the provider list on the authorized Pi and verify where it covers before relying on it. It is not a regional gridded archive.

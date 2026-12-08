@@ -2003,11 +2003,30 @@ function resolveChartPair() {
   });
   if (pair.length === 2) mapCharts.pair = pair;
 }
+/* The tile zoom this view actually needs. A chart whose deepest real level is
+ * far below it would paint a blurred blow-up, so the catalogue prefers one that
+ * can paint the view. */
+function chartZoomNeed() {
+  var a = centerRef();
+  return a ? idealTileZ(a.lat, chartPpm()) : 0;
+}
+function chartPaintDepth(chart) {
+  if (!chart || chart.kind === 'style') return -1;
+  return chart.paintMax === undefined ? chart.maxzoom : chart.paintMax;
+}
+/* The proxied, server-cached charts are the boat's own chart set; an online
+ * imagery service can be deeper but it is not a chart, so it never wins here. */
+function deepestChart() {
+  var charts = mapCharts.rows.filter(function (c) { return c.available && c.kind !== 'style'; });
+  var served = charts.filter(function (c) { return c.serverCached; });
+  return (served.length ? served : charts)
+    .reduce(function (best, c) { return !best || chartPaintDepth(c) > chartPaintDepth(best) ? c : best; }, null);
+}
 function restoreChartCatalogue() {
   mapCharts.server = skUrl(''); mapCharts.signature = ''; mapCharts.offline = true;
   var saved = LS.get(chartStoreKey(), {}), resources = Object.create(null);
   if (Array.isArray(saved.charts)) saved.charts.forEach(function (c) { if (c && typeof c.id === 'string') resources[c.id] = c; });
-  mapCharts.rows = PalomaChartSources.catalogue(resources, mapCharts.server);
+  mapCharts.rows = PalomaChartSources.catalogue(resources, mapCharts.server); mapCharts.zoomChecked = false;
   mapCharts.pair=Array.isArray(saved.pair)&&saved.pair.length===2&&saved.pair.every(function(id){return typeof id==='string';})?saved.pair:['navionics-sonar','satellite-esri-world-imagery-online'];
   resolveChartPair();
   mapCharts.selected = typeof saved.selected === 'string' ? saved.selected : null;
@@ -2023,7 +2042,7 @@ function loadChartLayer() {
     if (server !== skUrl('')) return;
     if (!j || typeof j !== 'object' || Array.isArray(j)) throw new Error('Invalid chart catalogue');
     mapCharts.rows = PalomaChartSources.catalogue(j, server);
-    mapCharts.offline = false;
+    mapCharts.offline = false; mapCharts.zoomChecked = false;
     resolveChartPair();
     // The served catalogue decides the default: a saved id that is gone or
     // cannot be requested is replaced by the quick pair, then by any chart the
@@ -2032,6 +2051,11 @@ function loadChartLayer() {
       var first = mapCharts.rows.find(function(c){return c.id===mapCharts.pair[0]&&c.available;}) || mapCharts.rows.find(function (c) { return c.available; });
       mapCharts.selected = first ? first.id : '__chs__';
     }
+    // A chart that cannot paint this view's zoom would only show a blurred
+    // blow-up of a shallower level; prefer the deepest chart the server has.
+    var chosen = selectedMapChart(), need = chartZoomNeed(), deep = deepestChart();
+    if (chosen && chosen.kind !== 'style' && deep && chartPaintDepth(deep) > chartPaintDepth(chosen) &&
+        need - (chartPaintDepth(chosen) + 1) > 2) mapCharts.selected = deep.id;
     saveChartCatalogue(); activateMapChart();
   }).catch(function () {
     if (server !== skUrl('')) return;
@@ -2416,6 +2440,18 @@ function render(mapOnly) {
   var a = centerRef();
   updateCamera(a);
   var ppm = chartPpm();
+  // Once per load, with a real view height in hand: a chart whose deepest real
+  // level is far below what this view needs would only paint a blurred blow-up,
+  // so use the deepest chart the served catalogue offers. Chosen once, not on
+  // every zoom, so the helm never swaps charts under the crew while they pan.
+  if (!mapCharts.zoomChecked && a && mapCharts.rows.length && mapCharts.selected !== '__chs__') {
+    mapCharts.zoomChecked = true;
+    var zoomChart = selectedMapChart(), zoomDeep = deepestChart(), zoomNeed = idealTileZ(a.lat, ppm);
+    if (zoomChart && zoomChart.kind !== 'style' && zoomDeep && chartPaintDepth(zoomDeep) > chartPaintDepth(zoomChart) &&
+        zoomNeed - (chartPaintDepth(zoomChart) + 1) > 2) {
+      mapCharts.selected = zoomDeep.id; saveChartCatalogue(); activateMapChart(); return;
+    }
+  }
   renderNavChrome(a, ppm);
   renderRings(ppm);
   var loadingFirstTrack=!recordedTracks.loadedAt&&!recordedTracks.error;

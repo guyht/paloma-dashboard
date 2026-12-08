@@ -51,6 +51,66 @@ var CHART_MIN_TILE_ZOOM = 4, ZOOM_MAX = 6, CHART_MAX_PPM = 20;
 var KN = 1.94384, D2R = Math.PI / 180, R2D = 180 / Math.PI;
 var svgNS = 'http://www.w3.org/2000/svg';
 
+/* ---------- drawn icon set -------------------------------------------------
+ * Ported from the Open Design specimen 06-iconography.html: one family on a
+ * 24 px grid at a single 1.75 stroke with round caps, as inline paths. Stroke
+ * is action, fill is state, and nothing is drawn below 20 px. The chrome used
+ * to borrow font characters as icons; a character carries the text font's
+ * weight and baseline, sits off-centre in a button and changes shape with the
+ * system font — and a triangle means "warning" in every marine convention
+ * while it was doing duty as "traffic".
+ */
+var ICONS = {
+  'centre-on-boat': '<circle cx="12" cy="12" r="6.4"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><path d="M12 1.6v3.1M12 19.3v3.1M1.6 12h3.1M19.3 12h3.1"/>',
+  'measure': '<g transform="rotate(-45 12 12)"><rect x="2.6" y="9.5" width="18.8" height="5" rx="1.2"/><path d="M6.6 9.5v2.3M9.6 9.5v1.7M12.6 9.5v2.3M15.6 9.5v1.7M18.6 9.5v2.3"/></g>',
+  'zoom-in': '<circle cx="10.4" cy="10.4" r="7.1"/><path d="M15.4 15.4 20.4 20.4"/><path d="M10.4 6.6v7.6M6.6 10.4h7.6" stroke-width="2.2"/>',
+  'zoom-out': '<circle cx="10.4" cy="10.4" r="7.1"/><path d="M15.4 15.4 20.4 20.4"/><path d="M6.6 10.4h7.6" stroke-width="2.2"/>',
+  'chart-sources': '<path d="M12 3.2 2.8 8.1 12 13l9.2-4.9L12 3.2Z"/><path d="M2.8 12.4 12 17.3l9.2-4.9"/>',
+  'full-chart': '<path d="M9.4 3.6H3.6v5.8"/><path d="M14.6 3.6h5.8v5.8"/><path d="M20.4 14.6v5.8h-5.8"/><path d="M3.6 14.6v5.8h5.8"/>',
+  'show-instruments': '<rect x="2.8" y="4.6" width="18.4" height="14.8" rx="2.4"/><path d="M15.4 4.6v14.8"/><path d="M17.9 8.6h1.1M17.9 12h1.1M17.9 15.4h1.1"/>',
+  'chart-page': '<path d="M2.8 5.8 8.7 3.6l6.6 2.2 5.9-2.2v14.6l-5.9 2.2-6.6-2.2-5.9 2.2V5.8Z"/><path d="M8.7 3.6v14.6M15.3 5.8v14.6"/>',
+  'route-passage': '<circle cx="4.4" cy="19.6" r="1.9"/><circle cx="19.6" cy="4.4" r="1.9"/><path d="M7.1 18.9c3.2-.9 2.4-4.6 5.3-5.4 3.3-.9 3.1-4.4 5.2-5.3" stroke-dasharray="2.4 2.4"/>',
+  'waypoint': '<path d="M12 3.4 20.6 12 12 20.6 3.4 12 12 3.4Z"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/>',
+  'wind': '<path d="M3.4 8.6h11.2a2.9 2.9 0 1 0-2.9-2.9"/><path d="M3.4 13h14.4a2.9 2.9 0 1 1-2.9 2.9"/><path d="M3.4 17.4h6.4"/>',
+  'depth': '<path d="M12 2.8v9.6"/><path d="M8.2 8.8 12 12.6l3.8-3.8"/><path d="M3.2 16.6c1.5-1.5 3-1.5 4.4 0s3 1.5 4.4 0 3-1.5 4.4 0 3 1.5 4.4 0"/>',
+  'anchor': '<path d="M12 6.8v12.4"/><circle cx="12" cy="4.3" r="2.1"/><path d="M8.2 9.2h7.6"/><path d="M6.2 14.2c0 3.2 2.6 5.2 5.8 5.2s5.8-2 5.8-5.2"/><path d="M6.2 14.2 4.6 12.4M6.2 14.2l-2.3.4M17.8 14.2l1.6-1.8M17.8 14.2l2.3.4"/>',
+  'ais-traffic': '<path d="M12 3.4 17.6 15.2H6.4L12 3.4Z"/><path d="M12 18.2v2.4"/><path d="M4.2 11.4a8.6 8.6 0 0 1 1.5-4.6M19.8 11.4a8.6 8.6 0 0 0-1.5-4.6" stroke-dasharray="2 2.4"/>',
+  'tide': '<path d="M12 2.8v11"/><path d="M9.2 5.2 12 2.4l2.8 2.8"/><path d="M9.2 11.4 12 14.2l2.8-2.8"/><path d="M3 17.8c1.5-1.5 3-1.5 4.5 0s3 1.5 4.5 0 3-1.5 4.5 0 3 1.5 4.5 0"/>',
+  'fix': '<circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/><path d="M7.6 7.6a6.2 6.2 0 0 0 0 8.8M16.4 16.4a6.2 6.2 0 0 0 0-8.8"/><path d="M4.6 4.6a10.5 10.5 0 0 0 0 14.8M19.4 19.4a10.5 10.5 0 0 0 0-14.8" stroke-dasharray="2.6 2.6"/>',
+  'weather': '<path d="M7.4 14.8a3.9 3.9 0 0 1 .5-7.8 5.2 5.2 0 0 1 9.8 1.5 3.2 3.2 0 0 1-.6 6.3H7.4Z"/><path d="M7.6 19.2h2.2M12.4 19.2h4.4"/>',
+  'day': '<circle cx="12" cy="12" r="4.2"/><path d="M12 1.9v2.2M12 19.9v2.2M22.1 12h-2.2M4.1 12H1.9M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6M19.1 19.1l-1.6-1.6M6.5 6.5 4.9 4.9"/>',
+  'night': '<path d="M20.2 14.6A8.6 8.6 0 0 1 9.4 3.8a8.6 8.6 0 1 0 10.8 10.8Z"/>',
+  'power': '<rect x="2.6" y="7.6" width="16.2" height="8.8" rx="2.2"/><path d="M21.4 10.4v3.2"/><rect x="5.2" y="10.2" width="7.6" height="3.6" rx="1" fill="currentColor" stroke="none"/>',
+  'no-position': '<path d="M12 3.6 21.2 19.6H2.8L12 3.6Z"/><path d="M12 9.4v4.4"/><circle cx="12" cy="16.6" r=".9" fill="currentColor" stroke="none"/>',
+  'menu': '<path d="M4 7.4h16M4 12h16M4 16.6h10"/>',
+  'more': '<circle cx="5.6" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="18.4" cy="12" r="1.5" fill="currentColor" stroke="none"/>',
+  'confirm': '<path d="M4.6 12.6 9.6 17.6 19.6 6.6"/>',
+  /* Control furniture with no state meaning, drawn on the same grid. */
+  'gear': '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.6v2.6M12 18.8v2.6M21.4 12h-2.6M5.2 12H2.6M18.6 5.4l-1.9 1.9M7.3 16.7l-1.9 1.9M18.6 18.6l-1.9-1.9M7.3 7.3 5.4 5.4"/>',
+  'refresh': '<path d="M20.4 12a8.4 8.4 0 1 1-2.5-5.9"/><path d="M20.4 3.8v4.6h-4.6"/>',
+  'plus': '<path d="M12 4.6v14.8M4.6 12h14.8"/>',
+  'chevron': '<path d="M8.2 15.2 12 11.4l3.8 3.8"/>',
+  'close': '<path d="M6.4 6.4 17.6 17.6M17.6 6.4 6.4 17.6"/>',
+  'status-live': '<circle cx="12" cy="12" r="6.6" fill="currentColor" stroke="none"/>',
+  'status-offline': '<circle cx="12" cy="12" r="6.6"/><path d="M7.6 7.6l8.8 8.8"/>',
+  'status-wait': '<circle cx="12" cy="12" r="6.6"/>'
+};
+function icon(name, size) {
+  var body = ICONS[name];
+  if (!body) return '';
+  var s = size || 20;
+  return '<svg class="ic" viewBox="0 0 24 24" width="' + s + '" height="' + s +
+    '" aria-hidden="true" focusable="false">' + body + '</svg>';
+}
+function iconLabel(el, name, text, size) {
+  if (!el) return;
+  // The status chips are refreshed on every frame; compare two dataset strings
+  // rather than reading innerHTML (which serialises the SVG subtree) each tick.
+  if (el.dataset.ic === name && el.dataset.ict === text) return;
+  el.dataset.ic = name; el.dataset.ict = text;
+  el.innerHTML = icon(name, size) + '<span class="ic-t">' + escXml(text) + '</span>';
+}
+
 function $(id) { return document.getElementById(id); }
 function clamp(v, a, b) { return Math.min(b, Math.max(a, v)); }
 function pad(n) { return ('00' + n).slice(-2); }
@@ -518,11 +578,19 @@ function renderServerNavigation(t) {
     : (active ? 'RADIUS DRAFT' : 'NEXT DROP RADIUS') + ' · ' + radiusDraft + ' M';
   $('winLbl').textContent = 'TRACK · ' + fmtWin(cfg.windowMin);
   var warning = snap && snap.notification && /^(warn|alert|alarm|emergency)$/.test(snap.notification.state);
-  var safety = [S.alarm || warning ? (snap.notification && snap.notification.message || '⚠ ANCHOR ALARM') : '',
-    S.posLost ? '⚠ BOAT POSITION LOST' : '', active && stale ? '⚠ ANCHOR STATE STALE' : '',
-    unverified && !stale ? '⚠ ANCHOR ALARM STATUS UNVERIFIED' : ''].filter(Boolean).join(' · ');
+  var safety = [S.alarm || warning ? (snap.notification && snap.notification.message || 'ANCHOR ALARM') : '',
+    S.posLost ? 'BOAT POSITION LOST' : '', active && stale ? 'ANCHOR STATE STALE' : '',
+    unverified && !stale ? 'ANCHOR ALARM STATUS UNVERIFIED' : ''].filter(Boolean).join(' · ');
   el.alarmChip.hidden = !safety;
-  if (el.alarmChip.textContent !== safety) el.alarmChip.textContent = safety;
+  if (safety) {
+    if (el.alarmChip.dataset.safety !== safety) {
+      el.alarmChip.dataset.safety = safety;
+      el.alarmChip.innerHTML = icon('no-position', 20) + '<span class="ic-t">' + escXml(safety) + '</span>';
+    }
+  } else if (el.alarmChip.dataset.safety) {
+    el.alarmChip.dataset.safety = '';
+    el.alarmChip.innerHTML = '';
+  }
   document.querySelectorAll('.scene-anchor-status').forEach(function (status) {
     status.hidden = !safety;
     if (status.textContent !== safety) status.textContent = safety;
@@ -1227,7 +1295,7 @@ var wxBusy = false, wxInflight = null;
  * fetch() has no timeout of its own: one unreachable provider used to leave the
  * whole refresh pending forever, so WX.t never advanced and the UPDATED chip sat
  * on NEVER with no way to tell that from "still trying". Give each request a
- * deadline so the others can still land and the ⟳ button can report. */
+ * deadline so the others can still land and the refresh button can report. */
 var WX_TIMEOUT_MS = 20000;
 function wxFetch(url, opts, ms) {
   var o = opts || {};
@@ -1291,7 +1359,7 @@ setInterval(wxMaybeRefresh, 60000);
  * origin that serves this app exposes:
  *   GET /signalk/v2/api/history/values?paths=…&from=…&to=…&resolution=<sec>
  * returning per-bucket averages; columns are matched by values[].path (never
- * by request order). Fetched on page entry / window change / ⟳, not polled. */
+ * by request order). Fetched on page entry / window change / refresh, not polled. */
 var HIST_WINS = { '24h': 86400000, '3d': 259200000, '7d': 604800000 };
 var HIST_KEYS = ['soc', 'epochSoc', 'volt', 'power', 'inverterW', 'itemp', 'hum', 'otemp', 'ohum', 'wtemp', 'solarW', 'loadW', 'engineChargeW', 'charger1W', 'charger2W', 'charger1V', 'charger1A', 'charger2V', 'charger2A'];
 var HIST = { win: '24h', series: {}, from: 0, to: 0, loadedAt: 0, busy: false, err: false, rev: 0, analysis: null };
@@ -1946,7 +2014,10 @@ function refreshChartPair(){
     $('primarySourceLabel').textContent = selectedMapChart().name;
     $('comparisonSourceLabel').textContent = chart.name;
   }
-  var button=$('chartToggle');button.disabled=!!chart3D||!chart||!chart.available;button.textContent=!chart||!chart.available?'PAIR UNAVAILABLE':target==='navionics-sonar'?'⇄ SONAR':target==='satellite-esri-world-imagery-online'?'⇄ SATELLITE':'⇄ '+chart.name;
+  var button=$('chartToggle');button.disabled=!!chart3D||!chart||!chart.available;
+  var toggleLabel=!chart||!chart.available?'PAIR UNAVAILABLE':target==='navionics-sonar'?'SONAR':target==='satellite-esri-world-imagery-online'?'SATELLITE':chart.name;
+  var toggleHtml=icon('chart-sources',20)+'<span class="ic-t">'+escXml(toggleLabel)+'</span>';
+  if(button.dataset.toggle!==toggleLabel){button.dataset.toggle=toggleLabel;button.innerHTML=toggleHtml;}
   button.title=chart&&chart.available?'Switch to '+chart.name:chart?chart.reason:'Configured quick chart is absent; choose the pair in Setup';button.setAttribute('aria-label',button.title);
 }
 $('chartToggle').addEventListener('click',function(){if(chart3D)return;var target=mapCharts.selected===mapCharts.pair[0]?mapCharts.pair[1]:mapCharts.pair[0],chart=mapCharts.rows.find(function(c){return c.id===target;});if(!chart||!chart.available)return;mapCharts.selected=target;saveChartCatalogue();activateMapChart();});
@@ -2167,27 +2238,28 @@ function render(mapOnly) {
   var th = cfg.theme, h = S.now.getHours();
   var night = th === 'night' || (th === 'auto' && (h >= 19 || h < 7));
   el.app.classList.toggle('night', night);   // not className: .mapfs also lives here
-  el.themeBtn.textContent = '☼ ' + th.toUpperCase();
+  iconLabel(el.themeBtn, night ? 'night' : 'day', th.toUpperCase());
   el.clock.textContent = pad(S.now.getHours()) + ':' + pad(S.now.getMinutes());
 
   // status chips
   var live = t - S.lastDelta < 10000;
-  el.connChip.textContent = live ? '● SIGNALK LIVE' : (S.sockState === 'CLOSED' ? '✕ SIGNALK OFFLINE' : '◌ CONNECTING');
+  iconLabel(el.connChip, live ? 'status-live' : (S.sockState === 'CLOSED' ? 'status-offline' : 'status-wait'),
+    live ? 'SIGNALK LIVE' : (S.sockState === 'CLOSED' ? 'SIGNALK OFFLINE' : 'CONNECTING'));
   el.connChip.className = 'chip' + (live ? ' live' : S.sockState === 'CLOSED' ? ' warn' : '');
   // GPS chip shows the selected source's health; tap it to toggle iPad <-> boat
   var gtxt, gcls = 'chip';
   if (cfg.posSrc === 'sk') {
-    if (S.skPos && t - S.skPos.t < FIX_FRESH_MS) { gtxt = '⇄ BOAT GPS'; gcls = 'chip live'; }
-    else if (S.skPos) { gtxt = '⇄ BOAT GPS STALE'; gcls = 'chip warn'; }
-    else { gtxt = '⇄ BOAT GPS …'; gcls = 'chip warn'; }
+    if (S.skPos && t - S.skPos.t < FIX_FRESH_MS) { gtxt = 'BOAT GPS'; gcls = 'chip live'; }
+    else if (S.skPos) { gtxt = 'BOAT GPS STALE'; gcls = 'chip warn'; }
+    else { gtxt = 'BOAT GPS …'; gcls = 'chip warn'; }
   }
-  else if (S.gps && t - S.gps.t < GPS_FRESH_MS) { gtxt = '⇄ IPAD GPS ±' + Math.round(S.gps.acc) + 'M'; gcls = 'chip live'; }
-  else if (S.gps) { gtxt = '⇄ IPAD GPS STALE'; gcls = 'chip warn'; }
-  else if (!window.isSecureContext && location.hostname !== 'localhost') { gtxt = '⇄ IPAD GPS: NEEDS HTTPS'; gcls = 'chip warn'; }
-  else if (S.gpsErr && S.gpsErr.indexOf('denied') === 0) { gtxt = '⇄ IPAD GPS DENIED'; gcls = 'chip warn'; }
-  else if (S.gpsErr) { gtxt = '⇄ IPAD GPS: NO FIX'; gcls = 'chip warn'; }
-  else gtxt = '⇄ IPAD GPS …';
-  el.gpsChip.textContent = gtxt; el.gpsChip.className = gcls;
+  else if (S.gps && t - S.gps.t < GPS_FRESH_MS) { gtxt = 'IPAD GPS ±' + Math.round(S.gps.acc) + 'M'; gcls = 'chip live'; }
+  else if (S.gps) { gtxt = 'IPAD GPS STALE'; gcls = 'chip warn'; }
+  else if (!window.isSecureContext && location.hostname !== 'localhost') { gtxt = 'IPAD GPS: NEEDS HTTPS'; gcls = 'chip warn'; }
+  else if (S.gpsErr && S.gpsErr.indexOf('denied') === 0) { gtxt = 'IPAD GPS DENIED'; gcls = 'chip warn'; }
+  else if (S.gpsErr) { gtxt = 'IPAD GPS: NO FIX'; gcls = 'chip warn'; }
+  else gtxt = 'IPAD GPS …';
+  iconLabel(el.gpsChip, 'fix', gtxt); el.gpsChip.className = gcls;
 
   // chart
   syncVB();
@@ -2303,8 +2375,15 @@ function render(mapOnly) {
 
   // mode: anchor keeps the sliders and the alarm, underway swaps in the data
   // strip. The anchor alarm itself keeps running either way — raising the
-  // anchor is what turns it off, not looking at a different panel.
-  el.modeBtn.textContent = underway ? '⛵ UNDERWAY' : '⚓ ANCHOR';
+  // anchor is what turns it off, not looking at a different panel. The icon
+  // markup is rewritten only when the mode changes: this runs on every frame,
+  // and replacing two SVG nodes per frame costs a style pass over the chart.
+  var modeName = underway ? 'underway' : 'anchor';
+  if (el.modeBtn.dataset.mode !== modeName) {
+    el.modeBtn.dataset.mode = modeName;
+    el.modeBtn.innerHTML = underway ? icon('route-passage', 20) + '<span class="ic-t">UNDERWAY</span>'
+      : icon('anchor', 20) + '<span class="ic-t">ANCHOR</span>';
+  }
   el.modeBtn.className = 'tbtn tab' + (underway ? '' : ' on');
   syncChartReadings();
   if (underway && !routeEditorActive()) renderUnderway(t, a);
@@ -3011,7 +3090,7 @@ function renderRouteList() {
     var dd = S.cur ? ' · ' + fmtDist(distM(S.cur.lat, S.cur.lon, p.lat, p.lon)) : '';
     rows += '<div class="rowline resrow" data-kind="waypoints" data-id="' + escXml(k) + '">' +
       '<span class="col" style="min-width:0">' +
-        '<span class="mono fs14 fw6' + (k === destId ? ' chg' : '') + '">⬦ ' + escXml(w.name || 'Waypoint') + '</span>' +
+        '<span class="mono fs14 fw6' + (k === destId ? ' chg' : '') + '">' + icon('waypoint', 20) + ' ' + escXml(w.name || 'Waypoint') + '</span>' +
         '<span class="lbl">WAYPOINT' + dd + (k === destId ? ' · DESTINATION' : '') + '</span></span>' +
       '<span class="fx ac gap8">' +
         '<button class="tbtn" data-act="preview">Show</button>' +
@@ -3364,12 +3443,12 @@ function btnBusy(btn, promise, doneTxt) {
   btn.dataset.busy = '1';
   btn.disabled = true;
   btn.classList.add('spin');
-  btn.textContent = '⟳ …';
+  btn.innerHTML = icon('refresh', 20) + '<span class="ic-t">…</span>';
   var finish = function (ok) {
     btn.classList.remove('spin');
     btn.disabled = false;
     delete btn.dataset.busy;
-    btn.textContent = ok ? '✓ ' + (doneTxt || 'UPDATED') : '✕ FAILED';
+    btn.textContent = ok ? (doneTxt || 'UPDATED') : 'FAILED';
     btn.classList.toggle('bad', !ok);
     setTimeout(function () { btn.textContent = label; btn.classList.remove('bad'); }, 1600);
   };
@@ -3576,7 +3655,7 @@ function renderMapActions() {
   $('mapActionTitle').textContent = target ? target.name + (target.points ? ' · leg ' + (target.before+1) : '') : 'Map position';
   $('menuMarkBtn').hidden = !!target || draft || measure.on;
   menuBtn.hidden = $('menuMarkBtn').hidden || !anchorWatch.snapshot.on;
-  menuBtn.textContent = 'Preview moving anchor here';
+  menuBtn.innerHTML = icon('anchor', 20) + '<span class="ic-t">Preview moving anchor here</span>';
   var coordinates = coordinateLabel(m.p);
   $('mapPosition').textContent = coordinates;
   function invoke(fn) {
@@ -3975,9 +4054,8 @@ function syncMapFs() {
   var mode = (chartPhone.matches ? 'phone-' : 'helm-') + (full ? 'full' : 'split');
   if (button.dataset.mode !== mode) {
     button.dataset.mode = mode;
-    var corners = full ? 'M3 9h6V3m12 6h-6V3M3 15h6v6m12-6h-6v6' : 'M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6';
     var label = full ? 'Gauges' : 'Chart';
-    button.innerHTML = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="' + corners + '"/></svg><span>' + label + '</span>';
+    button.innerHTML = icon('full-chart', 24) + '<span>' + label + '</span>';
     button.title = full ? 'Return to gauges' : 'Expand chart';
     button.setAttribute('aria-label', button.title);
     button.setAttribute('aria-controls', 'chartWrap');

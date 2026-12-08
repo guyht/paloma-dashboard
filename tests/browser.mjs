@@ -1104,3 +1104,89 @@ test('the 3D planning view mirrors an active watch alarm', async t => {
   await page.locator('#exploreChart').click();
   await page.locator('#alarmChip').filter({hasText:'Dragging'}).waitFor();
 });
+
+
+// The chrome draws its icons. A borrowed font glyph carries the text font's
+// weight, baseline and shape, which is why the chrome read as assembled rather
+// than designed — and the triangle it used for AIS traffic means "warning" in
+// every marine convention. Guard both halves of that: no glyph in the DOM, and
+// every control a thumb-sized target with every icon drawn at least at 20 px.
+const ICON_GLYPHS = /[\u25cc\u25cf\u2715\u2716\u2717\u263c\u2699\u26a0\u2693\u26f5\u21c4\u2303\u27f3\uff0b\u22b9\u2b26\u25ab\u25ce\u2301\u25b2\u25eb\u2922\u263e\u2713]/;
+
+for (const [layout, viewport, hasTouch] of [
+  ['phone', { width: 390, height: 844 }, true],
+  ['tablet', { width: 768, height: 1024 }, true],
+  ['helm', { width: 1024, height: 768 }, false],
+  ['desk', { width: 1200, height: 820 }, false],
+]) test('chrome icons are drawn and every control is a 44 px target (' + layout + ')', async t => {
+  const { page } = await setup(t, { viewport, hasTouch });
+  await page.waitForSelector('#boatG[data-position="fresh"]');
+  await page.waitForSelector('#connChip .ic', { state: 'attached' });
+  // Give the renderers a frame to settle the tool rail and the chart cluster.
+  await page.waitForTimeout(300);
+
+  const report = await page.evaluate(glyphSource => {
+    const glyphs = new RegExp(glyphSource);
+    const visible = el => {
+      const r = el.getBoundingClientRect(), s = getComputedStyle(el);
+      return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' &&
+        s.display !== 'none' && s.opacity !== '0' && !el.closest('[hidden]');
+    };
+    const glyphText = [];
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      if (!glyphs.test(node.nodeValue)) continue;
+      const el = node.parentElement;
+      if (!el || !visible(el) || el.closest('svg')) continue;
+      glyphText.push({ tag: el.tagName.toLowerCase(), cls: el.className && el.className.baseVal === undefined ? el.className : '', text: node.nodeValue.trim().slice(0, 40) });
+    }
+    const undersized = [];
+    for (const el of document.querySelectorAll('button,[role="button"],select,input:not([type="hidden"]),summary')) {
+      if (!visible(el) || el.disabled) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < 44 || r.height < 44) undersized.push({ id: el.id, cls: String(el.className || ''), w: +r.width.toFixed(1), h: +r.height.toFixed(1), text: (el.textContent || el.value || '').trim().slice(0, 24) });
+    }
+    const tinyIcons = [];
+    for (const el of document.querySelectorAll('svg.ic,.tool-icon')) {
+      if (!visible(el)) continue;
+      const r = el.getBoundingClientRect();
+      const cluster = !!el.closest('#chartToolbar, #chartToolRail');
+      const floor = cluster ? 24 : 20;
+      if (r.width < floor || r.height < floor) tinyIcons.push({ id: el.parentElement && el.parentElement.id, w: +r.width.toFixed(1), h: +r.height.toFixed(1), floor });
+    }
+    return { glyphText, undersized, tinyIcons, icons: document.querySelectorAll('svg.ic').length,
+      pageDots: [...document.querySelectorAll('.pdot')].map(el => {
+        const r = el.getBoundingClientRect();
+        const hits = [...document.querySelectorAll('header *')].filter(o => o !== el && !el.contains(o) && !o.contains(el) && visible(o))
+          .filter(o => { const q = o.getBoundingClientRect(); return q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top; })
+          .map(o => o.id || String(o.className));
+        return { x: +r.x.toFixed(1), w: +r.width.toFixed(1), overlaps: hits };
+      }) };
+  }, ICON_GLYPHS.source);
+
+  if (process.env.PALOMA_PROOF_DIR) {
+    await fs.mkdir(process.env.PALOMA_PROOF_DIR, { recursive: true });
+    await fs.writeFile(path.join(process.env.PALOMA_PROOF_DIR, 'chrome-audit-' + layout + '.json'), JSON.stringify(report, null, 2));
+    await page.screenshot({ path: path.join(process.env.PALOMA_PROOF_DIR, 'chrome-' + layout + '.png') });
+  }
+  assert.deepEqual(report.glyphText, [], 'no font glyph stands in for an icon');
+  assert.deepEqual(report.undersized, [], 'every visible control is at least 44x44');
+  assert.deepEqual(report.tinyIcons, [], 'no drawn icon is below its 20/24 px floor');
+  assert.ok(report.icons > 10, 'the drawn icon family is actually in the chrome');
+  const dots = report.pageDots.filter(d => d.w > 0);
+  if (dots.length) {
+    assert.equal(dots.length, 3, 'all three page dots are in the header');
+    for (const dot of dots) {
+      assert.ok(dot.w >= 44, 'page dot hit area is 44 px wide');
+      assert.deepEqual(dot.overlaps, [], 'a page dot never lands on another header control');
+    }
+  }
+  if (process.env.PALOMA_PROOF_DIR && dots.length) {
+    for (const [index, name] of [[1, 'energy'], [2, 'vessel']]) {
+      await page.locator('.pdot').nth(index).click();
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: path.join(process.env.PALOMA_PROOF_DIR, 'chrome-' + layout + '-' + name + '.png') });
+    }
+  }
+});

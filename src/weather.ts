@@ -102,6 +102,7 @@ class WeatherPane {
   private maskSamples=0
   private lastView=''
   private scrub=false
+  private scrubRaf=0
   private scrubTimer=0
   private chartCache=new Map<string,{texture:Texture;mask:Uint8Array;land:number}>()
   private fieldCanvas=new FieldCanvas()
@@ -175,16 +176,16 @@ class WeatherPane {
       if(!this.visible) return
       const layer=this.manifest?.layers[this.active]
       if(!layer) return
-      // A finger on the rail is changing the view faster than a full bake can
-      // keep up with (WX-2 halves resolution and parks the flow); playback is
-      // already paced, so only a drag enters scrub mode.
-      if(!this.axis.isPlaying){
-        this.scrub=true
-        clearTimeout(this.scrubTimer)
-        this.scrubTimer=window.setTimeout(()=>{this.scrub=false;if(this.visible) void this.paint()},260)
-      }
       this.position=this.positionFor(time,layer)
-      void this.paint()
+      // A finger on the rail is changing the view faster than a full bake can
+      // keep up with (WX-2): half resolution, flow parked, one bake per
+      // animation frame. Playback is already paced, so it paints directly.
+      if(this.axis.isPlaying){ void this.paint(); return }
+      this.scrub=true
+      clearTimeout(this.scrubTimer)
+      this.scrubTimer=window.setTimeout(()=>{this.scrub=false;if(this.visible) void this.paint()},260)
+      if(this.scrubRaf) return
+      this.scrubRaf=requestAnimationFrame(()=>{this.scrubRaf=0;if(this.visible) void this.paint()})
     }})
     this.closeButton.onclick=()=>this.close()
     this.change.onclick=()=>{
@@ -362,7 +363,10 @@ class WeatherPane {
       if('points' in pair[0]) this.drawStrikes(map,pair[0].points,stamp.valid)
       else {
         const a=pair[0], b=pair[1]&&'values' in pair[1]?pair[1]:a
-        await this.drawField(map,layer,a,b,stamp.mix,stamp.a+'-'+stamp.b+'-'+stamp.mix.toFixed(3))
+        // While scrubbing, snap to the nearest frame: interpolating every step
+        // would rebake a texture per pointer event for a picture nobody reads.
+        const mix=this.scrub?(stamp.mix<.5?0:1):stamp.mix
+        await this.drawField(map,layer,a,b,mix,stamp.a+'-'+stamp.b+'-'+mix.toFixed(3))
       }
       this.displayValid=stamp.valid
     }catch {
@@ -418,7 +422,7 @@ class WeatherPane {
    * dark through the wash and land is never tinted.
    */
   private async drawField(map:MapLibre,l:Layer,a:Grid,b:Grid,mix:number,frameKey:string) {
-    const view=this.view(map,this.scrub?2:1)
+    const view=this.view(map,this.scrub?3:1)
     this.lastView=this.view(map).key
     const ctrl=new AbortController()
     const sampledAt=performance.now()

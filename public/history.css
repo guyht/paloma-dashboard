@@ -1,0 +1,82 @@
+/* History playback — the shared time axis and the recorded-state chrome. */
+.time-axis{
+  position:absolute;left:0;right:0;bottom:0;height:88px;z-index:18;
+  display:none;align-items:center;gap:14px;padding:0 14px;
+  background:rgba(6,10,17,.94);border-top:1px solid rgba(255,255,255,.14);
+  color:var(--fg,#edf5f7);font-family:var(--mono,ui-monospace,monospace);
+  box-shadow:0 -8px 24px rgba(0,0,0,.35);
+  backdrop-filter:blur(6px);
+}
+#chartWrap.axis-open .time-axis{display:flex}
+.time-axis .ta-play{
+  width:38px;height:38px;border-radius:50%;border:0;flex:none;cursor:pointer;
+  background:#fff;color:#0d1a20;display:grid;place-items:center;
+}
+.time-axis .ta-play svg{width:17px;height:17px;fill:currentColor;stroke:none}
+.time-axis .ta-play.on{background:var(--tealBright,#3fd3c0)}
+.time-axis .ta-track{position:relative;flex:1;height:60px;touch-action:none;cursor:ew-resize;outline:none}
+.time-axis .ta-track:focus-visible{outline:1px solid var(--tealBright,#3fd3c0);outline-offset:4px;border-radius:6px}
+.time-axis .ta-rail{position:absolute;left:0;right:0;top:14px;height:9px;border-radius:5px;background:rgba(255,255,255,.06);overflow:hidden}
+.time-axis .ta-past{position:absolute;top:0;bottom:0;background:rgba(255,255,255,.14)}
+.time-axis .ta-past.void{background:repeating-linear-gradient(135deg,rgba(255,255,255,.06) 0 6px,rgba(255,255,255,.02) 6px 12px)}
+.time-axis .ta-recorded{position:absolute;top:0;bottom:0;background:rgba(201,138,30,.52)}
+.time-axis .ta-now{position:absolute;top:4px;bottom:4px;width:2px;background:var(--tealBright,#3fd3c0);pointer-events:none}
+.time-axis .ta-now span{position:absolute;top:-12px;left:-13px;font-size:8px;letter-spacing:.12em;color:var(--tealBright,#3fd3c0)}
+.time-axis .ta-cursor{position:absolute;top:2px;bottom:0;width:2px;background:#fff;pointer-events:none}
+.time-axis .ta-cursor i{position:absolute;top:-7px;left:-6px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.5)}
+.time-axis .ta-bubble{position:absolute;top:-34px;left:-56px;width:112px;text-align:center;background:#fff;color:#0d1a20;
+  font-size:10px;font-weight:700;padding:4px 0;border-radius:5px;white-space:nowrap}
+.time-axis .ta-hours{position:absolute;left:0;right:0;top:26px;height:12px;font-size:8px;color:rgba(237,245,247,.4)}
+.time-axis .ta-hours div{position:absolute;top:0;transform:translateX(-50%)}
+.time-axis .ta-days{position:absolute;left:0;right:0;bottom:0;height:18px;font-size:8.5px;color:rgba(237,245,247,.5)}
+.time-axis .ta-days div{position:absolute;top:0;padding-left:5px;border-left:1px solid rgba(255,255,255,.14);height:18px;line-height:18px}
+.time-axis .ta-right{display:flex;flex-direction:column;gap:6px;min-width:132px;align-items:flex-end}
+.time-axis .ta-live{display:flex;align-items:center;justify-content:center;padding:8px 12px;border-radius:8px;border:0;
+  background:#fff;color:#0d1a20;font-family:inherit;font-size:9.5px;font-weight:700;letter-spacing:.09em;width:100%;cursor:pointer}
+.time-axis .ta-hint{font-size:9px;color:rgba(237,245,247,.42);text-align:right}
+.time-axis .ta-empty{position:absolute;left:0;right:33.33%;top:8px;text-align:center;font-size:9.5px;letter-spacing:.08em;color:#f0c070;text-transform:uppercase}
+.time-axis.unavailable .ta-recorded{display:none}
+
+.history-banner{
+  position:absolute;top:72px;left:50%;transform:translateX(-50%);z-index:19;
+  display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:8px;
+  background:rgba(26,18,5,.97);border:1px solid rgba(201,138,30,.55);color:#f0c070;
+  font-family:var(--mono,ui-monospace,monospace);font-size:10.5px;letter-spacing:.09em;white-space:nowrap;
+}
+.history-banner svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.history-banner b{font-weight:700;letter-spacing:.12em}
+.history-banner .history-when{color:#f7dfae;font-weight:600;letter-spacing:.04em}
+.history-banner .history-back{border:1px solid rgba(201,138,30,.55);background:transparent;color:#f0c070;
+  border-radius:5px;padding:3px 7px;font-family:inherit;font-size:9px;font-weight:700;letter-spacing:.08em;cursor:pointer}
+.history-banner.hidden,.history-banner[hidden]{display:none}
+
+/* the record itself, above the chart and below waypoints/AIS tools */
+#historyG .hist-track.solid{stroke:rgba(63,211,192,.85);stroke-width:3.6;stroke-linecap:round;stroke-linejoin:round}
+#historyG .hist-track.dashed{stroke:rgba(63,211,192,.25);stroke-width:3;stroke-dasharray:6 6;stroke-linecap:round}
+#historyG .hist-boat{fill:#edf5f7;stroke:#0b141a;stroke-width:1.8;opacity:.95}
+#historyG .hist-boat-mark{fill:#c98a1e}
+#historyG .hist-stamp-bg{fill:rgba(8,14,18,.9);stroke:rgba(201,138,30,.4)}
+#historyG .hist-stamp{fill:#f0c070;font-family:var(--mono,ui-monospace,monospace);font-size:10px;font-weight:700}
+
+/* the live boat is the ghost while the recorded one is on the cursor */
+#boatG.history-live-ghost{opacity:.45}
+#boatG.history-live-ghost path{stroke-dasharray:3 3;fill:none;stroke:#edf5f7}
+
+body.history-mode .gauges .lbl,
+body.history-mode .chart-readings .lbl{color:#a97418}
+body.history-mode .card{position:relative}
+.history-badge{position:absolute;top:9px;right:10px;font-style:normal;font-family:var(--mono,ui-monospace,monospace);
+  font-size:8px;letter-spacing:.09em;text-transform:uppercase;color:#a97418}
+.gauges .card.history-recorded-card{position:relative}
+.gauges .card.history-recorded-card::after{content:"RECORDED";position:absolute;top:9px;right:10px;
+  font-family:var(--mono,ui-monospace,monospace);font-size:8px;letter-spacing:.09em;color:#a97418}
+body.history-mode .gaugeRail .grail .mono{color:#a97418}
+body.history-mode #historyBtn{visibility:hidden}
+
+@media (max-width:520px){
+  .time-axis{height:78px;gap:8px;padding:0 8px}
+  .time-axis .ta-hint{display:none}
+  .time-axis .ta-right{min-width:96px}
+  .time-axis .ta-bubble{font-size:9px;width:98px;left:-49px}
+  .history-banner .history-back{display:none}
+}

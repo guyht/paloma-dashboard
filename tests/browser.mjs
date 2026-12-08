@@ -495,13 +495,26 @@ test('one Tools palette keeps Layers and Routes reachable across chart layouts',
     await page.setViewportSize({ width, height });
     for (const full of [false, true]) {
       if (full) await expand.click();
-      const controls = await page.locator('#chartPage').getAttribute('data-controls');
-      // Rail layouts show the tools directly; only the phone palette has a popup to open.
-      const tools = controls === 'phone'
-        ? page.locator('#mobileChartToolsBtn') : page.locator('#chartToolsBtn');
+      // The palette layout follows the viewport, not the page: after a resize the app
+      // publishes data-controls on the next frame. Wait for the mode this viewport
+      // implies before touching the palette instead of racing the relayout.
+      const settled = await page.waitForFunction(() => {
+        const page_ = document.getElementById('chartPage');
+        const phone = matchMedia('(max-width:600px), (max-height:500px) and (orientation:landscape)').matches;
+        const expected = phone ? 'phone' : page_.dataset.chartLayout === 'full' ? 'rail' : 'dashboard';
+        return page_.dataset.controls === expected ? expected : false;
+      });
+      const controls = await settled.jsonValue();
+      // Rail layouts keep the tool buttons in the toolbar. Every other layout holds
+      // the same buttons in one popup palette, opened by the toolbar's Tools trigger.
+      const tools = controls === 'rail'
+        ? page.locator('#chartToolsBtn') : page.locator('#mobileChartToolsBtn');
       // Opening the palette re-parents the toolbar (chartWrap.prepend), which detaches
       // the trigger mid-click; fire the toggle in the page instead.
-      if (controls === 'phone') await page.evaluate(() => document.querySelector('#mobileChartToolsBtn').click());
+      if (controls !== 'rail') {
+        await page.evaluate(() => document.querySelector('#mobileChartToolsBtn').click());
+        await page.waitForSelector('#mobileChartToolsBtn[aria-expanded="true"]');
+      }
       for (const id of ['#chartToolsBtn', '#rteBtn']) {
         const box = await page.locator(id).boundingBox();
         assert.ok(box && box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= width, id);
@@ -510,7 +523,7 @@ test('one Tools palette keeps Layers and Routes reachable across chart layouts',
       // is offered it must still meet the 44 px target.
       const measure = await page.locator('#chartMeasureBtn').boundingBox();
       if (measure) assert.ok(measure.width >= 44 && measure.height >= 44, '#chartMeasureBtn');
-      assert.ok(controls === 'rail' || controls === 'phone', `unexpected controls mode ${controls}`);
+      assert.ok(['rail', 'phone', 'dashboard'].includes(controls), `unexpected controls mode ${controls}`);
       // Instruments are a rail-layout drawer; phones reach the gauges via Gauges/Readings.
       assert.equal(await instruments.isVisible(), controls === 'rail');
       assert.ok(await alarmVisible(), 'alarm stays unobscured with Tools open');

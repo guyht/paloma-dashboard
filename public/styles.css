@@ -51,6 +51,11 @@ input,textarea,select,.other,.note,.dbg td.val{-webkit-touch-callout:default;
 .chip.live{color:var(--cy);border-color:var(--cy)}
 .chip.warn{color:var(--am);border-color:var(--am)}
 .chip.alrm{color:#fff;background:var(--red);border-color:var(--red);animation:blink 1s steps(2) infinite}
+/* Anchor band: app level, directly under the header and outside #pages. #pages
+   carries a transform, so anything inside it is trapped below .scrim{z-index:20}
+   and an open panel could hide a live alarm. */
+.anchor-band{position:relative;z-index:40;display:flex;align-items:center;gap:8px;padding:0 8px}
+.anchor-band:empty{display:none}
 #gpsChip{cursor:pointer;-webkit-tap-highlight-color:transparent}
 @keyframes blink{50%{opacity:.45}}
 .tbtn{font-family:'Silkscreen',monospace;font-size:10px;padding:6px 10px;border-radius:6px;border:1px solid var(--line);background:none;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;-webkit-tap-highlight-color:transparent}

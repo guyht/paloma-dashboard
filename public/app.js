@@ -4315,7 +4315,10 @@ function swEnd(e) {
 }
 mainEl.addEventListener('pointerup', swEnd);
 mainEl.addEventListener('pointercancel', swEnd);
-window.addEventListener('resize', function () { setPage(curPage); scheduleRender(); });
+// A resize is the reliable viewport signal: the phone media query's change
+// event can land before the module subscribed, leaving the chart controls in the
+// previous layout (Layers/Routes unreachable). syncMapFs is idempotent.
+window.addEventListener('resize', function () { syncMapFs(); setPage(curPage); scheduleRender(); });
 
 /* ---------- settings sheet + debug tab ---------- */
 var scrim = $('scrim'), dbgOn = false;

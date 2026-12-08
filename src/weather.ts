@@ -675,6 +675,9 @@ class WeatherPane {
   private async refreshIsobars() {
     const map=this.map,manifest=this.manifest
     if(!this.isobarState||!this.visible||!map||!manifest){this.clearIsobars();return}
+    // While a finger is on the timeline the field is redrawn at half resolution;
+    // keep the last isobar overlay and redraw it once the scrub settles.
+    if(this.scrub) return
     const layer=manifest.layers.pressure
     if(!layer){this.clearIsobars();this.panel.dataset.isobars='unavailable';return}
     const stamp=timeline(layer,this.position)

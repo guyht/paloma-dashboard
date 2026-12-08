@@ -86,7 +86,7 @@ body.history-mode .card { position: relative; }
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: 10px;
   letter-spacing: .09em;
-  color: var(--chrome-warn, #a97418);
+  color: var(--am);
 }
 /* The tag owns the card's top-right corner; the label must stop short of it or
    the two collide ("DEPTH · BELOW RECORDED KEEL"). */

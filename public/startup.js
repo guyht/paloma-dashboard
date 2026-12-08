@@ -35,7 +35,10 @@ try {
   window.BoatProfile = { bindings, items: profile.items, relief: profile.relief };
   await import('./build/dashboard.js');
   for (const element of document.querySelectorAll('[data-instrument]')) {
-    if (!element.dataset.instrument.split(' ').some(name => profile.items[name].enabled)) element.classList.add('instrument-off');
+    // A card can be gated on an item the profile does not define (a derived
+    // reading such as course or waypoint); an unknown name must not stop the
+    // dashboard from starting.
+    if (!element.dataset.instrument.split(' ').some(name => profile.items[name]?.enabled)) element.classList.add('instrument-off');
   }
   const visibleEnergy = document.querySelector('#energyPage [data-instrument]:not(.instrument-off)');
   document.querySelector('#noEnergyItems').hidden = Boolean(visibleEnergy);

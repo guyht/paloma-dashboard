@@ -1190,3 +1190,55 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
 .app.night .ais-target[data-status="unknown"] .ais-rim,.app.night .ais-target[data-status="stale"] .ais-rim{stroke:#241434}
 .app.night .aisV{stroke:#d7a6ff}
 .app.night .ais-vector-halo{stroke:#241434}
+
+/* ---------- instrument rail (RAIL-1) ----------
+   The five cards the default page is designed around, in the mockup's order:
+   TRUE WIND, DEPTH + COURSE, POWER, CLIMATE, NEXT WAYPOINT. One grotesk for
+   the numerals, letterspaced 10 px caps for the labels, one mono for units and
+   secondary values. No pixel font and nothing under 10 px: the Silkscreen
+   labels and the 5 px mini-chart axes are gone. */
+.gauges{grid-template-rows:minmax(min-content,1.55fr) minmax(min-content,1fr) minmax(min-content,1.15fr) minmax(min-content,.9fr) minmax(min-content,.95fr);gap:5px}
+.gauges>.rail-card{padding:9px 14px;gap:0;overflow:hidden}
+.r-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:14px}
+.r-lbl{font-family:'Space Grotesk',sans-serif;font-size:10px;line-height:1.3;letter-spacing:.08em;
+  text-transform:uppercase;color:var(--sub);white-space:nowrap}
+.r-age{font-family:'Chivo Mono',monospace;font-size:10px;line-height:1.3;letter-spacing:.04em;color:var(--sub)}
+.r-mono{font-family:'Chivo Mono',monospace;font-size:12px;line-height:1.35;color:var(--ink);
+  font-variant-numeric:tabular-nums}
+.r-sep{color:var(--sub);margin:0 3px}
+.r-val{display:flex;align-items:flex-end;gap:4px;margin-top:1px;min-width:0}
+.r-num{font-family:'Space Grotesk',sans-serif;font-weight:400;font-size:42px;line-height:.95;
+  letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--ink)}
+.r-numsm{font-size:26px}
+.r-unit{font-family:'Chivo Mono',monospace;font-size:12px;line-height:1.2;color:var(--sub);padding-bottom:4px}
+.r-unit-in{font-family:'Chivo Mono',monospace;font-size:12px;letter-spacing:0;margin-left:3px;color:var(--sub)}
+.r-line{display:flex;align-items:baseline;gap:5px;margin-top:4px;min-width:0;white-space:nowrap;overflow:hidden}
+.r-linejb{justify-content:space-between;gap:10px}
+.r-foot{display:flex;align-items:baseline;justify-content:space-between;gap:8px;
+  border-top:1px solid var(--line);margin-top:auto;padding-top:6px;min-height:18px}
+.r-footcol{flex-wrap:nowrap;gap:2px 10px}
+.r-trunc{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis}
+.r-spark{display:block;width:100%;margin-top:6px}
+.r-sparkhead{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:4px;margin-bottom:0}
+.r-windrow{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-top:1px}
+.r-dial{width:46px;height:46px;flex:none;margin-top:0}
+.r-dial-ring{fill:none;stroke:var(--line);stroke-width:1.5}
+.r-dial-n{font-family:'Chivo Mono',monospace;font-size:10px;fill:var(--sub)}
+.r-dial-needle{fill:var(--cy)}
+.r-dial-hub{fill:var(--sub)}
+.r-pair{display:grid;grid-template-columns:1fr auto;gap:10px;margin-top:2px}
+.r-paircol{display:flex;flex-direction:column;margin-top:0;min-width:0}
+.r-pairend{align-items:flex-end}
+.r-bar{height:4px;border-radius:2px;background:var(--grid);overflow:hidden;margin-top:7px}
+.r-barfill{height:100%;background:var(--cy);transition:width .8s}
+.r-barfill.amb{background:var(--am)}
+.r-barfill.red{background:var(--red)}
+.r-trio{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;margin-top:3px}
+.r-triocol{display:flex;flex-direction:column;gap:1px;min-width:0}
+#windCard .r-num{font-size:44px}
+#depthCard .r-num,#courseCard .r-num{font-size:38px}
+@media (max-width:600px){
+  .gauges{grid-template-rows:none;grid-auto-rows:minmax(150px,auto)}
+  .r-num{font-size:34px}
+  .r-numsm{font-size:24px}
+}

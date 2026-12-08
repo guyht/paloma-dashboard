@@ -893,14 +893,16 @@ test('wind, bank, solar, climate and vessel cards display Signal K readings acro
   app.delta(4, sounder, 0, values);
   await page.waitForFunction(() => document.querySelector('#socTxt').textContent === '15%');
   assert.equal(await page.locator('#windSpd').textContent(), '9.7');
-  assert.equal(await page.locator('#dirTxt').textContent(), 'N 029°');
-  assert.equal(await page.locator('#needle').getAttribute('transform'), 'rotate(29 100 100)');
-  assert.equal(await page.locator('#ticksG line').count(), 24);
-  assert.equal(await page.locator('#epochSocTxt').textContent(), '52.0%');
+  // The dial is a reference rose now: the reading is the true-wind number and
+  // the apparent angle sits beside it in the footer.
+  assert.equal(await page.locator('#windCard svg.r-dial').count(), 1);
+  assert.equal(await page.locator('#windAngleTxt').textContent(), '0° S');
+  assert.equal(await page.locator('#trueDirTxt').textContent(), '—');
   assert.equal(await page.locator('#socBar.red').count(), 1);
   assert.equal(await page.locator('#ampLbl').textContent(), 'DRAWING');
   assert.equal(await page.locator('#totW').textContent(), '130');
-  assert.equal(await page.locator('#ydayTxt').textContent(), '30 Wh');
+  // The solar card is folded into POWER's footer: the day's yield in kWh.
+  assert.match(await page.locator('#houseGauge .r-foot').textContent(), /kWh/);
   assert.equal(await page.locator('#itempTxt').textContent(), '25.0');
   assert.equal(await page.locator('#humTxt').textContent(), '0');
   assert.equal(await page.locator('#boatIdentity').textContent(), 'Fixture vessel');
@@ -1417,38 +1419,48 @@ test('isobars overlay draws labelled 4 hPa bands, one real low, and toggles with
   await page.evaluate(()=>{const panel=document.querySelector('.weather-drawer');if(panel instanceof HTMLElement)panel.style.display=''});
   await drawer.getByRole('button',{name:'Close',exact:true}).click();
 });
-test('instrument labels sit on the 12 px floor and their cards grow instead of clipping', async t => {
+test('instrument rail is the five design cards: grotesk numerals, 10 px caps, mono units, no Silkscreen', async t => {
   const { page } = await setup(t, { webgl: false, enabledItems: ['battery', 'solar', 'climate', 'energy'] });
   await page.waitForSelector('#primaryChartUnavailable');
   const shots = process.env.PALOMA_UI_SCREENSHOTS;
-  // Every label that names a reading is 12 px or larger; the numbers, units and
-  // the axis annotations inside the mini charts keep their own sizes.
-  const labels = () => page.evaluate(() => [...document.querySelectorAll('#gaugesCol .lbl')]
-    .filter(el => el.getBoundingClientRect().height > 0)
-    .map(el => ({ text: el.textContent.trim().slice(0, 28), px: parseFloat(getComputedStyle(el).fontSize) })));
+  // The rail carries exactly one type system: no node in it may resolve to the
+  // pixel/retro face, and no text may render below 10 px.
+  const audit = () => page.evaluate(() => {
+    const rail = document.getElementById('gaugesCol'), bad = [];
+    rail.querySelectorAll('*').forEach(el => {
+      const cs = getComputedStyle(el);
+      if (el.getBoundingClientRect().height === 0) return;
+      if (/Silkscreen/i.test(cs.fontFamily))
+        bad.push({ kind: 'silkscreen', cls: String(el.className.baseVal ?? el.className), text: (el.textContent || '').trim().slice(0, 24) });
+      const own = [...el.childNodes].some(node => node.nodeType === 3 && node.textContent.trim());
+      if (own && parseFloat(cs.fontSize) < 10)
+        bad.push({ kind: 'small', px: parseFloat(cs.fontSize), text: (el.textContent || '').trim().slice(0, 24) });
+    });
+    return bad;
+  });
   const fit = () => page.evaluate(() => {
     // The fixture vessel has no battery, solar or climate sensors, so those
     // cards would render em dashes and never reach the width a real reading
     // needs. Write representative values in, then measure in this same task so
     // the instrument renderer cannot overwrite them mid-measure.
     const write = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
-    write('voltTxt', '26.80'); write('ampsTxt', '+0.0'); write('epochSocTxt', '98.0%');
-    write('housePowerTxt', '+0 W'); write('itempTxt', '29.6'); write('humTxt', '76');
-    write('otempTxt', '28.2'); write('ohumTxt', '84');
+    write('voltTxt', '26.80'); write('ampsTxt', '+0.0'); write('housePowerTxt', '+0 W');
+    write('itempTxt', '29.6'); write('humTxt', '76'); write('wtempTxt', '28.2');
+    write('trueWindSpd', '14.2'); write('windSpd', '18.4'); write('socTxt', '100');
+    write('totW', '397'); write('depthTxt', '6.4'); write('cogTxt', '214'); write('wpDistTxt', '2.31');
     const rail = document.getElementById('gaugesCol');
     const cards = [...rail.querySelectorAll('.card')].map(card => ({
       id: card.id, over: card.scrollHeight - card.clientHeight,
-      // 12 px labels can push a number past the card's right edge, where the
-      // card box then paints it clipped; horizontal overflow is the tell.
-      ox: card.scrollWidth - card.clientWidth }));
-    const rows = [...document.getElementById('windCard').querySelectorAll('.grow')]
-      .map(el => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; });
-    const overlap = rows.some((row, i) => i && row.top < rows[i - 1].bottom - .5);
+      // A numeral wider than its card is painted clipped; horizontal overflow
+      // past the card box is the tell.
+      ox: card.scrollWidth - card.clientWidth,
+      sparks: card.querySelectorAll('svg.r-spark').length }));
+    const order = cards.map(card => card.id);
     const railBox = rail.getBoundingClientRect(), pageBox = rail.parentElement.getBoundingClientRect();
     // A phone page scrolls, so the rail may sit below the fold; what must never
     // happen is the rail spilling past the page's own scrollable extent.
     const outside = railBox.bottom - (pageBox.top + Math.max(rail.parentElement.clientHeight, rail.parentElement.scrollHeight)) - 1;
-    return { cards, overlap, scroll: rail.scrollHeight - rail.clientHeight, outside };
+    return { cards, order, scroll: rail.scrollHeight - rail.clientHeight, outside };
   });
   for (const [width, height] of [[1024, 768], [390, 844]]) {
     await page.setViewportSize({ width, height });
@@ -1461,12 +1473,17 @@ test('instrument labels sit on the 12 px floor and their cards grow instead of c
     for (const night of [false, true]) {
       await page.evaluate(v => document.getElementById('app').classList.toggle('night', v), night);
       await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
-      const small = (await labels()).filter(label => label.px < 12);
-      assert.deepEqual(small, [], `instrument labels below 12 px at ${width}x${height}`);
       const state = await fit();
+      if (shots)
+        await page.screenshot({ path: path.join(shots, 'instruments-' + width + (night ? '-night' : '-day') + '.png'), animations: 'disabled' });
+      assert.deepEqual(await audit(), [], `rail type at ${width}x${height}${night ? ' night' : ''}`);
+      assert.deepEqual(state.order, ['windCard', 'depthCard', 'courseCard', 'houseGauge', 'climateCard', 'waypointCard'],
+        'rail cards are the design set in the design order');
       assert.ok(state.cards.every(card => card.over <= 2 && card.ox <= 1),
         `cards fit their contents at ${width}x${height}: ${JSON.stringify(state.cards)}`);
-      assert.equal(state.overlap, false, `wind card rows do not overlap at ${width}x${height}`);
+      // Every value that has a sparkline in the mockup has one.
+      assert.deepEqual(state.cards.filter(card => card.sparks).map(card => card.id).sort(),
+        ['courseCard', 'depthCard', 'windCard'], 'wind, depth and course carry a 24 h sparkline');
       assert.ok(state.outside <= 1, `rail stays inside the page at ${width}x${height}`);
       if (width === 1024) assert.ok(state.scroll <= 2,
         `instrument rail fits 1024x768 with the band down: ${state.scroll} px over`);
@@ -1490,5 +1507,5 @@ test('instrument labels sit on the 12 px floor and their cards grow instead of c
   const bandUp = await fit();
   assert.ok(bandUp.cards.every(card => card.over <= 2 && card.ox <= 1), 'cards fit their contents with the alarm band up');
   assert.ok(bandUp.outside <= 1, 'rail box stays inside the page with the alarm band up');
-  assert.deepEqual((await labels()).filter(label => label.px < 12), []);
+  assert.deepEqual(await audit(), [], 'rail type with the alarm band up');
 });

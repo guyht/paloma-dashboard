@@ -1,6 +1,8 @@
 export interface Reading { value: number | null; age: number }
 export interface Wind {
   apparent: Reading; direction: Reading; trueSpeed: Reading; trueDirection: Reading; gust: number | null;
+  // Apparent wind angle relative to the bow, signed degrees: + is starboard.
+  apparentAngle: Reading;
 }
 export interface Battery {
   soc: Reading; secondary: Reading; volts: Reading; amps: Reading; power: Reading;
@@ -11,9 +13,21 @@ export interface Solar {
 }
 export interface Climate {
   inside: Reading; humidity: Reading; outside: Reading; outsideHumidity: Reading; status: string;
+  water: Reading;
+}
+export interface Course {
+  cog: Reading; sog: Reading; vmg: Reading;
+}
+export interface Waypoint {
+  name: string; distance: number | null; bearing: number | null; eta: number | null;
+  following: { name: string; distance: number } | null;
+  age: number;
 }
 export const missing: Reading = { value: null, age: 0 };
 export function age(r: Reading) { return r.age === 2 ? 'vstale' : r.age === 1 ? 'stale' : ''; }
+/** Freshness in words at 10 px. The rail has no per-reading timer of its own,
+ *  so it never prints seconds it does not have. */
+export function freshness(r: Reading) { return r.age === 2 ? 'OLD' : r.age === 1 ? 'LATE' : r.value === null ? '' : 'LIVE'; }
 export function decimal(v: number | null, precision = 1) { return v === null ? '—' : v.toFixed(precision); }
 export function signed(v: number | null, precision: number) {
   return v === null ? '—' : (v >= 0 ? '+' : '') + (precision === 0 ? Math.round(v) : v.toFixed(precision));
@@ -23,15 +37,16 @@ export function direction(v: number | null) {
   if (v === null) return '—';
   return ['N', 'E', 'S', 'W'][Math.round(v / 90) % 4] + ' ' + String(Math.round(v)).padStart(3, '0') + '°';
 }
-export interface HourBucket { g?: number; n?: number; sx?: number; sy?: number; ssS?: number; ssN?: number }
+export interface HourBucket { g?: number; n?: number; sx?: number; sy?: number; ssS?: number; ssN?: number; ps?: number; pn?: number }
 export interface Hour { hour: number; value: number | null; bearing: number | null }
-export type HistoryKind = 'gust' | 'soc';
+export type HistoryKind = 'gust' | 'soc' | 'sog';
 export function hours(kind: HistoryKind, buckets: Record<number, HourBucket>, now: number): Hour[] {
-  const count = kind === 'gust' ? 12 : 24;
+  const count = 24;
   const first = Math.floor(now / 3600000) - count + 1;
   return Array.from({ length: count }, (_, i) => {
     const hour = first + i, b = buckets[hour];
     if (kind === 'gust') return { hour, value: b?.g ?? null, bearing: b?.n && b.sx != null && b.sy != null ? Math.atan2(b.sx, b.sy) * 180 / Math.PI : null };
+    if (kind === 'sog') return { hour, value: b?.pn ? (b.ps ?? 0) / b.pn : null, bearing: null };
     const mean = b?.ssN && b.ssS != null ? b.ssS / b.ssN : null;
     return { hour, value: mean !== null && mean <= 1 ? mean * 100 : mean, bearing: null };
   });

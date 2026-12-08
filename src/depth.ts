@@ -7,6 +7,9 @@ export interface DepthReading {
   waterCelsius: number | null;
   depthAge: 0 | 1 | 2;
   temperatureAge: 0 | 1 | 2;
+  /** Shallowest below-keel sounding seen in the last hour, for the tide swing
+   *  the card calls "min 1 h". */
+  min1h: number | null;
 }
 
 interface HourBucket { ds: number; dn: number }

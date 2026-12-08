@@ -160,12 +160,38 @@ var PalomaHistory = (function () {
       // The API returns values in request order; position arrives as [lon, lat].
       var byPath = {};
       req.paths.forEach(function (p, i) { byPath[p] = i; });
+      // The provider returns one column per $source when sourcePolicy=all
+      // (signalk-to-influxdb2 2.3.0), and those columns are not equally
+      // dense: an old instrument may hold a single sample while the live one
+      // holds thousands. Bind each path to the column that actually carries
+      // this window, not to whichever descriptor happens to come first.
+      var candidates = {};
+      for (var j = 0; j < values.length; j++) {
+        var v = values[j];
+        if (!v || typeof v.path !== 'string' || !byPath.hasOwnProperty(v.path)) continue;
+        (candidates[v.path] || (candidates[v.path] = [])).push(j);
+      }
+      var dense = {};
+      Object.keys(candidates).forEach(function (p) {
+        var list = candidates[p], best = list[0], bestCount = -1;
+        list.forEach(function (ci) {
+          var count = 0;
+          for (var r = 0; r < data.length; r++) {
+            var row = data[r];
+            if (Array.isArray(row) && row[ci + 1] != null) count++;
+          }
+          // Most samples wins; ties keep the provider's order (first column).
+          if (count > bestCount) { bestCount = count; best = ci; }
+        });
+        dense[p] = best;
+      });
       Object.keys(req.map).forEach(function (key) {
         var p = req.map[key];
         var idx = byPath[p];
         if (idx == null) { columns.push({ key: key, index: -1, position: key === 'position' }); return; }
-        // Prefer the column whose value descriptor names this path.
-        for (var i = 0; i < values.length; i++) if (values[i] && values[i].path === p) { idx = i; break; }
+        // Prefer the densest column whose value descriptor names this path,
+        // falling back to request order when the response has no descriptor.
+        if (dense[p] != null) idx = dense[p];
         columns.push({ key: key, index: idx, position: key === 'position' });
       });
 
@@ -468,16 +494,27 @@ var PalomaHistory = (function () {
           direction: R(wdg),
           trueSpeed: R(sample.trueWind == null ? null : sample.trueWind * KN),
           trueDirection: R(sample.trueWindDirection == null ? null : (sample.trueWindDirection * R2D + 720) % 360),
+          // Signed apparent angle, as the live feed gives it.
+          apparentAngle: R(sample.windAng == null ? null : sample.windAng * R2D),
           gust: null
         });
       }
+      if (I && I.course) I.course({
+        cog: R(sample.cog == null ? null : (sample.cog * R2D + 360) % 360),
+        sog: R(sample.sog == null ? null : sample.sog * KN),
+        // Made good is derived from now, not recorded: never claim it here.
+        vmg: R(null)
+      });
+      if (I && I.waypoint) I.waypoint({ name: '', distance: null, bearing: null, eta: null, following: null, age: 0 });
       if (I && I.battery) I.battery({ soc: R(sample.soc), secondary: R(null), volts: R(sample.volt), amps: R(sample.amps), power: R(sample.power) });
       if (Dp) Dp.update({ belowKeel: sample.depth == null ? null : sample.depth, waterline: null, keel: null, bow: null,
         waterCelsius: sample.wtemp == null ? null : (sample.wtemp > 200 ? sample.wtemp - 273.15 : sample.wtemp),
-        depthAge: 0, temperatureAge: 0 });
+        depthAge: 0, temperatureAge: 0, min1h: null });
       if (I && I.solar) I.solar({ watts: R(null), amps: R(null), yieldWh: null, states: [],
         arrays: [{ watts: R(null), amps: R(null) }, { watts: R(null), amps: R(null) }, { watts: R(null), amps: R(null) }] });
-      if (I && I.climate) I.climate({ inside: R(null), humidity: R(null), outside: R(null), outsideHumidity: R(null), status: 'recorded history' });
+      if (I && I.climate) I.climate({ inside: R(null), humidity: R(null), outside: R(null), outsideHumidity: R(null),
+        water: R(sample.wtemp == null ? null : (sample.wtemp > 200 ? sample.wtemp - 273.15 : sample.wtemp)),
+        status: 'recorded history' });
     }
 
     function renderRail() {
@@ -512,16 +549,23 @@ var PalomaHistory = (function () {
       if (has('depth')) setText(els.grDepth, sample.depth.toFixed(0));
       if (has('windSpd')) setText(els.grWind, kn(sample.windSpd).replace(/\.\d$/, ''));
 
-      // Badges on the cards that are showing recorded data.
-      var sources = [['windSpd', ['windGauge', 'windCard']], ['depth', ['depthGauge', 'depthCard']], ['power', ['houseGauge']]];
+      // Badges on the cards that are showing recorded data. A card can show a
+      // value from any of several recorded keys (the wind card still draws KN
+      // TRUE when apparent wind was not recorded), so the tag follows what the
+      // card actually renders rather than one preferred key.
+      var sources = [
+        [['windSpd', 'windAng', 'trueWind', 'trueWindDirection'], ['windGauge', 'windCard']],
+        [['depth', 'wtemp'], ['depthGauge', 'depthCard']],
+        [['soc', 'volt', 'amps', 'power'], ['houseGauge']]
+      ];
       sources.forEach(function (pair) {
-        if (!has(pair[0])) return;
+        if (!pair[0].some(has)) return;
         var card = null;
         pair[1].some(function (id) { card = document.getElementById(id); return !!card; });
         if (card) badge(card);
       });
       var s = document.querySelector('#gaugesCol .card');
-      if (s && has('windSpd')) badge(s);
+      if (s && (has('windSpd') || has('windAng') || has('trueWind') || has('trueWindDirection'))) badge(s);
     }
 
     /* ---------- lifecycle ---------- */

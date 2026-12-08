@@ -144,7 +144,7 @@ async function run(engine, name, viewport) {
     liveInk = await page.evaluate(() => {
       const color = s => { const el = document.querySelector(s); return el ? getComputedStyle(el).color : null; };
       return {
-        gauge: color('#gaugesCol .lbl'),
+        gauge: color('#gaugesCol .r-lbl'),
         readings: color('#chartReadings .lbl'),
         cards: [...document.querySelectorAll('#gaugesCol .card')].map(c => {
           const r = c.getBoundingClientRect();
@@ -217,7 +217,7 @@ async function run(engine, name, viewport) {
       const rail = document.querySelector('.time-axis[data-host="history"] .ta-rail');
       const banner = document.querySelector('#historyBanner');
       return {
-        gauge: color('#gaugesCol .lbl'),
+        gauge: color('#gaugesCol .r-lbl'),
         readings: color('#chartReadings .lbl'),
         banner: banner ? getComputedStyle(banner).color : null,
         tag: after ? after.color : null,

@@ -1,35 +1,56 @@
 <script lang="ts">
-  import { age, decimal, direction, type Wind, type Hour } from './readings';
-  import HourlyBars from './HourlyBars.svelte';
+  import { decimal, age, freshness, type Wind, type Hour } from './readings';
+  import Spark from './Spark.svelte';
   let { reading, history }: { reading: Wind; history: Hour[] } = $props();
-  function rotate(degrees: number | null) { return degrees === null ? undefined : 'rotate(' + degrees.toFixed(0) + ' 100 100)'; }
+
+  let gustValues = $derived(history.map(row => row.value));
+  let gustMax = $derived.by(() => {
+    const values = gustValues.filter((v): v is number => v !== null);
+    return values.length ? Math.round(Math.max(...values)) : null;
+  });
+  let trueDir = $derived(reading.trueDirection.value);
+  // The mockup's rose is a small reference dial, not the reading: the number is
+  // the reading. North-up, needle on the true wind direction.
+  let needleTurn = $derived(trueDir === null ? null : trueDir.toFixed(0));
+  let appAngle = $derived(reading.apparentAngle.value);
 </script>
 
-<div class="fx ac jb"><div class="lbl">WIND</div><button class="tbtn" id="gustBtn">RST GUST</button></div>
-<div class="fx ac gap16 f1" style="min-height:0">
-  <div class="posrel noshrink" style="height:100%;max-height:190px;aspect-ratio:1">
-    <svg viewBox="0 0 200 200" style="width:100%;height:100%">
-      <circle class="wring" cx="100" cy="100" r="88"></circle>
-      <g id="ticksG">{#each Array(24) as _, i}<line class={i % 6 ? "tick" : "tickM"} x1="100" y1="14" x2="100" y2={i % 6 ? 22 : 28} transform="rotate({i * 15} 100 100)"/>{/each}</g>
-      <text class="card4" x="100" y="10" text-anchor="middle">N</text>
-      <text class="card4" x="196" y="104" text-anchor="middle">E</text>
-      <text class="card4" x="100" y="200" text-anchor="middle">S</text>
-      <text class="card4" x="4" y="104" text-anchor="middle">W</text>
-      <g id="trueNeedle" class={age(reading.trueDirection)} display={reading.trueDirection.value === null ? "none" : undefined} transform={rotate(reading.trueDirection.value)}><path class="true-needle" d="M100 34 L106 52 L100 47 L94 52 Z"></path></g>
-      <g id="needle" class={age(reading.direction)} display={reading.direction.value === null ? "none" : undefined} transform={rotate(reading.direction.value)}><path class="needle" d="M100 16 L108 46 L100 40 L92 46 Z"></path></g>
-    </svg>
-    <div class="ov wind-readings">
-      <div class="{age(reading.apparent)} mono fw6 wind-apparent" id="windSpd">{decimal(reading.apparent.value)}</div><div class="lbl wind-apparent">KN APPARENT</div>
-      <div class="{age(reading.trueSpeed)} mono fw6 wind-true" id="trueWindSpd">{decimal(reading.trueSpeed.value)}</div><div class="lbl wind-true">KN TRUE</div>
-    </div>
+<div class="r-head">
+  <span class="r-lbl">TRUE WIND</span>
+  <span class="r-age">{freshness(reading.trueSpeed)}</span>
+</div>
+<div class="r-windrow">
+  <div class="r-val">
+    <span class="r-num {age(reading.trueSpeed)}" id="trueWindSpd">{decimal(reading.trueSpeed.value)}</span>
+    <span class="r-unit">kn</span>
   </div>
-  <div class="col gap8 f1" style="min-height:0;height:100%">
-    <div class="grow wind-apparent"><span class="lbl">APP DIR</span><span class="{age(reading.direction)} midnum" id="dirTxt">{direction(reading.direction.value)}</span></div>
-    <div class="grow wind-true"><span class="lbl">TRUE DIR</span><span class="{age(reading.trueDirection)} midnum" id="trueDirTxt">{direction(reading.trueDirection.value)}</span></div>
-    <div class="grow"><span class="lbl">MAX GUST</span><span class="midnum" style="color:var(--am)"><span id="gustTxt">{decimal(reading.gust)}</span> <span class="unit">kn</span></span></div>
-    <div class="col" style="margin-top:auto;gap:2px">
-      <div class="lbl">MAX GUST / HR · 12H · DIR ↑</div>
-      <HourlyBars kind="gust" {history}/>
-    </div>
-  </div>
+  <svg class="r-dial" viewBox="0 0 48 48" aria-hidden="true">
+    <circle cx="24" cy="24" r="21" class="r-dial-ring"></circle>
+    <text x="24" y="10" text-anchor="middle" class="r-dial-n">N</text>
+    {#if needleTurn !== null}
+      <g transform="rotate({needleTurn} 24 24)">
+        <path d="M24 11 L27 24 L24 22 L21 24 Z" class="r-dial-needle"></path>
+      </g>
+    {/if}
+    <circle cx="24" cy="24" r="1.6" class="r-dial-hub"></circle>
+  </svg>
+</div>
+<div class="r-line" id="trueWindLine">
+  <span class="r-mono {age(reading.trueDirection)}" id="trueDirTxt">{trueDir === null ? '—' : Math.round(trueDir) + '° T'}</span>
+  <span class="r-lbl">gust</span>
+  <span class="r-mono" id="gustTxt">{decimal(reading.gust, 0)}</span>
+</div>
+<div class="r-sparkhead">
+  <span class="r-lbl">24 h</span>
+  <span class="r-lbl">max {gustMax === null ? '—' : gustMax}</span>
+</div>
+<Spark values={gustValues} height={36} />
+<div class="r-foot">
+  <span class="r-lbl">app</span>
+  <span class="r-mono">
+    <span class={age(reading.apparent)} id="windSpd">{decimal(reading.apparent.value)}</span>
+    <span class="r-unit">kn</span>
+    <span class="r-sep">·</span>
+    <span class={age(reading.apparentAngle)} id="windAngleTxt">{appAngle === null ? '—' : Math.round(Math.abs(appAngle)) + '° ' + (appAngle >= 0 ? 'S' : 'P')}</span>
+  </span>
 </div>

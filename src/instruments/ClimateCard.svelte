@@ -1,10 +1,34 @@
 <script lang="ts">
-  import { age, decimal, type Climate } from './readings';
+  import { age, decimal, freshness, type Climate } from './readings';
   let { reading }: { reading: Climate } = $props();
-  function humidity(v: number | null) { return v === null ? '—' : Math.round(v * 100); }
+  function humidity(v: number | null) { return v === null ? '—' : String(Math.round(v * 100)); }
+  let note = $derived(reading.status === 'Sensors live' ? '' : reading.status);
 </script>
 
-<div class="fx ac jb"><span class="lbl">AIR</span><span class="sensor-note" id="goveeStatus">{reading.status}</span></div>
-<div class="air-reading"><span class="lbl">INSIDE</span><span><b id="itempTxt" class={age(reading.inside)}>{decimal(reading.inside.value)}</b> °C <span class="sub">/</span> <b id="humTxt" class={age(reading.humidity)}>{humidity(reading.humidity.value)}</b>%</span></div>
-<div class="air-reading"><span class="lbl">OUTSIDE</span><span><b id="otempTxt" class={age(reading.outside)}>{decimal(reading.outside.value)}</b> °C <span class="sub">/</span> <b id="ohumTxt" class={age(reading.outsideHumidity)}>{humidity(reading.outsideHumidity.value)}</b>%</span></div>
-<div class="barbg" hidden><div class="barfill" id="humBar" style:width={Math.round(Math.max(0, Math.min(1, reading.humidity.value ?? 0)) * 100) + "%"}></div></div>
+<div class="r-head">
+  <span class="r-lbl">CLIMATE</span>
+  <span class="r-age" title={note}>{freshness(reading.inside)}</span>
+</div>
+<div class="r-trio">
+  <div class="r-triocol">
+    <div class="r-val r-valsm">
+      <span class="r-num r-numsm {age(reading.inside)}" id="itempTxt">{decimal(reading.inside.value)}</span>
+      <span class="r-unit">°C</span>
+    </div>
+    <span class="r-lbl">AIR</span>
+  </div>
+  <div class="r-triocol">
+    <div class="r-val r-valsm">
+      <span class="r-num r-numsm {age(reading.water)}" id="wtempTxt">{decimal(reading.water.value)}</span>
+      <span class="r-unit">°C</span>
+    </div>
+    <span class="r-lbl">WATER</span>
+  </div>
+  <div class="r-triocol">
+    <div class="r-val r-valsm">
+      <span class="r-num r-numsm {age(reading.humidity)}" id="humTxt">{humidity(reading.humidity.value)}</span>
+      <span class="r-unit">%</span>
+    </div>
+    <span class="r-lbl">HUMID</span>
+  </div>
+</div>

@@ -887,6 +887,30 @@ function coursePoint(point) {
 }
 function courseNext() { var course = currentCourse(); return coursePoint(course && course.nextPoint); }
 function coursePrev() { var course = currentCourse(); return coursePoint(course && course.previousPoint); }
+/* The leg after the active waypoint, for the rail's "then …" line. Only a
+ * server course carries a following leg; a local mark does not. */
+function courseFollowing() {
+  var course = currentCourse();
+  if (!course || !course.activeRoute) return null;
+  var route = RES.routes[hrefId(course.activeRoute.href)];
+  if (!route) return null;
+  var pts = featPts(route);
+  if (pts.length < 2) return null;
+  if (course.activeRoute.reverse) pts = pts.slice().reverse();
+  var next = coursePoint(course.nextPoint);
+  if (!next) return null;
+  var i = -1;
+  for (var n = 0; n < pts.length; n++) {
+    if (Math.abs(pts[n].lat - next.lat) < 1e-6 && Math.abs(pts[n].lon - next.lon) < 1e-6) { i = n; break; }
+  }
+  if (i < 0 || i + 1 >= pts.length) return null;
+  var after = pts[i + 1], name = 'WP' + (i + 2);
+  Object.keys(RES.waypoints).forEach(function (id) {
+    var mark = RES.waypoints[id], p = featPts(mark)[0];
+    if (p && Math.abs(p.lat - after.lat) < 3e-4 && Math.abs(p.lon - after.lon) < 3e-4) name = mark.name || name;
+  });
+  return { name: name, distance: distM(next.lat, next.lon, after.lat, after.lon) };
+}
 
 /* ---------- pairing (device access request) ----------
  * Reads are anonymous but every write is rejected, so the iPad asks the server
@@ -1138,6 +1162,9 @@ function receivePacket(d) {
         } else if (k === 'windAng') {
           var wa = numOr(v.value);   // radians; vector-sum for the hourly mean direction
           if (wa != null) { var ba = hourBucket(t); ba.sx += Math.sin(wa); ba.sy += Math.cos(wa); ba.n++; hbDirty = true; }
+        } else if (k === 'sog') {
+          var skn = numOr(v.value);
+          if (skn != null) { var bp = hourBucket(t); bp.ps = (bp.ps || 0) + skn * KN; bp.pn = (bp.pn || 0) + 1; hbDirty = true; }
         } else if (k === 'depth') {
           var dm = numOr(v.value);
           if (dm != null) { var bd = hourBucket(t); bd.ds += dm; bd.dn++; hbDirty = true; }
@@ -2481,15 +2508,29 @@ function renderGaugeCards(t) {
   var tws = numOr(dVal('trueWind')), twd = numOr(dVal('trueWindDirection'));
   twd = twd == null ? null : (twd * R2D % 360 + 360) % 360;
   var gauges = window.PalomaInstruments;
+  // The hour's own peak: the rail shows "gust" beside the true-wind number, so
+  // it has to be this hour's maximum rather than a peak carried since load.
+  var gustHour = Math.floor(Date.now() / 3600000);
+  if (gustHour !== gustHourSeen) { gustHourSeen = gustHour; S.gust = wkn; }
+  // Signed apparent angle relative to the bow, for the rail's "app" line.
+  var awa = numOr(dVal('windAng'));
   gauges.wind({
     apparent: reading('windSpd', wkn), direction: { value: wdg, age: Math.max(staleLevel('windAng'), staleLevel('hdg')) },
+    apparentAngle: { value: awa == null ? null : awa * R2D, age: staleLevel('windAng') },
     trueSpeed: reading('trueWind', tws == null ? null : tws * KN), trueDirection: reading('trueWindDirection', twd), gust: S.gust
   });
 
-  var depths = depthsM();
+  var depths = depthsM(), keelNow = depthM(), nowTick = Date.now();
+  // "min 1 h": the shallowest sounding of the last hour, sampled at the render
+  // rate and dropped as it ages out. A stale sounder contributes nothing.
+  if (keelNow != null && staleLevel('depth') === 0) depthHour.push([nowTick, keelNow]);
+  while (depthHour.length && nowTick - depthHour[0][0] > 3600000) depthHour.shift();
+  var min1h = null;
+  depthHour.forEach(function (row) { if (min1h == null || row[1] < min1h) min1h = row[1]; });
   window.PalomaDepth.update({
-    belowKeel: depthM(), waterline: depths.wl, keel: depths.keel, bow: depths.bow,
-    waterCelsius: tempC('wtemp'), depthAge: staleLevel('depth'), temperatureAge: staleLevel('wtemp')
+    belowKeel: keelNow, waterline: depths.wl, keel: depths.keel, bow: depths.bow,
+    waterCelsius: tempC('wtemp'), depthAge: staleLevel('depth'), temperatureAge: staleLevel('wtemp'),
+    min1h: min1h
   });
 
   // The primary SOC and electrical bank can have independent sources.
@@ -2508,7 +2549,34 @@ function renderGaugeCards(t) {
   gauges.climate({
     inside: reading('itemp', tempC('itemp')), outside: reading('otemp', tempC('otemp')),
     humidity: reading('hum', ratio01('hum')), outsideHumidity: reading('ohum', ratio01('ohum')),
+    water: reading('wtemp', tempC('wtemp')),
     status: !D.itemp && !D.otemp ? 'Sensors not reporting' : isStale('itemp') || isStale('otemp') ? 'Some readings stale' : 'Sensors live'
+  });
+
+  // Course and the next waypoint: the same target the underway strip uses, so
+  // the rail and the strip can never point at different places.
+  var cogRad = numOr(dVal('cog')), sogMs = numOr(dVal('sog'));
+  var cogDeg = cogRad == null ? null : ((cogRad * R2D) % 360 + 360) % 360;
+  var sogKn = sogMs == null ? null : sogMs * KN;
+  var target = courseNext() || cfg.mark;
+  var vmg = null;
+  if (sogKn != null && cogDeg != null) {
+    if (target && S.cur) vmg = sogKn * Math.cos((bearingTo(S.cur, target) - cogDeg) * D2R);
+    else { var windNow = trueWind(); if (windNow && windNow.twa != null) vmg = sogKn * Math.cos(windNow.twa * D2R); }
+  }
+  gauges.course({
+    cog: reading('cog', cogDeg), sog: reading('sog', sogKn),
+    vmg: { value: vmg, age: Math.max(staleLevel('cog'), staleLevel('sog')) }
+  });
+
+  var have = !!(target && S.cur);
+  var wpDist = have ? distM(S.cur.lat, S.cur.lon, target.lat, target.lon) : null;
+  gauges.waypoint({
+    name: '', distance: wpDist, bearing: have ? bearingTo(S.cur, target) : null,
+    // ETA only means something while actually closing on the mark.
+    eta: wpDist != null && sogKn != null && sogKn > 0.3 ? Date.now() + wpDist / 1852 / sogKn * 3600000 : null,
+    following: have ? courseFollowing() : null,
+    age: have ? Math.max(staleLevel('pos'), staleLevel('cog')) : 2
   });
 
   var nowMs = Date.now();
@@ -2519,6 +2587,9 @@ function renderGaugeCards(t) {
   }
 }
 var hourChartsAt = 0;
+var gustHourSeen = 0;
+// [timestamp, below-keel metres] for the last hour, for the rail's "min 1 h".
+var depthHour = [];
 
 /* ---------- laylines ----------
  * Wind FROM twd, so close-hauled headings are twd +/- theta. With my TWA sign
@@ -4409,7 +4480,8 @@ $('pairBtn').addEventListener('click', function () {
 });
 $('snoozeBtn').addEventListener('click', function () { S.snoozeUntil = Date.now() + 300000; stopSiren(); });
 $('muteBtn').addEventListener('click', function () { cfg.muted = !cfg.muted; saveCfg(); render(); });
-$('gustBtn').addEventListener('click', function () { S.gust = windKn(); render(); });
+// The rail has no reset button any more: its gust maximum is read off the 24 h
+// history, and the session peak behind "gust" clears itself at the hour roll.
 $('themeBtn').addEventListener('click', function () {
   cfg.theme = { auto: 'day', day: 'night', night: 'auto' }[cfg.theme] || 'auto';
   saveCfg(); render();

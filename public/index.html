@@ -29,12 +29,6 @@
     <button class="tbtn" id="setBtn">⚙ SETUP</button>
   </div>
 </header>
-<!-- Anchor state lives at app level, outside the transformed #pages stack, so a
-     modal scrim can never cover a live alarm. The full band (distance, radius,
-     drift, depth) is the next UI step; it starts by carrying the alarm. -->
-<div id="anchorBand" class="anchor-band" role="group" aria-label="Anchor watch">
-  <div class="chip alrm nav-alarm" id="alarmChip" role="alert" hidden>⚠ ANCHOR ALARM</div>
-</div>
 
 <main class="f1 posrel ohide" style="min-height:0">
 <div class="pages" id="pages">
@@ -52,7 +46,7 @@
         <button type="button" class="tbtn" id="anchorPreviewBtn" aria-controls="anchorPreviewPanel" aria-expanded="false" hidden>Anchor preview</button>
         <button class="tbtn" id="chartWeatherBtn" type="button" aria-expanded="false" aria-controls="chartWeatherDrawer">Weather</button>
         <button class="tbtn" id="chartToolsBtn" type="button" aria-expanded="false" aria-controls="chartTools"><svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8l9-5 9 5-9 5z M3 12l9 5 9-5 M3 16l9 5 9-5"/></svg>Layers</button>
-        <button class="tbtn" id="rteBtn" aria-controls="rteScrim" aria-expanded="false" type="button"><svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 17l4-10 6 10 4-10 M3 17h4v4H3z M17 3h4v4h-4z"/></svg>Routes</button>
+        <button class="tbtn" id="rteBtn" aria-controls="rteScrim" aria-expanded="false" type="button"><svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 17l4-10 6 10 4-10 M3 17h4v4H3z M17 3h4v4h-4z"/></svg><span>Routes</span></button>
         <button class="tbtn" id="chartMeasureBtn" aria-controls="measurePanel" aria-pressed="false" type="button" hidden><svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 16L16 3l5 5L8 21z M8 11l3 3 M12 7l3 3"/></svg>Measure</button>
         <button class="tbtn" id="chartInstrumentsBtn" aria-controls="instrumentsDrawer" aria-expanded="false" type="button" hidden><svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 17a9 9 0 1 1 18 0v2H3z M12 15l5-6 M5 13h2 M12 6v2"/></svg>Instruments</button>
         <button class="tbtn" id="chartCompactBtn" type="button" aria-pressed="false" title="Show gauges with a compact chart">Gauges</button>
@@ -62,6 +56,7 @@
       </div>
     </div>
     <div class="nav-state-row chart-status noshrink">
+      <div class="chip alrm nav-alarm" id="alarmChip" role="alert" hidden>⚠ ANCHOR ALARM</div>
       <span id="anchorStatus" role="status">Anchor: UNKNOWN</span>
       <span id="chartSourceStatus" role="status">Loading SignalK charts…</span>
       <span id="chartWarning" role="status" hidden></span>
@@ -170,6 +165,10 @@
         <div class="chart-unavailable" id="comparisonChartUnavailable" role="status" hidden>
           <div><strong>Comparison chart unavailable</strong><p>This chart requires WebGL.</p></div>
         </div>
+        <!-- Live readout while a route point is dragged or placed. It is part of
+             the chart stage, anchored to the point, and never over the controls. -->
+        <div id="edLive" class="ed-live" role="status" aria-live="off" hidden></div>
+        <div id="edSnap" class="ed-snap" aria-hidden="true" hidden></div>
       </div>
 
       <aside id="anchorPreviewPanel" aria-labelledby="anchorPreviewTitle" hidden>
@@ -246,15 +245,32 @@
       <button class="btn" id="uwAncBtn">DROP ANCHOR</button>
     </div>
 
-    <!-- route editing: long-press adds a point, tap one to select, drag to move -->
-    <div class="ctl noshrink" id="ctlEdit" hidden>
-      <div class="col"><div class="lbl">EDITING</div><div class="mono fs16 fw6" id="edName">ROUTE</div></div>
-      <div class="col"><div class="lbl">POINTS</div><div class="mono fs16 fw6" id="edInfo">0</div></div>
-      <div class="lbl" id="edHint" style="max-width:280px;line-height:1.5">Long-press the chart to add a point. Tap a point to select it, drag to move.</div>
-      <div class="f1"></div>
-      <button class="btn off" id="edDelPt" hidden>DELETE POINT</button>
-      <button class="btn off" id="edCancel">CANCEL</button>
-      <button class="btn" id="edSave">SAVE ROUTE</button>
+    <!-- route editing: an explicit edit mode. Tap water to append, tap a leg to
+         insert, drag a point to move. The contextual row is docked here, above
+         the action strip, so nothing floats over the chart except the live
+         distance/bearing readout that follows the point being placed. -->
+    <div class="ctl noshrink ed-bar" id="ctlEdit" hidden>
+      <div class="ed-ctxrow idle" id="edCtx">
+        <span class="ed-tag"><span class="ed-num" id="edCtxNum">1</span><span id="edCtxName">Point 1 selected</span></span>
+        <span class="f1"></span>
+        <button class="ed-act" type="button" id="edMove">Move</button>
+        <button class="ed-act" type="button" id="edInsert">Insert after</button>
+        <button class="ed-act" type="button" id="edWaypoint">Make waypoint</button>
+        <button class="ed-act" type="button" id="edUndoMove">Undo move</button>
+        <button class="ed-act danger" type="button" id="edDelPt">Delete</button>
+      </div>
+      <div class="ed-mainrow">
+        <div class="col"><div class="lbl">EDITING</div><div class="mono fs16 fw6" id="edName">ROUTE</div></div>
+        <div class="col"><div class="lbl">POINTS</div><div class="mono fs16 fw6" id="edInfo">0</div></div>
+        <div class="lbl ed-hint" id="edHint">Tap the chart to add a point. A route needs at least two.</div>
+        <span class="f1"></span>
+        <button class="ed-icon" type="button" id="edUndo" aria-label="Undo" title="Undo">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h9a5 5 0 0 1 0 10h-4"/></svg></button>
+        <button class="ed-icon" type="button" id="edRedo" aria-label="Redo" title="Redo">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 14l5-5-5-5"/><path d="M20 9h-9a5 5 0 0 0 0 10h4"/></svg></button>
+        <button class="btn off" id="edCancel">CANCEL</button>
+        <button class="btn" id="edSave">SAVE ROUTE</button>
+      </div>
     </div>
     </div>
   </section>
@@ -329,10 +345,10 @@
   <p class="sensor-note">The proposed boundary is drawn on the chart. Review it before applying. This does not change deployed chain. Never use a correction to dismiss a dragging anchor.</p>
   <div class="fuel-dialog-actions"><button id="fitReviewCancel" class="tbtn">CANCEL</button><button id="fitReviewApply" class="tbtn">APPLY CORRECTION</button></div>
 </dialog>
-<div id="rteScrim" class="scrim" aria-labelledby="chartRoutesTitle" hidden>
+<div id="rteScrim" class="scrim" hidden>
   <div class="panel sheet">
     <div class="fx ac jb">
-      <div class="lbl" id="chartRoutesTitle">ROUTES &amp; WAYPOINTS · SIGNALK RESOURCES</div>
+      <div class="lbl">ROUTES &amp; WAYPOINTS · SIGNALK RESOURCES</div>
       <button class="tbtn" id="rteClose">CLOSE</button>
     </div>
     <div class="note m0" id="rteAuth"></div>
@@ -340,7 +356,7 @@
       <button class="btn" id="measureBtn" type="button">Measure distance &amp; bearing</button>
       <button class="btn off" id="rteStopNav" hidden>STOP NAVIGATING</button>
     </div>
-    <details id="rteTools"><summary>Tools · route builder &amp; edits</summary>
+    <details id="rteTools" open><summary>Route builder</summary>
       <div class="fx ac gap8" style="flex-wrap:wrap">
         <button class="btn" id="rteNew">＋ NEW ROUTE</button>
         <button class="btn" id="wptFromMark">＋ WAYPOINT FROM MARK</button>

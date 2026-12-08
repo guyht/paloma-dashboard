@@ -2088,6 +2088,7 @@ var el = {};
  'distNum','distUnit','radLbl','winLbl','alarmChip','alarmBtns','muteBtn','ancBtn','menuBtn','menuWrap',
  'modeBtn','gaugeBtn','gaugesCol','markG','llG','ringG','predG',
  'ctlAnchor','ctlUnderway','resG','ctlEdit','edName','edInfo','edHint','edDelPt','edSave','uwSog','uwCog','uwTws','uwMarkGrp',
+ 'edCtx','edCtxNum','edCtxName','edMove','edInsert','edWaypoint','edUndoMove','edUndo','edRedo','edCancel','edLive','edSnap',
  'uwDtw','uwBrg','uwEta','uwDepth','uwSea','uwClearMark','uwAncBtn',
  'wmPanel','genPanel','wmSessionTxt','genSessionTxt','wmSessionLabel','genSessionLabel',
  'fuelRemainingTxt','fuelPercentTxt','fuelEstimateNote','fuelLevelBar',
@@ -2436,14 +2437,33 @@ function renderResources(a, ppm) {
   // whatever is being edited, drawn live
   if (ED.on) {
     var es = ED.pts.map(PX);
+    // the ghost of where a dragged point started
+    if (ED.drag && ED.drag.moved && ED.drag.from) {
+      var gh = PX(ED.drag.from);
+      out += '<circle class="edghost" cx="' + gh.x.toFixed(1) + '" cy="' + gh.y.toFixed(1) + '" r="16"/>';
+    }
+    // a saved waypoint within snapping range
+    if (ED.snap) {
+      var sn = PX(ED.snap);
+      out += '<circle class="edsnap" cx="' + sn.x.toFixed(1) + '" cy="' + sn.y.toFixed(1) + '" r="26"/>';
+    }
     if (es.length > 1) {
-      out += '<polyline class="edln" points="' +
-        es.map(function (p) { return p.x.toFixed(1) + ',' + p.y.toFixed(1); }).join(' ') + '"/>';
+      var edge = es.map(function (p) { return p.x.toFixed(1) + ',' + p.y.toFixed(1); }).join(' ');
+      out += '<polyline class="edln-casing" points="' + edge + '"/><polyline class="edln" points="' + edge + '"/>';
+      // insert affordances: a tap anywhere on the leg inserts, the cross marks it
+      for (i = 1; i < es.length; i++) {
+        if (Math.hypot(es[i].x - es[i - 1].x, es[i].y - es[i - 1].y) < 44) continue;
+        var mx = (es[i - 1].x + es[i].x) / 2, my = (es[i - 1].y + es[i].y) / 2;
+        out += '<g class="edins" transform="translate(' + mx.toFixed(1) + ' ' + my.toFixed(1) + ')">' +
+          '<circle r="11"/><path d="M-4.5 0h9M0 -4.5v9"/></g>';
+      }
     }
     for (i = 0; i < es.length; i++) {
-      out += '<circle class="edpt" cx="' + es[i].x.toFixed(1) + '" cy="' + es[i].y.toFixed(1) +
-        '" r="' + (i === ED.sel ? 9 : 6) + '"/>' +
-        '<text class="legtxt" x="' + (es[i].x + 10).toFixed(1) + '" y="' + (es[i].y - 8).toFixed(1) + '">' + (i + 1) + '</text>';
+      var on = i === ED.sel;
+      out += '<circle class="edpt' + (on ? ' sel' : '') + '" cx="' + es[i].x.toFixed(1) + '" cy="' + es[i].y.toFixed(1) +
+        '" r="' + (on ? 10 : 7) + '"/>' +
+        '<text class="ednum" x="' + es[i].x.toFixed(1) + '" y="' + (es[i].y + 3.5).toFixed(1) +
+        '" text-anchor="middle">' + (i + 1) + '</text>';
     }
   }
   if (out !== resHtml) { resHtml = out; el.resG.innerHTML = out; }
@@ -2610,33 +2630,147 @@ function renderPredictor(a, ppm, t) {
 }
 
 /* ---------- route editor ----------
- * Points are held locally while editing and written back as one resource on
- * save, so a half-built route never lands on the plotter. */
-var ED = { on: false, id: null, name: 'Route', pts: [], sel: -1, valid: null, pairedToken: null };
+ * An explicit edit mode: tap water to append, tap a leg to insert, drag a point
+ * to move it. Points are held locally while editing and written back as one
+ * resource on save — to the route that was opened, so an edit never forks a
+ * second route. Every mutation is undoable, and the draft autosaves. */
+var ED = { on: false, id: null, name: 'Route', pts: [], sel: -1, valid: null, pairedToken: null,
+  undo: [], redo: [], moves: [], drag: null, snap: null, moving: -1, insertAt: -1,
+  draftAt: 0, restored: false };
+var ED_DRAFT_KEY = 'aw.route.draft';
+var ED_SNAP_PX = 40;       // release a point this close to a saved waypoint and it snaps
+var ED_GRAB_PX = 22;       // 44 px diameter target around every point
+var ED_LEG_PX = 20;        // a tap this close to a leg inserts a point on it
 function routeEditorActive() { return ED.on && !chartSurface; }
+function edCopyPts(pts) {
+  return (pts || []).map(function (p) { return { lat: p.lat, lon: p.lon }; });
+}
+function edSnapshot() { return { pts: edCopyPts(ED.pts), sel: ED.sel }; }
+function edApply(s) { ED.pts = edCopyPts(s.pts); ED.sel = s.sel; }
+function edPush(before) {
+  ED.undo.push(before || edSnapshot());
+  if (ED.undo.length > 80) ED.undo.shift();
+  ED.redo.length = 0;
+}
+/* One place that autosaves the draft and repaints. */
+function edCommit(mapOnly) {
+  ED.sel = Math.min(ED.sel, ED.pts.length - 1);
+  edDraftSave();
+  renderEditUI();
+  if (mapOnly) scheduleRender(true); else render();
+}
+function edUndo() {
+  if (!ED.undo.length) return;
+  ED.redo.push(edSnapshot()); edApply(ED.undo.pop());
+  ED.moving = -1; ED.insertAt = -1; edLive(null); edCommit();
+}
+function edRedo() {
+  if (!ED.redo.length) return;
+  ED.undo.push(edSnapshot()); edApply(ED.redo.pop());
+  ED.moving = -1; ED.insertAt = -1; edLive(null); edCommit();
+}
+function edDraftSave() {
+  if (!ED.on) return;
+  ED.draftAt = Date.now();
+  LS.set(ED_DRAFT_KEY, { id: ED.id, name: ED.name, pts: edCopyPts(ED.pts), at: ED.draftAt });
+}
+function edDraftRead(id) {
+  var d = LS.get(ED_DRAFT_KEY, null);
+  return d && Array.isArray(d.pts) && d.id === (id || null) &&
+    d.pts.length && d.pts.every(function (p) {
+      return p && Number.isFinite(p.lat) && Number.isFinite(p.lon) &&
+        Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180;
+    }) ? d : null;
+}
+function edDraftClear() { LS.del(ED_DRAFT_KEY); }
+/* Editing a saved route starts with the whole route on screen; otherwise the
+ * first drag happens outside the view and reads as "nothing responds". */
+function edFit(pts) {
+  if (!pts || pts.length < 2) return;
+  var minLat = 90, maxLat = -90, minLon = 180, maxLon = -180;
+  pts.forEach(function (p) {
+    minLat = Math.min(minLat, p.lat); maxLat = Math.max(maxLat, p.lat);
+    minLon = Math.min(minLon, p.lon); maxLon = Math.max(maxLon, p.lon);
+  });
+  var focus = { lat: (minLat + maxLat) / 2, lon: (minLon + maxLon) / 2 };
+  if (maxLon - minLon > 180) focus = pts[0];
+  if (pts.length > 1 && maxLon - minLon <= 180) {
+    var edge = toXY(maxLat, maxLon, { lat: minLat, lon: minLon });
+    var px = Math.min((VB.w - 80) / Math.max(Math.abs(edge.x), 1), (VB.h - 80) / Math.max(Math.abs(edge.y), 1));
+    cfg.zoom = clampChartZoom(px / chartScaleBase());
+  }
+  var ref = centerRef();
+  if (ref) {
+    var c = toXY(focus.lat, focus.lon, ref);
+    view.mx = c.x; view.my = c.y;   // put the route in the middle of the view
+  }
+  view.browse = focus; view.follow = false;
+}
 function edStart(id) {
   if (ED.on) return;
   var r = id ? RES.routes[id] : null;
-  ED.on = true; ED.id = null; ED.valid = readNavContext(); ED.pairedToken = cfg.token;
-  ED.name = r ? (r.name || 'Route') + ' copy' : 'Route ' + (Object.keys(RES.routes).length + 1);
-  ED.pts = r ? featPts(r) : [];
+  ED.on = true; ED.id = id || null; ED.valid = readNavContext(); ED.pairedToken = cfg.token;
+  ED.undo = []; ED.redo = []; ED.moves = []; ED.drag = null; ED.snap = null;
+  ED.moving = -1; ED.insertAt = -1;
+  var draft = edDraftRead(id);
+  if (draft) {
+    ED.name = draft.name || (r ? (r.name || 'Route') : 'Route ' + (Object.keys(RES.routes).length + 1));
+    ED.pts = edCopyPts(draft.pts); ED.draftAt = draft.at; ED.restored = true;
+  } else {
+    ED.name = r ? (r.name || 'Route') : 'Route ' + (Object.keys(RES.routes).length + 1);
+    ED.pts = r ? featPts(r) : []; ED.restored = false;
+  }
   ED.sel = -1;
   closeRoutes();
+  edFit(ED.pts);
   renderEditUI();
   render();
 }
-function edStop() { ED.on = false; ED.id = null; ED.pts = []; ED.sel = -1; renderEditUI(); render(); }
-function edAdd(lat, lon) {
-  // insert after the selected point, so a route can be extended in the middle
-  var at = ED.sel >= 0 ? ED.sel + 1 : ED.pts.length;
-  ED.pts.splice(at, 0, { lat: lat, lon: lon });
-  ED.sel = at;
+function edStop(keepDraft) {
+  if (!keepDraft) edDraftClear();
+  ED.on = false; ED.id = null; ED.pts = []; ED.sel = -1;
+  ED.undo = []; ED.redo = []; ED.moves = []; ED.drag = null; ED.snap = null;
+  ED.moving = -1; ED.insertAt = -1; ED.restored = false;
+  edLive(null);
   renderEditUI(); render();
+}
+/* Append at the end unless `at` names an insert position. */
+function edAdd(lat, lon, at) {
+  var before = edSnapshot();
+  var i = at == null ? ED.pts.length : clamp(at, 0, ED.pts.length);
+  ED.pts.splice(i, 0, { lat: lat, lon: lon });
+  ED.sel = i;
+  ED.moving = -1; ED.insertAt = -1;
+  edPush(before); edCommit();
+}
+function edMovePoint(i, lat, lon) {
+  if (i < 0 || i >= ED.pts.length) return;
+  var before = edSnapshot();
+  ED.pts[i] = { lat: lat, lon: lon };
+  ED.moves.push({ i: i, before: before.pts[i] });
+  ED.moving = -1; ED.insertAt = -1;
+  edPush(before); edCommit();
+}
+function edUndoMove() {
+  var m = ED.moves.pop();
+  if (!m || m.i < 0 || m.i >= ED.pts.length) { renderEditUI(); return; }
+  var before = edSnapshot();
+  ED.pts[m.i] = { lat: m.before.lat, lon: m.before.lon };
+  ED.sel = m.i;
+  edPush(before); edCommit();
+}
+function edDeleteSel() {
+  if (ED.sel < 0) return;
+  var before = edSnapshot();
+  ED.pts.splice(ED.sel, 1);
+  ED.sel = Math.min(ED.sel, ED.pts.length - 1);
+  ED.moves = []; ED.moving = -1; ED.insertAt = -1;
+  edPush(before); edCommit();
 }
 /* Nearest editable point to a viewBox coordinate, within grab range. */
 function edHit(v, a, ppm) {
   if (!ED.on || !a) return -1;
-  var best = -1, bd = 22 * 22;
+  var best = -1, bd = ED_GRAB_PX * ED_GRAB_PX;
   for (var i = 0; i < ED.pts.length; i++) {
     var q = toXY(ED.pts[i].lat, ED.pts[i].lon, a);
     var dx = (VB.cx + q.x * ppm) - view.mx * ppm - v.x;
@@ -2646,16 +2780,107 @@ function edHit(v, a, ppm) {
   }
   return best;
 }
+/* Nearest draft leg to a viewBox coordinate: the index the new point goes
+ * after, or -1. */
+function edLegAt(v, a) {
+  if (!a || ED.pts.length < 2) return -1;
+  var best = -1, bd = ED_LEG_PX;
+  var scr = ED.pts.map(function (p) { return chartPixel(p, a); });
+  for (var i = 1; i < scr.length; i++) {
+    var hit = segmentHit(v, scr[i - 1], scr[i]);
+    if (hit.distance <= bd) { bd = hit.distance; best = i - 1; }
+  }
+  return best;
+}
+/* Nearest saved waypoint to a screen point, for the snap ring. */
+function edSnapAt(x, y, a) {
+  var best = null, bd = ED_SNAP_PX;
+  if (!a) return null;
+  Object.keys(RES.waypoints).forEach(function (id) {
+    var p = featPts(RES.waypoints[id])[0];
+    if (!p) return;
+    var s = chartPixel(p, a), d = Math.hypot(s.x - x, s.y - y);
+    if (d <= bd) {
+      bd = d;
+      best = { id: id, name: RES.waypoints[id].name || 'Waypoint', lat: p.lat, lon: p.lon };
+    }
+  });
+  return best;
+}
+/* Live distance and bearing for the leg the moved point belongs to, drawn next
+ * to the point. Nothing about the rest of the screen moves. */
+function edLive(pt, i) {
+  var box = el.edLive; if (!box) return;
+  var label = el.edSnap;
+  if (!pt || i == null || i < 0) {
+    box.hidden = true;
+    if (label) label.hidden = true;
+    return;
+  }
+  var a = centerRef();
+  var other = i > 0 ? ED.pts[i - 1] : ED.pts[i + 1];
+  var s = a ? chartPixel(pt, a) : null;
+  if (other && s) {
+    var dist = distM(other.lat, other.lon, pt.lat, pt.lon);
+    var brg = i > 0 ? bearingTo(other, pt) : bearingTo(pt, other);
+    var sogMps = numOr(dVal('sog'));
+    var sogKn = sogMps == null ? null : sogMps * KN;
+    var eta = sogKn != null && sogKn > 0.3 ? dist / 1852 / sogKn : null;
+    box.innerHTML = '<div class="l1">' + fmtDist(dist) + '</div><div class="l2">' +
+      compass(Math.round(brg) % 360) + (eta == null ? '' :
+        ' · ETA ' + (eta < 1 ? Math.round(eta * 60) + ' min' : fmtClock24(Date.now() + eta * 3600000))) +
+      '</div>';
+    box.hidden = false;
+    box.style.left = Math.round(Math.min(Math.max(s.x + 18, 6), VB.w - 150)) + 'px';
+    box.style.top = Math.round(Math.max(s.y - 58, 6)) + 'px';
+  } else {
+    box.hidden = true;
+  }
+  if (label) {
+    if (!ED.snap) { label.hidden = true; }
+    else {
+      label.textContent = 'Snap · ' + ED.snap.name;
+      label.hidden = false;
+      var q = a ? chartPixel(ED.snap, a) : null;
+      if (q) {
+        label.style.left = Math.round(Math.max(q.x - 60, 4)) + 'px';
+        label.style.top = Math.round(Math.max(q.y + 30, 4)) + 'px';
+      }
+    }
+  }
+}
+function edHideLive() { edLive(null); }
 function renderEditUI() {
   el.ctlEdit.hidden = !routeEditorActive();
-  if (!ED.on) return;
+  if (!ED.on) { edHideLive(); return; }
   el.edName.textContent = ED.name;
   el.edInfo.textContent = ED.pts.length + (ED.pts.length > 1 ? ' · ' + fmtDist(routeLength(ED.pts)) : '');
-  el.edDelPt.hidden = ED.sel < 0;
+  var sel = ED.sel;
+  el.edCtx.classList.toggle('idle', sel < 0);
+  if (sel >= 0) {
+    el.edCtxNum.textContent = sel + 1;
+    el.edCtxName.textContent = 'Point ' + (sel + 1) + ' selected';
+  } else {
+    el.edCtxNum.textContent = '·';
+    el.edCtxName.textContent = 'No point selected';
+  }
+  el.edMove.disabled = sel < 0;
+  el.edInsert.disabled = sel < 0;
+  el.edWaypoint.disabled = sel < 0 || !cfg.token;
+  el.edUndoMove.disabled = sel < 0 || !ED.moves.length;
+  el.edDelPt.disabled = sel < 0;
+  el.edUndo.disabled = !ED.undo.length;
+  el.edRedo.disabled = !ED.redo.length;
   el.edSave.disabled = ED.pts.length < 2 || !cfg.token || !ED.valid?.() || cfg.token !== ED.pairedToken;
-  el.edHint.textContent = !cfg.token ? 'Not paired — editing works but SAVE needs write access (SETUP → PAIR WITH SIGNALK).'
-    : ED.pts.length < 2 ? 'Open Map actions (right-click, hold or Shift+F10) to add points. A route needs at least two.'
-    : 'Map actions to add; tap a point to select or drag to move.';
+  var hint;
+  if (!cfg.token) hint = 'Not paired — editing works but SAVE needs write access (SETUP → PAIR WITH SIGNALK).';
+  else if (ED.moving >= 0) hint = 'Tap the chart to place point ' + (ED.moving + 1) + '.';
+  else if (ED.insertAt >= 0) hint = 'Tap the chart to insert a point after ' + (ED.insertAt + 1) + '.';
+  else if (ED.pts.length < 2) hint = 'Tap the water to add points. A route needs at least two.';
+  else hint = 'Tap water to add · tap a leg to insert · drag a point to move.';
+  if (ED.restored && ED.draftAt) hint += ' Draft restored.';
+  else if (ED.draftAt) hint += ' Draft saved ' + fmtClock24(ED.draftAt) + '.';
+  el.edHint.textContent = hint;
 }
 
 /* ---------- routes sheet ---------- */
@@ -2707,10 +2932,14 @@ function renderRouteList() {
         '<span class="lbl">' + n + ' PTS · ' + fmtDist(r.distance || routeLength(featPts(r))) +
           (k === activeRouteId ? ' · ACTIVE' : '') + '</span></span>' +
       '<span class="fx ac gap8">' +
-        '<button class="tbtn" data-act="preview">Show on chart</button>' +
-        (cfg.token ? '<button class="tbtn" data-act="go">' + (k === activeRouteId ? 'Restart course' : 'Activate route') + '</button>' : '') +
-        (tools ? '<button class="tbtn" data-act="rev">Reverse course</button>' +
-          '<button class="tbtn" data-act="edit"' + (ED.on ? ' disabled' : '') + '>Edit a copy</button><button class="tbtn" data-act="del">Delete</button>' : '') +
+        '<button class="tbtn" data-act="preview">Show</button>' +
+        (tools ? '<button class="tbtn" data-act="edit"' + (ED.on ? ' disabled' : '') + '>Edit</button>' +
+          '<button class="tbtn" data-act="more" aria-label="More actions" aria-expanded="false">···</button>' +
+          '<span class="moreact">' +
+            (cfg.token ? '<button class="tbtn" data-act="go">' + (k === activeRouteId ? 'Restart' : 'Activate') + '</button>' : '') +
+            '<button class="tbtn" data-act="rev">Reverse</button>' +
+            '<button class="tbtn" data-act="del">Delete</button>' +
+          '</span>' : (cfg.token ? '<button class="tbtn" data-act="go">' + (k === activeRouteId ? 'Restart' : 'Activate') + '</button>' : '')) +
         '</span></div>';
   }
   for (k in RES.waypoints) {
@@ -2722,9 +2951,12 @@ function renderRouteList() {
         '<span class="mono fs14 fw6' + (k === destId ? ' chg' : '') + '">⬦ ' + escXml(w.name || 'Waypoint') + '</span>' +
         '<span class="lbl">WAYPOINT' + dd + (k === destId ? ' · DESTINATION' : '') + '</span></span>' +
       '<span class="fx ac gap8">' +
-        '<button class="tbtn" data-act="preview">Show on chart</button>' +
-        (cfg.token ? '<button class="tbtn" data-act="go">Activate waypoint</button>' : '') +
-        (tools ? '<button class="tbtn" data-act="del">Delete</button>' : '') + '</span></div>';
+        '<button class="tbtn" data-act="preview">Show</button>' +
+        (tools ? '<button class="tbtn" data-act="more" aria-label="More actions" aria-expanded="false">···</button>' +
+          '<span class="moreact">' +
+            (cfg.token ? '<button class="tbtn" data-act="go">Activate</button>' : '') +
+            '<button class="tbtn" data-act="del">Delete</button>' +
+          '</span>' : (cfg.token ? '<button class="tbtn" data-act="go">Activate</button>' : '')) + '</span></div>';
   }
   $('rteList').innerHTML = rows || '<div class="note m0">No routes or waypoints on the server yet.</div>';
 }
@@ -3319,11 +3551,8 @@ function renderMapActions() {
     });
     else {
       action('Show whole route', function() { previewResource('routes',target.id); });
-      if (!ED.on) action('Edit a copy of this route', function() {
-        edStart(null);
-        ED.name = target.name + ' copy';
-        ED.pts = target.points.map(function(p) { return {lat:p.lat,lon:p.lon}; });
-        renderEditUI(); scheduleRender(true);
+      if (!ED.on) action('Edit this route', function () {
+        edStart(target.id);
       });
     }
   } else if (target) {
@@ -3359,7 +3588,12 @@ document.addEventListener('pointerdown', function(e) {
 });
 chart.addEventListener('keydown', function(e) {
   if (e.target !== chart) return;
-  if (e.key === 'Escape' && window.PalomaWeather?.cancelPointPick?.()) {
+  if (routeEditorActive() && (e.metaKey || e.ctrlKey) && (e.key === 'z' || e.key === 'Z')) {
+    e.preventDefault(); e.stopPropagation();
+    if (e.shiftKey) edRedo(); else edUndo();
+  } else if (routeEditorActive() && (e.key === 'Delete' || e.key === 'Backspace') && ED.sel >= 0) {
+    e.preventDefault(); e.stopPropagation(); edDeleteSel();
+  } else if (e.key === 'Escape' && window.PalomaWeather?.cancelPointPick?.()) {
     e.preventDefault(); e.stopPropagation();
   } else if ((e.key === 'Enter' || e.key === ' ') && !measure.on && !ED.on && !manualAnchor.draft && window.PalomaWeather?.pickPoint?.()) {
     e.preventDefault(); e.stopPropagation();
@@ -3402,7 +3636,7 @@ chart.addEventListener('pointerdown', function (e) {
   heldUntil = 0;
   if (anchorPreviewDrag) { cancelAnchorPreviewDrag(); return; }
   if (!touches.size && grabAnchorPreview(e)) return;
-  var target = touches.size ? null : hitAis(e.clientX, e.clientY);
+  var target = touches.size || routeEditorActive() ? null : hitAis(e.clientX, e.clientY);
   aisPress = target ? { id: target, pointer: e.pointerId, x:e.clientX, y:e.clientY } : null;
   if (target && e.cancelable) e.preventDefault();
   touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -3425,10 +3659,13 @@ chart.addEventListener('pointerdown', function (e) {
   }
   // editing: grabbing an existing point drags it instead of panning the chart
   if (routeEditorActive()) {
-    var hitI = edHit(evToVb(e.clientX, e.clientY), centerRef(), chartPpm());
+    var edv = evToVb(e.clientX, e.clientY);
+    var hitI = edHit(edv, centerRef(), chartPpm());
     if (hitI >= 0) {
-      ED.sel = hitI;
-      edDrag = { id: e.pointerId, i: hitI };
+      ED.sel = hitI; ED.moving = -1; ED.insertAt = -1;
+      edDrag = { id: e.pointerId, i: hitI, x0: edv.x, y0: edv.y, moved: false,
+        from: { lat: ED.pts[hitI].lat, lon: ED.pts[hitI].lon }, before: edSnapshot() };
+      ED.drag = edDrag;
       renderEditUI(); scheduleRender(true);
       return;
     }
@@ -3436,7 +3673,7 @@ chart.addEventListener('pointerdown', function (e) {
   panPt = { x: e.clientX, y: e.clientY, id: e.pointerId, on: false };
   lpStart = { x: e.clientX, y: e.clientY };
   clearTimeout(lpTimer);
-  if (e.pointerType !== 'mouse') lpTimer = setTimeout(function () {
+  if (e.pointerType !== 'mouse' && !routeEditorActive()) lpTimer = setTimeout(function () {
     heldUntil = Date.now() + 1400;
     var target = aisPress && aisPress.id;
     aisPress = null; lpStart = null; panPt = null;
@@ -3456,9 +3693,18 @@ chart.addEventListener('pointermove', function (e) {
   }
   if (edDrag && edDrag.id === e.pointerId && routeEditorActive()) {
     var a2 = centerRef(); if (!a2) return;
-    var m2 = vbToM(evToVb(e.clientX, e.clientY));
-    var p2 = fromXY(m2.x, m2.y, a2);
+    var v2 = evToVb(e.clientX, e.clientY);
+    if (!edDrag.moved) {
+      if (Math.hypot(v2.x - edDrag.x0, v2.y - edDrag.y0) < 3) return;
+      edDrag.moved = true;
+      edPush(edDrag.before);          // one undo step per drag, not per frame
+    }
+    var snap = edSnapAt(v2.x, v2.y, a2);
+    ED.snap = snap;
+    var p2 = snap ? { lat: snap.lat, lon: snap.lon }
+      : fromXY(vbToM(v2).x, vbToM(v2).y, a2);
     ED.pts[edDrag.i] = { lat: p2.lat, lon: p2.lon };
+    edLive(p2, edDrag.i);
     renderEditUI(); scheduleRender(true);
     return;
   }
@@ -3502,6 +3748,22 @@ chart.addEventListener('pointermove', function (e) {
       if (ev === 'pointerup' && measureDrag.moved) measure.place(measureDrag.preview,measureDrag.key);
       measureDrag = null; scheduleRender(true);
     }
+    /* Editing: a tap that did not pan adds a point — on the water it appends,
+       on a leg it inserts there. No menu, no long press, no selection needed. */
+    if (ev === 'pointerup' && routeEditorActive() && !pinch && !edDrag && panPt &&
+        panPt.id === e.pointerId && !panPt.on &&
+        Math.hypot(e.clientX - panPt.x, e.clientY - panPt.y) <= 6) {
+      var tapV = evToVb(e.clientX, e.clientY), tapP = chartPoint(tapV);
+      if (tapP) {
+        if (ED.moving >= 0) edMovePoint(ED.moving, tapP.lat, tapP.lon);
+        else {
+          var leg = ED.insertAt >= 0 ? ED.insertAt : edLegAt(tapV, centerRef());
+          edAdd(tapP.lat, tapP.lon, leg >= 0 ? leg + 1 : null);
+        }
+        cancelChartGesture();
+        return;
+      }
+    }
     if (ev === 'pointerup' && Date.now() >= heldUntil && !measure.on && !ED.on && !manualAnchor.draft &&
         !pinch && !edDrag && panPt && panPt.id === e.pointerId && !panPt.on &&
         Math.hypot(e.clientX-panPt.x,e.clientY-panPt.y)<=6 &&
@@ -3527,7 +3789,15 @@ chart.addEventListener('pointermove', function (e) {
         panPt = { id: remaining[0], x: remaining[1].x, y: remaining[1].y, on: true };
       }
     }
-    if (edDrag && edDrag.id === e.pointerId) edDrag = null;
+    if (edDrag && edDrag.id === e.pointerId) {
+      if (edDrag.moved) {
+        ED.moves.push({ i: edDrag.i, before: edDrag.from });
+        edDraftSave();
+      }
+      edDrag = null; ED.drag = null; ED.snap = null;
+      edLive(null);
+      renderEditUI(); scheduleRender(true);
+    }
     if (panPt && panPt.id === e.pointerId) panPt = null;
     clearTimeout(lpTimer); lpStart = null;
   });
@@ -3606,7 +3876,12 @@ function placeChartControls(mode) {
   var mobile = mode === 'phone', full = mode === 'rail';
   chartWrap.prepend(chartToolbar);
   var group = full ? rail : quickTools;
-  group.append($('chartToolsBtn'), $('rteBtn'), $('chartMeasureBtn'), $('chartWeatherBtn'), $('anchorPreviewBtn'), $('chartInstrumentsBtn'));
+  group.append($('chartToolsBtn'), $('chartMeasureBtn'), $('chartWeatherBtn'), $('anchorPreviewBtn'), $('chartInstrumentsBtn'));
+  // Routes is a primary planning tool, not a drawer item: on the helm widths it
+  // sits in the toolbar, one tap from the chart. The phone toolbar is already a
+  // single full row that clips, so there it stays in the Tools drawer.
+  if (full || mobile) group.append($('rteBtn'));
+  else chartToolbar.querySelector('.pbar').append($('rteBtn'));
   quickTools.append($('chartCompactBtn'), $('chartPanelBtn'));
   $('chartMeasureBtn').hidden = mobile;
   $('chartInstrumentsBtn').hidden = !full;
@@ -3800,6 +4075,11 @@ $('rteList').addEventListener('click', function (e) {
   var row = btn.closest('.resrow'); if (!row) return;
   var kind = row.dataset.kind, id = row.dataset.id, act = btn.dataset.act;
   if (act === 'preview') { previewResource(kind, id); return; }
+  if (act === 'more') {
+    var open = row.classList.toggle('open');
+    btn.setAttribute('aria-expanded', String(open));
+    return;
+  }
   if (!cfg.token) return;
   if (act === 'edit') { edStart(id); return; }
   if (act === 'del') {
@@ -3821,19 +4101,38 @@ $('rteList').addEventListener('click', function (e) {
   }
 });
 
-$('edCancel').addEventListener('click', edStop);
-$('edDelPt').addEventListener('click', function () {
+$('edCancel').addEventListener('click', function () { edStop(); });
+$('edDelPt').addEventListener('click', edDeleteSel);
+$('edUndo').addEventListener('click', edUndo);
+$('edRedo').addEventListener('click', edRedo);
+$('edUndoMove').addEventListener('click', edUndoMove);
+$('edMove').addEventListener('click', function () {
   if (ED.sel < 0) return;
-  ED.pts.splice(ED.sel, 1);
-  ED.sel = Math.min(ED.sel, ED.pts.length - 1);
-  renderEditUI(); render();
+  ED.moving = ED.sel; ED.insertAt = -1;
+  renderEditUI(); chart.focus({ preventScroll: true });
+});
+$('edInsert').addEventListener('click', function () {
+  if (ED.sel < 0) return;
+  ED.insertAt = ED.sel; ED.moving = -1;
+  renderEditUI(); chart.focus({ preventScroll: true });
+});
+$('edWaypoint').addEventListener('click', function () {
+  var p = ED.sel >= 0 ? ED.pts[ED.sel] : null;
+  if (!p || !cfg.token) return;
+  var self = this, i = ED.sel + 1;
+  btnBusy(self, saveWaypoint(null, 'WP ' + i + ' · ' + ED.name, p).then(function () {
+    return loadResources();
+  }), 'SAVED');
 });
 $('edSave').addEventListener('click', function () {
   if (!cfg.token || !ED.valid?.() || cfg.token !== ED.pairedToken || ED.pts.length < 2 || this.disabled) return;
-  var self = this;
-  btnBusy(self, saveRoute(null, ED.name, ED.pts).then(function () {
+  var self = this, id = ED.id;
+  // Save back to the route that was opened. Only a new draft posts a resource.
+  btnBusy(self, saveRoute(id, ED.name, ED.pts).then(function () {
     return loadResources();
-  }).then(function () { edStop(); }), 'SAVED');
+  }).then(function () {
+    edStop(false);
+  }), 'SAVED');
 });
 
 /* ---------- pairing ---------- */

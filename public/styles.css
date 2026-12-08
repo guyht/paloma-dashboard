@@ -51,14 +51,9 @@ input,textarea,select,.other,.note,.dbg td.val{-webkit-touch-callout:default;
 .chip.live{color:var(--cy);border-color:var(--cy)}
 .chip.warn{color:var(--am);border-color:var(--am)}
 .chip.alrm{color:#fff;background:var(--red);border-color:var(--red);animation:blink 1s steps(2) infinite}
-/* Anchor band: app level, directly under the header and outside #pages. #pages
-   carries a transform, so anything inside it is trapped below .scrim{z-index:20}
-   and an open panel could hide a live alarm. */
-.anchor-band{position:relative;z-index:40;display:flex;align-items:center;gap:8px;padding:0 8px}
-.anchor-band:empty{display:none}
 #gpsChip{cursor:pointer;-webkit-tap-highlight-color:transparent}
 @keyframes blink{50%{opacity:.45}}
-.tbtn{font-family:'Silkscreen',monospace;font-size:10px;padding:6px 10px;border-radius:6px;border:1px solid var(--line);background:none;color:var(--ink);cursor:pointer}
+.tbtn{font-family:'Silkscreen',monospace;font-size:10px;padding:6px 10px;border-radius:6px;border:1px solid var(--line);background:none;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;-webkit-tap-highlight-color:transparent}
 .btn{font-family:'Silkscreen',monospace;font-size:11px;padding:10px 14px;border-radius:8px;border:1px solid var(--cy);background:var(--glow);color:var(--cy);cursor:pointer;white-space:nowrap}
 .btn.warn{border-color:var(--am);color:var(--am);background:none}
 .btn.off{border-color:var(--line);color:var(--sub);background:none}
@@ -166,6 +161,86 @@ input,textarea,select,.other,.note,.dbg td.val{-webkit-touch-callout:default;
 /* the point being dragged while editing */
 .edpt{fill:var(--am);stroke:var(--panel);stroke-width:2}
 .edln{fill:none;stroke:var(--am);stroke-width:2;stroke-dasharray:6 5}
+
+/* ---- route editing: drawn points, insert affordances, drag feedback ---- */
+/* Visible marker stays small; the 44 px target is the invisible circle the
+   hit test uses, so the chart does not fill with discs. */
+.edpt.sel{fill:var(--am);stroke:var(--panel);stroke-width:2.6}
+.ednum{font:700 10px/1 'Chivo Mono',monospace;fill:#fff;pointer-events:none;paint-order:stroke;
+  stroke:rgba(0,0,0,.35);stroke-width:2px}
+.edln-casing{fill:none;stroke:var(--panel);stroke-width:5.5;stroke-linejoin:round;opacity:.85}
+.edins{pointer-events:none}
+.edins circle{fill:var(--panel);stroke:var(--am);stroke-width:1.6;opacity:.9}
+.edins path{stroke:var(--am);stroke-width:1.8;stroke-linecap:round;fill:none}
+.edghost{fill:none;stroke:var(--sub);stroke-width:1.6;stroke-dasharray:5 4;opacity:.8}
+.edsnap{fill:none;stroke:var(--cy);stroke-width:1.8;stroke-dasharray:6 5;pointer-events:none}
+/* live readout that follows the point being placed — the one thing over the
+   chart, and only while a drag is in progress */
+.ed-live{position:absolute;z-index:6;pointer-events:none;min-width:86px;padding:6px 9px;border-radius:8px;
+  background:var(--panel);border:1px solid var(--am);box-shadow:0 8px 20px rgba(0,0,0,.28);color:var(--ink)}
+.ed-live .l1{font:600 15px/1 'Chivo Mono',monospace;white-space:nowrap}
+.ed-live .l2{font:500 10px/1 'Chivo Mono',monospace;color:var(--sub);margin-top:3px;white-space:nowrap}
+.ed-snap{position:absolute;z-index:6;pointer-events:none;padding:3px 7px;border-radius:6px;
+  background:var(--panel);border:1px solid var(--cy);color:var(--cy);
+  font:600 10px/1 'Space Grotesk',sans-serif;white-space:nowrap}
+
+/* ---- route editor control strip: contextual row docked above the actions ---- */
+.ed-bar{flex-direction:column;align-items:stretch;gap:0;padding:0;min-width:0;max-width:100%;overflow:hidden}
+.ed-ctxrow,.ed-mainrow{display:flex;align-items:center;gap:6px;padding:6px 10px;flex-wrap:wrap;min-width:0;max-width:100%}
+/* The row keeps its height whether or not a point is selected: showing or
+   hiding it must never resize the chart under a finger that is about to drag. */
+.ed-ctxrow{min-height:56px;border-bottom:1px solid var(--line);background:var(--grid)}
+.ed-ctxrow.idle{color:var(--sub)}
+.ed-ctxrow.idle .ed-act{opacity:.5}
+.ed-ctxrow.idle .ed-num{background:var(--sub);opacity:.6}
+.ed-ctxrow[hidden]{display:none}
+.ed-tag{display:flex;align-items:center;gap:6px;font:600 11px/1 'Space Grotesk',sans-serif;color:var(--ink);
+  padding-right:8px;border-right:1px solid var(--line);white-space:nowrap}
+.ed-num{width:22px;height:22px;border-radius:50%;background:var(--am);color:#fff;
+  font:700 11px/1 'Chivo Mono',monospace;display:grid;place-items:center}
+.ed-act{min-height:44px;padding:0 9px;border-radius:8px;border:1px solid var(--line);
+  background:var(--panel);color:var(--ink);font:600 11px/1 'Space Grotesk',sans-serif;
+  display:inline-flex;align-items:center;gap:5px;cursor:pointer;white-space:nowrap}
+.ed-act:hover{border-color:var(--cy);color:var(--cy)}
+.ed-act[disabled]{opacity:.4;cursor:default}
+.ed-act.danger{color:var(--red);border-color:rgba(220,61,39,.45)}
+.ed-icon{width:44px;height:44px;flex:none;border-radius:8px;border:1px solid var(--line);
+  background:none;color:var(--ink);display:grid;place-items:center;cursor:pointer}
+.ed-icon svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;
+  stroke-linecap:round;stroke-linejoin:round}
+.ed-icon[disabled]{opacity:.32;cursor:default}
+.ed-hint{flex-basis:100%;max-width:none;font-size:10px;color:var(--sub);line-height:1.4;
+  min-height:1.4em;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+#ctlEdit .btn{min-height:44px;padding:0 10px;font-size:11px;white-space:nowrap}
+/* Route rows are a list of places, not a table: one line, 56 px, so six of them
+   fit. Primary actions stay on the row; Reverse/Delete sit behind ··· so five
+   text buttons never force a second line. The doubled class outranks the
+   generic #rteScrim .resrow wrapping rule further down this file. */
+#rteScrim .resrow.resrow{min-height:56px;align-items:center;padding:6px;border-radius:8px;
+  flex-wrap:nowrap;gap:10px;overflow:hidden}
+#rteScrim .resrow.resrow>.col{flex:1 1 0;min-width:0;overflow:hidden}
+#rteScrim .resrow.resrow .mono,#rteScrim .resrow.resrow .lbl{display:block;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+#rteScrim .resrow.resrow>.fx{flex:none;flex-wrap:nowrap;gap:6px}
+#rteScrim .resrow .tbtn{min-height:44px;padding:0 9px}
+#rteScrim .resrow .moreact{display:none}
+#rteScrim .resrow.open{flex-wrap:wrap!important;overflow:visible}
+#rteScrim .resrow.open .moreact{display:inline-flex;gap:6px;flex-wrap:wrap}
+#rteScrim .resrow+.resrow{border-top:1px solid var(--grid)}
+@media(max-width:600px){
+  .ed-ctxrow,.ed-mainrow{gap:6px;padding:6px 8px}
+  /* one row that scrolls rather than two that wrap: the strip must not eat the chart */
+  .ed-ctxrow{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;width:100%}
+  .ed-mainrow{row-gap:8px}
+  #ctlEdit .btn{margin-left:auto}
+  .ed-ctxrow::-webkit-scrollbar{display:none}
+  .ed-ctxrow .ed-tag{flex:none}
+  .ed-ctxrow .f1{display:none}
+  .ed-hint{max-width:100%;order:9;flex-basis:100%;min-height:1.4em;-webkit-line-clamp:1}
+  .ed-tag{border-right:0}
+  .ed-tag #edCtxName{display:none}
+  .ed-act{padding:0 8px}
+}
 
 /* laylines: starboard tack cyan, port amber, matching the TWA readout */
 .llS{fill:none;stroke:var(--cy);stroke-width:2;stroke-dasharray:10 8;opacity:.9}

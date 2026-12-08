@@ -500,8 +500,8 @@ test('one Tools palette keeps Layers and Routes reachable across chart layouts',
       const tools = controls === 'phone'
         ? page.locator('#mobileChartToolsBtn') : page.locator('#chartToolsBtn');
       // Opening the palette re-parents the toolbar (chartWrap.prepend), which detaches
-      // the trigger mid-click; dispatch the toggle directly.
-      if (controls === 'phone') await tools.dispatchEvent('click');
+      // the trigger mid-click; fire the toggle in the page instead.
+      if (controls === 'phone') await page.evaluate(() => document.querySelector('#mobileChartToolsBtn').click());
       for (const id of ['#chartToolsBtn', '#rteBtn']) {
         const box = await page.locator(id).boundingBox();
         assert.ok(box && box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= width, id);

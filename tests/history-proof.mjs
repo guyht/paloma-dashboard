@@ -279,8 +279,11 @@ async function run(engine, name, viewport) {
   assert.equal(await page.locator('#historyBanner').isVisible(), true);
   assert.match(await page.locator('#historyBanner').textContent(), /VIEWING HISTORY/);
   assert.equal(await page.locator('#depthTxt').textContent(), '24.6');
-  assert.equal(await page.locator('#housePowerTxt').textContent(), '-420 W');
-  assert.equal(await page.locator('#socTxt').textContent(), '78%');
+  // The rail's POWER card shows the recorded SOC in its numeral and its bar,
+  // and nothing the recording does not hold (the solar wattage reads '—').
+  assert.equal(await page.locator('#socTxt').textContent(), '78');
+  assert.match(await page.locator('#powerCard .pw-track').getAttribute('aria-valuenow'), /^7[78]$/);
+  assert.equal(await page.locator('#totW').textContent(), '—');
   assert.equal(await page.locator('#uwSog').textContent(), '6.8');
   assert.equal(await page.locator('#historyG .hist-boat').count(), 1);
   assert.equal(await page.locator('#historyG .hist-track.solid').count(), 1);

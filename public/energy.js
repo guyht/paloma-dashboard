@@ -82,6 +82,33 @@ var PalomaEnergy = (function () {
     };
   }
 
+  /* Overnight projection for the POWER card. The bank's night drop is learned
+   * from this boat's own record: the mean (dusk SOC − dawn SOC) over the last
+   * seven complete nights, each counted only when the history holds a SOC
+   * sample within three hours of both 23:00 and 07:00 and the bank actually
+   * discharged. No bank capacity is assumed, so a night the record does not
+   * cover simply produces no projection (the card shows an em dash). */
+  function nightSocDrop(series, now) {
+    var rows = (series && Array.isArray(series.soc) ? series.soc : []).filter(function (row) {
+      return Array.isArray(row) && Number.isFinite(row[0]) && Number.isFinite(row[1]) && row[1] >= 0 && row[1] <= 1;
+    }).sort(function (a, b) { return a[0] - b[0]; });
+    if (!rows.length) return null;
+    function sampleAt(t, span) {
+      var found = null;
+      rows.forEach(function (row) { if (row[0] <= t && t - row[0] <= span) found = row[1]; });
+      return found;
+    }
+    var today = dayStart(now), drops = [];
+    for (var n = 1; n <= 7; n++) {
+      var dusk = today - n * DAY + 23 * HOUR, dawn = dusk + 8 * HOUR;
+      if (dawn > now) continue;
+      var a = sampleAt(dusk, 3 * HOUR), b = sampleAt(dawn, 3 * HOUR);
+      if (a !== null && b !== null && a > b) drops.push(a - b);
+    }
+    if (!drops.length) return null;
+    return drops.reduce(function (sum, drop) { return sum + drop; }, 0) / drops.length;
+  }
+
   function totalConsumption(dc,inverter) {
     return Number.isFinite(dc) && dc >= 0 && Number.isFinite(inverter) ? dc + Math.max(0,-inverter) : null;
   }
@@ -172,5 +199,5 @@ var PalomaEnergy = (function () {
     return { days: days, averages: { one: yesterday, seven: mean(completeConsumption) }, today: today, forecast: forecast };
   }
 
-  return { timeZone: timeZone, dayStart: dayStart, dayLabel: dayLabel, nightRanges: nightRanges, analyse: analyse, chargingSeries: chargingSeries, totalConsumption: totalConsumption, consumptionSeries: consumptionSeries };
+  return { timeZone: timeZone, dayStart: dayStart, dayLabel: dayLabel, nightRanges: nightRanges, analyse: analyse, chargingSeries: chargingSeries, totalConsumption: totalConsumption, consumptionSeries: consumptionSeries, nightSocDrop: nightSocDrop };
 }());

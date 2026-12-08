@@ -332,9 +332,9 @@
 
     <div data-instrument="depth" class="card" id="depthCard"></div>
 
-    <div class="card" data-instrument="battery" id="houseGauge"></div>
-
-    <div class="card" data-instrument="solar" id="solarGauge"></div>
+    <!-- One POWER card for battery + solar (12-r4): full rail width, shown when
+         either the bank or the arrays are configured, as the two old cards were. -->
+    <div class="card span2" data-instrument="battery solar" id="powerCard"></div>
 
     <div data-instrument="climate" class="card" id="climateCard"></div>
 

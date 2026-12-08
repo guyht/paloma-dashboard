@@ -984,7 +984,7 @@ test('selected raster drapes over one signed land and seabed terrain mesh', asyn
   await page.waitForSelector('#primaryRaster[data-coverage="complete"]');
 });
 
-test('wind, bank, solar, climate and vessel cards display Signal K readings across pages', async t => {
+test('wind and power cards display Signal K readings across pages', async t => {
   const app = await setup(t, { webgl: false, enabledItems: ['battery', 'solar', 'climate', 'energy'] });
   const { page } = app;
   await page.waitForSelector('#primaryChartUnavailable');
@@ -995,16 +995,13 @@ test('wind, bank, solar, climate and vessel cards display Signal K readings acro
     epochSoc: 0.52, power: -24, amps: -2, volt: 12, solarW: 130, y1: 36000, y2: 0,
     y3: 72000, itemp: 298.15, hum: 0, loadW: 45, inverterW: 0 }).map(([key, value]) => sample(key, value));
   app.delta(4, sounder, 0, values);
-  await page.waitForFunction(() => document.querySelector('#socTxt').textContent === '15%');
+  await page.waitForFunction(() => document.querySelector('#socTxt').textContent === '15');
   assert.equal(await page.locator('#windSpd').textContent(), '9.7');
   assert.equal(await page.locator('#dirTxt').textContent(), 'N 029°');
   assert.equal(await page.locator('#needle').getAttribute('transform'), 'rotate(29 100 100)');
   assert.equal(await page.locator('#ticksG line').count(), 24);
-  assert.equal(await page.locator('#epochSocTxt').textContent(), '52.0%');
   assert.equal(await page.locator('#socBar.red').count(), 1);
-  assert.equal(await page.locator('#ampLbl').textContent(), 'DRAWING');
   assert.equal(await page.locator('#totW').textContent(), '130');
-  assert.equal(await page.locator('#ydayTxt').textContent(), '30 Wh');
   assert.equal(await page.locator('#itempTxt').textContent(), '25.0');
   assert.equal(await page.locator('#humTxt').textContent(), '0');
   assert.equal(await page.locator('#boatIdentity').textContent(), 'Fixture vessel');
@@ -1622,8 +1619,8 @@ test('instrument labels sit on the 12 px floor and their cards grow instead of c
     // needs. Write representative values in, then measure in this same task so
     // the instrument renderer cannot overwrite them mid-measure.
     const write = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
-    write('voltTxt', '26.80'); write('ampsTxt', '+0.0'); write('epochSocTxt', '98.0%');
-    write('housePowerTxt', '+0 W'); write('itempTxt', '29.6'); write('humTxt', '76');
+    write('voltTxt', '26.8'); write('ampsTxt', '+0.0');
+    write('itempTxt', '29.6'); write('humTxt', '76');
     write('otempTxt', '28.2'); write('ohumTxt', '84');
     const rail = document.getElementById('gaugesCol');
     const cards = [...rail.querySelectorAll('.card')].map(card => ({
@@ -1731,3 +1728,143 @@ test('design tokens hold: day by default, one grotesk, no pixel font, nothing un
     await page.evaluate(() => document.getElementById('app').classList.remove('night'));
   }
 });
+
+// POWER is one card, as 12-r4 draws it: SOC numeral, solar watts, the bar, the
+// bank's volts/amps, tonight's draw and the sunrise/fridge footer. The old
+// HOUSE BATTERY and SOLAR cards are gone, and nothing on this card is drawn in
+// a pixel face, in Arial, or below the rail's 10 px floor.
+test('the POWER card is the design card and its bar tracks SOC from 0 to 100', async t => {
+  // The energy item is enabled because the overnight projection reads the DC
+  // load history, which only that item binds.
+  const app = await setup(t, { webgl: false, enabledItems: ['battery', 'solar', 'energy'] });
+  const { page } = app;
+  const shots = process.env.PALOMA_UI_SCREENSHOTS || process.cwd();
+  await page.waitForSelector('#primaryChartUnavailable');
+  const profile = JSON.parse(await fs.readFile(path.join(root, 'boat.default.json')));
+  const signals = Object.assign({}, ...Object.values(profile.items).map(item => item.signals));
+  const sample = (key, value) => ({ path: signals[key].path, value });
+  const feed = values => app.delta(4, sounder, 0, Object.entries(values).map(([key, value]) => sample(key, value)));
+  const raf = () => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+
+  // The footer is projected from the boat's record, so serve the history the
+  // Pi's signalk-to-influxdb2 endpoint returns: eight days of SOC, bank power,
+  // DC load and solar, with the bank falling from 23:00 to 07:00 every night.
+  // Installing it before the first boot exercises the real path end to end:
+  // the card projects without the energy page ever being opened.
+  await page.route('**/signalk/v2/api/history/values**', route => {
+    const to = Date.now(), step = 300000, from = to - 8 * 86400000;
+    // The history columns must carry the same $source the live deltas do, or
+    // histQuery drops them as a different sensor.
+    const values = [
+      { path: signals.soc.path, method: 'average', $source: sounder },
+      { path: signals.power.path, method: 'average', $source: sounder },
+      { path: signals.loadW.path, method: 'average' },
+      { path: signals.inverterW.path, method: 'average' },
+      { path: signals.solarW.path, method: 'average' },
+    ];
+    const socAt = hour => hour >= 7 && hour < 17 ? 0.60 + (hour - 7) / 10 * 0.39
+      : hour >= 17 && hour < 19 ? 0.99
+      : 0.99 - ((hour >= 19 ? hour - 19 : hour + 5) / 12) * 0.39;
+    const data = [];
+    for (let stamp = from - from % step; stamp <= to; stamp += step) {
+      const hour = (stamp / 3600000 % 24 + 24 - 5) % 24;   // America/Panama is UTC-5
+      const sun = hour > 7 && hour < 18;
+      data.push([new Date(stamp).toISOString(), socAt(hour), sun ? 900 : -110, sun ? 320 : 120, 0,
+        sun ? 1600 * Math.sin((hour - 7) / 11 * Math.PI) : 0]);
+    }
+    route.fulfill({ json: { values, data } });
+  });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForSelector('#primaryChartUnavailable');
+
+  // Exactly one power card, and no solar card anywhere in the rail.
+  assert.equal(await page.locator('#gaugesCol #powerCard').count(), 1, 'one POWER card');
+  assert.equal(await page.locator('#gaugesCol [data-instrument="solar"]').count(), 0, 'no SOLAR card');
+  assert.equal(await page.locator('#gaugesCol [data-instrument="battery"]').count(), 0, 'no HOUSE BATTERY card');
+  assert.equal(await page.locator('#gaugesCol .card').count(), 4, 'wind, depth, power, climate');
+
+  // The design's field set, in the design's order, with real readings.
+  // houseSoc needs both the shunt's SOC and its power fresh, so feed both.
+  const read = (soc, amps, solarW) => feed({ soc, shuntPower: 0, epochSoc: soc, volt: 28, amps, power: -59, solarW, solarA: 0 });
+  read(1, -2.1, 0);
+  await page.waitForFunction(() => document.querySelector('#socTxt').textContent === '100');
+  const fields = await page.locator('#powerCard').innerText();
+  for (const part of ['POWER', 'BATTERY', '100', 'SOLAR', '0 W', '28.0', '-2.1', 'Ah tonight', 'est. sunrise', 'fridge'])
+    assert.ok(fields.replace(/\s+/g, ' ').includes(part), 'POWER card shows ' + part + ' — got: ' + fields.replace(/\s+/g, ' '));
+  assert.equal(await page.locator('#totW').textContent(), '0');
+
+  // Bar geometry at 0 %, a mid value and 100 %: the fill is the SOC, not a
+  // decorative constant.
+  const barShare = () => page.evaluate(() => {
+    const track = document.querySelector('#powerCard .pw-track').getBoundingClientRect();
+    const fill = document.getElementById('socBar').getBoundingClientRect();
+    return track.width > 0 ? fill.width / track.width : -1;
+  });
+  const cases = [[1, 1], [0.55, 0.55], [0, 0]];
+  for (const [soc, expected] of cases) {
+    read(soc, soc === 0 ? -2.1 : 6.4, 0);
+    await page.waitForFunction(v => document.querySelector('#socTxt').textContent === v, String(Math.round(soc * 100)));
+    await raf();
+    // The fill animates (600 ms), so measure after it settles — a mid-flight
+    // width would only prove the transition, not the geometry.
+    await page.waitForTimeout(800);
+    const share = await barShare();
+    assert.ok(Math.abs(share - expected) < 0.02, `bar at ${expected * 100}% is ${(share * 100).toFixed(1)}% wide`);
+    const aria = await page.locator('#powerCard .pw-track').getAttribute('aria-valuenow');
+    assert.equal(aria, String(Math.round(soc * 100)), 'bar reports SOC to assistive tech');
+  }
+
+  // No pixel face, no Arial fallback, nothing under the 10 px floor, and every
+  // rail type role resolves through the token set.
+  const type = await page.evaluate(() => {
+    const card = document.getElementById('powerCard');
+    const out = { small: [], pixel: [], arial: [], sizes: {} };
+    for (const el of card.querySelectorAll('*')) {
+      const own = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
+      if (!own || !el.getBoundingClientRect().height) continue;
+      const cs = getComputedStyle(el);
+      const text = el.textContent.trim().slice(0, 20);
+      if (parseFloat(cs.fontSize) < 10) out.small.push({ text, px: cs.fontSize });
+      if (/silkscreen/i.test(cs.fontFamily)) out.pixel.push(text);
+      if (/arial/i.test(cs.fontFamily)) out.arial.push({ text, family: cs.fontFamily });
+      out.sizes[text] = { px: cs.fontSize, family: cs.fontFamily };
+    }
+    return out;
+  });
+  assert.deepEqual(type.small, [], 'no POWER card text under 10 px');
+  assert.deepEqual(type.pixel, [], 'no Silkscreen in the POWER card');
+  assert.deepEqual(type.arial, [], 'no Arial fallback in the POWER card');
+  assert.ok(Object.entries(type.sizes).every(([, s]) => /Space Grotesk|Chivo Mono/.test(s.family)),
+    'every POWER card text node uses a rail face: ' + JSON.stringify(type.sizes));
+  const numeral = await page.locator('#socTxt').evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+  assert.ok(numeral >= 44 && numeral <= 56, `SOC numeral is ${numeral} px, the design's 44-56 px role`);
+
+  // The card has to fit its box: nothing clipped to the right, and the two
+  // halves of a line never paint over each other.
+  const geometry = await page.evaluate(() => {
+    const card = document.getElementById('powerCard');
+    const overlap = [...card.querySelectorAll('.pw-line, .pw-foot')].some(row => {
+      const kids = [...row.children].map(el => el.getBoundingClientRect());
+      return kids.length > 1 && kids[0].right > kids[1].left + .5 && Math.abs(kids[0].top - kids[1].top) < 4;
+    });
+    return { ox: card.scrollWidth - card.clientWidth, over: overlap, width: card.clientWidth, text: card.innerText.replace(/\s+/g, ' ') };
+  });
+  assert.ok(geometry.ox <= 1, 'no horizontal clipping in the POWER card: ' + JSON.stringify(geometry));
+  assert.equal(geometry.over, false, 'POWER card rows do not overlap: ' + JSON.stringify(geometry));
+
+  // Evidence: the live card, now carrying the record-backed projections.
+  read(1, -2.1, 0);
+  await page.waitForFunction(() => document.querySelector('#socTxt').textContent === '100');
+  await page.waitForFunction(() => /[0-9]+ Ah tonight/.test(document.getElementById('powerCard').innerText), null, { timeout: 20000 });
+  await raf();
+  const projected = (await page.locator('#powerCard').innerText()).replace(/\s+/g, ' ');
+  // 120 W of night load at the bank's 28 V is ~34 Ah; the record's night drop is
+  // 26 points, so 100 % now projects 74 % at sunrise.
+  assert.match(projected, /\b3[0-9] Ah tonight/, 'tonight draw is projected from the record: ' + projected);
+  assert.match(projected, /est\. sunrise 7[0-9] %/, 'sunrise SOC is projected from the record: ' + projected);
+  assert.match(projected, /fridge — A/, 'an unmeasured fridge draw stays an em dash: ' + projected);
+  await page.locator('#powerCard').screenshot({ path: path.join(shots, 'power-card-1024.png'), animations: 'disabled' });
+  await page.locator('#gaugesCol').screenshot({ path: path.join(shots, 'power-card-rail-1024.png'), animations: 'disabled' });
+});
+

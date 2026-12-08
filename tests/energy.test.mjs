@@ -153,3 +153,17 @@ test('AC charger energy is measured independently of unreliable generator flags'
  const z=E.chargingSeries({generatorRun:[[0,1]],charger1W:[[0,null]],charger2W:[]});
  assert.equal(z[0][1],null);
 });
+
+test('the night projection reads the bank\'s own dusk-to-dawn drop, never an assumed capacity', () => {
+  const dusk = start + 23 * hour, dawn = start + day + 7 * hour;
+  // One full night: 0.90 at 23:00 falling to 0.80 by 07:00.
+  const soc = [];
+  for (let t = dusk; t <= dawn; t += hour / 12) soc.push([t, 0.90 - (t - dusk) / (8 * hour) * 0.10]);
+  const drop = E.nightSocDrop({ soc }, dawn + hour);
+  // A night still in progress is not counted.
+  assert.equal(E.nightSocDrop({ soc }, dusk + 2 * hour), null);
+  assert.ok(Math.abs(drop - 0.10) < 0.002, 'drop across the night is ' + drop);
+  // A night whose record is missing one end produces nothing at all.
+  assert.equal(E.nightSocDrop({ soc: soc.slice(0, 40) }, dawn + hour), null);
+  assert.equal(E.nightSocDrop({}, dawn + hour), null);
+});

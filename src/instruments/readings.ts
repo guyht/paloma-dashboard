@@ -14,6 +14,11 @@ export interface Solar {
 }
 /* CLIMATE: the design's three ambient readings — air temperature, sea-water
    temperature and relative humidity — not the old inside/outside pair. */
+/* The POWER card's projections. Both come from this boat's own record (see
+   PalomaEnergy.nightSocDrop and the consumption baseline), never from an
+   assumed bank size: a value the boat has not recorded is null and renders as
+   an em dash in the design's position. */
+export interface Overnight { ah: number | null; sunrise: number | null; fridge: number | null }
 export interface Climate {
   air: Reading; water: Reading; humidity: Reading; status: string;
 }

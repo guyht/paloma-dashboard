@@ -525,10 +525,6 @@ var PalomaHistory = (function () {
       if (has('depth')) setText(els.depthTxt, sample.depth.toFixed(1));
       if (has('sog')) setText(els.uwSog, kn(sample.sog));
       if (has('cog')) setText(els.uwCog, Math.round((sample.cog * R2D + 360) % 360) + '°');
-      if (has('power')) setText(els.housePowerTxt, (sample.power >= 0 ? '+' : '') + Math.round(sample.power) + ' W');
-      if (has('soc')) setText(els.socTxt, Math.round(sample.soc * 100) + '%');
-      if (has('volt')) setText(els.voltTxt, sample.volt.toFixed(2));
-      if (has('amps')) setText(els.ampsTxt, (sample.amps >= 0 ? '+' : '') + sample.amps.toFixed(1));
       if (has('trueWindDirection')) {
         var d = Math.round((sample.trueWindDirection * R2D + 360) % 360);
         setText(els.trueDirTxt, 'N ' + ('00' + d).slice(-3) + '°');
@@ -545,7 +541,7 @@ var PalomaHistory = (function () {
       var sources = [
         [['windSpd', 'windAng', 'trueWind', 'trueWindDirection'], ['windGauge', 'windCard']],
         [['depth', 'wtemp'], ['depthGauge', 'depthCard']],
-        [['soc', 'volt', 'amps', 'power'], ['houseGauge']]
+        [['soc', 'volt', 'amps', 'power'], ['powerCard']]
       ];
       sources.forEach(function (pair) {
         if (!pair[0].some(has)) return;

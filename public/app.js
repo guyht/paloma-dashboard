@@ -1436,7 +1436,7 @@ setInterval(wxMaybeRefresh, 60000);
 var HIST_WINS = { '24h': 86400000, '3d': 259200000, '7d': 604800000 };
 var HIST_KEYS = ['soc', 'epochSoc', 'volt', 'power', 'inverterW', 'itemp', 'hum', 'otemp', 'ohum', 'wtemp', 'solarW', 'loadW', 'engineChargeW', 'charger1W', 'charger2W', 'charger1V', 'charger1A', 'charger2V', 'charger2A'];
 var HIST = { win: '24h', series: {}, from: 0, to: 0, loadedAt: 0, busy: false, err: false, rev: 0, analysis: null };
-var histInflight = null;
+var histInflight = null, histKickAt = 0;
 function histQuery(paths, fromMs, toMs, resSec) {
   if (!paths.length) return Promise.resolve({});
   var url = skUrl('/signalk/v2/api/history/values?paths=' + encodeURIComponent(paths.map(function (path) { return path + ':average'; }).join(',')) +
@@ -2683,6 +2683,11 @@ function render(mapOnly) {
   // rail none of them are on screen. The other pages' renderers below still
   // run — they have their own page guards.
   if (cfg.gaugesOpen || curPage === PAGE_BATT) renderBattery(t);
+  // The POWER card projects tonight from the record, so the rail needs the
+  // history the energy page used to be the only consumer of. One attempt a
+  // minute at most: when the endpoint is missing, a per-tick retry would keep
+  // the connection busy forever.
+  if (cfg.gaugesOpen && !HIST.busy && !HIST.loadedAt && t - histKickAt > 60000) { histKickAt = t; histFetch(); }
   if (cfg.gaugesOpen) timed('gaugeCards', function () { renderGaugeCards(t); });
 
   timed('tideGauge', renderTideGauge);
@@ -2705,6 +2710,19 @@ function renderBattery(t) {
     soc: reading('soc', bankSoc()), secondary: reading('epochSoc', Paloma.epochSoc(D, t)),
     volts: numeric('volt'), amps: numeric('amps'), power: numeric('power')
   });
+  // The POWER card's projections, both from the boat's own record: tonight's
+  // draw is the typical night's consumption at the bank's present voltage, and
+  // the sunrise SOC is that same night's learned SOC drop taken off now.
+  var avg = HIST.analysis && HIST.analysis.averages ? HIST.analysis.averages.one : null;
+  var volts = numOr(dVal('volt'));
+  var nightKWh = avg && numOr(avg.nightKWh);
+  var ah = nightKWh != null && nightKWh > 0 && volts != null && volts > 1 ? nightKWh * 1000 / volts : null;
+  var drop = HIST.loadedAt ? PalomaEnergy.nightSocDrop(HIST.series, t) : null;
+  var soc = bankSoc();
+  var sunrise = drop != null && soc != null ? Math.max(0, Math.min(1, soc - drop)) : null;
+  // Paloma reports no per-circuit load, so the fridge draw stays an em dash
+  // until one is wired; it is never inferred from the total DC load.
+  window.PalomaInstruments.overnight({ ah: ah, sunrise: sunrise, fridge: null });
 }
 function renderGaugeCards(t) {
   // wind

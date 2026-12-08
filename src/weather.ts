@@ -106,6 +106,7 @@ class WeatherPane {
   private lastView=''
   private scrub=false
   private scrubRaf=0
+  private retryTimer=0
   private scrubTimer=0
   private chartCache=new Map<string,{texture:Texture;mask:Uint8Array;land:number}>()
   private fieldCanvas=new FieldCanvas()
@@ -420,8 +421,11 @@ class WeatherPane {
     if(!chart||!mask) {
       this.frameFault='Waiting for the chart underneath the field.'
       this.refreshCoverage()
+      // Tile servers hiccup: one bounded retry, never a loop.
+      if(!this.retryTimer) this.retryTimer=window.setTimeout(()=>{this.retryTimer=0;if(this.visible) void this.paint()},2500)
       return
     }
+    if(this.retryTimer) {clearTimeout(this.retryTimer);this.retryTimer=0}
     if(map!==this.map) return
     const key=l.id+'/'+frameKey+'/'+view.key
     let texture=this.fieldTexture&&this.fieldKey===key?this.fieldTexture:null

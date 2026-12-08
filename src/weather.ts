@@ -4,19 +4,31 @@ import type * as GeoJSON from 'geojson'
 import type { Map as MapLibre, CanvasSource, GeoJSONSource } from 'maplibre-gl'
 import { type Bounds, type Grid, type Layer, type LayerId, type Manifest, type WeatherFrame, coverage, layerIds, parseFrame, parseManifest, preview, previewFrame, sample, status, timeline, weatherUrl } from './weather-data'
 import { FieldCanvas, landMask, paintField, sampleChart, type ChartTiles, type Texture } from './weather-field'
+import { clipSegment, isobarCentres, isobars, placeIsobarLabels, type IsobarCentre, type IsobarLevel } from './weather-isobars'
 
 const fillId='paloma-weather-field', glyphId='paloma-weather-vectors', strikeId='paloma-weather-lightning', flowId='paloma-weather-flow'
-export const isWeatherLayer = (id?:string) => id===fillId||id===glyphId||id===strikeId||id===flowId
+const isobarId='paloma-weather-isobars'
+export const isWeatherLayer = (id?:string) => id===fillId||id===glyphId||id===strikeId||id===flowId||id===isobarId
 export function weatherAboveBasemap(map:MapLibre,id:string) {
-  const first=[fillId,glyphId,strikeId].find(candidate=>map.getLayer(candidate))
+  const first=[fillId,isobarId,glyphId,strikeId].find(candidate=>map.getLayer(candidate))
   if(first&&map.getLayer(id)) map.moveLayer(id,first)
 }
-const labels:Record<LayerId,string>={wind:'Wind',gust:'Gusts',wave:'Waves',current:'Currents',radar:'Radar',lightning:'Lightning'}
+const labels:Record<LayerId,string>={wind:'Wind',gust:'Gusts',wave:'Waves',current:'Currents',pressure:'Pressure',precip:'Rain',wavePeriod:'Wave period',waveDirection:'Wave direction',swell:'Swell',swellPeriod:'Swell period',swellDirection:'Swell direction',radar:'Radar',lightning:'Lightning'}
+// Chips stay the six renderable fields; pressure/precip are overlay inputs
+// (isobars) and the rest are feed extras the layer sheet will present.
+const fieldIds:LayerId[]=['wind','gust','wave','current','radar','lightning']
 const scales:Record<LayerId,{stops:number[];colors:string[];unit:string}>={
   wind:{stops:[0,10,20,30,40,55],colors:['#205b79','#23b9ab','#c6d756','#ffad52','#ee6269','#a85ccd'],unit:'kn'},
   gust:{stops:[0,15,25,35,45,60],colors:['#205b79','#23b9ab','#c6d756','#ffad52','#ee6269','#a85ccd'],unit:'kn'},
   wave:{stops:[0,1,2,3,5,8],colors:['#205b79','#258aaa','#36c4ba','#bcda75','#ffaf67','#e46491'],unit:'m'},
   current:{stops:[0,.5,1,2,3,4],colors:['#2c547d','#347ec1','#4db9e0','#66d9d4','#d2d97d','#ffab77'],unit:'kn'},
+  pressure:{stops:[980,996,1012,1028,1044],colors:['#4b3f8f','#2b7fb8','#8fbf8a','#d9a24a','#a8483f'],unit:'hPa'},
+  precip:{stops:[0,1,4,10,25],colors:['#a9d5e8','#5aa7d6','#2f74b5','#5c4b9e','#8e2f6b'],unit:'mm/h'},
+  wavePeriod:{stops:[3,6,9,12,18],colors:['#205b79','#258aaa','#36c4ba','#bcda75','#e46491'],unit:'s'},
+  waveDirection:{stops:[0,90,180,270,360],colors:['#205b79','#23b9ab','#c6d756','#ee6269','#a85ccd'],unit:'°'},
+  swell:{stops:[0,1,2,3,5,8],colors:['#205b79','#258aaa','#36c4ba','#bcda75','#ffaf67','#e46491'],unit:'m'},
+  swellPeriod:{stops:[3,6,9,12,18],colors:['#205b79','#258aaa','#36c4ba','#bcda75','#e46491'],unit:'s'},
+  swellDirection:{stops:[0,90,180,270,360],colors:['#205b79','#23b9ab','#c6d756','#ee6269','#a85ccd'],unit:'°'},
   radar:{stops:[5,15,25,35,45,55],colors:['#559ed2','#32c99a','#90d453','#efd959','#f08a4e','#c95088'],unit:'dBZ'},
   lightning:{stops:[0,5,10,15],colors:['#fff0a0','#ffad5b','#e47c8b','#a77cb6'],unit:'min old'}
 }
@@ -132,6 +144,14 @@ class WeatherPane {
   private feedMessage=element('p')
   private previewButton=button('Use preview')
   private lastFocus:HTMLElement|null=null
+  private isobarToggle=element('input')
+  private isobarCanvas:HTMLCanvasElement|null=null
+  private isobarState=false
+  private isobarAbort:AbortController|null=null
+  private isobarFrames=new Map<string,Grid>()
+  private isobarKey=''
+  private isobarLevels:IsobarLevel[]=[]
+  private isobarCentresData:IsobarCentre[]=[]
 
   constructor() {
     this.panel.className='weather-drawer'
@@ -142,6 +162,13 @@ class WeatherPane {
     const left=element('div')
     this.heading.className='weather-title'
     this.freshness.className='weather-freshness'
+    const isobarLabel=element('label')
+    isobarLabel.className='weather-isobar-switch'
+    this.isobarToggle.type='checkbox'
+    isobarLabel.append(this.isobarToggle,document.createTextNode(' Isobars'))
+    this.isobarToggle.onchange=()=>this.setIsobars(this.isobarToggle.checked)
+    try { const saved=localStorage.getItem('paloma-weather-isobars');if(saved!==null)this.isobarState=saved==='1' } catch {}
+    this.isobarToggle.checked=this.isobarState
     left.append(this.heading,this.freshness);bar.append(left,this.change,this.closeButton)
     this.categories.className='weather-categories'
     this.categories.setAttribute('aria-label','Weather layers')
@@ -151,7 +178,7 @@ class WeatherPane {
     this.slider.setAttribute('aria-label','Weather time')
     this.marker.className='weather-marker'
     this.strip.className='weather-strip'
-    timelineRow.append(this.play,this.slider,this.marker)
+    timelineRow.append(this.play,this.slider,this.marker,isobarLabel)
     // Field opacity: the design's one control over the wash. 0 % leaves the
     // bare chart, 100 % is a full multiply; 55 % is the approved default.
     const fieldRow=element('div')
@@ -230,7 +257,7 @@ class WeatherPane {
     if(!this.visible) return
     this.visible=false;this.panel.hidden=true;this.sourceForm.hidden=true;this.change.setAttribute('aria-expanded','false')
     this.stop();this.frameAbort?.abort();this.manifestAbort?.abort();this.pending=false;clearTimeout(this.panTimer)
-    this.clear();if(restore)this.lastFocus?.focus({preventScroll:true});this.lastFocus=null
+    this.clear();this.clearIsobars();if(restore)this.lastFocus?.focus({preventScroll:true});this.lastFocus=null
     window.dispatchEvent(new CustomEvent('paloma-weather-change',{detail:false}))
   }
   setMap(map:MapLibre|null) {
@@ -245,6 +272,7 @@ class WeatherPane {
       this.frameAbort?.abort()
       this.pending=false
       this.clear()
+      this.clearIsobars()
     }
     this.map=map
     this.flowBlocked=false
@@ -287,11 +315,12 @@ class WeatherPane {
       this.feedMessage.textContent=error instanceof Error?error.message:'Could not load weather feed.'
       this.redrawControls();return
     }
-    if(!this.manifest.layers[this.active]) this.active=layerIds.find(id=>this.manifest?.layers[id])??'wind'
+    if(!this.manifest.layers[this.active]) this.active=fieldIds.find(id=>this.manifest?.layers[id])??'wind'
     this.position=this.manifest.layers[this.active]?.kind==='observed'?1:0
     this.frameFault=''
     this.redrawControls()
     await this.paint()
+    if(this.isobarState) void this.refreshIsobars()
   }
   private async fetchJSON(url:string,signal:AbortSignal,limit:number):Promise<unknown> {
     const deadline=new AbortController()
@@ -363,6 +392,7 @@ class WeatherPane {
       this.stop()
     } finally { if(this.frameAbort===ctrl)this.pending=false }
     this.refreshCoverage()
+    if(this.isobarState) void this.refreshIsobars()
   }
   /** The chart tiles the field is clipped against. */
   setChart(tiles:ChartTiles) {
@@ -636,6 +666,150 @@ class WeatherPane {
     this.maskSamples=0
     delete this.panel.dataset.clip
   }
+  private setIsobars(on:boolean) {
+    this.isobarState=on
+    try { localStorage.setItem('paloma-weather-isobars',on?'1':'0') } catch {}
+    this.isobarToggle.checked=on
+    if(on) void this.refreshIsobars()
+    else this.clearIsobars()
+  }
+  // Isobars read the pressure layer directly, so their frame fetch, cache and
+  // draw are independent of whichever field is active. Toggling them never
+  // reaches drawField()/putImageData.
+  private async refreshIsobars() {
+    const map=this.map,manifest=this.manifest
+    if(!this.isobarState||!this.visible||!map||!manifest){this.clearIsobars();return}
+    // While a finger is on the timeline the field is redrawn at half resolution;
+    // the overlay is re-added once the scrub settles.
+    if(this.scrub){
+      // Take the overlay out of the composite entirely while a finger is on the
+      // timeline; it is redrawn from cache when the scrub settles.
+      if(map.getLayer(isobarId)){clearLayer(map,isobarId);this.isobarCanvas=null}
+      return
+    }
+    const layer=manifest.layers.pressure
+    if(!layer){this.clearIsobars();this.panel.dataset.isobars='unavailable';return}
+    const stamp=timeline(layer,this.position)
+    if(!this.inView(layer,map)){this.clearIsobars();return}
+    const view=map.getBounds()
+    const key=[layer.id,layer.run,layer.bounds.join(','),layer.width,layer.height,stamp.a,view.getWest(),view.getSouth(),view.getEast(),view.getNorth()].join('|')
+    if(key===this.isobarKey&&map.getLayer(isobarId)){
+      this.panel.dataset.isobars='on'
+      return
+    }
+    this.isobarAbort?.abort()
+    const ctrl=new AbortController()
+    this.isobarAbort=ctrl
+    try {
+      const grid=await this.isobarFrame(layer,stamp.a,ctrl.signal)
+      if(ctrl.signal.aborted||map!==this.map||!this.isobarState) return
+      this.isobarKey=key
+      this.drawIsobars(map,layer,grid)
+    } catch { /* aborted or unavailable: keep the previous overlay */ }
+  }
+  private async isobarFrame(layer:Layer,index:number,signal:AbortSignal):Promise<Grid> {
+    const key=layer.id+':'+index+':'+(layer.frames[index]?.url??'')
+    const cached=this.isobarFrames.get(key)
+    if(cached) return cached
+    const f=layer.frames[index]
+    const frame=this.custom?parseFrame(await this.fetchJSON(f.url,signal,12*1024*1024),layer,f.valid):previewFrame(layer,index)
+    if(signal.aborted) throw new DOMException('Weather request cancelled','AbortError')
+    if('points' in frame) throw new Error('Not a pressure grid')
+    this.isobarFrames.set(key,frame)
+    if(this.isobarFrames.size>4) this.isobarFrames.delete(this.isobarFrames.keys().next().value!)
+    return frame
+  }
+  private drawIsobars(map:MapLibre,layer:Layer,grid:Grid) {
+    const levels=isobars(layer,grid,4)
+    const centres=isobarCentres(layer,grid)
+    if(!levels.length){this.clearIsobars();return}
+    const view=map.getBounds()
+    const w=view.getWest(),s=view.getSouth(),e=view.getEast(),n=view.getNorth()
+    if(!(e>w&&n>s)) return
+    const pane=map.getCanvas()
+    const width=Math.min(1280,Math.max(320,Math.round(pane.clientWidth||1024)))
+    const height=Math.min(1024,Math.max(240,Math.round(pane.clientHeight||768)))
+    const canvas=this.isobarCanvas??element('canvas')
+    this.isobarCanvas=canvas
+    canvas.width=width;canvas.height=height
+    const ctx=canvas.getContext('2d')
+    if(!ctx) return
+    ctx.clearRect(0,0,width,height)
+    // The canvas source is stretched over [w,n]..[e,s], which is the same
+    // Mercator rectangle the field canvas uses, so screen positions are read
+    // straight off the view bounds rather than map.project().
+    const yN=yMerc(n),yS=yMerc(s)
+    const project=(lon:number,lat:number):[number,number]=>[(lon-w)/(e-w)*width,(yN-yMerc(lat))/(yN-yS)*height]
+    ctx.strokeStyle='rgba(13,26,34,.78)'
+    ctx.lineWidth=1.1
+    ctx.lineCap='round'
+    ctx.lineJoin='round'
+    for(const level of levels){
+      ctx.beginPath()
+      for(const [[aLon,aLat],[bLon,bLat]] of level.lines){
+        const segment=clipSegment(project(aLon,aLat),project(bLon,bLat),width,height)
+        if(!segment) continue
+        ctx.moveTo(segment[0][0],segment[0][1])
+        ctx.lineTo(segment[1][0],segment[1][1])
+      }
+      ctx.stroke()
+    }
+    const monospace='600 11px ui-monospace,SFMono-Regular,Menlo,monospace'
+    ctx.font=monospace
+    ctx.textBaseline='middle'
+    ctx.textAlign='center'
+    const labels=placeIsobarLabels(levels,centres,project,text=>ctx.measureText(text).width,width,height)
+    for(const label of labels){
+      if(label.kind==='centre'){
+        const cx=label.x+label.width/2,cy=label.y+label.height/2
+        ctx.fillStyle='rgba(255,245,239,.92)'
+        ctx.strokeStyle='rgba(141,30,30,.55)'
+        ctx.lineWidth=1
+        ctx.beginPath();ctx.arc(cx,cy,10,0,Math.PI*2);ctx.fill();ctx.stroke()
+        ctx.fillStyle='#8d1e1e'
+        ctx.font='700 15px ui-serif,Georgia,serif'
+        ctx.fillText(label.text,cx,cy+1)
+        ctx.font=monospace
+      } else {
+        ctx.fillStyle='rgba(244,246,238,.88)'
+        ctx.beginPath();ctx.roundRect(label.x,label.y,label.width,label.height,3);ctx.fill()
+        ctx.fillStyle='#0d1a20'
+        ctx.fillText(label.text,label.x+label.width/2,label.y+label.height/2+1)
+      }
+    }
+    const before=map.getLayer(glyphId)?glyphId:map.getLayer(strikeId)?strikeId:undefined
+    const coordinates:[[number,number],[number,number],[number,number],[number,number]]=[xyz(w,n),xyz(e,n),xyz(e,s),xyz(w,s)]
+    const source=map.getSource<CanvasSource>(isobarId)
+    const boundCanvas=(source as unknown as {canvas?:HTMLCanvasElement}|undefined)?.canvas
+    if(source&&boundCanvas===canvas){source.setCoordinates(coordinates);source.play();source.pause()}
+    else {
+      // A canvas source keeps the canvas it was created with, so a redraw on a
+      // fresh canvas must replace the layer/source rather than update coords.
+      if(map.getLayer(isobarId)||source) clearLayer(map,isobarId)
+      map.addSource(isobarId,{type:'canvas',canvas,animate:false,coordinates})
+      map.addLayer({id:isobarId,type:'raster',source:isobarId,paint:{'raster-opacity':1,'raster-fade-duration':0}},before)
+    }
+    map.setLayoutProperty(isobarId,'visibility','visible')
+    this.isobarLevels=levels
+    this.isobarCentresData=centres
+    map.triggerRepaint()
+    this.panel.dataset.isobars='on'
+    this.panel.dataset.isobarlevels=String(levels.length)
+    this.panel.dataset.isobarlabels=String(labels.filter(label=>label.kind==='value').length)
+    this.panel.dataset.isobarcentres=String(labels.filter(label=>label.kind==='centre').length)
+    this.panel.dataset.isobarvalues=labels.filter(label=>label.kind==='value').map(label=>label.text).join(',')
+  }
+  private clearIsobars() {
+    this.isobarAbort?.abort();this.isobarAbort=null
+    this.isobarKey='';this.isobarLevels=[];this.isobarCentresData=[];this.isobarCanvas=null
+    const map=this.map
+    if(map?.getStyle()) clearLayer(map,isobarId)
+    delete this.panel.dataset.isobars
+    delete this.panel.dataset.isobarlevels
+    delete this.panel.dataset.isobarlabels
+    delete this.panel.dataset.isobarcentres
+    delete this.panel.dataset.isobarvalues
+  }
   private start(){
     const layer=this.manifest?.layers[this.active]
     if(!layer||layer.frames.length<2||document.hidden||!this.map||!this.inView(layer,this.map))return
@@ -681,6 +855,7 @@ class WeatherPane {
       // The baked texture only covers the view it was sampled for.
       else if(this.field&&this.view(map).key!==this.lastView&&!this.pending) void this.paint()
       else if(this.field) this.refreshFlow()
+      if(this.isobarState) void this.refreshIsobars()
       this.refreshCoverage()
     },140)
   }
@@ -696,6 +871,7 @@ class WeatherPane {
       mask:this.maskSamples,
       debug:this.fieldCanvas.debug,
       view:this.lastView,
+      bounds:this.map?(()=>{const b=this.map!.getBounds();return [b.getWest(),b.getSouth(),b.getEast(),b.getNorth()]})():null,
       width:this.fieldTexture?.width??0,
       height:this.fieldTexture?.height??0
     }
@@ -745,7 +921,7 @@ class WeatherPane {
   private redrawControls() {
     this.categories.replaceChildren()
     const l=this.manifest?.layers[this.active]
-    for(const id of layerIds) {
+    for(const id of fieldIds) {
       const tab=button(labels[id])
       tab.disabled=!this.manifest?.layers[id]
       tab.setAttribute('aria-pressed',String(this.active===id))

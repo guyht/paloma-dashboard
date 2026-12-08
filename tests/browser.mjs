@@ -65,6 +65,16 @@ async function setup(t, { webgl = true, depthEnabled = true, localUsage = false,
   const weatherBounds = [-100,-5,-48,29];
   const vortexRun = new Date(Date.now()-60_000).toISOString();
   const vortexBounds = [position.longitude-1,position.latitude-1,position.longitude+1,position.latitude+1];
+  // A pressure field with one closed low and eight 4 hPa bands, sized to the
+  // fixture chart's zoomed-in view so the isobars and the low are on screen.
+  const isobarBounds = [position.longitude-0.0008,position.latitude-0.0006,position.longitude+0.0008,position.latitude+0.0006];
+  const isobarGrid = (() => {
+    const values = [];
+    for (let y = 0; y < 19; y++) for (let x = 0; x < 25; x++) {
+      values.push(1030 - 30 * Math.exp(-(((x - 16) ** 2 + (y - 9) ** 2) / 26)));
+    }
+    return { values };
+  })();
   const vortex = {values:[],north:[]};
   for(let y=0;y<21;y++)for(let x=0;x<21;x++){
     const u=x-9.3,v=y-9.3,speed=Math.min(17,Math.hypot(u,v)*5);
@@ -112,6 +122,19 @@ async function setup(t, { webgl = true, depthEnabled = true, localUsage = false,
     if (p === '/weather/wind1.json') return json({values:[15,15,15,15],north:[5,5,5,5]});
     if (p === '/weather/rain0.json') return json({values:[30,30,30,30]});
     if (p === '/weather/strike0.json') return json({points:[[-79.95,9.38,weatherRun]]});
+    if (p === '/weather/isobars.json') {
+      // The test sizes the pressure grid to the live chart view (query box) so
+      // the fixture is deterministic at any zoom or CI viewport.
+      const box = ['w','s','e','n'].map(key => Number(url.searchParams.get(key)));
+      const bounds = box.every(Number.isFinite) && box[2] > box[0] && box[3] > box[1] ? box : isobarBounds;
+      return json({
+        v:1,source:'Isobar fixture provider',maxAgeMinutes:180,layers:{
+          wind:{run:weatherRun,bounds:weatherBounds,width:2,height:2,frames:[{valid:weatherRun,url:'wind0.json'}]},
+          pressure:{run:weatherRun,bounds,width:25,height:19,frames:[{valid:weatherRun,url:'pressure0.json?wx3=1'}]}
+        }
+      });
+    }
+    if (p === '/weather/pressure0.json') return json(isobarGrid);
     if (p === '/fixture/style.json') return json({
       version: 8, sources: {
         coast: { type: 'vector', tiles: ['./vector/{z}/{x}/{y}.pbf'], maxzoom: 14 },
@@ -1204,4 +1227,65 @@ for (const [layout, viewport, hasTouch] of [
       await page.screenshot({ path: path.join(process.env.PALOMA_PROOF_DIR, 'chrome-' + layout + '-' + name + '.png') });
     }
   }
+});
+
+test('isobars overlay draws labelled 4 hPa bands, one real low, and toggles without repainting the field', async t => {
+  const { page } = await setup(t,{viewport:{width:1024,height:768}});
+  await page.waitForSelector('#boatG[data-position="fresh"]');
+  await page.locator('#gaugeBtn').click();
+  await page.waitForSelector('#primaryRaster[data-renderer="maplibre"][data-coverage="complete"]');
+  await openChartTools(page);
+  await page.getByRole('button',{name:'Weather',exact:true}).click();
+  const drawer = page.locator('.weather-drawer');
+  await drawer.locator('[role=status]').filter({hasText:'Simulated colors'}).waitFor();
+  // Point the drawer at a feed whose pressure grid carries one closed low,
+  // sized to the chart's actual view so the fixture is zoom-independent.
+  await page.waitForFunction(()=>window.PalomaWeather?.field?.().bounds);
+  const view = await page.evaluate(()=>window.PalomaWeather.field().bounds);
+  const [vw,vs,ve,vn] = view;
+  const box = [vw+(ve-vw)*.05, vs+(vn-vs)*.05, ve-(ve-vw)*.05, vn-(vn-vs)*.05];
+  const query = ['w','s','e','n'].map((key,index)=>key+'='+box[index]).join('&');
+  await drawer.getByRole('button',{name:'Feed',exact:true}).click();
+  await drawer.getByLabel('Weather manifest URL').fill('/weather/isobars.json?'+query);
+  await drawer.getByRole('button',{name:'Load feed',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('.weather-drawer')?.textContent?.includes('Isobar fixture provider'),null,{timeout:5000});
+  // Isobars are off until switched on (the layer sheet owns per-mode defaults).
+  await drawer.getByLabel('Isobars').check();
+  // Wait for the fixture's own draw, not any previous overlay.
+  await page.waitForFunction(()=>Number(document.querySelector('.weather-drawer')?.dataset.isobarlabels||0)>0,null,{timeout:5000});
+  const read = () => page.evaluate(()=>{
+    const data = document.querySelector('.weather-drawer')?.dataset ?? {};
+    return {levels:Number(data.isobarlevels||0),labels:Number(data.isobarlabels||0),centres:Number(data.isobarcentres||0),values:(data.isobarvalues||'').split(',').filter(Boolean)};
+  });
+  const drawn = await read();
+  assert.ok(drawn.levels >= 6, 'at least six 4 hPa bands are drawn, got '+drawn.levels);
+  assert.ok(drawn.labels >= 4, 'the bands carry labels, got '+drawn.labels);
+  assert.equal(drawn.centres, 1, 'exactly one centre marker for the single closed low');
+  assert.ok(drawn.values.length >= 4, 'labels are hPa values');
+  assert.ok(drawn.values.every(value=>Number(value) % 4 === 0), 'labels sit on 4 hPa intervals: '+drawn.values.join(','));
+
+  // Count raster uploads so a field repaint caused by the toggle is visible.
+  await page.evaluate(()=>{
+    window.__weatherPuts = 0;
+    const original = CanvasRenderingContext2D.prototype.putImageData;
+    CanvasRenderingContext2D.prototype.putImageData = function(...args){ window.__weatherPuts++; return original.apply(this,args); };
+  });
+  await page.waitForTimeout(350);
+  const baseline = await page.evaluate(()=>window.__weatherPuts);
+  await drawer.getByLabel('Isobars').uncheck();
+  await page.waitForFunction(()=>document.querySelector('.weather-drawer')?.dataset.isobars===undefined);
+  const started = Date.now();
+  await drawer.getByLabel('Isobars').check();
+  await page.waitForFunction(()=>document.querySelector('.weather-drawer')?.dataset.isobars==='on',null,{timeout:2000});
+  const enabled = Date.now() - started;
+  const after = await page.evaluate(()=>window.__weatherPuts);
+  assert.equal(after, baseline, 'toggling isobars leaves the field raster untouched');
+  assert.ok(enabled <= 1000, 'isobars appear within 1 s of enabling, took '+enabled+' ms');
+  await page.screenshot({path:(process.env.WX3_EVIDENCE||path.join(process.cwd(),'weather-isobars-1024.png')).replace(/\.png$/,'-drawer.png')});
+  // Capture the chart itself without the drawer covering the middle of the view.
+  await page.evaluate(()=>{const panel=document.querySelector('.weather-drawer');if(panel instanceof HTMLElement)panel.style.display='none'});
+  await page.waitForTimeout(250);
+  await page.screenshot({path:process.env.WX3_EVIDENCE||path.join(process.cwd(),'weather-isobars-1024.png')});
+  await page.evaluate(()=>{const panel=document.querySelector('.weather-drawer');if(panel instanceof HTMLElement)panel.style.display=''});
+  await drawer.getByRole('button',{name:'Close',exact:true}).click();
 });

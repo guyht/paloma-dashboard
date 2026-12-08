@@ -104,8 +104,11 @@ function icon(name, size) {
 }
 function iconLabel(el, name, text, size) {
   if (!el) return;
-  var html = icon(name, size) + '<span class="ic-t">' + escXml(text) + '</span>';
-  if (el.innerHTML !== html) el.innerHTML = html;
+  // The status chips are refreshed on every frame; compare two dataset strings
+  // rather than reading innerHTML (which serialises the SVG subtree) each tick.
+  if (el.dataset.ic === name && el.dataset.ict === text) return;
+  el.dataset.ic = name; el.dataset.ict = text;
+  el.innerHTML = icon(name, size) + '<span class="ic-t">' + escXml(text) + '</span>';
 }
 
 function $(id) { return document.getElementById(id); }
@@ -580,9 +583,12 @@ function renderServerNavigation(t) {
     unverified && !stale ? 'ANCHOR ALARM STATUS UNVERIFIED' : ''].filter(Boolean).join(' · ');
   el.alarmChip.hidden = !safety;
   if (safety) {
-    var alarmHtml = icon('no-position', 20) + '<span class="ic-t">' + escXml(safety) + '</span>';
-    if (el.alarmChip.innerHTML !== alarmHtml) el.alarmChip.innerHTML = alarmHtml;
-  } else if (el.alarmChip.innerHTML !== '') {
+    if (el.alarmChip.dataset.safety !== safety) {
+      el.alarmChip.dataset.safety = safety;
+      el.alarmChip.innerHTML = icon('no-position', 20) + '<span class="ic-t">' + escXml(safety) + '</span>';
+    }
+  } else if (el.alarmChip.dataset.safety) {
+    el.alarmChip.dataset.safety = '';
     el.alarmChip.innerHTML = '';
   }
   document.querySelectorAll('.scene-anchor-status').forEach(function (status) {
@@ -2011,7 +2017,7 @@ function refreshChartPair(){
   var button=$('chartToggle');button.disabled=!!chart3D||!chart||!chart.available;
   var toggleLabel=!chart||!chart.available?'PAIR UNAVAILABLE':target==='navionics-sonar'?'SONAR':target==='satellite-esri-world-imagery-online'?'SATELLITE':chart.name;
   var toggleHtml=icon('chart-sources',20)+'<span class="ic-t">'+escXml(toggleLabel)+'</span>';
-  if(button.innerHTML!==toggleHtml)button.innerHTML=toggleHtml;
+  if(button.dataset.toggle!==toggleLabel){button.dataset.toggle=toggleLabel;button.innerHTML=toggleHtml;}
   button.title=chart&&chart.available?'Switch to '+chart.name:chart?chart.reason:'Configured quick chart is absent; choose the pair in Setup';button.setAttribute('aria-label',button.title);
 }
 $('chartToggle').addEventListener('click',function(){if(chart3D)return;var target=mapCharts.selected===mapCharts.pair[0]?mapCharts.pair[1]:mapCharts.pair[0],chart=mapCharts.rows.find(function(c){return c.id===target;});if(!chart||!chart.available)return;mapCharts.selected=target;saveChartCatalogue();activateMapChart();});

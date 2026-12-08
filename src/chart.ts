@@ -8,6 +8,11 @@ type ChartSource = {
   key: string
   min: number
   max: number
+  /* Deepest zoom that still carries real chart imagery. Providers that
+   * watermark a preview tile above some level set this lower than `max`; the
+   * raster source overzooms the last real level instead of fetching the
+   * placeholder, which would read as charted water at the helm. */
+  paintMax?: number
   bounds: [number, number, number, number] | null
   url(z: number, x: number, y: number): string
 }
@@ -54,6 +59,10 @@ function tileKey({ z, x, y }: { z: number; x: number; y: number }) {
   return [z, x, y].join('/')
 }
 
+function paintedMax(source: ChartSource) {
+  return source.paintMax === undefined ? source.max : Math.min(source.max, source.paintMax)
+}
+
 class RasterPane {
   private map?: RasterMap
   private state?: SourceState
@@ -93,7 +102,7 @@ class RasterPane {
     const { source, id } = state
     const spec: RasterSourceSpecification = {
       type: 'raster', tiles: ['paloma-raster://' + id + '/{z}/{x}/{y}'],
-      tileSize: 256, minzoom: source.min, maxzoom: source.max
+      tileSize: 256, minzoom: source.min, maxzoom: paintedMax(source)
     }
     if (source.bounds) spec.bounds = source.bounds
     map.addSource(id, spec)
@@ -180,24 +189,26 @@ class RasterPane {
       }
       this.host.dataset.renderer = 'maplibre'
       if (!this.loaded) return 'loading'
-      const visible = map.coveringTiles({ tileSize: 256, minzoom: source.min, maxzoom: source.max, roundZoom: true })
+      const visible = map.coveringTiles({ tileSize: 256, minzoom: source.min, maxzoom: paintedMax(source), roundZoom: true })
       if (!visible.length) return 'partial'
-      let missing = false, failed = false
+      let missing = 0, failed = 0
       const retry = []
       for (const id of visible) {
         const key = tileKey(id.canonical)
         const status = this.state.states.get(key)
         if (typeof status === 'number') {
-          failed = true
+          failed++
           if (Date.now() - status >= 30_000) {
             retry.push(id.canonical)
             this.state.states.set(key, Date.now())
           }
-        }
-        if (status !== 'loaded') missing = true
+        } else if (status !== 'loaded') missing++
       }
       if (retry.length) map.refreshTiles(this.state.id, retry)
-      if (failed) return 'failed'
+      // Every visible tile failed: nothing is painted, so report it rather than
+      // leave a blank frame that reads as water with no chart on it.
+      if (failed === visible.length) return 'failed'
+      if (failed) return 'partial'
       return missing ? 'loading' : 'complete'
     } catch {
       return 'failed'

@@ -1,0 +1,119 @@
+/* ---------------------------------------------------------------------------
+   RAIL TYPE — the instrument rail's typography tokens (RAIL-TYPE-1)
+
+   The rail (#gaugesCol) is the surface Guy watches: one grotesk for numerals,
+   letterspaced caps for labels, one mono for units and secondary values. This
+   file is the single place that defines those roles, so a card component never
+   declares a font family or a bare size of its own.
+
+   Read these with `getComputedStyle(document.getElementById('gaugesCol'))`:
+
+     --rail-font-num        grotesk face for numerals (and the rail's base face)
+     --rail-num-weight      numeral weight. 400 is this stack's light: the app
+                            self-hosts Space Grotesk 400/500/600/700 (no 300
+                            subset ships, and there is no variable face), so a
+                            300 declaration would silently render as 400.
+     --rail-num-size        the large numeral: clamp(44px … 56px). 44 px at the
+                            1024 helm, 56 px on the 1440 mockup canvas.
+     --rail-num-size-md     second step (28 px): two-up cards, secondary values
+     --rail-num-size-sm     third step (25 px)
+     --rail-num-size-xs     fourth step (21 px) — the design's rail value scale
+     --rail-num-tracking    -0.02em, with tabular figures where the face has them
+     --rail-font-label      grotesk face for labels
+     --rail-label-size      label size: 12 px. The design's caps role is ~10 px,
+                            but the reviewed rail geometry (12-r4, "nothing
+                            under 12 px" in the rail) and the helm-distance
+                            review set 12 px, and the browser suite asserts it.
+     --rail-label-weight    500
+     --rail-label-tracking  0.08em, uppercase
+     --rail-font-mono       mono face for units and secondary values
+     --rail-unit-size       12 px
+     --rail-secondary-size 12 px
+     --rail-min-size        10 px — HARD FLOOR
+
+   The floor is applied where a size is USED, not baked into the token value:
+   every rule below reads max(var(--rail-min-size), var(--rail-…-size)). A card
+   that overrides a size token with 8px therefore renders 10px, not 8px, and the
+   npm test rail-type.test.mjs fails if a rule drops the max() wrapper.
+
+   Cards consume the role classes below (.rail-num/.rail-label/.rail-unit/…)
+   instead of restating type. New roles get a token here plus a class; nothing
+   in the rail should carry its own font-family.
+   --------------------------------------------------------------------------- */
+#gaugesCol,
+.gauges {
+  --rail-min-size: 10px;
+  --rail-font-num: var(--font-ui);
+  --rail-num-weight: 400;
+  --rail-num-size: clamp(44px, 4.3vw, 56px);
+  --rail-num-size-md: 28px;
+  --rail-num-size-sm: 25px;
+  --rail-num-size-xs: 21px;
+  --rail-num-tracking: -0.02em;
+  --rail-font-label: var(--font-label);
+  --rail-label-size: 12px;
+  --rail-label-weight: 500;
+  --rail-label-tracking: 0.08em;
+  --rail-font-mono: var(--font-mono);
+  --rail-unit-size: 12px;
+  --rail-secondary-size: 12px;
+
+  /* The rail's own face, so nothing inside it can inherit another one. */
+  font-family: var(--rail-font-num);
+}
+
+/* A phone rail is a strip, not a column: the design's large numeral steps down
+   to the value the rail can hold there, and no further. */
+@media (max-width: 600px) {
+  #gaugesCol,
+  .gauges {
+    --rail-num-size: 30px;
+  }
+}
+
+/* ---- role classes -------------------------------------------------------- */
+#gaugesCol .rail-num {
+  font-family: var(--rail-font-num);
+  font-weight: var(--rail-num-weight);
+  font-size: max(var(--rail-min-size), var(--rail-num-size));
+  line-height: 0.95;
+  letter-spacing: var(--rail-num-tracking);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+#gaugesCol .rail-num-md { font-size: max(var(--rail-min-size), var(--rail-num-size-md)) }
+#gaugesCol .rail-num-sm { font-size: max(var(--rail-min-size), var(--rail-num-size-sm)) }
+#gaugesCol .rail-num-xs { font-size: max(var(--rail-min-size), var(--rail-num-size-xs)) }
+
+#gaugesCol .rail-label {
+  font-family: var(--rail-font-label);
+  font-weight: var(--rail-label-weight);
+  font-size: max(var(--rail-min-size), var(--rail-label-size));
+  line-height: 1.2;
+  letter-spacing: var(--rail-label-tracking);
+  text-transform: uppercase;
+  color: var(--sub);
+}
+
+#gaugesCol .rail-unit {
+  font-family: var(--rail-font-mono);
+  font-size: max(var(--rail-min-size), var(--rail-unit-size));
+  line-height: 1.2;
+  color: var(--sub);
+}
+
+#gaugesCol .rail-secondary {
+  font-family: var(--rail-font-mono);
+  font-size: max(var(--rail-min-size), var(--rail-secondary-size));
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+/* Form controls do not inherit the page font from the UA, so an unstyled rail
+   button/select falls back to the UA default face. Bind them to the label face
+   inside the rail as well as at the sheet level, so a card cannot reintroduce
+   the fallback. */
+#gaugesCol :is(button, input, select, textarea) {
+  font-family: var(--rail-font-label);
+}

@@ -46,7 +46,7 @@ input,textarea,select,.other,.note,.dbg td.val{-webkit-touch-callout:default;
 .px{font-family:'Silkscreen',monospace;letter-spacing:.5px}
 .mono{font-family:'Chivo Mono',monospace}
 .sub{color:var(--sub)}
-.lbl{font-family:'Silkscreen',monospace;font-size:10px;color:var(--sub);letter-spacing:1px}
+.lbl{font-family:'Silkscreen',monospace;font-size:12px;line-height:1.1;color:var(--sub);letter-spacing:.8px}
 /* Drawn chrome icons: one family on a 24 px grid at a single 1.75 stroke with
    round caps, inheriting currentColor. Nothing below 20 px — the stroke
    collapses at retina downscale. See 06-iconography.html for the specimen. */
@@ -333,8 +333,13 @@ summary{display:flex;align-items:center;gap:6px;min-height:44px;cursor:pointer}
 .zsel{font-family:'Silkscreen',monospace;font-size:10px;letter-spacing:.5px;padding:5px 8px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--cy);max-width:65%;min-width:0}
 
 /* gauges */
-.gauges{width:clamp(330px,36vw,436px);flex-shrink:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1.05fr 1.25fr 1fr;gap:12px;min-height:0}
-.gauges>.card{min-width:0}
+.gauges{width:clamp(330px,36vw,436px);flex-shrink:0;display:grid;grid-template-columns:1fr 1fr;
+  /* Rows are content floors first, then share the leftover height. The 12 px label
+     floor makes the cards taller than the old fixed fractions, so a fraction with a
+     min-content floor grows the row instead of clipping the card. */
+  grid-template-rows:minmax(min-content,1.35fr) minmax(min-content,1.25fr) minmax(min-content,1fr);
+  gap:6px;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.gauges>.card{min-width:0;padding:10px 14px}
 .gauges.eg{grid-template-columns:1fr;grid-template-rows:1fr 1fr 1.1fr}
 .tnum{font-family:'Chivo Mono',monospace;font-size:9px;fill:var(--sub)}
 .span2{grid-column:span 2}
@@ -343,9 +348,9 @@ summary{display:flex;align-items:center;gap:6px;min-height:44px;cursor:pointer}
 /* The three derived depths under the sounding. Deliberately quiet: the big
    number is still the reading, and these are only what it means. Fixed thirds
    rather than flex so the columns do not shuffle sideways as digits change. */
-.dsub{display:grid;grid-template-columns:repeat(3,1fr);gap:0 8px;margin-top:7px}
+.dsub{display:grid;grid-template-columns:repeat(3,1fr);gap:0 8px;margin-top:5px}
 .dsub .col{gap:1px;min-width:0}
-.dsub .lbl{font-size:8px;letter-spacing:.5px;white-space:nowrap}
+.dsub .lbl{font-size:12px;letter-spacing:.2px;white-space:nowrap}
 .dsub .mono{font-size:15px;line-height:1.1;color:var(--ink)}
 .dsub .drw{color:var(--am)}
 .dsub .bad{color:var(--red)}
@@ -353,15 +358,16 @@ summary{display:flex;align-items:center;gap:6px;min-height:44px;cursor:pointer}
 .tick{stroke:var(--sub);stroke-width:1.5}
 .tickM{stroke:var(--ink);stroke-width:2.5}
 .wring{fill:none;stroke:var(--grid);stroke-width:2}
-.card4{font-family:'Silkscreen',monospace;font-size:11px;fill:var(--sub)}
+.card4{font-family:'Silkscreen',monospace;font-size:12px;fill:var(--sub)}
 .needle{fill:var(--cy)}
 .true-needle{fill:var(--am);stroke:var(--bg);stroke-width:1}
 .wind-apparent{color:var(--cy)}
 .wind-true{color:var(--am)}
 .wind-readings .mono{font-size:27px;line-height:1.1}
-.wind-readings .lbl{font-size:7px;letter-spacing:1px}
+.wind-readings .lbl{font-size:12px;letter-spacing:.5px}
 .wind-readings #trueWindSpd{margin-top:7px}
 .grow{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.gauges .grow{line-height:1}
 .barbg{height:14px;border-radius:3px;background:var(--grid);overflow:hidden;flex:1;position:relative}
 .barfill{height:100%;background:repeating-linear-gradient(90deg,var(--cy) 0 8px,transparent 8px 11px);transition:width .8s}
 .barfill.amb{background:repeating-linear-gradient(90deg,var(--am) 0 8px,transparent 8px 11px)}
@@ -385,7 +391,7 @@ summary{display:flex;align-items:center;gap:6px;min-height:44px;cursor:pointer}
 .bankcard{flex:0 0 32%;min-height:150px;padding:12px 18px}
 .bankrow{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:12px;align-items:center;min-width:0}
 .bankrow>.col{min-width:0;gap:2px}
-.bankcard .lbl{font-size:11px}
+.bankcard .lbl{font-size:12px}
 /* Sized off BOTH axes: the strip is five columns wide, so scaling on height
    alone overflows them on a narrow viewport (the charge figure ran into the
    bank current at iPad-portrait width). */
@@ -396,7 +402,7 @@ summary{display:flex;align-items:center;gap:6px;min-height:44px;cursor:pointer}
 .bsep{border-left:1px solid var(--line);padding-left:14px}
 .battgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;min-height:0}
 .battcard{padding:12px 14px}
-.battcard .lbl{font-size:9px}
+.battcard .lbl{font-size:12px}
 .battcard .dnum{font-size:clamp(20px,3.2vh,28px)}
 .battcard .midnum{font-size:15px}
 .battcard .fs14{font-size:12px}
@@ -483,7 +489,7 @@ summary{display:flex;align-items:center;gap:6px;min-height:44px;cursor:pointer}
    across the cabin like everything else here. */
 .boatspecs .rowline{padding:6px 0;border-bottom:1px solid var(--grid)}
 .boatspecs .rowline:last-of-type{border-bottom:0}
-.boatspecs .lbl{font-size:9px}
+.boatspecs .lbl{font-size:12px}
 .boatspecs .note{font-size:11px;line-height:1.45;margin-top:8px}
 .cyv{color:var(--cy)}
 
@@ -526,7 +532,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
      them and let the grid gap do the separating */
   .bankrow{grid-template-columns:1fr 1fr;gap:12px 18px}
   .bankrow .bsep{border-left:0;padding-left:0}
-  .gauges{width:100%;flex:0 0 auto;grid-template-rows:180px 235px 190px}
+  .gauges{width:100%;flex:0 0 auto;grid-template-rows:auto auto auto}
   .gauges.eg{grid-template-rows:140px 140px 170px}
   .envgrid{grid-template-columns:1fr;grid-template-rows:none;grid-auto-rows:minmax(230px,auto);overflow:auto}
   .app{gap:10px}
@@ -657,12 +663,12 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
   .dnum{font-size:28px}
   .midnum{font-size:16px}
   .dsub .mono{font-size:13px}
-  .dsub .lbl{font-size:7px;letter-spacing:.3px}
+  .dsub .lbl{font-size:12px;letter-spacing:.2px}
   .uwv{font-size:18px}
   .rpmnum{font-size:30px}
   .bankcard .dnum{font-size:clamp(26px,7vw,40px)}
   .bankcard .midnum{font-size:clamp(14px,3.4vw,20px)}
-  .bankcard .lbl{font-size:10px}
+  .bankcard .lbl{font-size:12px}
   .aisL{font-size:11px}
   .restxt{font-size:10px}
 
@@ -679,9 +685,9 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
 #mpptSt{overflow-wrap:anywhere}
 .rowline{display:flex;justify-content:space-between;gap:16px;padding:6px 0}
 #houseGauge .midnum{font-size:16px}
-#houseGauge .lbl{font-size:8px;letter-spacing:.5px}
+#houseGauge .lbl{font-size:12px;letter-spacing:.4px}
 #houseGauge>.fx{gap:8px}
-#solarGauge{min-height:190px}
+#solarGauge{min-height:0}
 
 /* The house-energy page: equipment, live readings and a fixed graph deck. */
 .energy-page{display:grid;grid-template-rows:auto auto auto minmax(0,1fr);gap:9px;min-height:0;width:100%}
@@ -691,15 +697,15 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
 .equipment-strip{display:grid;grid-template-columns:1fr 1fr 1.1fr;gap:9px}
 .equipment-panel{border:1px solid var(--line);border-radius:9px;background:var(--panel);padding:7px 12px;min-width:0}
 .equipment-title .chip{font-size:9px;padding:3px 7px}
-.equipment-numbers{display:flex;gap:18px;justify-content:flex-start;margin:5px 0;font-size:11px;color:var(--sub)}
+.equipment-numbers{display:flex;gap:18px;justify-content:flex-start;margin:5px 0;font-size:12px;color:var(--sub)}
 .equipment-numbers b{font-family:'Chivo Mono',monospace;font-size:12px;color:var(--ink);font-weight:500}
-.sensor-note{font-size:10px;line-height:1.35;color:var(--sub)}
+.sensor-note{font-size:12px;line-height:1.35;color:var(--sub)}
 .tracking-switch{font:11px 'Chivo Mono',monospace;border:1px solid var(--sub);border-radius:20px;padding:4px 14px;background:var(--grid);color:var(--ink);cursor:pointer;min-width:68px}
 .tracking-switch.on{border-color:var(--cy);color:var(--cy);background:var(--glow)}
 .tracking-switch:disabled{cursor:wait;opacity:.5}
 .energy-overview{display:grid;grid-template-columns:1fr 1.45fr 1.2fr;gap:9px;min-width:0}
 .energy-overview>.card{padding:10px 12px;gap:6px;min-width:0}
-.energy-overview .lbl{font-size:8px;line-height:1.5;letter-spacing:.7px}
+.energy-overview .lbl{font-size:12px;line-height:1.4;letter-spacing:.5px}
 .energy-house-values{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:1}
 .energy-soc{display:flex;align-items:center;gap:12px}
 .energy-soc .dnum{font-size:clamp(28px,3.8vw,52px);white-space:nowrap}
@@ -723,27 +729,27 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
 .energy-charts{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:1fr 1fr;gap:9px;min-height:0}
 .energy-charts>.chartbox{grid-column:span 2;min-width:0;min-height:0;padding:9px 10px 4px;overflow:hidden;gap:1px}
 .energy-charts>.chart-daily,.energy-charts>.chart-battery{grid-column:span 3}
-.chartbox>.lbl{font-size:9px;line-height:1.35;flex-shrink:0}
+.chartbox>.lbl{font-size:12px;line-height:1.35;flex-shrink:0}
 .chartbox>svg{display:block;width:100%;flex:1;min-height:0;overflow:hidden}
 .chartbox svg:focus-visible{outline:1px solid var(--cy);outline-offset:0}
 .air-reading{display:flex;justify-content:space-between;align-items:center;gap:7px;margin-top:16px;font:12px 'Chivo Mono',monospace;white-space:nowrap}
 .air-reading b{font-size:17px;font-weight:500}
-.air-card .sensor-note{font-size:9px;text-align:right}
+.air-card .sensor-note{font-size:12px;text-align:right}
 @media (min-width:601px) and (max-width:1000px){
  .energy-overview{grid-template-columns:1fr 1.5fr}
  .energy-averages{grid-column:span 2}
  .energy-averages .consumption-table{line-height:1.1}
- .energy-averages .sensor-note{font-size:9px}
+ .energy-averages .sensor-note{font-size:12px}
  .energy-charts{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,minmax(100px,1fr))}
  .energy-charts>.chartbox,.energy-charts>.chart-daily,.energy-charts>.chart-battery{grid-column:span 1}
  .energy-charts>.chartbox:last-child{grid-column:span 2}
- .energy-heading>.lbl{font-size:9px}
+ .energy-heading>.lbl{font-size:12px}
 }
 @media (max-width:600px),(max-height:500px) and (orientation:landscape){
  #energyPage{overflow-y:auto}
  .energy-page{display:flex;flex-direction:column;gap:10px;flex:none!important;min-height:min-content}
  .energy-heading{flex-wrap:wrap;gap:8px}
- .energy-heading>.lbl{font-size:10px}
+ .energy-heading>.lbl{font-size:12px}
  .energy-window{width:100%;justify-content:space-between}
  .equipment-strip,.energy-overview{grid-template-columns:1fr}
  .equipment-panel{padding:10px 12px}
@@ -832,14 +838,14 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
 .vessel-profile input{width:100%;min-width:0;padding:8px;border:1px solid var(--line);border-radius:5px;background:var(--panel);color:var(--ink);font:13px 'Chivo Mono',monospace}
 .vessel-profile .sensor-note{flex-basis:100%}
 .vessel-equipment{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;margin-top:15px}
-.vessel-equipment .lbl{font-size:9px;letter-spacing:1px}
+.vessel-equipment .lbl{font-size:12px;letter-spacing:.8px}
 .vessel-equipment p{font-size:13px;margin:6px 0;line-height:1.5}
 @media(max-width:600px){.tide-panel{width:78px;padding:8px 6px}.tide-reading b{font-size:16px}.vessel-equipment{grid-template-columns:1fr 1fr}.vessel-equipment p{font-size:12px}}
 
 #vesselPage>.col>.card{flex:0 0 auto}
 .vessel-facts{display:grid;grid-template-columns:1fr 1fr;column-gap:28px}
 .vessel-facts .rowline{border-bottom:1px solid var(--grid);min-width:0}
-.vessel-facts .rowline .lbl{font-size:9px;letter-spacing:1px}
+.vessel-facts .rowline .lbl{font-size:12px;letter-spacing:.8px}
 #vesselSketch{max-height:280px}
 @media(max-width:600px){.vessel-facts{grid-template-columns:1fr}}
 
@@ -1024,7 +1030,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
 #chartWrap>#rteScrim #rteList{max-height:none!important;overflow:visible!important}
 #chartPage[data-controls="rail"] #chartWrap>#instrumentsDrawer{--drawer-width:430px;max-height:min(78dvh,calc(100% - 90px))}
 #instrumentsDrawer .chart-tools-heading{position:sticky;top:-10px;z-index:1;padding:4px 0 8px;background:var(--panel)}
-#instrumentsDrawer #gaugesCol{width:100%;grid-template-rows:170px 225px 165px;gap:8px}
+#instrumentsDrawer #gaugesCol{width:100%;grid-template-rows:auto auto auto;gap:8px}
 #chartPage:not([data-controls="phone"]) #measurePanel{inset:var(--drawer-top) auto auto var(--drawer-left)}
 
 /* Reserve the same edges for optional navigation overlays in both chart modes. */

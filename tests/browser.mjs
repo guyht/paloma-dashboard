@@ -1316,3 +1316,67 @@ test('isobars overlay draws labelled 4 hPa bands, one real low, and toggles with
   await page.evaluate(()=>{const panel=document.querySelector('.weather-drawer');if(panel instanceof HTMLElement)panel.style.display=''});
   await drawer.getByRole('button',{name:'Close',exact:true}).click();
 });
+test('instrument labels sit on the 12 px floor and their cards grow instead of clipping', async t => {
+  const { page } = await setup(t, { webgl: false, enabledItems: ['battery', 'solar', 'climate', 'energy'] });
+  await page.waitForSelector('#primaryChartUnavailable');
+  const shots = process.env.PALOMA_UI_SCREENSHOTS;
+  // Every label that names a reading is 12 px or larger; the numbers, units and
+  // the axis annotations inside the mini charts keep their own sizes.
+  const labels = () => page.evaluate(() => [...document.querySelectorAll('#gaugesCol .lbl')]
+    .filter(el => el.getBoundingClientRect().height > 0)
+    .map(el => ({ text: el.textContent.trim().slice(0, 28), px: parseFloat(getComputedStyle(el).fontSize) })));
+  const fit = () => page.evaluate(() => {
+    const rail = document.getElementById('gaugesCol');
+    const cards = [...rail.querySelectorAll('.card')].map(card => ({
+      id: card.id, over: card.scrollHeight - card.clientHeight }));
+    const rows = [...document.getElementById('windCard').querySelectorAll('.grow')]
+      .map(el => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; });
+    const overlap = rows.some((row, i) => i && row.top < rows[i - 1].bottom - .5);
+    const railBox = rail.getBoundingClientRect(), pageBox = rail.parentElement.getBoundingClientRect();
+    // A phone page scrolls, so the rail may sit below the fold; what must never
+    // happen is the rail spilling past the page's own scrollable extent.
+    const outside = railBox.bottom - (pageBox.top + Math.max(rail.parentElement.clientHeight, rail.parentElement.scrollHeight)) - 1;
+    return { cards, overlap, scroll: rail.scrollHeight - rail.clientHeight, outside };
+  });
+  for (const [width, height] of [[1024, 768], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+    if (width < 600 && !(await page.locator('#gaugesCol').isVisible())) {
+      await page.evaluate(() => document.getElementById('chartCompactBtn').click());
+      await page.waitForFunction(() => document.getElementById('chartPage').dataset.chartLayout === 'compact');
+      await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+    }
+    for (const night of [false, true]) {
+      await page.evaluate(v => document.getElementById('app').classList.toggle('night', v), night);
+      await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+      const small = (await labels()).filter(label => label.px < 12);
+      assert.deepEqual(small, [], `instrument labels below 12 px at ${width}x${height}`);
+      const state = await fit();
+      assert.ok(state.cards.every(card => card.over <= 2),
+        `cards fit their contents at ${width}x${height}: ${JSON.stringify(state.cards)}`);
+      assert.equal(state.overlap, false, `wind card rows do not overlap at ${width}x${height}`);
+      assert.ok(state.outside <= 1, `rail stays inside the page at ${width}x${height}`);
+      if (width === 1024) assert.ok(state.scroll <= 2,
+        `instrument rail fits 1024x768 with the band down: ${state.scroll} px over`);
+      if (shots)
+        await page.screenshot({ path: path.join(shots, 'instruments-' + width + (night ? '-night' : '-day') + '.png'), animations: 'disabled' });
+    }
+    await page.evaluate(() => document.getElementById('app').classList.remove('night'));
+  }
+  // At anchor the alarm band is up and costs the rail height. The cards must still
+  // lay out as rows that grow (nothing clipped per card); the rail scrolls if the
+  // viewport cannot hold all five at 12 px.
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.evaluate(() => {
+    const chip = document.getElementById('alarmChip');
+    const show = () => { chip.hidden = false; chip.textContent = 'ANCHOR ALARM'; };
+    new MutationObserver(() => { if (chip.hidden) show(); }).observe(chip, { attributeFilter: ['hidden'] });
+    show();
+  });
+  await page.waitForFunction(() => document.getElementById('anchorBand').getBoundingClientRect().height > 0);
+  await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const bandUp = await fit();
+  assert.ok(bandUp.cards.every(card => card.over <= 2), 'cards fit their contents with the alarm band up');
+  assert.ok(bandUp.outside <= 1, 'rail box stays inside the page with the alarm band up');
+  assert.deepEqual((await labels()).filter(label => label.px < 12), []);
+});

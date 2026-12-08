@@ -1,6 +1,6 @@
 {
   "name": "paloma-dashboard",
-  "version": "1.7.23",
+  "version": "1.7.24",
   "type": "module",
   "description": "Configurable Signal K anchor watch and instrument dashboard",
   "keywords": [

@@ -2776,6 +2776,27 @@ function fitLabel(name, maxW) {
 function boxesOverlap(a, b) {
   return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 }
+/* Anything of ours that floats over the map — the tool rail, the basemap/Sonar
+ * chips, the scale bar, the shared camera — is an occluder: a nameplate that
+ * lands under one is unreadable and looks truncated. Their rects are viewport
+ * CSS px, the plates are in panG units, so convert against the stage's origin. */
+var LABEL_OCCLUDERS = '#chartToolRail,.map-sources,#chartScale,#comparisonLabels,#activeLegBadge,#watchSummary';
+function labelOccluders(left, top) {
+  var stage = document.getElementById('chartStage');
+  if (!stage) return [];
+  var origin = stage.getBoundingClientRect(), boxes = [];
+  var nodes = document.querySelectorAll(LABEL_OCCLUDERS);
+  for (var i = 0; i < nodes.length; i++) {
+    var node = nodes[i], r = node.getBoundingClientRect();
+    if (r.width < 8 || r.height < 8) continue;
+    if (node.hidden || getComputedStyle(node).display === 'none') continue;
+    boxes.push({ left: left + r.left - origin.left - LABEL_GAP,
+      right: left + r.right - origin.left + LABEL_GAP,
+      top: top + r.top - origin.top - LABEL_GAP,
+      bottom: top + r.bottom - origin.top + LABEL_GAP });
+  }
+  return boxes;
+}
 function resourceLabels(labels, ppm) {
   if (!labels.length) return '';
   var out = '', placed = 0;
@@ -2784,14 +2805,7 @@ function resourceLabels(labels, ppm) {
   // 609 px chart beside the instrument column and still has room for four names.
   var maxLabels = document.documentElement.clientWidth < 720 ? 1 : 4;
   var frame = { left: left + 4, right: left + VB.w - 4, top: top + 4, bottom: top + VB.h - 4 };
-  var railBounds = null;
-  if (controlsMode === 'rail') {
-    // The rail is viewport CSS px; the plates are in panG units, so convert.
-    railBounds = { left: left + rail.offsetLeft - LABEL_GAP,
-      right: left + rail.offsetLeft + rail.offsetWidth + LABEL_GAP,
-      top: top + rail.offsetTop - LABEL_GAP,
-      bottom: top + rail.offsetTop + rail.offsetHeight + LABEL_GAP };
-  }
+  var occluders = labelOccluders(left, top);
   var boat = { x: left + VB.cx, y: top + VB.cy };
   var occupied = [];
   labels.sort(function (a, b) {
@@ -2818,7 +2832,9 @@ function resourceLabels(labels, ppm) {
         top: y - LABEL_TOP - LABEL_GAP + top, bottom: y + LABEL_BOTTOM + LABEL_GAP + top };
       ok = box.left >= frame.left && box.right <= frame.right &&
            box.top >= frame.top && box.bottom <= frame.bottom;
-      if (ok && railBounds && boxesOverlap(box, railBounds)) ok = false;
+      if (ok) for (var q = 0; q < occluders.length; q++) {
+        if (boxesOverlap(box, occluders[q])) { ok = false; break; }
+      }
       if (ok) for (var o = 0; o < occupied.length; o++) {
         if (boxesOverlap(box, occupied[o])) { ok = false; break; }
       }

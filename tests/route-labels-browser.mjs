@@ -105,6 +105,18 @@ const checkPlates = async (page, expectedMax) => {
     assert.ok(p.stroke === 'none', 'no heavy outline that swells the name into a chart symbol: ' + p.name + ' ' + p.stroke);
   }
   assert.deepEqual(intersections(list), [], 'no two nameplates overlap: ' + JSON.stringify(intersections(list)));
+  // Our own floating chrome (tool rail, basemap chips, scale bar) must not sit on
+  // top of a name either: that reads as a truncated name, which is the bug again.
+  const chrome = await page.evaluate(() => ['#chartToolRail', '.map-sources', '#chartScale']
+    .flatMap(sel => [...document.querySelectorAll(sel)])
+    .filter(el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && !el.hidden; })
+    .map(el => { const r = el.getBoundingClientRect(); return { sel: el.id || el.className,
+      left: r.left, top: r.top, right: r.right, bottom: r.bottom }; }));
+  for (const p of list) for (const c of chrome) {
+    const ix = Math.min(p.plate.right, c.right) - Math.max(p.plate.left, c.left);
+    const iy = Math.min(p.plate.bottom, c.bottom) - Math.max(p.plate.top, c.top);
+    assert.ok(!(ix > 0 && iy > 0), 'nameplate clear of chart chrome ' + c.sel + ': ' + p.name);
+  }
   return list;
 };
 

@@ -1,4 +1,5 @@
 import { appendFileSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { defineConfig } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
@@ -42,8 +43,25 @@ export default defineConfig({
         for (const file of shellInputs) {
           if (file !== 'public/build/shell.js') hash.update(file).update(readFileSync(file));
         }
+        const revision = hash.digest('hex').slice(0, 16);
+        // Build stamp: proof that the page the browser opened actually ran this
+        // bundle. Deployment receipts hash files on disk; this is read from the
+        // live page's own environment (window.__PALOMA_BUILD__), so a release
+        // that ships dashboard.js without an entry point that loads it cannot
+        // pass verification.
+        const version = JSON.parse(readFileSync('package.json', 'utf8')).version;
+        let commit = process.env.GIT_COMMIT || '';
+        if (!commit) {
+          try { commit = execFileSync('git', ['rev-parse', '--short', 'HEAD']).toString().trim(); }
+          catch { commit = 'unknown'; }
+        }
+        const stamp = { version, commit, shell: revision, built: new Date().toISOString() };
+        writeFileSync('public/build/dashboard.js',
+          'self.__PALOMA_BUILD__=' + JSON.stringify(stamp) + ';\n' +
+          readFileSync('public/build/dashboard.js', 'utf8'));
+        writeFileSync('public/build/stamp.json', JSON.stringify(stamp, null, 2) + '\n');
         writeFileSync('public/build/shell.js', 'self.dashboardShellRevision = ' +
-          JSON.stringify(hash.digest('hex').slice(0, 16)) + ';\nself.dashboardAssets = ' +
+          JSON.stringify(revision) + ';\nself.dashboardAssets = ' +
           JSON.stringify(files.map(name => 'build/' + name)) + ';\n');
       }
     }

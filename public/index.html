@@ -11,6 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 
+<link rel="modulepreload" href="build/dashboard.js">
 <link rel="stylesheet" href="build/main.css">
 <link rel="stylesheet" href="fonts.css">
 <link rel="stylesheet" href="styles.css">
@@ -19,15 +20,30 @@
 <body>
 <div id="app" class="app night">
 
-<header class="fx ac jb noshrink posrel">
-  <div class="fx ac gap12 hdrid"><div class="px fs14 fw7" id="appTitle">ANCHOR//WATCH</div><div class="lbl" id="boatName">VESSEL</div></div>
-  <div class="pgdots"><button class="pdot on" aria-label="anchor watch page"></button><button class="pdot" aria-label="energy page"></button><button class="pdot" aria-label="boat info page"></button></div>
-  <div class="fx ac gap10 hdrctl">
+<header class="helm-hdr fx ac jb noshrink posrel">
+  <div class="fx ac gap12 hdrid">
+    <div class="wordmark" id="appTitle">PALOMA<span class="wm-slash">//</span>HELM</div>
+  </div>
+  <div class="mode-switch" id="modeSwitch" role="group" aria-label="Helm mode">
+    <button type="button" class="mode-opt" data-set-mode="plan" aria-pressed="false">Plan</button>
+    <button type="button" class="mode-opt" data-set-mode="sail" aria-pressed="false">Sail</button>
+    <button type="button" class="mode-opt" data-set-mode="anchor" aria-pressed="true">Anchor</button>
+  </div>
+  <div class="fx ac hdr-right hdrctl">
+    <div class="chip conn" id="connChip"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="6.6" fill="currentColor" stroke="none"/></svg><span class="ic-t">SIGNAL K</span></div>
+    <div class="mono hdr-clock" id="clock">--:--</div>
+    <button class="hdr-menu" id="helmMenuBtn" type="button" aria-label="Menu" aria-haspopup="true" aria-expanded="false" aria-controls="helmMenu"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M4 7.4h16M4 12h16M4 16.6h10"/></svg></button>
+  </div>
+  <div class="helm-menu" id="helmMenu" role="dialog" aria-label="Helm menu" hidden>
+    <div class="hm-head"><span class="lbl" id="boatName">VESSEL</span></div>
+    <div class="pgdots" role="group" aria-label="Pages">
+      <button class="pdot on" aria-label="chart page"><span class="pdot-t">Chart</span></button>
+      <button class="pdot" aria-label="energy page"><span class="pdot-t">Energy</span></button>
+      <button class="pdot" aria-label="boat info page"><span class="pdot-t">Vessel</span></button>
+    </div>
     <button class="chip" id="gpsChip" type="button" title="Switch boat and device GPS source"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/><path d="M7.6 7.6a6.2 6.2 0 0 0 0 8.8M16.4 16.4a6.2 6.2 0 0 0 0-8.8"/><path d="M4.6 4.6a10.5 10.5 0 0 0 0 14.8M19.4 19.4a10.5 10.5 0 0 0 0-14.8" stroke-dasharray="2.6 2.6"/></svg><span class="ic-t">GPS …</span></button>
-    <div class="chip" id="connChip"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="6.6"/></svg><span class="ic-t">CONNECTING</span></div>
-    <div class="mono fs16 fw5" id="clock">--:--</div>
-    <button class="tbtn" id="themeBtn"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4.2"/><path d="M12 1.9v2.2M12 19.9v2.2M22.1 12h-2.2M4.1 12H1.9M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6M19.1 19.1l-1.6-1.6M6.5 6.5 4.9 4.9"/></svg><span class="ic-t">AUTO</span></button>
-    <button class="tbtn" id="setBtn"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.6v2.6M12 18.8v2.6M21.4 12h-2.6M5.2 12H2.6M18.6 5.4l-1.9 1.9M7.3 16.7l-1.9 1.9M18.6 18.6l-1.9-1.9M7.3 7.3 5.4 5.4"/></svg><span class="ic-t">SETUP</span></button>
+    <button class="tbtn hm-row" id="themeBtn"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4.2"/><path d="M12 1.9v2.2M12 19.9v2.2M22.1 12h-2.2M4.1 12H1.9M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6M19.1 19.1l-1.6-1.6M6.5 6.5 4.9 4.9"/></svg><span class="ic-t">AUTO</span></button>
+    <button class="tbtn hm-row" id="setBtn"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.6v2.6M12 18.8v2.6M21.4 12h-2.6M5.2 12H2.6M18.6 5.4l-1.9 1.9M7.3 16.7l-1.9 1.9M18.6 18.6l-1.9-1.9M7.3 7.3 5.4 5.4"/></svg><span class="ic-t">SETUP</span></button>
   </div>
 </header>
 <!-- Anchor state lives at app level, outside the transformed #pages stack, so a
@@ -36,13 +52,29 @@
      alarm; it is shown whenever the watch is armed or an alarm is up. -->
 <div id="anchorBand" class="anchor-band" role="group" aria-label="Anchor watch">
   <div class="chip alrm nav-alarm" id="alarmChip" role="alert" hidden><svg class="ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M12 3.6 21.2 19.6H2.8L12 3.6Z"/><path d="M12 9.4v4.4"/><circle cx="12" cy="16.6" r=".9" fill="currentColor" stroke="none"/></svg><span class="ic-t">ANCHOR ALARM</span></div>
-  <div class="ab-watch" id="abWatch"><span class="ab-dot" aria-hidden="true"></span><span id="abWatchLbl">WATCH</span></div>
-  <div class="ab-cell"><span class="lbl">FROM ANCHOR</span><span class="ab-v" id="abFrom">—</span></div>
-  <div class="ab-cell"><span class="lbl">TO BOUNDARY</span><span class="ab-v" id="abBoundary">—</span></div>
-  <div class="ab-cell"><span class="lbl">BEARING</span><span class="ab-v" id="abBearing">—</span></div>
-  <div class="ab-cell"><span class="lbl">DRIFT · 10 MIN</span><span class="ab-v" id="abDrift">—</span></div>
-  <div class="ab-cell"><span class="lbl">DEPTH</span><span class="ab-v" id="abDepth">—</span></div>
-  <div class="ab-cell"><span class="lbl" id="abRadiusLbl">RADIUS</span><span class="ab-v" id="abRadius">—</span></div>
+  <div class="ab-watch" id="abWatch"><span class="ab-dot" aria-hidden="true"></span><span id="abWatchLbl">WATCH</span><span class="ab-since" id="abSince" hidden></span></div>
+  <div class="ab-cells">
+    <div class="ab-cell"><span class="lbl">FROM ANCHOR</span><span class="ab-v" id="abFrom">—</span></div>
+    <div class="ab-cell"><span class="lbl">TO BOUNDARY</span><span class="ab-v" id="abBoundary">—</span></div>
+    <div class="ab-cell"><span class="lbl">BEARING</span><span class="ab-v" id="abBearing">—</span></div>
+    <div class="ab-cell"><span class="lbl">DRIFT · 10 MIN</span><span class="ab-v" id="abDrift">—</span></div>
+    <div class="ab-cell"><span class="lbl">DEPTH</span><span class="ab-v" id="abDepth">—</span></div>
+    <div class="ab-cell"><span class="lbl">SWING</span><span class="ab-v" id="abSwing">—</span></div>
+    <div class="ab-cell"><span class="lbl">MAX</span><span class="ab-v" id="abMax">—</span></div>
+  </div>
+  <span class="ab-reason" id="abReason" role="status" hidden></span>
+  <div class="ab-acts">
+    <button class="tbtn ab-act" id="abRadiusBtn" type="button" aria-controls="abRadiusRow" aria-expanded="false">Change radius<svg class="ic ab-ne" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M7.4 16.6 16.6 7.4"/><path d="M9.4 7.4h7.2v7.2"/></svg></button>
+    <button class="tbtn ab-act" id="abDisarmBtn" type="button" disabled>Disarm</button>
+  </div>
+  <div class="ab-radius" id="abRadiusRow" hidden>
+    <label class="lbl" for="abRadiusRange">WATCH RADIUS</label>
+    <input class="slider" id="abRadiusRange" type="range" min="1" max="100" step="1">
+    <output class="ab-v ab-radius-out" id="abRadiusOut" for="abRadiusRange">—</output>
+    <button class="tbtn" id="abRadiusApply" type="button" disabled>Apply</button>
+    <span class="ab-note" id="abRadiusNote"></span>
+    <button class="tbtn" id="abRadiusDone" type="button">Done</button>
+  </div>
 </div>
 
 <main class="f1 posrel ohide" style="min-height:0">
@@ -85,7 +117,7 @@
       </aside>
       <div id="mobileChartTools" class="chart-tools" role="group" aria-label="Chart tools" hidden><button class="tbtn" id="mobileFieldBtn" type="button" aria-haspopup="dialog" aria-expanded="false"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path d="M3.4 7.8c2.9-1.9 6.1-2.7 9.3-2.2 2.5.4 4.6 1.6 6 3.1"/><path d="M3.6 12.4c3.6-1.9 7.7-2.2 11.5-1"/><path d="M3.9 17c4.3-1.7 8.8-1.6 12.6.2"/></svg><span class="ic-t">Field · Wind</span></button></div>
       <section id="chartTools" class="chart-tools" aria-label="Chart layers" hidden>
-        <div class="chart-tools-heading"><button class="tbtn chart-tools-back" id="chartToolsBack" type="button" hidden aria-label="Back to the tools palette"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path d="M14.6 5.2 7.8 12l6.8 6.8"/></svg><span class="ic-t">Back</span></button><strong>Chart layers</strong><button class="tbtn" id="chartToolsClose" type="button">Close</button></div>
+        <div class="chart-tools-heading"><strong>Chart layers</strong><button class="tbtn" id="chartToolsClose" type="button">Close</button></div>
         <div class="chart-source-row"><label for="chartSource">Chart source</label><select id="chartSource" aria-label="Chart source"></select></div>
         <div id="layerSourceDetails"></div>
         <div class="chart-layer-buttons" role="group" aria-label="Chart overlays">
@@ -355,6 +387,16 @@
 </section>
 </div>
 </main>
+
+<footer class="statusbar" id="statusBar" aria-label="Helm status">
+  <div class="sb-cell"><span class="lbl">MODE</span><span class="sb-v" id="sbMode">ANCHOR</span></div>
+  <div class="sb-sep" aria-hidden="true"></div>
+  <div class="sb-cell sb-next"><span class="lbl">NEXT LEG</span><span class="sb-v" id="sbNext">—</span></div>
+  <div class="sb-actions">
+    <button class="sb-btn" id="sbCentre" type="button"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="6.4"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><path d="M12 1.6v3.1M12 19.3v3.1M1.6 12h3.1M19.3 12h3.1"/></svg><span>Centre</span></button>
+    <button class="sb-btn" id="sbFull" type="button"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M9.4 3.6H3.6v5.8"/><path d="M14.6 3.6h5.8v5.8"/><path d="M20.4 14.6v5.8h-5.8"/><path d="M3.6 14.6v5.8h5.8"/></svg><span>Full chart</span></button>
+  </div>
+</footer>
 
 <dialog id="fitReviewDialog" class="fuel-dialog">
   <h2>Review anchor correction</h2><p class="scene-anchor-status" role="alert" hidden></p><p id="fitReviewDescription"></p>

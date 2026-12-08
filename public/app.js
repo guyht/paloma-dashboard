@@ -4171,7 +4171,11 @@ function syncMapFs() {
     var sbLabel = full ? 'Gauges' : 'Full chart';
     var sbSpan = sbFullToggle.querySelector('span');
     if (sbSpan && sbSpan.textContent !== sbLabel) sbSpan.textContent = sbLabel;
-    sbFullToggle.setAttribute('aria-label', full ? 'Return to gauges' : 'Expand chart');
+    // Only write when the label really changed: this runs on every map frame.
+    if (sbFullToggle.dataset.full !== String(full)) {
+      sbFullToggle.dataset.full = String(full);
+      sbFullToggle.setAttribute('aria-label', full ? 'Return to gauges' : 'Expand chart');
+    }
   }
 }
 function setChartLayout(layout) {

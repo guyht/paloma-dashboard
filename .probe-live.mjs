@@ -1,0 +1,13 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch();
+const ctx = await browser.newContext({viewport:{width:1024,height:768}, ignoreHTTPSErrors:true});
+const page = await ctx.newPage();
+await page.goto('https://paloma.manee-beaufort.ts.net:3000/anchor-watch-paloma/', {waitUntil:'domcontentloaded'});
+await page.waitForTimeout(6000);
+const before = await page.evaluate(()=>({mode:document.body.dataset.mode||null, mapMode:document.documentElement.dataset.mapMode||null, statusBar:getComputedStyle(document.getElementById('statusBar')).display, sbMode:document.getElementById('sbMode')?.textContent}));
+await page.evaluate(()=>document.querySelector('.mode-opt[data-set-mode="sail"]').click());
+await page.waitForTimeout(800);
+const after = await page.evaluate(()=>({mode:document.body.dataset.mode||null, mapMode:document.documentElement.dataset.mapMode||null, pressed:document.querySelector('.mode-opt[data-set-mode="sail"]').getAttribute('aria-pressed')}));
+console.log(JSON.stringify({before, after}));
+await page.screenshot({path:'/tmp/live-before-1024.png'});
+await browser.close();

@@ -50,8 +50,8 @@ try {
   await page.locator('#rteList .resrow').filter({hasText:'Reef passage'}).getByRole('button',{name:'Show on chart'}).click();
   await page.waitForSelector('#resG .wpt', {state:'attached'});
   const chart = page.locator('#chart');
-  if (!(await page.locator('#chartToolsBtn').isVisible())) await page.locator('#mobileChartToolsBtn').click();
-  await page.locator('#mapActionsBtn').click();
+  await chart.focus();
+  await page.keyboard.press('Shift+F10');
   await page.getByLabel('Map target').selectOption({label:'Route: Reef passage'});
   await page.getByRole('button',{name:'Measure this leg'}).click();
   const summary = page.locator('#measureResult');

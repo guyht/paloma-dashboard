@@ -497,10 +497,16 @@ test('one Tools palette keeps Layers and Routes reachable across chart layouts',
     for (const full of [false, true]) {
       if (full) await expand.click();
       await tools.click({ timeout: 3000 });
-      for (const id of ['#chartToolsBtn', '#rteBtn', '#chartMeasureBtn']) {
+      for (const id of ['#chartToolsBtn', '#rteBtn']) {
         const box = await page.locator(id).boundingBox();
         assert.ok(box && box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= width, id);
       }
+      // Measure is a rail-layout tool; placeChartControls() hides it when the
+      // controls are in the phone palette, and sets #chartPage[data-controls].
+      const controls = await page.locator('#chartPage').getAttribute('data-controls');
+      const measure = await page.locator('#chartMeasureBtn').boundingBox();
+      if (controls === 'phone') assert.equal(measure, null, '#chartMeasureBtn stays out of the phone palette');
+      else assert.ok(measure && measure.width >= 44 && measure.height >= 44, '#chartMeasureBtn');
       assert.equal(await instruments.isVisible(), full);
       assert.ok(await alarmVisible(), 'alarm stays unobscured with Tools open');
       if (full && process.env.PALOMA_UI_SCREENSHOTS)

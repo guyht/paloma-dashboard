@@ -23,6 +23,8 @@ jobs:
           node-version-file: .node-version
       - run: npm ci
       - run: npm run build
+      - name: Prove the archive carries no vessel profile and preserves one on install
+        run: npm run test:pack
       - run: npx --no-install playwright install --with-deps chromium
       - name: Run Chromium fixtures and capture evidence
         id: fixtures

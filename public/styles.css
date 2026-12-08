@@ -61,9 +61,17 @@ input,textarea,select,.other,.note,.dbg td.val{-webkit-touch-callout:default;
    falls back to Arial and every value in it renders off-design. */
 button,input,select,textarea{font-family:inherit}
 
-.app{position:fixed;inset:0;height:100dvh;display:flex;flex-direction:column;gap:12px;
-  padding:calc(14px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+.app{position:fixed;inset:0;height:100dvh;display:flex;flex-direction:column;gap:8px;
+  padding:calc(10px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
   background:var(--bg);color:var(--ink);font-family:var(--font-ui);transition:background .4s,color .4s}
+
+/* The shell bars stay dark in both modes, as in the design: a paper chart and
+   white cards framed by near-black chrome, with the mode pill as the one light
+   control. Scoping the palette here keeps every child on the tokens. */
+.helm-hdr,.anchor-band,.statusbar{
+  --panel:#111a23;--ink:#eef6f4;--ink-dim:#9fb5b3;--rule:rgba(255,255,255,.14);
+  --grid:#1a2530;--shadow:rgba(0,0,0,.45);
+  color:var(--chrome-ink);background:var(--chrome)}
 
 
 /* atomics */
@@ -142,7 +150,7 @@ button,input,select,textarea{font-family:inherit}
   .ab-cells{flex:1 1 100%;order:2;display:flex;flex-wrap:wrap;gap:6px 10px;min-width:0}
   .ab-cell{flex:1 1 21%;min-width:0}
   .ab-v{font-size:18px}
-  .ab-cell .lbl{font-size:9px;white-space:normal;line-height:1.1;letter-spacing:.06em;overflow-wrap:anywhere}
+  .ab-cell .lbl{font-size:10px;white-space:normal;line-height:1.1;letter-spacing:.06em;overflow-wrap:anywhere}
   .ab-reason,.ab-radius{flex:1 1 100%}
   .ab-reason{white-space:normal;order:3}
 }
@@ -155,7 +163,7 @@ button,input,select,textarea{font-family:inherit}
   .ab-cells::-webkit-scrollbar{display:none}
   .ab-cell{flex:0 0 auto;flex-direction:row;align-items:baseline;gap:5px}
   .ab-v{font-size:17px}
-  .ab-cell .lbl{font-size:9px;letter-spacing:.05em;white-space:nowrap}
+  .ab-cell .lbl{font-size:10px;letter-spacing:.05em;white-space:nowrap}
   .ab-reason{order:1}
 }
 @media(max-height:520px){
@@ -420,7 +428,7 @@ summary{display:flex;align-items:center;gap:6px;min-height:44px;cursor:pointer}
      min-content floor grows the row instead of clipping the card. */
   grid-template-rows:minmax(min-content,1.35fr) minmax(min-content,1.25fr) minmax(min-content,1fr);
   gap:4px;min-height:0;overflow-y:auto;overscroll-behavior:contain}
-.gauges>.card{min-width:0;padding:7px 13px}
+.gauges>.card{min-width:0;padding:9px 13px}
 .gauges.eg{grid-template-columns:1fr;grid-template-rows:1fr 1fr 1.1fr}
 .tnum{font-family:var(--font-mono);font-size:10px;fill:var(--sub)}
 .span2{grid-column:span 2}

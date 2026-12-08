@@ -324,14 +324,29 @@ export class TimeAxis {
     this.setTime(target, { emit: true, slow: event.shiftKey })
   }
 
+  private labelMinute = Number.NaN
+  private labelLive = false
+
   private render(visualFraction?: number) {
     const now = fractionAt(this.anchor, this.anchor)
     this.element.style.setProperty('--ta-now', (now * 100).toFixed(4) + '%')
     this.nowPin.style.left = (now * 100).toFixed(4) + '%'
     const fraction = visualFraction ?? fractionAt(this.cursorTimeValue, this.anchor)
     this.cursor.style.left = (fraction * 100).toFixed(4) + '%'
-    this.cursorTime.textContent = clockText.format(this.cursorTimeValue)
-    this.element.dataset.live = String(this.live())
+    const live = this.live()
+    // Intl formatting is the expensive part of a scrub frame; the labels only
+    // change once a minute, so keep the last strings instead of rebuilding
+    // them on every pointermove.
+    const minute = Math.floor(this.cursorTimeValue / 60_000)
+    if (minute !== this.labelMinute || live !== this.labelLive) {
+      this.labelMinute = minute
+      this.labelLive = live
+      const text = timeText.format(this.cursorTimeValue)
+      this.cursorTime.textContent = clockText.format(this.cursorTimeValue)
+      this.rail.setAttribute('aria-valuetext', text)
+      this.readout.textContent = (live ? 'Live · ' : '') + text
+    }
+    this.element.dataset.live = String(live)
     this.element.dataset.playing = String(this.playing)
     this.past.hidden = this.allowPast
     const unavailable = !this.allowPast
@@ -339,8 +354,6 @@ export class TimeAxis {
     this.rail.setAttribute('aria-valuemin', String(axisStart(this.anchor)))
     this.rail.setAttribute('aria-valuemax', String(axisEnd(this.anchor)))
     this.rail.setAttribute('aria-valuenow', String(this.cursorTimeValue))
-    this.rail.setAttribute('aria-valuetext', timeText.format(this.cursorTimeValue))
-    this.readout.textContent = (this.live() ? 'Live · ' : '') + timeText.format(this.cursorTimeValue)
     this.renderTicks()
   }
 

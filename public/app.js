@@ -833,14 +833,35 @@ function fmtDist(m) {
 /* ---------- SignalK connection ---------- */
 var pathMap = window.PalomaStream.indexBindings(BoatProfile.bindings);
 var streamIdentityKnown = false;
+var sockStarted = 0, sockLastDelta = 0;
+var STREAM_HANDSHAKE_MS = 15000, STREAM_SILENT_MS = 30000, STREAM_QUIET_MS = 120000, STREAM_RESUME_MS = 12000;
 var transport = window.PalomaStream.createSignalKStream(pathMap.keys(), {
   url: skWsUrl,
-  connecting: function () { streamIdentityKnown = false; S.sockState = 'CONNECTING'; resetNavReads(); },
+  connecting: function () {
+    sockStarted = Date.now(); sockLastDelta = 0;
+    streamIdentityKnown = false; S.sockState = 'CONNECTING'; resetNavReads();
+  },
   opened: streamOpened,
   message: receivePacket,
   closed: function () { S.sockState = 'CLOSED'; resetNavReads(); scheduleRender(true); }
 });
 function connect() { transport.connect(); }
+
+// An apparently OPEN connection can stop receiving data without a close event.
+function streamAge() { return Date.now() - Math.max(sockStarted, sockLastDelta); }
+function ensureStream() {
+  var sock = transport.socket;
+  // Missing or closing sockets are handled by the transport's close retry.
+  if (sock && sock.readyState <= WebSocket.OPEN && streamAge() > STREAM_RESUME_MS) connect();
+}
+setInterval(function () {
+  var sock = transport.socket;
+  if (document.hidden || !sock) return; // Resume checks the link when visible again.
+  if ((sock.readyState === WebSocket.CONNECTING && streamAge() > STREAM_HANDSHAKE_MS) ||
+      (sock.readyState === WebSocket.OPEN && streamAge() > (sockLastDelta ? STREAM_SILENT_MS : STREAM_QUIET_MS))) connect();
+}, 5000);
+window.addEventListener('online', ensureStream);
+window.addEventListener('pageshow', function (e) { if (e.persisted) ensureStream(); });
 
 function skWsUrl() {
   var proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
@@ -876,7 +897,7 @@ function receivePacket(d) {
   }
   if (!d.updates) return;
   var t = Date.now();
-  S.lastDelta = t;
+  S.lastDelta = sockLastDelta = t;
   PERF.deltas++;
   (d.updates || []).forEach(function (u) { PERF.values += (u.values || []).length; });
   if (typeof d.context === 'string' && d.context.indexOf('vessels.') === 0 && d.context !== 'vessels.self') {
@@ -1219,6 +1240,7 @@ function getLock() {
 document.addEventListener('visibilitychange', function () {
   if (document.visibilityState === 'visible') {
     getLock(); flushStores();
+    ensureStream();
     wxMaybeRefresh();
     anchorWatch.refresh(); fetchRecordedTracks();
     if (curPage === PAGE_BATT) histMaybeFetch(false);   // reopened on the trends page

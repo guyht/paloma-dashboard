@@ -105,6 +105,7 @@ class WeatherPane {
   private maskSamples=0
   private lastView=''
   private scrub=false
+  private scrubRaf=0
   private scrubTimer=0
   private chartCache=new Map<string,{texture:Texture;mask:Uint8Array;land:number}>()
   private fieldCanvas=new FieldCanvas()
@@ -190,13 +191,16 @@ class WeatherPane {
     this.sourceForm.onsubmit=(e)=>{e.preventDefault();this.configure(this.input.value.trim())}
     this.previewButton.onclick=()=>this.configure(null)
     this.slider.oninput=()=>{
-      // While a finger is on the timeline, show the nearest frame at half
+      // While a finger is on the timeline, show the nearest frame at reduced
       // resolution and park the particle flow: the view is changing faster than
-      // a full-resolution bake can keep up with. The 260 ms settle repaints full.
+      // a full-resolution bake can keep up with. One bake per animation frame —
+      // a pointermove can fire many input events and each bake is ~30 ms.
       this.scrub=true
       clearTimeout(this.scrubTimer)
       this.scrubTimer=window.setTimeout(()=>{this.scrub=false;if(this.visible) void this.paint()},260)
-      this.stop();this.position=Number(this.slider.value)/1000;void this.paint()
+      this.stop();this.position=Number(this.slider.value)/1000
+      if(this.scrubRaf) return
+      this.scrubRaf=requestAnimationFrame(()=>{this.scrubRaf=0;if(this.visible) void this.paint()})
     }
     this.play.onclick=()=>{if(this.playing) this.stop();else this.start()}
     this.panel.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();this.close()}})
@@ -345,7 +349,10 @@ class WeatherPane {
       if('points' in pair[0]) this.drawStrikes(map,pair[0].points,stamp.valid)
       else {
         const a=pair[0], b=pair[1]&&'values' in pair[1]?pair[1]:a
-        await this.drawField(map,layer,a,b,stamp.mix,stamp.a+'-'+stamp.b+'-'+stamp.mix.toFixed(3))
+        // While scrubbing, snap to the nearest frame: interpolating every step
+        // would rebake a texture per pointer event for a picture nobody reads.
+        const mix=this.scrub?(stamp.mix<.5?0:1):stamp.mix
+        await this.drawField(map,layer,a,b,mix,stamp.a+'-'+stamp.b+'-'+mix.toFixed(3))
       }
       this.displayValid=stamp.valid
     }catch {
@@ -401,7 +408,7 @@ class WeatherPane {
    * dark through the wash and land is never tinted.
    */
   private async drawField(map:MapLibre,l:Layer,a:Grid,b:Grid,mix:number,frameKey:string) {
-    const view=this.view(map,this.scrub?2:1)
+    const view=this.view(map,this.scrub?3:1)
     this.lastView=this.view(map).key
     const ctrl=new AbortController()
     const sampledAt=performance.now()

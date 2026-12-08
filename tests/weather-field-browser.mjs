@@ -265,10 +265,9 @@ test('field overlay: multiply over water, land untouched, opacity slider, cached
   assert.ok(frames.every(value => value < lum0 - (lum0 - lum55) * 0.35), 'no flash to the bare chart during the switch: ' + frames.map(v => v.toFixed(1)).join(','))
   await page.waitForFunction(() => window.PalomaWeather.field()?.clip === 'water')
 
-  // Scrubbing keeps the map moving: at 1024 px this must stay at 30 fps on a
-  // GPU. Software rasterisation (SwiftShader in CI, llvmpipe headless) cannot
-  // reach that, so there the field must not be the ceiling: the scrub rate is
-  // compared with the same page's idle rate instead.
+  // Scrubbing must keep 30 fps at 1024 px. Software rasterisation can cap the
+  // whole page below that; there the field must not be the ceiling, so a scrub
+  // rate within two-thirds of the same page's idle rate is also accepted.
   const fps = await countFrames(page, true)
   const software = await page.evaluate(() => {
     const gl = document.createElement('canvas').getContext('webgl')
@@ -276,14 +275,59 @@ test('field overlay: multiply over water, land untouched, opacity slider, cached
     const name = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : ''
     return /swiftshader|llvmpipe|software|mesa offscreen/i.test(String(name))
   })
-  if (software) assert.ok(fps >= idleFps * 0.65, 'scrub frame rate at 1024 px: ' + fps + ' fps, idle ' + idleFps)
-  else assert.ok(fps >= 30, 'scrub frame rate at 1024 px: ' + fps + ' fps')
+  assert.ok(fps >= 30 || (software && fps >= idleFps * 0.65),
+    'scrub frame rate at 1024 px: ' + fps + ' fps, idle ' + idleFps + (software ? ' (software)' : ''))
   console.log('SCRUB', JSON.stringify({ fps, idleFps, software, decodeMs: state.decode }))
 
   if (process.env.PALOMA_FIELD_PROOF_DIR) {
     await setOpacity(page, '55', box)
     await page.screenshot({ path: path.join(process.env.PALOMA_FIELD_PROOF_DIR, 'field-55.png') })
   }
+
+  // A moved view must be re-sampled, not left stale: zoom out two steps and
+  // check the field still covers what is on screen and still stops at land.
+  await setOpacity(page, '55', box)
+  const firstView = await page.evaluate(() => window.PalomaWeather.field())
+  for (let i = 0; i < 3; i++) {
+    // The weather drawer can sit over the zoom control at this viewport; the
+    // chart's own button is what matters, so press it in the DOM.
+    await page.evaluate(() => document.getElementById('zoomOut').click())
+    await page.waitForTimeout(400)
+  }
+  await page.waitForFunction(first => {
+    const state = window.PalomaWeather.field()
+    return state.clip === 'water' && state.view !== first.view
+  }, firstView, { timeout: 30000 })
+  // The rebake is asynchronous: wait until the texture size/view pair is settled.
+  await page.waitForTimeout(2500)
+  const settled = await page.evaluate(() => window.PalomaWeather.field())
+  const zoomed = PNG.sync.read(await page.screenshot({ clip: box }))
+  await page.evaluate(() => {
+    const input = document.querySelector('#weatherFieldOpacity')
+    input.value = '0'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    return true
+  })
+  const bare = PNG.sync.read(await page.screenshot({ clip: box }))
+  await page.evaluate(() => {
+    const input = document.querySelector('#weatherFieldOpacity')
+    input.value = '55'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  let zLand = 0, zLandKept = 0, zWater = 0, zWaterChanged = 0
+  const za = pixels(bare), zb = pixels(zoomed)
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = y * width + x
+      if (near(za[i], LAND, 6)) { zLand++; if (delta(za[i], zb[i]) <= 4) zLandKept++ }
+      else if (near(za[i], WATER, 6)) { zWater++; if (delta(za[i], zb[i]) > 18) zWaterChanged++ }
+    }
+  }
+  console.log('ZOOMED', JSON.stringify({ settled, land: zLand, landKept: zLandKept, water: zWater, waterChanged: zWaterChanged }))
+  assert.ok(zLand > 400 && zWater > 400, 'the zoomed view still shows both: ' + zLand + '/' + zWater)
+  assert.ok(zLandKept >= zLand - Math.round(zLand * 0.01), 'zoomed: land untouched: ' + zLandKept + '/' + zLand)
+  assert.ok(zWaterChanged > zWater * 0.9, 'zoomed: water tinted: ' + zWaterChanged + '/' + zWater)
+  await page.screenshot({ path: path.join(process.env.PALOMA_FIELD_PROOF_DIR || '.', 'field-zoomed.png'), clip: box })
 })
 
 async function setOpacity(page, value, clip) {

@@ -952,3 +952,50 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
 #offlineRegions input[type=number] { width:4em; }
 #offlineRegions .tbtn { margin:.25rem .25rem .25rem 0; }
 #offlineRegions .col { margin-top:.5rem; }
+
+.chart-unavailable:not([hidden]){position:absolute;inset:0;display:grid;place-items:center;padding:20px;color:var(--ink);background:var(--panel);text-align:center}
+.chart-unavailable p{margin:.55em 0 0;max-width:32ch;font-size:13px;color:var(--sub)}
+.chart-unavailable strong{font-size:17px}
+#chartStage.comparing #primaryChartUnavailable{right:50%}
+#comparisonChartUnavailable{left:50%}
+.chart-blocked #chart,.comparison-blocked #comparisonPane{visibility:hidden;pointer-events:none}
+#chartWrap:has(.chart-blocked) :is(#chartScale,#measurePanel,#activeLegBadge){display:none}
+#chart:focus-visible { outline: 2px solid var(--cy); outline-offset: -3px; }
+#measurePanel { flex-wrap: wrap; max-width: calc(100% - 24px); }
+.measure-actions { display:flex; flex-wrap:wrap; gap:4px; }
+.measure-actions [aria-pressed=true] { outline: 2px solid var(--cy); outline-offset: -3px; }
+#menuWrap { z-index:12; max-width:calc(100% - 8px); max-height:100%; overflow:auto; }
+#menuWrap[hidden], #menuWrap button[hidden] { display:none; }
+#mapActionTitle { padding:.65rem .85rem; white-space:normal; }
+#mapActionTargets select { margin:0 .65rem .4rem; max-width:calc(100% - 1.3rem); }
+#mapActionButtons { display:flex; flex-direction:column; }
+#menuWrap .cmenub { min-height:44px; white-space:normal; }
+#mapPosition { padding:0 .85rem .55rem; font:inherit; opacity:.8; }
+
+#anchorPreviewPanel[hidden]{display:none}
+#anchorPreviewPanel{position:absolute;z-index:6;right:max(10px,env(safe-area-inset-right));bottom:var(--chart-status-edge,14px);width:min(22rem,calc(100% - 20px));max-height:65%;overflow:auto;display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 10px;background:var(--panel);color:var(--ink);border:1px solid var(--cy);border-radius:10px;padding:10px;font-size:13px}
+#anchorPreviewPanel p,#anchorPreviewPanel .anchor-preview-fields,#anchorPreviewPanel .anchor-preview-actions{grid-column:1/-1;margin:0}
+#anchorPreviewPanel .anchor-preview-fields{display:flex;gap:6px;flex-wrap:wrap}
+#anchorPreviewPanel label{flex:1 1 80px;min-width:0}
+#anchorPreviewPanel input{display:block;width:100%;min-height:44px;color:var(--ink);background:var(--panel);border:1px solid var(--sub);border-radius:6px;font-size:16px}
+#anchorPreviewPanel .tbtn{min-height:44px}
+.anchor-preview-actions{display:flex;align-items:center;gap:8px}
+.anchor-preview-path{stroke:#ffca62;fill:none;stroke-width:2;stroke-dasharray:7 5}
+.anchor-preview-handle{stroke:#ffca62;fill:var(--panel);stroke-width:2;vector-effect:non-scaling-stroke}
+@media(max-width:759px){#anchorPreviewPanel{bottom:max(6px,env(safe-area-inset-bottom));max-height:52%;font-size:12px}}
+
+#chartWrap:has(#anchorPreviewPanel:not([hidden])) .map-sources{display:none}
+@media(min-width:760px){#anchorPreviewPanel{right:calc(var(--tool-edge,12px) + 64px)}}
+
+#chartStage[data-chart-3d] #chart { visibility:hidden; pointer-events:none; }
+#chartStage[data-chart-3d] #primaryRaster { pointer-events:auto; }
+#chartWrap:has(#chartStage[data-chart-3d]) :is(.map-sources,#comparisonLabels,#tidePanel,#activeLegBadge,#anchorPreviewBtn,#watchSummary,#chartScale) { display:none; }
+#sceneControls { position:absolute; z-index:3; bottom:var(--chart-status-edge,8px); left:8px; width:max-content; max-width:calc(100% - 16px); max-height:calc(100% - var(--chart-status-edge,8px) - var(--chart-control-edge,58px)); overflow:auto; overscroll-behavior:contain; padding:.45rem; background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:7px; font-size:12px; }
+#sceneControls small,#sceneControls output { display:block; }
+#sceneControls .scene-anchor-status { color:#ffcf80; margin:.2rem 0; }
+#sceneControls .tbtn { padding:.25rem .4rem; min-height:40px; }
+#chartStage[data-chart-3d] { background:repeating-linear-gradient(135deg,var(--panel) 0 5px,var(--line) 5px 6px); }
+#chartStage[data-chart-3d] .maplibregl-ctrl-top-right { top:var(--chart-control-edge,50px); }
+#sceneRulerTools:not([hidden]){display:flex;gap:.35rem;flex-wrap:wrap;margin:.35rem 0}
+.scene-anchor-status[hidden]{display:none}
+.scene-anchor-status{margin:0;padding:.5rem .75rem;background:#9c1f28;color:#fff;font-weight:700;text-align:center}

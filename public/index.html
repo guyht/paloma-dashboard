@@ -41,6 +41,7 @@
         <button class="tbtn" id="zoomOut" type="button" aria-label="Zoom out">&minus;</button>
         <button class="tbtn" id="zoomIn" type="button" aria-label="Zoom in">+</button>
         </div>
+        <button type="button" class="tbtn" id="anchorPreviewBtn" aria-controls="anchorPreviewPanel" aria-expanded="false" hidden>Anchor preview</button>
         <button class="tbtn" id="chartToolsBtn" type="button" aria-expanded="false" aria-controls="chartTools"><svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8l9-5 9 5-9 5z M3 12l9 5 9-5 M3 16l9 5 9-5"/></svg>Layers</button>
         <button class="tbtn" id="rteBtn" aria-controls="rteScrim" aria-expanded="false" type="button"><svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 17l4-10 6 10 4-10 M3 17h4v4H3z M17 3h4v4h-4z"/></svg>Routes</button>
         <button class="tbtn" id="chartMeasureBtn" aria-controls="measurePanel" aria-pressed="false" type="button" hidden><svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 16L16 3l5 5L8 21z M8 11l3 3 M12 7l3 3"/></svg>Measure</button>
@@ -106,6 +107,22 @@
         <button class="tbtn" id="compareCharts" aria-pressed="false" hidden>Side by side</button>
       </div>
       <div id="chartStage">
+        <section id="sceneControls" aria-label="3D chart planning controls" hidden>
+          <strong>3D relief · Planning only, not for navigation</strong>
+          <small id="sceneReliefCredit"></small>
+          <small>Hatching: no rendered chart</small>
+          <p class="scene-anchor-status" role="alert" hidden></p>
+          <div role="group" aria-label="3D tools">
+            <button id="sceneOverview" class="tbtn" type="button" hidden>Regional view</button>
+            <button id="sceneMeasure" class="tbtn" type="button" aria-pressed="false">Measure</button>
+          </div>
+          <div id="sceneRulerTools" role="group" aria-label="Ruler endpoints" hidden>
+            <button id="sceneEndpointA" class="tbtn" type="button">Set A at center</button>
+            <button id="sceneEndpointB" class="tbtn" type="button">Set B at center</button>
+            <button id="sceneMeasureClear" class="tbtn" type="button">Clear ruler</button>
+          </div>
+          <output aria-live="polite"></output>
+        </section>
         <div class="raster-pane" id="primaryRaster" aria-hidden="true" hidden></div>
         <div class="raster-pane" id="comparisonRaster" aria-hidden="true" hidden></div>
       <svg id="chart" viewBox="0 0 800 800" style="width:100%;height:100%" preserveAspectRatio="xMidYMid meet">
@@ -115,6 +132,7 @@
           <g id="chartOverlays"><g id="ringG"></g>
           <circle class="zone" id="zoneF" cx="400" cy="400" r="0"></circle>
           <circle class="zoneL" id="zoneL" cx="400" cy="400" r="0"></circle><path class="zone" id="zoneShapeF" display="none"></path><path class="zoneL" id="zoneShapeL" display="none"></path>
+          <g id="anchorPreviewG" aria-hidden="true" pointer-events="none"></g>
           <g id="trkG"></g>
           <g id="windRoseG"></g><g id="anchorFitG" pointer-events="none"></g>
           <g id="resG"></g>
@@ -138,18 +156,41 @@
           <path d="M0 0V10000" stroke="currentColor" stroke-width="2"/>
         </svg>
       </svg>
+        <div class="chart-unavailable" id="primaryChartUnavailable" role="status" hidden>
+          <div><strong>Chart unavailable</strong><p>This chart requires WebGL. Try reloading or using a WebGL-enabled browser.</p></div>
+        </div>
+        <div class="chart-unavailable" id="comparisonChartUnavailable" role="status" hidden>
+          <div><strong>Comparison chart unavailable</strong><p>This chart requires WebGL.</p></div>
+        </div>
       </div>
+      <aside id="anchorPreviewPanel" aria-labelledby="anchorPreviewTitle" hidden>
+        <strong id="anchorPreviewTitle">Anchor watch preview</strong>
+        <button id="anchorPreviewCancel" type="button" class="tbtn">Cancel</button>
+        <p id="anchorPreviewSummary" aria-live="polite"></p>
+        <div class="anchor-preview-fields">
+          <label>Latitude <input id="anchorPreviewLat" type="number" inputmode="decimal" min="-85.051128" max="85.051128" step="any"></label>
+          <label>Longitude <input id="anchorPreviewLon" type="number" inputmode="decimal" min="-180" max="180" step="any"></label>
+          <label id="anchorPreviewRadiusField">Radius (m) <input id="anchorPreviewRadius" type="number" inputmode="decimal" min="0.1" step="any"></label>
+        </div>
+        <div class="anchor-preview-actions"><button id="anchorPreviewApply" class="tbtn" type="button" disabled aria-describedby="anchorPreviewLimit">Apply</button>
+          <small id="anchorPreviewLimit">Apply unavailable: this Signal K integration has no confirmed atomic anchor-update guard.</small></div>
+      </aside>
       <button id="watchSummary" class="watch-summary" type="button" aria-controls="chartReadings" aria-expanded="false">
         <span id="watchSummaryTitle">Anchor watch</span><strong id="watchSummaryValue">—</strong>
         <span class="watch-chevron" aria-hidden="true">⌃</span>
       </button>
       <div id="chartScale" role="img" aria-label="Chart distance scale"><span></span></div>
       <div id="activeLegBadge" class="chart-nav-chip" hidden></div>
-      <div id="measurePanel" class="chart-nav-chip" hidden><span role="status" id="measureResult"></span><button id="measureDone" class="tbtn" type="button">Done</button></div>
+      <div id="measurePanel" class="chart-nav-chip" hidden><span role="status" id="measureResult"></span><div class="measure-actions"><button id="measureStart" class="tbtn" type="button">Move start</button><button id="measureEnd" class="tbtn" type="button">Move end</button><button id="measureReset" class="tbtn" type="button">Reset</button><button id="measureDone" class="tbtn" type="button">Done</button></div></div>
       <aside id="aisInspect" class="ais-inspect" hidden aria-labelledby="aisInspectTitle"></aside>
-      <span class="cmenu cmenu2" id="menuWrap" hidden>
+      <span class="cmenu cmenu2" id="menuWrap" role="group" aria-labelledby="mapActionTitle" tabindex="-1" hidden>
+        <strong id="mapActionTitle">Map actions</strong>
+        <small id="mapPosition"></small>
+        <div id="mapActionTargets"></div>
+        <div id="mapActionButtons"></div>
         <button class="cmenub" id="menuBtn">⚓ SET ANCHOR HERE</button>
         <button class="cmenub" id="menuMarkBtn">⊹ SET MARK HERE</button>
+        <button class="cmenub" id="menuClose" type="button">Close map actions</button>
       </span>
     </div>
     <div id="chartReadings" class="chart-readings noshrink">

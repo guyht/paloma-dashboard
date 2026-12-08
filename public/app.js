@@ -4033,6 +4033,11 @@ $('modeBtn').addEventListener('click', function () {
 // Do not infer the current view from the last save of the legacy gauges flag:
 // the legacy app always persisted it, even when the user never set a view.
 var chartPhone = matchMedia('(max-width:600px), (max-height:500px) and (orientation:landscape)');
+// From 720 px up the helm keeps one persistent tool rail: every chart tool is a
+// visible button, one tap from the chart. Below that the same tools ride in the
+// Tools palette, because five labelled buttons do not fit a phone bar.
+var chartRail = matchMedia('(min-width:720px)');
+function chartRailed() { return !chartPhone.matches && chartRail.matches; }
 function placeChartSourceStatus() {
   var status = $('chartSourceStatus');
   if (chartPhone.matches) $('anchorMessage').before(status);
@@ -4041,6 +4046,7 @@ function placeChartSourceStatus() {
 var readingsOpen = null;
 var chartSurface = null;
 var controlsMode = null;
+var controlsRailed = null;
 var measureOrigin = null;
 var quickTools = $('mobileChartTools'), quickToolsBtn = $('mobileChartToolsBtn');
 var rail = $('chartToolRail'), chartToolbar = $('chartToolbar');
@@ -4063,36 +4069,50 @@ function syncChartReadings() {
   $('watchSummary').setAttribute('aria-expanded', String(chartSurface === 'readings'));
 }
 function placeChartControls(mode) {
-  if (controlsMode === mode) return;
+  var railed = mode !== 'phone' && chartRail.matches;
+  if (controlsMode === mode && controlsRailed === railed) return;
   var previous = controlsMode;
   var focused = document.activeElement;
   controlsMode = mode;
+  controlsRailed = railed;
   placeChartSourceStatus();
-  var mobile = mode === 'phone', full = mode === 'rail';
+  var mobile = mode === 'phone';
   chartWrap.prepend(chartToolbar);
-  var group = full ? rail : quickTools;
-  group.append($('chartToolsBtn'), $('chartMeasureBtn'), $('chartWeatherBtn'), $('anchorPreviewBtn'), $('chartInstrumentsBtn'), $('historyBtn'));
-  // Routes is a primary planning tool, not a drawer item: on the helm widths it
-  // sits in the toolbar, one tap from the chart. The phone toolbar is already a
-  // single full row that clips, so there it stays in the Tools drawer.
-  if (full || mobile) group.append($('rteBtn'));
-  else chartToolbar.querySelector('.pbar').append($('rteBtn'));
-  quickTools.append($('chartCompactBtn'), $('chartPanelBtn'));
-  $('chartMeasureBtn').hidden = mobile;
-  $('chartInstrumentsBtn').hidden = !full;
+  var group = railed ? rail : quickTools;
+  // One rail, five tools plus the history and route tools that used to hide in
+  // the palette: Weather, Layers, Measure, Instruments, Gauges, History, Routes.
+  group.append($('chartWeatherBtn'), $('chartToolsBtn'), $('chartMeasureBtn'),
+    $('chartInstrumentsBtn'), $('historyBtn'), $('rteBtn'), $('anchorPreviewBtn'));
+  // Gauges (compact chart) is a rail tool on the helm; on the phone it shares the
+  // palette with Readings, which has no other home there.
+  if (railed) rail.append($('chartCompactBtn'));
+  else quickTools.append($('chartCompactBtn'), $('chartPanelBtn'));
+  $('chartMeasureBtn').hidden = false;
+  $('chartInstrumentsBtn').hidden = !railed;
   $('chartPanelBtn').hidden = !mobile;
-  rail.hidden = !full;
-  quickToolsBtn.hidden = full;
+  rail.hidden = !railed;
+  quickToolsBtn.hidden = railed;
   quickToolsBtn.textContent = mobile ? 'Tools' : 'Chart tools';
   $('chartPage').dataset.controls = mode;
+  $('chartPage').dataset.rail = railed ? 'on' : 'off';
   (mobile ? routesHome : chartWrap).append($('rteScrim'));
-  if (chartSurface === 'tools' || (chartSurface === 'instruments' && !full) ||
+  if (chartSurface === 'tools' || (chartSurface === 'instruments' && !railed) ||
       (chartSurface === 'readings' && mobile)) chartSurface = null;
   syncTaskPanels();
   if (previous && focused !== document.body) {
     if (focused.getClientRects().length && document.activeElement !== focused) focused.focus({ preventScroll:true });
-    else if (!focused.getClientRects().length) (full ? $('chartToolsBtn') : quickToolsBtn).focus({ preventScroll:true });
+    else if (!focused.getClientRects().length) (railed ? $('chartToolsBtn') : quickToolsBtn).focus({ preventScroll:true });
   }
+}
+function syncRailWidth() {
+  // The rail hugs its widest label, so the drawers and overlays that clear it
+  // take their left edge from the measured rail instead of a fixed 98 px.
+  // Measured synchronously: a rAF here is throttled when the tab is not
+  // compositing, which would leave the panel under the rail.
+  var page = $('chartPage');
+  if (page.dataset.rail !== 'on') { page.style.removeProperty('--drawer-left'); return; }
+  var w = Math.round(rail.getBoundingClientRect().width);
+  if (w > 0) page.style.setProperty('--drawer-left', (12 + w + 10) + 'px');
 }
 function syncMapFs() {
   var layout = chartLayout(), full = layout === 'full';
@@ -4101,6 +4121,7 @@ function syncMapFs() {
   el.app.classList.toggle('mapfs', full && curPage === 0);
   $('chartPage').dataset.chartLayout = layout;
   placeChartControls(chartPhone.matches ? 'phone' : full ? 'rail' : 'dashboard');
+  syncRailWidth();
   cfg.gaugesOpen = layout !== 'full' || chartSurface === 'instruments';
   el.gaugesCol.hidden = !cfg.gaugesOpen;
   var button = el.gaugeBtn;
@@ -4115,7 +4136,7 @@ function syncMapFs() {
     button.removeAttribute('aria-pressed');
     button.setAttribute('aria-expanded', String(full));
   }
-  $('chartCompactBtn').textContent = layout === 'compact' ? 'Split view' : chartPhone.matches ? 'Gauges' : 'Compact gauges';
+  $('chartCompactBtn').textContent = layout === 'compact' ? 'Split view' : chartPhone.matches || chartRailed() ? 'Gauges' : 'Compact gauges';
   $('chartCompactBtn').setAttribute('aria-pressed', String(layout === 'compact'));
 }
 function setChartLayout(layout) {
@@ -4256,6 +4277,11 @@ if (chartPhone.addEventListener) chartPhone.addEventListener('change', function 
   syncMapFs();
   syncChartReadings();
   pageX(0);
+  scheduleRender();
+});
+// Crossing 720 px swaps the palette for the rail (and back) without a reload.
+if (chartRail.addEventListener) chartRail.addEventListener('change', function () {
+  syncMapFs();
   scheduleRender();
 });
 

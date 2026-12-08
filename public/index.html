@@ -56,6 +56,9 @@
         <button class="tbtn" id="ctrBtn" type="button" aria-label="Center on boat">Center</button>
         <button class="tbtn" id="zoomOut" type="button" aria-label="Zoom out"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><circle cx="10.4" cy="10.4" r="7.1"/><path d="M15.4 15.4 20.4 20.4"/><path d="M6.6 10.4h7.6" stroke-width="2.2"/></svg></button>
         <button class="tbtn" id="zoomIn" type="button" aria-label="Zoom in"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><circle cx="10.4" cy="10.4" r="7.1"/><path d="M15.4 15.4 20.4 20.4"/><path d="M10.4 6.6v7.6M6.6 10.4h7.6" stroke-width="2.2"/></svg></button>
+        <!-- North-up is the chart's real orientation, so the compass is an
+             indicator, not a button: it shows N and never eats a map tap. -->
+        <div id="chartCompass" role="img" aria-label="Compass: chart is north up"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><circle cx="12" cy="12" r="9.2"/><path d="M12 2.6v1.8"/><path d="M12 6.6 9.8 15.4 12 13.7l2.2 1.7L12 6.6Z" fill="var(--cy)" stroke="none"/></svg></div>
         </div>
         <button class="tbtn" id="exploreChart" type="button" aria-pressed="false" title="Toggle 3D relief on the current chart" disabled>3D</button>
         <button type="button" class="tbtn" id="anchorPreviewBtn" aria-controls="anchorPreviewPanel" aria-expanded="false" hidden>Anchor preview</button>

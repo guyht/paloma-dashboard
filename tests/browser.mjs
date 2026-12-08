@@ -1013,7 +1013,10 @@ test('Weather is visibly rendered in MapLibre, scrubbed by the shared time axis,
   const drawer = page.locator('.weather-drawer');
   await drawer.locator('[role=status]').filter({hasText:'Simulated colors'}).waitFor();
   assert.match(await drawer.textContent(), /Synthetic preview/);
-  assert.equal(await drawer.getByRole('button',{name:'Radar',exact:true}).isEnabled(),false);
+  await page.locator('#weatherLayersBtn').click();
+  await page.waitForSelector('#weatherLayerSheet:not([hidden])');
+  assert.equal(await page.locator('#weatherLayerSheet .weather-tile[data-layer="radar"]').isEnabled(),false);
+  await page.locator('#weatherLayerSheet .weather-sheet-done').click();
   const first = await drawer.getAttribute('data-frame');
   let after;
   for(let i=0;i<10;i++){
@@ -1062,7 +1065,10 @@ test('Weather is visibly rendered in MapLibre, scrubbed by the shared time axis,
   await page.waitForSelector('#chartStage:not([data-chart-3d])');
   await page.waitForSelector('.weather-drawer[data-flow="animated"]');
   assert.equal(await drawer.getAttribute('data-frame'), first, 'returning to 2D resumes on the same forecast frame');
-  await drawer.getByRole('button',{name:'Currents',exact:true}).click();
+  await page.locator('#weatherLayersBtn').click();
+  await page.waitForSelector('#weatherLayerSheet:not([hidden])');
+  await page.locator('#weatherLayerSheet .weather-tile[data-layer="current"]').click();
+  await page.locator('#weatherLayerSheet .weather-sheet-done').click();
   await page.waitForSelector('.weather-drawer[data-flow="animated"]');
 
   const axis = page.locator('.time-axis')
@@ -1098,19 +1104,39 @@ test('Weather is visibly rendered in MapLibre, scrubbed by the shared time axis,
   await page.waitForTimeout(1000)
   await axis.getByRole('button',{name:'Pause',exact:true}).click()
   await axis.getByRole('button',{name:'Back to now'}).click()
-  await drawer.getByRole('button',{name:'Waves',exact:true}).click();
+  const pickLayer = async id => {
+    await page.locator('#weatherLayersBtn').click();
+    await page.waitForSelector('#weatherLayerSheet:not([hidden])');
+    await page.locator('#weatherLayerSheet .weather-tile[data-layer="'+id+'"]').click();
+    await page.locator('#weatherLayerSheet .weather-sheet-done').click();
+  };
+  const overlaySwitch = async id => {
+    await page.locator('#weatherLayersBtn').click();
+    await page.waitForSelector('#weatherLayerSheet:not([hidden])');
+    await page.locator('#weatherLayerSheet .weather-ov[data-overlay="'+id+'"]').click();
+    await page.locator('#weatherLayerSheet .weather-sheet-done').click();
+  };
+  await pickLayer('wave');
   assert.match(await drawer.textContent(), /significant height/);
-  assert.equal(await drawer.getAttribute('data-flow'),null,'waves never use synthetic vectors');
+  // Wind arrows are an overlay, not a property of the wave field: switched
+  // off there is no flow at all; switched back on they animate over the waves.
+  await overlaySwitch('arrows');
+  await page.waitForFunction(()=>!document.querySelector('.weather-drawer').dataset.flow);
+  await overlaySwitch('arrows');
+  await page.waitForSelector('.weather-drawer[data-flow="animated"]');
   if(process.env.PALOMA_PROOF_DIR) await page.screenshot({path:path.join(process.env.PALOMA_PROOF_DIR,'weather-mobile-preview.png')});
   await page.evaluate(() => window.PalomaWeather.configure({manifestUrl:'/weather/manifest.json'}));
   await drawer.locator('.weather-meta').filter({hasText:'Browser fixture provider'}).waitFor();
   await page.waitForSelector('.weather-drawer[data-frame]');
   assert.doesNotMatch(await drawer.textContent(), /Synthetic preview/);
-  assert.equal(await drawer.getByRole('button',{name:'Waves',exact:true}).isEnabled(),false);
-  await drawer.getByRole('button',{name:'Radar',exact:true}).click();
+  await page.locator('#weatherLayersBtn').click();
+  await page.waitForSelector('#weatherLayerSheet:not([hidden])');
+  assert.equal(await page.locator('#weatherLayerSheet .weather-tile[data-layer="wave"]').isEnabled(),false);
+  await page.locator('#weatherLayerSheet .weather-tile[data-layer="radar"]').click();
+  await page.locator('#weatherLayerSheet .weather-sheet-done').click();
   await page.waitForSelector('.weather-drawer[data-frame="2026-12-01T12:00:00.000Z"]');
   assert.match(await drawer.textContent(), /Observed .*12:00 UTC/);
-  await drawer.getByRole('button',{name:'Lightning',exact:true}).click();
+  await pickLayer('lightning');
   await page.waitForSelector('.weather-drawer[data-frame="2026-12-01T12:00:00.000Z"]');
   assert.match(await drawer.textContent(), /no detections in this frame, not no lightning/);
   await drawer.getByRole('button',{name:'Close',exact:true}).click();
@@ -1276,9 +1302,7 @@ test('isobars overlay draws labelled 4 hPa bands, one real low, and toggles with
   await drawer.getByLabel('Weather manifest URL').fill('/weather/isobars.json?'+query);
   await drawer.getByRole('button',{name:'Load feed',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('.weather-drawer')?.textContent?.includes('Isobar fixture provider'),null,{timeout:5000});
-  // Isobars are off until switched on (the layer sheet owns per-mode defaults).
-  await drawer.getByLabel('Isobars').check();
-  // Wait for the fixture's own draw, not any previous overlay.
+  // Isobars are a switch in the layer sheet and on by default (14-layers).
   await page.waitForFunction(()=>Number(document.querySelector('.weather-drawer')?.dataset.isobarlabels||0)>0,null,{timeout:5000});
   const read = () => page.evaluate(()=>{
     const data = document.querySelector('.weather-drawer')?.dataset ?? {};
@@ -1299,10 +1323,16 @@ test('isobars overlay draws labelled 4 hPa bands, one real low, and toggles with
   });
   await page.waitForTimeout(350);
   const baseline = await page.evaluate(()=>window.__weatherPuts);
-  await drawer.getByLabel('Isobars').uncheck();
+  const toggleIsobars = async () => {
+    await page.locator('#weatherLayersBtn').click();
+    await page.waitForSelector('#weatherLayerSheet:not([hidden])');
+    await page.locator('#weatherLayerSheet .weather-ov[data-overlay="isobars"]').click();
+    await page.locator('#weatherLayerSheet .weather-sheet-done').click();
+  };
+  await toggleIsobars();
   await page.waitForFunction(()=>document.querySelector('.weather-drawer')?.dataset.isobars===undefined);
   const started = Date.now();
-  await drawer.getByLabel('Isobars').check();
+  await toggleIsobars();
   await page.waitForFunction(()=>document.querySelector('.weather-drawer')?.dataset.isobars==='on',null,{timeout:2000});
   const enabled = Date.now() - started;
   const after = await page.evaluate(()=>window.__weatherPuts);

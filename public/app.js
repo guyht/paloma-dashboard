@@ -165,6 +165,22 @@ var cfg = Object.assign({
 }, LS.get('aw.shared.cfg', {}));
 if (!BoatProfile.items.depth.enabled) cfg.tideVisible = false;
 cfg.ais = true; // AIS is always shown; old device off-settings no longer hide targets.
+// The weather sheet owns the overlay switches and persists them under one key;
+// the legacy canvas renderer reads the same state here.
+var wxOverlays = Object.assign({ route: true, waypoints: true, ais: true }, LS.get('paloma-weather-overlays', {}));
+window.addEventListener('paloma-overlay-change', function (e) {
+  var d = e.detail || {}, changed = false;
+  ['route', 'waypoints', 'ais'].forEach(function (key) {
+    if (typeof d[key] === 'boolean' && wxOverlays[key] !== d[key]) { wxOverlays[key] = d[key]; changed = true; }
+  });
+  if (changed) scheduleRender(true);
+});
+window.PalomaWeatherOverlays = function () {
+  return { route: wxOverlays.route, waypoints: wxOverlays.waypoints, ais: wxOverlays.ais };
+};
+// The helm's view mode, for anything outside this file (the weather sheet's
+// per-mode field choice). Mirrored from the mode button below.
+document.documentElement.dataset.mapMode = cfg.mapMode === 'underway' ? 'underway' : 'anchor';
 var bindingSignature = JSON.stringify(BoatProfile.bindings);
 if (LS.get('aw.shared.profile', '') !== bindingSignature) {
   ['hr','track','wx','polar'].forEach(key => LS.del('aw.shared.' + key));
@@ -2415,6 +2431,8 @@ function render(mapOnly) {
   var modeName = underway ? 'underway' : 'anchor';
   if (el.modeBtn.dataset.mode !== modeName) {
     el.modeBtn.dataset.mode = modeName;
+    document.documentElement.dataset.mapMode = modeName;
+    window.dispatchEvent(new CustomEvent('paloma-map-mode', { detail: modeName }));
     el.modeBtn.innerHTML = underway ? icon('route-passage', 20) + '<span class="ic-t">UNDERWAY</span>'
       : icon('anchor', 20) + '<span class="ic-t">ANCHOR</span>';
   }
@@ -2562,7 +2580,7 @@ function renderResources(a, ppm) {
   var k, i;
 
   var labels = [], highlighted = '';
-  for (k in RES.routes) {
+  if (wxOverlays.route) for (k in RES.routes) {
     var pts = featPts(RES.routes[k]);
     if (pts.length < 2) continue;
     var editing = ED.on && ED.id === k;
@@ -2589,8 +2607,8 @@ function renderResources(a, ppm) {
     labels.push({ point: labelPoint, name: RES.routes[k].name || 'Route', priority: selected ? 2 : on ? 1 : 0 });
   }
 
-  out += highlighted;
-  for (k in RES.waypoints) {
+  if (wxOverlays.route) out += highlighted;
+  if (wxOverlays.waypoints) for (k in RES.waypoints) {
     var wp = featPts(RES.waypoints[k])[0];
     if (!wp) continue;
     var s = PX(wp);
@@ -2603,7 +2621,7 @@ function renderResources(a, ppm) {
 
   // the leg being sailed, straight from the server's course
   var np = courseNext(), pp = coursePrev();
-  if (np && pp) {
+  if (wxOverlays.route && np && pp) {
     var a1 = PX(pp), b1 = PX(np);
     out += '<polyline class="rte on active-leg" points="' +
       a1.x.toFixed(1) + ',' + a1.y.toFixed(1) + ' ' + b1.x.toFixed(1) + ',' + b1.y.toFixed(1) + '"/>';
@@ -3192,12 +3210,12 @@ function renderAis(a, ppm, t) {
   var connected = S.sockState === 'OPEN';
   renderAisInspect(t, connected);
   var sig = aisRev + '|' + ppm.toFixed(4) + '|' + view.mx.toFixed(1) + '|' + view.my.toFixed(1) +
-            '|' + VB.w + '|' + VB.h + '|' + (cfg.ais ? 1 : 0) + '|' + (a && a.lat + ',' + a.lon) +
+            '|' + VB.w + '|' + VB.h + '|' + (cfg.ais && wxOverlays.ais ? 1 : 0) + '|' + (a && a.lat + ',' + a.lon) +
             '|' + connected + '|' + aisSelection;
   if (sig === aisSig && t - aisAt < 1000) return;
   aisSig = sig; aisAt = t;
   var out = '', hits = [];
-  if (cfg.ais && a) {
+  if (cfg.ais && wxOverlays.ais && a) {
     var list = [], k;
     for (k in AIS) {
       var v = AIS[k], state = PalomaAIS.state(v, t, connected);

@@ -54,3 +54,75 @@
 /* The shared TimeAxis docks to the chart edge, not the drawer. */
 .weather-axis-host{position:absolute;inset:auto 0 0 0;z-index:8;pointer-events:auto}
 .weather-drawer{--weather-bottom:max(4.75rem,calc(var(--chart-status-edge,0px) + 4.5rem))}
+
+/* ---------- layer sheet (approved design 14-layers) ---------- */
+/* Fixed to the viewport: the phone's chart stage is only part of the screen,
+   and a sheet trapped inside it gets cut off. Below the alarm band (40). */
+.weather-sheet-scrim { position:fixed; inset:0; z-index:29; background:rgba(4,8,10,.55); }
+.weather-sheet {
+  position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); z-index:30;
+  width:min(1020px,calc(100vw - 1.5rem)); max-height:calc(100dvh - 1.5rem); overflow:hidden;
+  display:flex; flex-direction:column;
+  background:#0e161c; border:1px solid rgba(255,255,255,.16); border-radius:16px;
+  box-shadow:0 30px 80px #000a; color:#edf5f7; font-size:13px; text-align:start;
+}
+.weather-sheet[hidden], .weather-sheet-scrim[hidden] { display:none; }
+/* The header and the Done button never scroll away; the tiles do. */
+.weather-sheet-scroll { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; }
+.weather-sheet-head { display:flex; align-items:center; gap:12px; padding:.9rem 1.1rem .8rem; border-bottom:1px solid rgba(255,255,255,.1); }
+.weather-sheet-head > div { flex:1; min-width:0; }
+.weather-sheet-head h2 { margin:0; font-size:16px; font-weight:650; letter-spacing:-.01em; }
+.weather-sheet-head p { margin:2px 0 0; font-size:11px; color:rgba(237,245,247,.5); }
+.weather-sheet-close { width:34px; height:34px; flex:none; display:grid; place-items:center; padding:0;
+  border:1px solid rgba(255,255,255,.14); border-radius:9px; background:transparent; color:rgba(237,245,247,.7); }
+.weather-sheet-body { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; padding:.9rem 1.1rem .35rem; }
+.weather-sheet-group h3, .weather-sheet-overlays h3 {
+  margin:0 0 .5rem; font-size:9px; letter-spacing:.16em; text-transform:uppercase; color:rgba(237,245,247,.42); font-weight:650;
+}
+.weather-tile { display:flex; align-items:center; gap:10px; width:100%; margin:0 0 .45rem; padding:.5rem .55rem;
+  border:1px solid rgba(255,255,255,.1); border-radius:10px; background:rgba(255,255,255,.03); color:inherit;
+  font:inherit; text-align:start; min-height:44px; cursor:pointer; }
+.weather-tile:hover:not(:disabled) { background:rgba(255,255,255,.07); }
+.weather-tile.on { border-color:#fff; background:rgba(255,255,255,.95); color:#0d1a20; }
+.weather-tile.off, .weather-tile:disabled { opacity:.42; cursor:default; border-style:dashed; }
+.weather-tile:focus-visible, .weather-sheet-close:focus-visible, .weather-ov:focus-visible, .weather-sheet-done:focus-visible,
+.weather-layers-btn:focus-visible { outline:2px solid #c3e096; outline-offset:2px; }
+.weather-ic { fill:none; stroke:currentColor; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+.weather-tile-copy { display:block; min-width:0; flex:1; }
+.weather-tile-name { display:block; font-size:12px; font-weight:650; line-height:1.15; }
+.weather-tile-sub { display:block; margin-top:3px; font-family:ui-monospace,"SF Mono",Menlo,monospace; font-size:8.5px;
+  letter-spacing:.06em; color:rgba(237,245,247,.45); overflow-wrap:anywhere; }
+.weather-tile.on .weather-tile-sub { color:rgba(13,26,32,.5); }
+.weather-tile-swatch { width:34px; height:8px; border-radius:2px; flex:none; }
+.weather-tile.off .weather-tile-swatch { display:none; }
+.weather-tile-badge { font-family:ui-monospace,"SF Mono",Menlo,monospace; font-size:7.5px; letter-spacing:.08em;
+  padding:2px 5px; border-radius:3px; background:rgba(255,255,255,.1); color:rgba(237,245,247,.6); flex:none; }
+.weather-tile.on .weather-tile-badge { background:rgba(13,26,32,.1); color:rgba(13,26,32,.6); }
+.weather-tile-badge.warn { background:rgba(201,138,30,.2); color:#e0a45a; }
+.weather-sheet-overlays { padding:.6rem 1.1rem .2rem; }
+.weather-sheet-ovrow { display:flex; gap:8px; flex-wrap:wrap; }
+.weather-ov { display:flex; align-items:center; gap:7px; min-height:40px; padding:.4rem .7rem; border-radius:9px;
+  border:1px solid rgba(255,255,255,.14); background:transparent; color:rgba(237,245,247,.8); font:inherit; font-size:11.5px; }
+.weather-ov.on { background:rgba(63,211,192,.14); border-color:rgba(63,211,192,.5); color:#bfede7; }
+.weather-ov:disabled { opacity:.42; cursor:default; border-style:dashed; }
+.weather-ov-label { white-space:nowrap; }
+.weather-ov-reason { font-size:10px; color:#e0a45a; white-space:nowrap; }
+.weather-switch { width:26px; height:15px; border-radius:8px; background:rgba(255,255,255,.2); position:relative; flex:none; }
+.weather-switch i { position:absolute; top:2px; left:2px; width:11px; height:11px; border-radius:50%; background:#fff; transition:left .12s; }
+.weather-ov.on .weather-switch { background:#3fd3c0; }
+.weather-ov.on .weather-switch i { left:13px; }
+.weather-sheet-foot { display:flex; align-items:center; gap:12px; padding:.7rem 1.1rem; border-top:1px solid rgba(255,255,255,.1);
+  background:rgba(255,255,255,.02); }
+.weather-sheet-foot p { margin:0; flex:1; font-size:10.5px; line-height:1.4; color:rgba(237,245,247,.45); max-width:600px; }
+.weather-sheet-foot b { color:rgba(237,245,247,.8); font-weight:600; }
+.weather-sheet-done { padding:.5rem 1rem; border-radius:9px; border:0; background:#fff; color:#0d1a20; font:inherit; font-weight:650; }
+.weather-layers-btn { white-space:nowrap; }
+@media (max-width:720px) {
+  .weather-sheet-body { grid-template-columns:1fr; gap:10px; }
+  .weather-sheet { width:calc(100vw - .6rem); max-height:calc(100dvh - .6rem); }
+  .weather-sheet-foot { flex-wrap:wrap; }
+}
+@media (pointer:coarse) {
+  .weather-ov { min-height:44px; }
+  .weather-sheet-close { width:44px; height:44px; }
+}

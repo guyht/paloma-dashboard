@@ -5,6 +5,7 @@ import { HOUR } from './time-axis-model'
 import type * as GeoJSON from 'geojson'
 import type { Map as MapLibre, CanvasSource, GeoJSONSource } from 'maplibre-gl'
 import { type Bounds, type Grid, type Layer, type LayerId, type Manifest, type WeatherFrame, coverage, layerIds, parseFrame, parseManifest, preview, previewFrame, sample, status, timeline, weatherUrl } from './weather-data'
+import { type FieldMode, type OverlayId, type OverlayState, availability, defaultOverlays, fieldStorageKey, layerGroups, layerTiles, modeFromMap, overlayAvailability, overlayLabels, readOverlays, resolveField } from './weather-layers'
 import { FieldCanvas, landMask, paintField, sampleChart, type ChartTiles, type Texture } from './weather-field'
 import { clipSegment, isobarCentres, isobars, placeIsobarLabels, type IsobarCentre, type IsobarLevel } from './weather-isobars'
 
@@ -15,10 +16,29 @@ export function weatherAboveBasemap(map:MapLibre,id:string) {
   const first=[fillId,isobarId,glyphId,strikeId].find(candidate=>map.getLayer(candidate))
   if(first&&map.getLayer(id)) map.moveLayer(id,first)
 }
-const labels:Record<LayerId,string>={wind:'Wind',gust:'Gusts',wave:'Waves',current:'Currents',pressure:'Pressure',precip:'Rain',wavePeriod:'Wave period',waveDirection:'Wave direction',swell:'Swell',swellPeriod:'Swell period',swellDirection:'Swell direction',radar:'Radar',lightning:'Lightning'}
-// Chips stay the six renderable fields; pressure/precip are overlay inputs
-// (isobars) and the rest are feed extras the layer sheet will present.
-const fieldIds:LayerId[]=['wind','gust','wave','current','radar','lightning']
+// Icons are the approved set: a drawn mark per layer, no font glyphs.
+const icons:Record<string,string>={
+  wind:'<path d="M3.4 8.6h11.2a2.9 2.9 0 1 0-2.9-2.9"/><path d="M3.4 13h14.4a2.9 2.9 0 1 1-2.9 2.9"/><path d="M3.4 17.4h6.4"/>',
+  gust:'<path d="M3.4 8.6h11.2a2.9 2.9 0 1 0-2.9-2.9"/><path d="M3.4 13h14.4a2.9 2.9 0 1 1-2.9 2.9"/>',
+  pressure:'<circle cx="12" cy="12" r="8"/><path d="M8 12h8M12 8v8"/>',
+  wave:'<path d="M12 2.8v9.6"/><path d="M8.2 8.8 12 12.6l3.8-3.8"/><path d="M3.2 16.6c1.5-1.5 3-1.5 4.4 0s3 1.5 4.4 0 3-1.5 4.4 0 3 1.5 4.4 0"/>',
+  wavePeriod:'<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>',
+  waveDirection:'<path d="M3 12h12"/><path d="M15 8l4 4-4 4"/>',
+  swell:'<path d="M2.6 10.4c1.6-1.6 3.2-1.6 4.8 0s3.2 1.6 4.8 0 3.2-1.6 4.8 0 3.2 1.6 4.8 0"/><path d="M2.6 16c1.6-1.6 3.2-1.6 4.8 0s3.2 1.6 4.8 0 3.2-1.6 4.8 0 3.2 1.6 4.8 0"/><path d="M12 2.2v3.6M9.7 4.1 12 6.4l2.3-2.3"/>',
+  swellPeriod:'<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>',
+  swellDirection:'<path d="M3 12h12"/><path d="M15 8l4 4-4 4"/>',
+  current:'<path d="M2.6 12c3-3 6-3 9 0s6 3 9 0"/><path d="M4 7.6c2.6-2.2 5.4-2.2 8 0"/>',
+  precip:'<path d="M7.4 14.8a3.9 3.9 0 0 1 .5-7.8 5.2 5.2 0 0 1 9.8 1.5 3.2 3.2 0 0 1-.6 6.3H7.4Z"/><path d="M7.6 19.2h2.2M12.4 19.2h4.4"/>',
+  radar:'<path d="M12 3.4 17.6 15.2H6.4L12 3.4Z"/><path d="M12 18.2v2.4"/>',
+  lightning:'<path d="M13 2.6 6.6 13.4h4.6L10.4 21.4 17.4 10.2h-4.8l.4-7.6Z"/>'
+}
+function iconMark(id:LayerId) {
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
+  svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('width','18');svg.setAttribute('height','18')
+  svg.setAttribute('aria-hidden','true');svg.classList.add('weather-ic')
+  svg.innerHTML=icons[id]??icons.wind
+  return svg
+}
 const scales:Record<LayerId,{stops:number[];colors:string[];unit:string}>={
   wind:{stops:[0,10,20,30,40,55],colors:['#205b79','#23b9ab','#c6d756','#ffad52','#ee6269','#a85ccd'],unit:'kn'},
   gust:{stops:[0,15,25,35,45,60],colors:['#205b79','#23b9ab','#c6d756','#ffad52','#ee6269','#a85ccd'],unit:'kn'},
@@ -35,6 +55,8 @@ const scales:Record<LayerId,{stops:number[];colors:string[];unit:string}>={
   lightning:{stops:[0,5,10,15],colors:['#fff0a0','#ffad5b','#e47c8b','#a77cb6'],unit:'min old'}
 }
 const hex = (s:string):[number,number,number] => [parseInt(s.slice(1,3),16),parseInt(s.slice(3,5),16),parseInt(s.slice(5,7),16)]
+// A tile's strip is the real scale the field is drawn with, not a new palette.
+const paletteGradient = (id:LayerId) => 'linear-gradient(90deg,'+scales[id].colors.join(',')+')'
 const xyz = (lon:number,lat:number)=>[lon,lat] as [number,number]
 const yMerc = (lat:number) => Math.log(Math.tan(Math.PI/4 + lat*Math.PI/360))
 const yLat = (y:number) => (Math.atan(Math.exp(y))-Math.PI/4)*360/Math.PI
@@ -106,6 +128,12 @@ class WeatherPane {
   private flowBounds:Bounds|null=null
   private particles:{x:number;y:number;age:number;life:number;phase:number}[]=[]
   private field:{layer:Layer;a:Grid;b:Grid;mix:number}|null=null
+  // The wind arrows are an overlay, not a property of the field: this is the
+  // wind layer at the current time, whatever field is being drawn underneath.
+  private flowData:{layer:Layer;a:Grid;b:Grid;mix:number}|null=null
+  private strikesAbort:AbortController|null=null
+  private strikeFrames=new Map<string,WeatherFrame>()
+  private overlayState:OverlayState={...defaultOverlays}
   private chart:ChartTiles|null=null
   private fieldTexture:Texture|null=null
   private fieldKey=''
@@ -127,7 +155,14 @@ class WeatherPane {
   private heading=element('strong','Weather')
   private closeButton=button('Close')
   private change=button('Feed')
-  private categories=element('div')
+  private layersButton=button('Layers')
+  private sheet=element('section')
+  private sheetScroll=element('div')
+  private sheetBody=element('div')
+  private sheetOverlays=element('div')
+  private sheetScrim=element('div')
+  private sheetDone=button('Done')
+  private sheetClose=button('Close the layer sheet')
   private sourceNote=element('div')
   private freshness=element('span')
   private viewport=element('span')
@@ -140,9 +175,7 @@ class WeatherPane {
   private axisHost=element('div')
   private axis:TimeAxis
   private playWindow:number[]=[]
-  private isobarToggle=element('input')
   private isobarCanvas:HTMLCanvasElement|null=null
-  private isobarState=false
   private isobarAbort:AbortController|null=null
   private isobarFrames=new Map<string,Grid>()
   private isobarKey=''
@@ -158,16 +191,14 @@ class WeatherPane {
     const left=element('div')
     this.heading.className='weather-title'
     this.freshness.className='weather-freshness'
-    const isobarLabel=element('label')
-    isobarLabel.className='weather-isobar-switch'
-    this.isobarToggle.type='checkbox'
-    isobarLabel.append(this.isobarToggle,document.createTextNode(' Isobars'))
-    this.isobarToggle.onchange=()=>this.setIsobars(this.isobarToggle.checked)
-    try { const saved=localStorage.getItem('paloma-weather-isobars');if(saved!==null)this.isobarState=saved==='1' } catch {}
-    this.isobarToggle.checked=this.isobarState
-    left.append(this.heading,this.freshness);bar.append(left,this.change,this.closeButton)
-    this.categories.className='weather-categories'
-    this.categories.setAttribute('aria-label','Weather layers')
+    left.append(this.heading,this.freshness)
+    this.layersButton.className='weather-layers-btn'
+    this.layersButton.id='weatherLayersBtn'
+    this.layersButton.setAttribute('aria-haspopup','dialog')
+    this.layersButton.setAttribute('aria-expanded','false')
+    bar.append(left,this.layersButton,this.change,this.closeButton)
+    try { const saved=localStorage.getItem('paloma-weather-overlays');this.overlayState=readOverlays(saved) } catch {}
+    this.buildSheet()
     // Field opacity: the design's one control over the wash. 0 % leaves the
     // bare chart, 100 % is a full multiply; 55 % is the approved default.
     const fieldRow=element('div')
@@ -184,7 +215,7 @@ class WeatherPane {
       this.fieldCanvas.setOpacity(this.opacity/100)
       try { localStorage.setItem('paloma-weather-opacity',String(this.opacity)) } catch {}
     }
-    fieldLabel.append(this.opacityInput);fieldRow.append(fieldLabel,this.opacityOut,isobarLabel)
+    fieldLabel.append(this.opacityInput);fieldRow.append(fieldLabel,this.opacityOut)
     this.legend.className='weather-legend'
     this.sourceNote.className='weather-meta'
     this.viewport.className='weather-viewport'
@@ -198,7 +229,7 @@ class WeatherPane {
     const submit=element('button','Load feed');submit.type='submit'
     this.feedMessage.className='weather-feed-message'
     this.sourceForm.append(label,submit,this.previewButton,this.feedMessage)
-    this.panel.append(bar,this.categories,fieldRow,this.legend,this.sourceNote,this.viewport,this.sourceForm)
+    this.panel.append(bar,fieldRow,this.legend,this.sourceNote,this.viewport,this.sourceForm)
     this.axisHost.className='weather-axis-host'
     this.axis=new TimeAxis(this.axisHost,{host:'weather',allowPast:false,onTime:time=>{
       if(!this.visible) return
@@ -216,6 +247,14 @@ class WeatherPane {
       this.scrubRaf=requestAnimationFrame(()=>{this.scrubRaf=0;if(this.visible) void this.paint()})
     }})
     this.closeButton.onclick=()=>this.close()
+    this.layersButton.onclick=()=>this.sheetOpen?this.closeSheet():this.openSheet()
+    this.sheetClose.onclick=()=>this.closeSheet()
+    this.sheetDone.onclick=()=>this.closeSheet()
+    this.sheetScrim.onclick=()=>this.closeSheet()
+    this.sheet.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();this.closeSheet()}})
+    // The helm switches between anchor and underway; the field follows the
+    // choice remembered for that mode rather than resetting to a default.
+    window.addEventListener('paloma-map-mode',()=>{if(this.visible)this.applyModeField()})
     this.change.onclick=()=>{
       this.sourceForm.hidden=!this.sourceForm.hidden
       this.change.setAttribute('aria-expanded',String(!this.sourceForm.hidden))
@@ -237,11 +276,13 @@ class WeatherPane {
   open(returnTo?: HTMLElement) {
     const stage=document.getElementById('chartWrap')??document.body
     if(!this.panel.isConnected) stage.append(this.panel)
+    if(!this.sheet.isConnected) document.body.append(this.sheetScrim,this.sheet)
     if(this.axisHost.parentElement!==stage) stage.append(this.axisHost)
     this.axis.mount(this.axisHost)
     if(this.visible) {this.close();return}
     this.lastFocus=returnTo ?? (document.activeElement instanceof HTMLElement?document.activeElement:null)
     this.visible=true;this.panel.hidden=false;this.panel.id='chartWeatherDrawer'
+    this.broadcastOverlays()
     this.axis.show()
     window.dispatchEvent(new CustomEvent('paloma-weather-change',{detail:true}))
     this.input.value=this.manifestUrl??''
@@ -251,7 +292,8 @@ class WeatherPane {
   close(restore=true) {
     if(!this.visible) return
     this.visible=false;this.panel.hidden=true;this.sourceForm.hidden=true;this.change.setAttribute('aria-expanded','false')
-    this.stop();this.frameAbort?.abort();this.manifestAbort?.abort();this.pending=false;clearTimeout(this.panTimer)
+    this.closeSheet()
+    this.stop();this.frameAbort?.abort();this.manifestAbort?.abort();this.strikesAbort?.abort();this.pending=false;clearTimeout(this.panTimer)
     this.axis.hide();this.axisHost.remove()
     this.clear();this.clearIsobars();if(restore)this.lastFocus?.focus({preventScroll:true});this.lastFocus=null
     window.dispatchEvent(new CustomEvent('paloma-weather-change',{detail:false}))
@@ -311,14 +353,15 @@ class WeatherPane {
       this.feedMessage.textContent=error instanceof Error?error.message:'Could not load weather feed.'
       this.redrawControls();return
     }
-    if(!this.manifest.layers[this.active]) this.active=fieldIds.find(id=>this.manifest?.layers[id])??'wind'
+    this.active=resolveField(this.mode(),this.manifest,this.storedField(this.mode()))
     this.frameFault=''
     const layer=this.manifest.layers[this.active]
     if(layer) this.syncAxis(layer)
     else {this.position=0;this.axis.setFrames([])}
     this.redrawControls()
     await this.paint()
-    if(this.isobarState) void this.refreshIsobars()
+    if(this.overlayState.isobars) void this.refreshIsobars()
+    this.refreshStrikes()
   }
   private async fetchJSON(url:string,signal:AbortSignal,limit:number):Promise<unknown> {
     const deadline=new AbortController()
@@ -398,6 +441,7 @@ class WeatherPane {
         const mix=this.scrub?(stamp.mix<.5?0:1):stamp.mix
         await this.drawField(map,layer,a,b,mix,stamp.a+'-'+stamp.b+'-'+mix.toFixed(3))
       }
+      await this.drawArrows(map,ctrl.signal)
       this.displayValid=stamp.valid
     }catch {
       if(ctrl.signal.aborted) return
@@ -406,7 +450,29 @@ class WeatherPane {
       this.stop()
     } finally { if(this.frameAbort===ctrl)this.pending=false }
     this.refreshCoverage()
-    if(this.isobarState) void this.refreshIsobars()
+    if(this.overlayState.isobars) void this.refreshIsobars()
+    this.refreshStrikes()
+  }
+  /**
+   * Wind arrows are an overlay, not the field: they read the wind layer at the
+   * current time whatever field is drawn underneath. Missing wind leaves the
+   * field alone instead of taking the picture down with it.
+   */
+  private async drawArrows(map:MapLibre,signal:AbortSignal) {
+    this.flowData=null
+    const layer=this.manifest?.layers.wind
+    if(this.overlayState.arrows&&layer&&this.inView(layer,map)) try {
+      const stamp=timeline(layer,this.position)
+      const [a,b]=await Promise.all([this.getFrame(layer,stamp.a,signal),stamp.a===stamp.b?null:this.getFrame(layer,stamp.b,signal)])
+      if(signal.aborted||map!==this.map) return
+      if(!('points' in a)) {
+        const mix=this.scrub?(stamp.mix<.5?0:1):stamp.mix
+        this.flowData={layer,a,b:b&&'values' in b?b:a,mix}
+      }
+    } catch { this.flowData=null }
+    // No particle flow while a finger is on the timeline: it would compete with
+    // the per-step bake for the frame budget. The settle repaint restarts it.
+    if(this.scrub) this.endFlow(); else this.refreshFlow()
   }
   /** The chart tiles the field is clipped against. */
   setChart(tiles:ChartTiles) {
@@ -490,10 +556,7 @@ class WeatherPane {
     if(previous&&previous!==texture&&!reduced()&&previous.width===texture.width) this.crossFade(previous,texture,view.bounds)
     else this.fieldCanvas.draw(texture,view.bounds,null,1)
     this.panel.dataset.clip='water'
-    this.field=l.id==='wind'||l.id==='current'?{layer:l,a,b,mix}:null
-    // No particle flow while a finger is on the timeline: it would compete with
-    // the per-step bake for the frame budget. The settle repaint restarts it.
-    if(this.scrub) this.endFlow(); else this.refreshFlow()
+    this.field={layer:l,a,b,mix}
   }
   /** Swap two baked textures over 200 ms so a time change never flashes. */
   private crossFade(from:Texture,to:Texture,bounds:Bounds) {
@@ -531,7 +594,7 @@ class WeatherPane {
   }
   private canFlow(){
     return Boolean(this.map&&this.flatFlow(this.map)) && this.visible && !document.hidden && !this.flowBlocked && !reduced() && navigator.onLine &&
-      Boolean(this.manifest && this.field && !/^(Stale|Feed time)/.test(status(this.manifest,this.field.layer)))
+      Boolean(this.manifest && this.flowData && !/^(Stale|Feed time)/.test(status(this.manifest,this.flowData.layer)))
   }
   private endFlow(remove=true) {
     if(this.flowRaf)cancelAnimationFrame(this.flowRaf)
@@ -542,7 +605,7 @@ class WeatherPane {
   }
   private refreshFlow() {
     const map=this.map
-    if(!map||!this.visible||!this.field)return
+    if(!map||!this.visible||!this.flowData)return
     if(!this.flatFlow(map)){
       this.endFlow()
       clearLayer(map,glyphId)
@@ -584,9 +647,9 @@ class WeatherPane {
     return true
   }
   private flowTick=(now:number)=>{
-    if(!this.canFlow()||!this.flowCtx||!this.flowBounds||!this.field||!this.map) {
+    if(!this.canFlow()||!this.flowCtx||!this.flowBounds||!this.flowData||!this.map) {
       this.endFlow()
-      if(!document.hidden&&this.field){
+      if(!document.hidden&&this.flowData){
         this.updateClock(this.displayValid)
         this.refreshFlow()
       }
@@ -605,7 +668,9 @@ class WeatherPane {
       this.refreshFlow()
       return
     }
-    const ctx=this.flowCtx,{layer,a,b,mix}=this.field
+    const flow=this.flowData
+    if(!flow) return
+    const ctx=this.flowCtx,{layer,a,b,mix}=flow
     const [w,s,e,n]=this.flowBounds,width=ctx.canvas.width,height=ctx.canvas.height
     const yNorth=yMerc(n),ySouth=yMerc(s)
     const scale=width/Math.max(1,this.map.getCanvas().clientWidth)
@@ -638,7 +703,7 @@ class WeatherPane {
     source?.play();source?.pause();this.map.triggerRepaint()
   }
   private drawVectors() {
-    const map=this.map, field=this.field
+    const map=this.map, field=this.flowData
     if(!map||!field) return
     const {layer,a,b,mix}=field
     const c=map.getCanvas(), width=c.clientWidth, height=c.clientHeight
@@ -674,7 +739,7 @@ class WeatherPane {
     if(map?.isStyleLoaded()||map?.getStyle()) for(const id of [glyphId,strikeId]) clearLayer(map,id)
     if(this.fadeRaf){cancelAnimationFrame(this.fadeRaf);this.fadeRaf=0}
     this.fieldCanvas.detach()
-    this.displayValid=null;this.field=null
+    this.displayValid=null;this.field=null;this.flowData=null
     this.fieldTexture=null;this.fieldKey=''
     this.chartCache.clear();this.lastView=''
     this.maskSamples=0
@@ -683,9 +748,7 @@ class WeatherPane {
   private start(){ this.axis.play() }
   private stop(){ this.axis.pause() }
   private setIsobars(on:boolean) {
-    this.isobarState=on
-    try { localStorage.setItem('paloma-weather-isobars',on?'1':'0') } catch {}
-    this.isobarToggle.checked=on
+    this.overlayState.isobars=on
     if(on) void this.refreshIsobars()
     else this.clearIsobars()
   }
@@ -694,7 +757,7 @@ class WeatherPane {
   // reaches drawField()/putImageData.
   private async refreshIsobars() {
     const map=this.map,manifest=this.manifest
-    if(!this.isobarState||!this.visible||!map||!manifest){this.clearIsobars();return}
+    if(!this.overlayState.isobars||!this.visible||!map||!manifest){this.clearIsobars();return}
     // While a finger is on the timeline the field is redrawn at half resolution;
     // the overlay is re-added once the scrub settles.
     if(this.scrub){
@@ -718,7 +781,7 @@ class WeatherPane {
     this.isobarAbort=ctrl
     try {
       const grid=await this.isobarFrame(layer,stamp.a,ctrl.signal)
-      if(ctrl.signal.aborted||map!==this.map||!this.isobarState) return
+      if(ctrl.signal.aborted||map!==this.map||!this.overlayState.isobars) return
       this.isobarKey=key
       this.drawIsobars(map,layer,grid)
     } catch { /* aborted or unavailable: keep the previous overlay */ }
@@ -840,8 +903,9 @@ class WeatherPane {
       } else if(this.displayValid===null&&!this.pending) void this.paint()
       // The baked texture only covers the view it was sampled for.
       else if(this.field&&this.view(map).key!==this.lastView&&!this.pending) void this.paint()
-      else if(this.field) this.refreshFlow()
-      if(this.isobarState) void this.refreshIsobars()
+      else if(this.flowData) this.refreshFlow()
+      if(this.overlayState.isobars) void this.refreshIsobars()
+      this.refreshStrikes()
       this.refreshCoverage()
     },140)
   }
@@ -850,6 +914,9 @@ class WeatherPane {
   fieldState() {
     return {
       layer:this.active,
+      mode:this.mode(),
+      overlays:{...this.overlayState},
+      sheetOpen:this.sheetOpen,
       opacity:this.opacity,
       decode:this.decode,
       chartMs:this.chartMs,
@@ -903,22 +970,12 @@ class WeatherPane {
     this.sourceNote.textContent=m.source+' · '+(l.run===null?'Observed ':'Valid ')+utcText(valid)+(m.preview?'':' · '+(l.run===null?'Latest: ':'Run: ')+utcText(reference)+' ('+duration+' old)')
   }
   private redrawControls() {
-    this.categories.replaceChildren()
     const l=this.manifest?.layers[this.active]
-    for(const id of fieldIds) {
-      const tab=button(labels[id])
-      tab.disabled=!this.manifest?.layers[id]
-      tab.setAttribute('aria-pressed',String(this.active===id))
-      tab.title=tab.disabled?(id==='radar'||id==='lightning'?'Requires an observed weather feed':'Not supplied by this feed'):labels[id]
-      tab.onclick=()=>{
-        if(this.active===id)return
-        this.stop();this.clear();this.active=id
-        const next=this.manifest?.layers[id]
-        if(next) this.syncAxis(next); else {this.position=0;this.axis.setFrames([])}
-        this.redrawControls();this.categories.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus({preventScroll:true});void this.paint()
-      }
-      this.categories.append(tab)
-    }
+    const tile=layerTiles.find(t=>t.id===this.active)
+    this.layersButton.textContent='Layers · '+(tile?.label??'—')
+    this.layersButton.dataset.layer=this.active
+    this.layersButton.title='Choose the weather field'
+    this.renderSheet()
     this.legend.replaceChildren()
     if(l){
       const {stops,colors,unit}=scales[this.active]
@@ -935,6 +992,196 @@ class WeatherPane {
     this.freshness.textContent=l&&this.manifest?status(this.manifest,l):'No feed'
     this.updateClock(l?timeline(l,this.position).valid:null)
     this.refreshCoverage()
+  }
+  private buildSheet() {
+    this.sheet.className='weather-sheet'
+    this.sheet.id='weatherLayerSheet'
+    this.sheet.hidden=true
+    this.sheet.setAttribute('role','dialog')
+    this.sheet.setAttribute('aria-modal','true')
+    this.sheet.setAttribute('aria-label','Weather layers')
+    const head=element('div')
+    head.className='weather-sheet-head'
+    const title=element('div')
+    title.innerHTML='<h2>Weather layers</h2><p>One field at a time, with overlays on top — not fourteen things competing.</p>'
+    this.sheetClose.className='weather-sheet-close'
+    this.sheetClose.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M6 6 18 18M18 6 6 18"/></svg>'
+    this.sheetClose.setAttribute('aria-label','Close the layer sheet')
+    head.append(title,this.sheetClose)
+    this.sheetBody.className='weather-sheet-body'
+    this.sheetOverlays.className='weather-sheet-overlays'
+    this.sheetScroll.className='weather-sheet-scroll'
+    this.sheetScroll.append(this.sheetBody,this.sheetOverlays)
+    const foot=element('div')
+    foot.className='weather-sheet-foot'
+    const note=element('p')
+    note.innerHTML='<b>One field, many overlays.</b> The field is the colour fill — it can only be one thing at a time or you cannot read it. Everything else is a toggle drawn on top. Field choice is remembered per mode: Sail shows wind, Anchor shows swell.'
+    this.sheetDone.className='weather-sheet-done'
+    foot.append(note,this.sheetDone)
+    this.sheet.append(head,this.sheetScroll,foot)
+    this.sheetScrim.className='weather-sheet-scrim'
+    this.sheetScrim.hidden=true
+  }
+  /** Rebuild the sheet from the manifest and the current field/overlay state. */
+  private renderSheet() {
+    this.sheetBody.replaceChildren()
+    for(const group of layerGroups){
+      const column=element('div')
+      column.className='weather-sheet-group'
+      column.append(element('h3',group))
+      for(const tile of layerTiles.filter(entry=>entry.group===group)){
+        const state=availability(this.manifest,tile.id)
+        const on=this.active===tile.id
+        const row=button('')
+        row.className='weather-tile'+(on?' on':'')+(state.available?'':' off')
+        row.dataset.layer=tile.id
+        row.dataset.available=String(state.available)
+        row.dataset.reason=state.reason
+        row.disabled=!state.available
+        row.setAttribute('aria-pressed',String(on))
+        row.title=state.available?tile.label+' · '+state.reason:state.reason
+        const copy=element('span')
+        copy.className='weather-tile-copy'
+        const name=element('span',tile.label)
+        name.className='weather-tile-name'
+        const sub=element('span',state.available?tile.sub:state.reason)
+        sub.className='weather-tile-sub'
+        copy.append(name,sub)
+        const swatch=element('span')
+        swatch.className='weather-tile-swatch'
+        swatch.style.background=paletteGradient(tile.id)
+        const badge=element('span',state.badge)
+        badge.className='weather-tile-badge'+(state.warn?' warn':'')
+        row.append(iconMark(tile.id),copy,swatch,badge)
+        if(state.available) row.onclick=()=>this.selectLayer(tile.id)
+        column.append(row)
+      }
+      this.sheetBody.append(column)
+    }
+    this.sheetOverlays.replaceChildren(element('h3','Always available, on top of any field'),this.overlayRow())
+  }
+  private overlayRow() {
+    const row=element('div')
+    row.className='weather-sheet-ovrow'
+    for(const id of Object.keys(overlayLabels) as OverlayId[]){
+      const state=overlayAvailability(this.manifest,id)
+      const on=this.overlayState[id]&&state.available
+      const sw=button('')
+      sw.className='weather-ov'+(on?' on':'')
+      sw.dataset.overlay=id
+      sw.setAttribute('role','switch')
+      sw.setAttribute('aria-checked',String(on))
+      sw.setAttribute('aria-label',overlayLabels[id])
+      sw.disabled=!state.available
+      sw.title=state.available?'On top of any field':state.reason
+      const knob=element('span')
+      knob.className='weather-switch'
+      knob.append(element('i'))
+      const label=element('span',overlayLabels[id])
+      label.className='weather-ov-label'
+      sw.append(knob,label)
+      if(!state.available){
+        const reason=element('span',state.reason)
+        reason.className='weather-ov-reason'
+        sw.append(reason)
+      }
+      if(state.available) sw.onclick=()=>this.setOverlay(id,!this.overlayState[id])
+      row.append(sw)
+    }
+    return row
+  }
+  private get sheetOpen() { return !this.sheet.hidden }
+  private openSheet() {
+    if(!this.visible) return
+    this.renderSheet()
+    this.sheet.hidden=false
+    this.sheetScrim.hidden=false
+    this.layersButton.setAttribute('aria-expanded','true')
+    this.sheet.querySelector<HTMLElement>('.weather-tile.on')?.focus({preventScroll:true})
+  }
+  private closeSheet() {
+    if(this.sheet.hidden) return
+    this.sheet.hidden=true
+    this.sheetScrim.hidden=true
+    this.layersButton.setAttribute('aria-expanded','false')
+    if(this.visible) this.layersButton.focus({preventScroll:true})
+  }
+  private selectLayer(id:LayerId) {
+    if(id===this.active) return
+    this.stop()
+    this.clear()
+    this.clearIsobars()
+    this.clearStrikes()
+    this.active=id
+    const next=this.manifest?.layers[id]
+    if(next) this.syncAxis(next)
+    else {this.position=0;this.axis.setFrames([])}
+    try { localStorage.setItem(fieldStorageKey(this.mode()),id) } catch {}
+    this.redrawControls()
+    void this.paint()
+    this.sheet.querySelector<HTMLElement>('.weather-tile.on')?.focus({preventScroll:true})
+  }
+  private mode():FieldMode { return modeFromMap(document.documentElement.dataset.mapMode) }
+  private storedField(mode:FieldMode):string|null { try { return localStorage.getItem(fieldStorageKey(mode)) } catch { return null } }
+  /** The helm changed mode: show the field that mode remembers. */
+  private applyModeField() {
+    if(!this.manifest) return
+    const next=resolveField(this.mode(),this.manifest,this.storedField(this.mode()))
+    if(next!==this.active) this.selectLayer(next)
+    else this.redrawControls()
+  }
+  private persistOverlays() { try { localStorage.setItem('paloma-weather-overlays',JSON.stringify(this.overlayState)) } catch {} }
+  private broadcastOverlays() {
+    const detail={route:this.overlayState.route,waypoints:this.overlayState.waypoints,ais:this.overlayState.ais}
+    window.dispatchEvent(new CustomEvent('paloma-overlay-change',{detail}))
+  }
+  private setOverlay(id:OverlayId,on:boolean) {
+    this.overlayState[id]=on
+    this.persistOverlays()
+    if(id==='isobars') this.setIsobars(on)
+    else if(id==='arrows'){
+      if(on) void this.paint()
+      else {
+        this.flowData=null
+        this.endFlow()
+        if(this.map?.getStyle()) clearLayer(this.map,glyphId)
+        this.refreshCoverage()
+      }
+    }
+    else if(id==='strikes'){ if(on) this.refreshStrikes(); else this.clearStrikes() }
+    else this.broadcastOverlays()
+    this.renderSheet()
+    this.sheet.querySelector<HTMLElement>('[data-overlay="'+id+'"]')?.focus({preventScroll:true})
+  }
+  /**
+   * Strikes are their own layer: on top of any field, or nowhere. They never
+   * touch the field texture.
+   */
+  private refreshStrikes() {
+    const map=this.map,layer=this.manifest?.layers.lightning
+    if(!this.overlayState.strikes||!this.visible||!map||!layer||this.active==='lightning'){this.clearStrikes();return}
+    if(!this.inView(layer,map)){this.clearStrikes();return}
+    const stamp=timeline(layer,this.position)
+    const frameRef=layer.frames[stamp.a]
+    const key=layer.id+':'+stamp.a+':'+(frameRef?.url??'')
+    const cached=this.strikeFrames.get(key)
+    this.strikesAbort?.abort()
+    const ctrl=new AbortController()
+    this.strikesAbort=ctrl
+    void (async()=>{
+      try {
+        const frame=cached??(this.custom?parseFrame(await this.fetchJSON(frameRef.url,ctrl.signal,4*1024*1024),layer,frameRef.valid):previewFrame(layer,stamp.a))
+        if(ctrl.signal.aborted||map!==this.map||!this.overlayState.strikes) return
+        if(!cached){this.strikeFrames.set(key,frame);if(this.strikeFrames.size>4)this.strikeFrames.delete(this.strikeFrames.keys().next().value!)}
+        if('points' in frame) this.drawGeo(map,strikeId,frame.points.map(([lon,lat,t])=>({type:'Feature',geometry:{type:'Point',coordinates:[normalize(lon),lat]},properties:{age:(stamp.valid-t)/60000}})))
+      } catch { /* aborted or unavailable: keep the previous strikes */ }
+    })()
+  }
+  private clearStrikes() {
+    this.strikesAbort?.abort()
+    this.strikesAbort=null
+    const map=this.map
+    if(map?.getStyle()) clearLayer(map,strikeId)
   }
 }
 

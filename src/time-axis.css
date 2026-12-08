@@ -137,6 +137,10 @@
   line-height: 1;
 }
 .ta-day-end .ta-day-label { left: auto; right: 4px; }
+/* The hour tick nearest the right edge moves with the clock: when its centred
+   label would spill into the Now button, end-align it with its own mark. */
+.ta-hour-end .ta-hour-label { left: auto; right: 0; transform: none; }
+.ta-hour-start .ta-hour-label { left: 0; transform: none; }
 .ta-now {
   position: absolute;
   top: 2px;

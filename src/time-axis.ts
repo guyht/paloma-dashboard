@@ -124,7 +124,7 @@ export class TimeAxis {
     this.rail.addEventListener('pointerup', this.up)
     this.rail.addEventListener('pointercancel', this.up)
     this.rail.addEventListener('keydown', this.key)
-    this.onResize = () => { this.render(); this.markDayOverflow() }
+    this.onResize = () => { this.render(); this.markEdgeOverflow() }
     window.addEventListener('resize', this.onResize)
     host.append(this.element)
     this.hostElement = host
@@ -398,22 +398,31 @@ export class TimeAxis {
       }
       this.ticks.append(mark)
     }
-    this.markDayOverflow()
+    this.markEdgeOverflow()
   }
 
   /**
-   * A day name at the far right would otherwise run past the rail into the Now
-   * button; flip it to end-align with its own tick. Runs only when the tick row
+   * A label at the far right would otherwise run past the rail into the Now
+   * button (a day name or the hour tick a few minutes short of the edge, which
+   * moves with the clock). Flip it inside the rail. Runs only when the tick row
    * is rebuilt or the rail is resized, never on a scrub frame.
    */
-  private markDayOverflow() {
-    const marks = Array.from(this.ticks.querySelectorAll<HTMLElement>('.ta-day'))
-    for (const mark of marks) mark.classList.remove('ta-day-end')
-    const edge = this.ticks.getBoundingClientRect().right
-    if (edge <= 0) return
+  private markEdgeOverflow() {
+    const marks = Array.from(this.ticks.querySelectorAll<HTMLElement>('.ta-day, .ta-hour'))
+    for (const mark of marks) mark.classList.remove('ta-day-end', 'ta-hour-end', 'ta-hour-start')
+    const box = this.ticks.getBoundingClientRect()
+    if (box.width <= 0) return
     for (const mark of marks) {
       const text = mark.firstElementChild as HTMLElement | null
-      if (text && text.getBoundingClientRect().right > edge - 2) mark.classList.add('ta-day-end')
+      if (!text) continue
+      const rect = text.getBoundingClientRect()
+      if (mark.classList.contains('ta-day')) {
+        if (rect.right > box.right - 2) mark.classList.add('ta-day-end')
+      } else if (rect.right > box.right - 1) {
+        mark.classList.add('ta-hour-end')
+      } else if (rect.left < box.left + 1) {
+        mark.classList.add('ta-hour-start')
+      }
     }
   }
 }

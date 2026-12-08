@@ -918,6 +918,32 @@ function coursePoint(point) {
 }
 function courseNext() { var course = currentCourse(); return coursePoint(course && course.nextPoint); }
 function coursePrev() { var course = currentCourse(); return coursePoint(course && course.previousPoint); }
+/* The leg after the active waypoint, for the rail's "then …" line. Only a
+ * server course carries a following leg; a local mark does not. The waypoint's
+ * name, when one of the saved marks sits on that point, is preferred over the
+ * positional "WP<n>" fallback. */
+function courseFollowing() {
+  var course = currentCourse();
+  if (!course || !course.activeRoute) return null;
+  var route = RES.routes[hrefId(course.activeRoute.href)];
+  if (!route) return null;
+  var pts = featPts(route);
+  if (pts.length < 2) return null;
+  if (course.activeRoute.reverse) pts = pts.slice().reverse();
+  var next = coursePoint(course.nextPoint);
+  if (!next) return null;
+  var i = -1;
+  for (var n = 0; n < pts.length; n++) {
+    if (Math.abs(pts[n].lat - next.lat) < 1e-6 && Math.abs(pts[n].lon - next.lon) < 1e-6) { i = n; break; }
+  }
+  if (i < 0 || i + 1 >= pts.length) return null;
+  var after = pts[i + 1], name = 'WP' + (i + 2);
+  Object.keys(RES.waypoints).forEach(function (id) {
+    var mark = RES.waypoints[id], p = featPts(mark)[0];
+    if (p && Math.abs(p.lat - after.lat) < 3e-4 && Math.abs(p.lon - after.lon) < 3e-4) name = mark.name || name;
+  });
+  return { name: name, distance: distM(next.lat, next.lon, after.lat, after.lon) };
+}
 
 /* ---------- pairing (device access request) ----------
  * Reads are anonymous but every write is rejected, so the iPad asks the server
@@ -2668,7 +2694,11 @@ function render(mapOnly) {
   perfMark('render:full', performance.now() - _r0);
 }
 
-function reading(key, value) { return { value: value, age: staleLevel(key) }; }
+function reading(key, value) {
+  // The card headers print how old their own reading is ("9 s" in the design),
+  // so a reading carries its true age as well as its stale tier.
+  return { value: value, age: staleLevel(key), seconds: D[key] ? (Date.now() - D[key].t) / 1000 : null };
+}
 function numeric(key) { return reading(key, numOr(dVal(key))); }
 function renderBattery(t) {
   window.PalomaInstruments.battery({
@@ -2711,9 +2741,30 @@ function renderGaugeCards(t) {
   gauges.solar({ watts: numeric('solarW'), amps: numeric('solarA'), yieldWh: Paloma.sumComplete(yields), states: states, arrays: arrays });
 
   gauges.climate({
-    inside: reading('itemp', tempC('itemp')), outside: reading('otemp', tempC('otemp')),
-    humidity: reading('hum', ratio01('hum')), outsideHumidity: reading('ohum', ratio01('ohum')),
+    // CLIMATE shows the ambient three: outside air temperature (the cabin
+    // sensor stands in when no outside probe reports), sea-water temperature,
+    // and relative humidity. Inside temperature is a comfort reading, not a
+    // helm one, and the design does not put it on the rail.
+    air: D.otemp ? reading('otemp', tempC('otemp')) : reading('itemp', tempC('itemp')),
+    water: reading('wtemp', tempC('wtemp')),
+    humidity: D.ohum ? reading('ohum', ratio01('ohum')) : reading('hum', ratio01('hum')),
     status: !D.itemp && !D.otemp ? 'Sensors not reporting' : isStale('itemp') || isStale('otemp') ? 'Some readings stale' : 'Sensors live'
+  });
+
+  // NEXT WAYPOINT: the same target the underway strip and the status bar use, so
+  // the rail, the strip and the bar can never point at different places.
+  var cogRad = numOr(dVal('cog')), sogMs = numOr(dVal('sog'));
+  var sogKn = sogMs == null ? null : sogMs * KN;
+  var target = courseNext() || cfg.mark;
+  var have = !!(target && S.cur);
+  var wpDist = have ? distM(S.cur.lat, S.cur.lon, target.lat, target.lon) : null;
+  gauges.waypoint({
+    name: '', distance: wpDist, bearing: have ? bearingTo(S.cur, target) : null,
+    // ETA only means something while actually closing on the mark.
+    eta: wpDist != null && sogKn != null && sogKn > 0.3 ? Date.now() + wpDist / 1852 / sogKn * 3600000 : null,
+    following: have ? courseFollowing() : null,
+    age: have ? Math.max(staleLevel('pos'), staleLevel('cog')) : 1,
+    seconds: have && S.lastFixT ? (Date.now() - S.lastFixT) / 1000 : null
   });
 
   var nowMs = Date.now();

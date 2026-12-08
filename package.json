@@ -26,7 +26,9 @@
     "verify:live": "node tools/verify-live.mjs",
     "test:pack": "node --test tests/pack-boat-json.test.mjs",
     "dev:signalk": "cd dev/signalk && ./node_modules/.bin/signalk-server -c data -p 3000",
-    "dev:signalk:install": "cd dev/signalk && npm install --no-audit --no-fund"
+    "dev:signalk:install": "cd dev/signalk && npm install --no-audit --no-fund",
+    "build:next": "vite build --config vite.next.config.mjs",
+    "dev:next": "vite --config vite.next.config.mjs"
   },
   "repository": {
     "type": "git",
@@ -34,12 +36,19 @@
   },
   "homepage": "https://github.com/guyht/paloma-dashboard#readme",
   "devDependencies": {
+    "@fontsource/chivo-mono": "^5.3.1",
+    "@fontsource/space-grotesk": "^5.3.1",
     "@sveltejs/vite-plugin-svelte": "7.3.2",
+    "@tailwindcss/vite": "^4.3.5",
+    "bits-ui": "^2.24.0",
+    "clsx": "^2.1.1",
     "maplibre-gl": "6.20.0",
     "playwright": "1.65.1",
     "pngjs": "7.0.0",
     "svelte": "5.59.2",
     "svelte-check": "4.7.8",
+    "tailwind-merge": "^3.7.3",
+    "tailwindcss": "^4.3.5",
     "typescript": "6.0.3",
     "vite": "8.4.0"
   }

@@ -1,0 +1,35 @@
+@import "tailwindcss";
+
+/* The only global stylesheet in the new app. Everything else is utilities. */
+
+@theme {
+  --color-bg: #edefe8;
+  --color-panel: #ffffff;
+  --color-ink: #151b26;
+  --color-ink-dim: #69738a;
+  --color-rule: #dcdfd4;
+  --color-accent: #0a9e96;
+  --color-accent-soft: #b9e6e1;
+  --color-warn: #d97e0b;
+  --color-danger: #dc3d27;
+  --color-chrome: #102236;
+  --color-chrome-panel: #16283c;
+  --color-chrome-ink: #eef6f4;
+  --color-chrome-ink-dim: #9fb5b3;
+  --color-chrome-rule: #2a3a4d;
+
+  --font-ui: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Chivo Mono", ui-monospace, monospace;
+}
+
+:root {
+  color-scheme: light;
+  font-family: var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+}
+
+html, body { height: 100%; }
+body { margin: 0; background: var(--color-bg); color: var(--color-ink); }
+
+/* Helms are touched, not mis-typed: no text selection, no long-press menu. */
+body { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }

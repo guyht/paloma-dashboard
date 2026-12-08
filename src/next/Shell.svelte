@@ -1,6 +1,7 @@
 <script lang="ts">
   import ModeSwitch from './ModeSwitch.svelte';
   import { helm } from './state.svelte';
+  import InstrumentsRail from '../features/instruments/InstrumentsRail.svelte';
 
   const tabs = [
     { id: 'chart', label: 'Chart' },
@@ -48,7 +49,7 @@
     {#if helm.page === 'chart'}
       <section class="grid h-full grid-cols-[1fr_320px] gap-2">
         <div class="rounded-xl border border-rule bg-panel" data-region="chart"></div>
-        <div class="flex min-h-0 flex-col gap-1" data-region="instruments"></div>
+        <div class="flex min-h-0 flex-col" data-region="instruments"><InstrumentsRail /></div>
       </section>
     {:else}
       <section class="h-full rounded-xl border border-rule bg-panel" data-region={helm.page}></section>

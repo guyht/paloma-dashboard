@@ -7,8 +7,7 @@ import { type Bounds, type Grid, type Layer, type LayerId, type Manifest, type W
 import { FieldCanvas, landMask, paintField, sampleChart, type ChartTiles, type Texture } from './weather-field'
 
 const fillId='paloma-weather-field', glyphId='paloma-weather-vectors', strikeId='paloma-weather-lightning', flowId='paloma-weather-flow'
-const isobarSourceId='paloma-weather-isobars-source', isobarHaloId='paloma-weather-isobars-halo', isobarLineId='paloma-weather-isobars'
-const weatherLayerIds=[fillId,isobarHaloId,isobarLineId,flowId,glyphId,strikeId]
+const weatherLayerIds=[fillId,flowId,glyphId,strikeId]
 export const isWeatherLayer = (id?:string) => id!==undefined && weatherLayerIds.includes(id)
 export function weatherAboveBasemap(map:MapLibre,id:string) {
   const first=weatherLayerIds.find(candidate=>map.getLayer(candidate))
@@ -142,6 +141,7 @@ class WeatherPane {
   private isobarAbort:AbortController|null=null
   private isobarLevels:IsobarLevel[]=[]
   private isobarCentres:IsobarCentre[]=[]
+  private isobarShapes:[number,number][][][]=[]
   private isobarFrameKey=''
   private isobarMove=0
 
@@ -522,7 +522,7 @@ class WeatherPane {
     if(!this.isobarOn||!this.visible||!map||!layer){this.clearIsobars();return}
     const index=this.nearestPressure(layer,valid)
     const key=layer.id+':'+index
-    if(key===this.isobarFrameKey&&this.isobarLevels.length){this.raiseIsobars();this.positionIsobars();return}
+    if(key===this.isobarFrameKey&&this.isobarLevels.length){this.positionIsobars();return}
     const ctrl=new AbortController()
     this.isobarAbort?.abort();this.isobarAbort=ctrl
     let frame:WeatherFrame
@@ -536,33 +536,9 @@ class WeatherPane {
     this.positionIsobars()
   }
   private drawIsobars() {
-    const map=this.map
-    if(!map||!map.getStyle()) return
-    const features:GeoJSON.Feature[]=this.isobarLevels.map(level=>({
-      type:'Feature',properties:{level:level.level},
-      geometry:{type:'MultiLineString',coordinates:joinSegments(level.lines)}
-    }))
-    const data:GeoJSON.FeatureCollection={type:'FeatureCollection',features}
-    const existing=map.getSource<GeoJSONSource>(isobarSourceId)
-    if(existing){existing.setData(data);this.raiseIsobars();return}
-    map.addSource(isobarSourceId,{type:'geojson',data})
-    // Paper-chart ink: a light halo under a dark hairline stays readable over
-    // any field tint, and is never confused with the chart's own contours.
-    map.addLayer({id:isobarHaloId,type:'line',source:isobarSourceId,layout:{'line-cap':'round','line-join':'round'},
-      paint:{'line-color':'#f7fbf0','line-width':['interpolate',['linear'],['zoom'],3,2.6,8,3.6],'line-opacity':.7,'line-blur':.5}})
-    map.addLayer({id:isobarLineId,type:'line',source:isobarSourceId,layout:{'line-cap':'round','line-join':'round'},
-      paint:{'line-color':'#122c33','line-width':['interpolate',['linear'],['zoom'],3,1,8,1.4],'line-opacity':.92}})
-    this.raiseIsobars()
-  }
-  private raiseIsobars() {
-    const map=this.map
-    if(!map||!map.getStyle()) return
-    // Above the field raster and flow trails, below wind glyphs and lightning;
-    // routes, waypoints and AIS are drawn above the whole weather stack.
-    const anchor=[glyphId,strikeId].find(id=>map.getLayer(id))
-    for(const id of [isobarHaloId,isobarLineId]) if(map.getLayer(id)){
-      if(anchor) map.moveLayer(id,anchor);else map.moveLayer(id)
-    }
+    // Polylines in geographic space, joined once per pressure frame. Screen
+    // projection happens on every move, so a pan costs no contour work.
+    this.isobarShapes=this.isobarLevels.map(level=>joinSegments(level.lines))
   }
   private positionIsobars() {
     const map=this.map, container=this.isobarLabels
@@ -573,6 +549,32 @@ class WeatherPane {
     const project=(lon:number,lat:number):[number,number]=>{
       const point=map.project([lon,lat])
       return [point.x,point.y]
+    }
+    // Contours are an SVG overlay, not map layers: the strokes stay exactly the
+    // width they are asked to be, sit above the field raster and below the
+    // route/waypoint/AIS overlays, and need no glyph or tile pipeline.
+    if(this.isobarShapes.length){
+      const paths:string[]=[]
+      for(const level of this.isobarShapes) for(const line of level){
+        let d=''
+        for(const [lon,lat] of line){
+          const [x,y]=project(lon,lat)
+          if(!Number.isFinite(x)||!Number.isFinite(y)) continue
+          d+=(d?'L':'M')+Math.round(x*10)/10+' '+Math.round(y*10)/10
+        }
+        if(d.length>4) paths.push(d)
+      }
+      if(paths.length){
+        const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
+        svg.setAttribute('class','weather-isobar-lines')
+        svg.setAttribute('width',String(width));svg.setAttribute('height',String(height))
+        for(const cls of ['weather-isobar-halo','weather-isobar-stroke']){
+          const path=document.createElementNS('http://www.w3.org/2000/svg','path')
+          path.setAttribute('class',cls);path.setAttribute('d',paths.join(''))
+          svg.append(path)
+        }
+        container.append(svg)
+      }
     }
     const reserved=[]
     for(const centre of this.isobarCentres){
@@ -597,12 +599,8 @@ class WeatherPane {
   }
   private clearIsobars() {
     this.isobarAbort?.abort();this.isobarAbort=null
-    this.isobarLevels=[];this.isobarCentres=[];this.isobarFrameKey=''
+    this.isobarLevels=[];this.isobarCentres=[];this.isobarShapes=[];this.isobarFrameKey=''
     this.isobarLabels.replaceChildren()
-    const map=this.map
-    if(!map||!map.getStyle()) return
-    for(const id of [isobarLineId,isobarHaloId]) if(map.getLayer(id)) map.removeLayer(id)
-    if(map.getSource(isobarSourceId)) map.removeSource(isobarSourceId)
   }
   private onContextLost=()=>{
     this.endFlow(false)

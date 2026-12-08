@@ -87,13 +87,14 @@ Without a readable chart under the view the field is not painted at all — the 
 
 When the feed carries a `pressure` layer, the panel offers **Isobars every
 4 hPa** (on by default). Isobars are drawn from that layer's own frame at the
-displayed time, whatever field is selected, as thin dark lines with a light
-halo and a pressure label on each contour. A label is dropped rather than
+displayed time, whatever field is selected, as a light hairline over a dark
+halo with a pressure label on each contour. A label is dropped rather than
 stacked when it would collide, so two labels never overlap at any width. `L`
 and `H` badges mark a single-grid-cell local minimum or maximum inside the
 domain; a monotonic slope or a flat patch carries no badge. Toggling isobars
-never re-decodes or repaints the colour field. Isobars sit above the field and
-the flow trails and below wind glyphs, lightning, routes, waypoints and AIS.
+never re-decodes or repaints the colour field. The contours are an SVG overlay
+above the field and the flow trails and below wind glyphs, lightning, routes,
+waypoints and AIS.
 
 ## Panama feed rollout (not connected in this build)
 

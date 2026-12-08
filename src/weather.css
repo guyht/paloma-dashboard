@@ -42,6 +42,10 @@
    the reserved box in placeIsobarLabels matches the rendered size exactly. */
 .weather-isobar-markers { position:absolute; inset:0; overflow:hidden; pointer-events:none; }
 .weather-isobar-markers > span { position:absolute; box-sizing:border-box; display:block; }
+.weather-isobar-lines { position:absolute; inset:0; overflow:hidden; }
+.weather-isobar-lines path { fill:none; stroke-linecap:round; stroke-linejoin:round; }
+.weather-isobar-halo { stroke:#04222b; stroke-width:4.4; stroke-opacity:.55; }
+.weather-isobar-stroke { stroke:#f2fbff; stroke-width:1.7; stroke-opacity:.95; }
 .weather-isobar-chip {
   width:34px; height:15px; text-align:center;
   font:600 10px/13px ui-monospace,SFMono-Regular,Menlo,monospace;

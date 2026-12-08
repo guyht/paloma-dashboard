@@ -37,7 +37,7 @@ test('forecast interpolation requires a suitable gap; observed steps snap to act
 test('preview deterministic/provenance, real staleness, point coverage and lightning',()=>{
   const p=preview()
   assert.equal(p.preview,true)
-  assert.deepEqual(Object.keys(p.layers),['wind','gust','wave','current'])
+  assert.deepEqual(Object.keys(p.layers),['wind','gust','wave','current','pressure','precip'])
   assert.equal(status(p,p.layers.wind,0),'Synthetic preview')
   const m=parseManifest(raw,base)
   assert.equal(status(m,m.layers.wind,Date.parse(run)+121*60000),'Stale forecast')

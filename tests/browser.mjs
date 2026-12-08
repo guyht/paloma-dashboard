@@ -1234,7 +1234,9 @@ test('isobars overlay draws labelled 4 hPa bands, one real low, and toggles with
   await drawer.getByLabel('Weather manifest URL').fill('/weather/isobars.json?'+query);
   await drawer.getByRole('button',{name:'Load feed',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('.weather-drawer')?.textContent?.includes('Isobar fixture provider'),null,{timeout:5000});
-  await page.waitForFunction(()=>document.querySelector('.weather-drawer')?.dataset.isobars==='on',null,{timeout:5000});
+  // Wait for the fixture's own draw, not the preview overlay that was already
+  // on screen when the feed was replaced.
+  await page.waitForFunction(()=>Number(document.querySelector('.weather-drawer')?.dataset.isobarlabels||0)>0,null,{timeout:5000});
   const read = () => page.evaluate(()=>{
     const data = document.querySelector('.weather-drawer')?.dataset ?? {};
     return {levels:Number(data.isobarlevels||0),labels:Number(data.isobarlabels||0),centres:Number(data.isobarcentres||0),values:(data.isobarvalues||'').split(',').filter(Boolean)};

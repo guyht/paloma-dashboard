@@ -26,7 +26,14 @@ function validate(value, rule, name, schema) {
 }
 
 try {
-  const [profile, schema] = await Promise.all(['boat.json', 'boat.schema.json'].map(readJSON));
+  // boat.json is the vessel's own property: it is never shipped in the package,
+  // so a fresh install boots on the packaged default profile until the boat's
+  // own file is put in place.
+  const profile = await readJSON('boat.json').catch(error => {
+    console.warn('boat.json unavailable (' + error.message + '); using boat.default.json');
+    return readJSON('boat.default.json');
+  });
+  const schema = await readJSON('boat.schema.json');
   validate(profile, schema, 'boat.json', schema);
   const bindings = Object.create(null);
   for (const item of Object.values(profile.items)) {

@@ -7,20 +7,24 @@ On the flat chart, open **Preview anchor** when the live watch is active and hea
 
 ## Signal K App Store
 
-Search for `paloma-dashboard` under available webapps in the server’s App Store. Install it, restart Signal K when convenient, and open Paloma Dashboard from the webapps list. The bundled profile enables navigation, geometry, wind and depth. For a custom profile, keep a private copy of your configuration because package upgrades can replace installed files.
+Search for `paloma-dashboard` under available webapps in the server’s App Store. Install it, restart Signal K when convenient, and open Paloma Dashboard from the webapps list. The first start uses the packaged default profile (`public/boat.default.json`); put the vessel’s own `public/boat.json` in place to bind real sources.
 
-## Install a customized archive
+## Install a release on a boat
 
-1. Unpack the supplied archive in an empty directory with `tar -xzf paloma-dashboard-1.2.1.tgz`. Edit `package/public/boat.json` for the destination boat. Use the Signal K Data Browser to identify paths, sources and units.
-2. From that directory run `npm pack ./package --pack-destination .` to package the configured edition. Keep your edited source and archive on the destination boat.
-3. On the Signal K host, copy the archive to `~/.signalk/local-packages/` (create that directory if necessary). From `~/.signalk`, run `npm install --save ./local-packages/paloma-dashboard-1.2.1.tgz` during a maintenance window. This installs a webapp with the package ID `paloma-dashboard`. Check for an existing installation of that name before proceeding.
-4. Restart Signal K for first-time webapp discovery when operationally appropriate. Open `/paloma-dashboard/` on the server's HTTPS origin. The default server is the page's own host. Use Setup to select charts. Confirm position, heading and depth against the boat instruments.
+`public/boat.json` is vessel property. It is not shipped in the archive and an install never overwrites it; `scripts/install-package.sh` verifies its hash before and after, seeds it from the packaged default on a first install, and takes a lock so two installs cannot interleave. See [docs/DEPLOY.md](docs/DEPLOY.md) for the full rule.
+
+1. Configure the boat once, in place: edit `~/.signalk/node_modules/paloma-dashboard/public/boat.json` on the Signal K host (mode 600). Use the Signal K Data Browser to identify paths, sources and units. Keep your own copy of that file; it survives upgrades and is never packaged.
+2. Build and pack the release in a clean checkout of the release commit: `npm ci && npm run build && npm pack`. The archive contains `public/` only, and never `public/boat.json`.
+3. Copy the archive to `~/.signalk/local-packages/` and install it during a maintenance window:
+   `scripts/install-package.sh --package ~/.signalk/node_modules/paloma-dashboard ~/.signalk/local-packages/paloma-dashboard-<version>.tgz`
+   It prints the boat.json hash before and after; an unchanged hash is the receipt that the vessel bindings were untouched.
+4. Reload `/paloma-dashboard/` on the server's HTTPS origin and confirm the served build: `npm run verify:live -- --url=…/paloma-dashboard/ --expect-version=<version>`. Confirm position, heading and depth against the boat instruments.
 
 ## Development and release
 
 Use Node.js 24. From the source checkout, run `npm ci`, `npm run check`, `npm test`, and `npm run build`. Serve `public/` with `python3 -m http.server 8080 --directory public --bind 127.0.0.1`. Static previews show missing readings until connected to Signal K.
 
-Run `npm pack` after building. The archive contains the Svelte instrument code, the MapLibre renderer, its worker and styles, and the editable boat profile. Signal K serves these static assets locally. The TypeScript and Svelte source is in `src/`; the existing marine calculations, controls and service worker are in `public/`.
+Run `npm pack` after building. The archive contains the Svelte instrument code, the MapLibre renderer, its worker and styles, and `public/boat.default.json`, the packaged default profile. It never contains `public/boat.json`: that file is the installation's vessel profile, is excluded by `package.json` `files`, and is preserved by `scripts/install-package.sh`. Signal K serves these static assets locally. The TypeScript and Svelte source is in `src/`; the existing marine calculations, controls and service worker are in `public/`.
 
 ### Browser checks
 
@@ -68,7 +72,7 @@ In **Setup → Offline chart regions**, save the visible area of a Signal K rast
 
 ## Configure instruments with an AI
 
-Edit **public/boat.json**. **public/boat.schema.json** is the complete machine-readable contract and is validated before the dashboard connects. One item represents an instrument or subsystem everywhere it appears. Set its `enabled` flag and edit its named `signals`. The dashboard supplies the layouts.
+Edit **public/boat.json** on the installation (not in the source checkout, where the template is **public/boat.default.json**). **public/boat.schema.json** is the complete machine-readable contract and is validated before the dashboard connects. One item represents an instrument or subsystem everywhere it appears. Set its `enabled` flag and edit its named `signals`. The dashboard supplies the layouts.
 
 For example, set `items.depth.enabled` to true and bind `items.depth.signals.depth` to `{"path":"environment.depth.belowKeel","source":"nmea0183.sounder"}` only if the server reports exactly that identity. Set `source` to null to use the server-selected reading. Enter relative paths under vessels.self. Keep every item and signal key, including disabled ones. Reload after editing. Unknown keys and invalid path syntax produce a startup error.
 

@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const config = require('../public/boat.json');
+const config = require('../public/boat.default.json');
 const schema = require('../public/boat.schema.json');
 
 test('profile covers exactly the supported items and bindings', () => {

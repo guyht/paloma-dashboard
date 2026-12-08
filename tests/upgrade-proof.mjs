@@ -88,7 +88,7 @@ for (const engine of [chromium, webkit].filter(e => !process.env.PALOMA_UPGRADE_
       const name = (await caches.keys()).find(key => key.startsWith(prefix))
       if (!name) return false
       const shell = await caches.open(name)
-      const required = ['index.html', 'boat.json', 'app.js', 'build/dashboard.js', 'build/main.css', 'build/maplibre-gl-worker.mjs']
+      const required = ['index.html', 'boat.default.json', 'app.js', 'build/dashboard.js', 'build/main.css', 'build/maplibre-gl-worker.mjs']
       const complete = await Promise.all(required.map(file => shell.match(new URL(file, location.href))))
       return Boolean(complete.every(Boolean) && registration?.active?.state === 'activated' &&
         !registration.installing && !registration.waiting && navigator.serviceWorker.controller)

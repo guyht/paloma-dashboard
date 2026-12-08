@@ -34,7 +34,8 @@ const server = http.createServer(async (req,res) => {
   if (p === '/signalk/v1/api/vessels/self') return json({name:'Paloma demo (not connected)',navigation:{position:reading(pos),headingTrue:reading(.78),speedOverGround:reading(0)},environment:{depth:{belowKeel:reading(7.2)}}});
   if (p === '/signalk/v1/api') return json({self:context});
   if (p === mount+'boat.json') {
-    const cfg = JSON.parse(await fs.readFile(path.join(app,'boat.json'),'utf8'));
+    const cfg = JSON.parse(await fs.readFile(path.join(app,'boat.json'),'utf8')
+      .catch(() => fs.readFile(path.join(app,'boat.default.json'),'utf8')));
     cfg.relief = pack.relief;
     return json(cfg);
   }

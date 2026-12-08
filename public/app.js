@@ -4121,7 +4121,6 @@ function syncMapFs() {
   el.app.classList.toggle('mapfs', full && curPage === 0);
   $('chartPage').dataset.chartLayout = layout;
   placeChartControls(chartPhone.matches ? 'phone' : full ? 'rail' : 'dashboard');
-  syncRailWidth();
   cfg.gaugesOpen = layout !== 'full' || chartSurface === 'instruments';
   el.gaugesCol.hidden = !cfg.gaugesOpen;
   var button = el.gaugeBtn;
@@ -4138,6 +4137,8 @@ function syncMapFs() {
   }
   $('chartCompactBtn').textContent = layout === 'compact' ? 'Split view' : chartPhone.matches || chartRailed() ? 'Gauges' : 'Compact gauges';
   $('chartCompactBtn').setAttribute('aria-pressed', String(layout === 'compact'));
+  // Measured last: the gauges label can widen the rail, and the drawers follow it.
+  syncRailWidth();
 }
 function setChartLayout(layout) {
   var previous = chartLayout();

@@ -1715,7 +1715,9 @@ function renderNavChrome(a, ppm) {
   el.ctrBtn.setAttribute('aria-pressed', String(follows));
   var followLabel = follows ? 'Following boat' : 'Center on boat';
   var visibleLabel = follows ? (chartPhone.matches ? 'Following' : 'Follow') : 'Center';
-  if (el.ctrBtn.textContent !== visibleLabel) el.ctrBtn.textContent = visibleLabel;
+  var cameraLabel = el.ctrBtn.querySelector('.camera-label');
+  if (cameraLabel) { if (cameraLabel.textContent !== visibleLabel) cameraLabel.textContent = visibleLabel; }
+  else if (el.ctrBtn.textContent !== visibleLabel) el.ctrBtn.textContent = visibleLabel;
   el.ctrBtn.setAttribute('aria-label', followLabel);
   el.ctrBtn.disabled = !fresh;
   el.ctrBtn.title = !fresh ? 'Waiting for a live position' : follows ? 'Following vessel'
@@ -2493,7 +2495,7 @@ function render(mapOnly) {
   $('chartMeasureBtn').disabled = coordinateToolsUnavailable || !!chart3D;
   $('chartWeatherBtn').disabled = coordinateToolsUnavailable;
   ['zoomIn','zoomOut'].forEach(function(id) { $(id).disabled = coordinateToolsUnavailable; });
-  if (chart3D) { el.ctrBtn.textContent = 'Center'; el.ctrBtn.setAttribute('aria-label','Center on boat'); el.ctrBtn.setAttribute('aria-pressed','false'); }
+  if (chart3D) { var cam3d = el.ctrBtn.querySelector('.camera-label'); if (cam3d) cam3d.textContent = 'Center'; else el.ctrBtn.textContent = 'Center'; el.ctrBtn.setAttribute('aria-label','Center on boat'); el.ctrBtn.setAttribute('aria-pressed','false'); }
   $('rteBtn').disabled = !!chart3D;
   if (blocked) {
     if (chart3D) stopChart3D(false);

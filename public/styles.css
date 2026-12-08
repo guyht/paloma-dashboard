@@ -1121,6 +1121,8 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
 }
 #chartPage:not([data-controls="phone"]) #chartToolbar .chart-camera .tbtn svg{width:24px;height:24px;margin:auto}
 #chartPage:not([data-controls="phone"]) #ctrBtn{display:grid;justify-items:center;align-content:center;gap:0;font-size:0}
+/* The helm shows the drawn crosshair alone; the phone keeps the word. */
+#chartPage:not([data-controls="phone"]) #ctrBtn .camera-label{display:none}
 #chartPage:not([data-controls="phone"]) #ctrBtn::before{
   content:"";width:24px;height:24px;background:currentColor;
   mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='6.4'/%3E%3Cpath d='M12 1.6v3.1M12 19.3v3.1M1.6 12h3.1M19.3 12h3.1'/%3E%3Ccircle cx='12' cy='12' r='1.5' fill='black' stroke='none'/%3E%3C/svg%3E") center/contain no-repeat

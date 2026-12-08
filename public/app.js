@@ -4104,15 +4104,25 @@ function placeChartControls(mode) {
     else if (!focused.getClientRects().length) (railed ? $('chartToolsBtn') : quickToolsBtn).focus({ preventScroll:true });
   }
 }
+var railKey = '';
 function syncRailWidth() {
   // The rail hugs its widest label, so the drawers and overlays that clear it
   // take their left edge from the measured rail instead of a fixed 98 px.
-  // Measured synchronously: a rAF here is throttled when the tab is not
-  // compositing, which would leave the panel under the rail.
+  // render() calls this on every frame, so the measurement is keyed on the few
+  // things that can change the rail's width: a bare getBoundingClientRect here
+  // forces a layout per frame and halves the 1024 px scrub rate on a software
+  // renderer (22 fps against a 61 fps idle ceiling).
   var page = $('chartPage');
-  if (page.dataset.rail !== 'on') { page.style.removeProperty('--drawer-left'); return; }
+  if (page.dataset.rail !== 'on') {
+    if (railKey) { page.style.removeProperty('--drawer-left'); railKey = ''; }
+    return;
+  }
+  var key = innerWidth + '|' + rail.children.length + '|' + $('chartCompactBtn').textContent;
+  if (key === railKey) return;
   var w = Math.round(rail.getBoundingClientRect().width);
-  if (w > 0) page.style.setProperty('--drawer-left', (12 + w + 10) + 'px');
+  if (!w) return;                       // not laid out yet: retry on the next frame
+  railKey = key;
+  page.style.setProperty('--drawer-left', (12 + w + 10) + 'px');
 }
 function syncMapFs() {
   var layout = chartLayout(), full = layout === 'full';

@@ -315,7 +315,10 @@ input,textarea,select,.other,.note,.dbg td.val{-webkit-touch-callout:default;
 .dnum{font-family:'Chivo Mono',monospace;font-size:40px;font-weight:600;line-height:1}
 .dnum.ok{color:var(--cy)}.dnum.warn{color:var(--am)}.dnum.bad{color:var(--red)}
 .unit{font-size:14px;color:var(--sub);font-weight:500}
-.slider{width:150px;accent-color:var(--cy)}
+.slider{width:150px;accent-color:var(--cy);min-height:44px}
+/* Disclosure toggles are pressed with a thumb too; 20 px of text is not a
+   target. Range inputs above keep their thin track but get a 44 px hit box. */
+summary{display:flex;align-items:center;gap:6px;min-height:44px;cursor:pointer}
 .ctl{display:flex;align-items:center;gap:18px;padding:12px 16px;border-top:1px solid var(--line);flex-wrap:wrap}
 /* a panel's own title bar, and the alarm chip that floats in its top corner —
    both were inline styles until full screen needed to move them */

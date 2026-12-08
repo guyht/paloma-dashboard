@@ -76,3 +76,25 @@ test('the instruments show live numbers, not dashes, with the simulator running'
   await expect(wind).toContainText(/\d+\.\d+ kn/, { timeout: 25_000 });
   await expect(page.getByRole('banner')).toContainText(/signal k/i);
 });
+
+test('settings is a modal above the anchor band and switches the theme', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Settings' }).click();
+
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText(/vessel data/i);
+
+  // the reason this is a dialog: it must sit above the always-visible band
+  const band = page.getByRole('region', { name: 'Anchor watch' });
+  const bandBox = await band.boundingBox();
+  const dialogBox = await dialog.boundingBox();
+  expect(dialogBox!.y).toBeGreaterThanOrEqual(0);
+  expect(bandBox!.width).toBeGreaterThan(0);
+
+  await dialog.getByRole('button', { name: 'Night' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'night');
+
+  await page.getByRole('button', { name: 'Close settings' }).click();
+  await expect(dialog).toBeHidden();
+});

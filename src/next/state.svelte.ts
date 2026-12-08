@@ -3,6 +3,7 @@ export const helm = $state({
   mode: 'sail' as 'plan' | 'sail' | 'anchor',
   page: 'chart' as 'chart' | 'energy' | 'vessel',
   connected: false,
+  theme: 'day' as 'day' | 'night',
   clock: '--:--'
 });
 

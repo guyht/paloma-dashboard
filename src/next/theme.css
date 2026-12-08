@@ -28,6 +28,18 @@
   -webkit-font-smoothing: antialiased;
 }
 
+/* Night helm: same geometry, different palette. Only tokens change, which is
+   the point of putting them here rather than in components. */
+[data-theme="night"] {
+  --color-bg: #0b1220;
+  --color-panel: #131c2b;
+  --color-ink: #e8eef2;
+  --color-ink-dim: #8ba0b2;
+  --color-rule: #24313f;
+  --color-accent: #2fd3c4;
+  color-scheme: dark;
+}
+
 html, body { height: 100%; }
 body { margin: 0; background: var(--color-bg); color: var(--color-ink); }
 

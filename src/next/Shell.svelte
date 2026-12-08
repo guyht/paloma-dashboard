@@ -4,6 +4,13 @@
   import InstrumentsRail from '../features/instruments/InstrumentsRail.svelte';
   import MapView from '../features/chart/MapView.svelte';
   import Band from '../features/anchor/Band.svelte';
+  import Settings from './Settings.svelte';
+
+  // Theme belongs on <html>, not on this div: dialogs and tooltips render in a
+  // portal outside it and would otherwise keep the day palette.
+  $effect(() => {
+    document.documentElement.dataset.theme = helm.theme;
+  });
   import '../features/anchor/anchor.svelte';
 
   const tabs = [
@@ -29,6 +36,7 @@
         <span>{helm.connected ? 'SIGNAL K' : 'OFFLINE'}</span>
       </div>
       <div class="font-mono text-[15px] font-medium tabular-nums">{helm.clock}</div>
+      <Settings />
     </div>
   </header>
 

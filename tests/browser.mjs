@@ -979,7 +979,7 @@ test('Weather is visibly rendered in MapLibre, browsable by touch-width slider, 
   await drawer.getByRole('button',{name:'Currents',exact:true}).click();
   await page.waitForSelector('.weather-drawer[data-flow="animated"]');
 
-  const range=drawer.getByRole('slider');
+  const range=drawer.getByRole('slider',{name:'Weather time'});
   const rail=await range.boundingBox();
   const x=rail.x+12,y=rail.y+rail.height/2;
   await page.mouse.move(x,y);

@@ -3,6 +3,7 @@ import { advanceThroughField, flowBudget, traceTail, type FlowPoint } from './we
 import type * as GeoJSON from 'geojson'
 import type { Map as MapLibre, CanvasSource, GeoJSONSource } from 'maplibre-gl'
 import { type Bounds, type Grid, type Layer, type LayerId, type Manifest, type WeatherFrame, coverage, layerIds, parseFrame, parseManifest, preview, previewFrame, sample, status, timeline, weatherUrl } from './weather-data'
+import { FieldCanvas, landMask, paintField, sampleChart, type ChartTiles, type Texture } from './weather-field'
 
 const fillId='paloma-weather-field', glyphId='paloma-weather-vectors', strikeId='paloma-weather-lightning', flowId='paloma-weather-flow'
 export const isWeatherLayer = (id?:string) => id===fillId||id===glyphId||id===strikeId||id===flowId
@@ -19,8 +20,7 @@ const scales:Record<LayerId,{stops:number[];colors:string[];unit:string}>={
   radar:{stops:[5,15,25,35,45,55],colors:['#559ed2','#32c99a','#90d453','#efd959','#f08a4e','#c95088'],unit:'dBZ'},
   lightning:{stops:[0,5,10,15],colors:['#fff0a0','#ffad5b','#e47c8b','#a77cb6'],unit:'min old'}
 }
-const hex = (s:string) => [1,3,5].map(i=>parseInt(s.slice(i,i+2),16))
-const palettes = Object.fromEntries(layerIds.map(id=>[id,scales[id].colors.map(hex)]))
+const hex = (s:string):[number,number,number] => [parseInt(s.slice(1,3),16),parseInt(s.slice(3,5),16),parseInt(s.slice(5,7),16)]
 const xyz = (lon:number,lat:number)=>[lon,lat] as [number,number]
 const yMerc = (lat:number) => Math.log(Math.tan(Math.PI/4 + lat*Math.PI/360))
 const yLat = (y:number) => (Math.atan(Math.exp(y))-Math.PI/4)*360/Math.PI
@@ -52,15 +52,6 @@ function paintStreamline(ctx:CanvasRenderingContext2D,trail:FlowPoint[],size:num
 }
 const normalize = (lon:number) => ((lon+180)%360+360)%360-180
 const toKn=1.94384449
-function colorize(data:Uint8ClampedArray,index:number,id:LayerId,value:number) {
-  const {stops}=scales[id]
-  if(id==='radar' && value<stops[0]) return // Low returns intentionally transparent.
-  let a=0
-  while(a<stops.length-2 && value>stops[a+1]) a++
-  const mix=Math.min(1,Math.max(0,(value-stops[a])/(stops[a+1]-stops[a])))
-  for(let c=0;c<3;c++) data[index+c]=palettes[id][a][c]*(1-mix)+palettes[id][a+1][c]*mix
-  data[index+3]= id==='radar'?205:value<stops[1]?109:154
-}
 function clearLayer(map:MapLibre,id:string) {
   if(map.getLayer(id)) map.removeLayer(id)
   if(map.getSource(id)) map.removeSource(id)
@@ -105,9 +96,22 @@ class WeatherPane {
   private flowKey=''
   private flowBounds:Bounds|null=null
   private particles:{x:number;y:number;age:number;life:number;phase:number}[]=[]
-  private loadedCanvas:HTMLCanvasElement|null=null
-  private fillKey=''
   private field:{layer:Layer;a:Grid;b:Grid;mix:number}|null=null
+  private chart:ChartTiles|null=null
+  private fieldTexture:Texture|null=null
+  private fieldKey=''
+  private decode=0
+  private chartMs=0
+  private maskSamples=0
+  private lastView=''
+  private scrub=false
+  private scrubTimer=0
+  private chartCache=new Map<string,{texture:Texture;mask:Uint8Array;land:number}>()
+  private fieldCanvas=new FieldCanvas()
+  private opacity=55
+  private fadeRaf=0
+  private opacityInput=element('input')
+  private opacityOut=element('output')
   private panel=element('section')
   private heading=element('strong','Weather')
   private closeButton=button('Close')
@@ -146,6 +150,23 @@ class WeatherPane {
     this.marker.className='weather-marker'
     this.strip.className='weather-strip'
     timelineRow.append(this.play,this.slider,this.marker)
+    // Field opacity: the design's one control over the wash. 0 % leaves the
+    // bare chart, 100 % is a full multiply; 55 % is the approved default.
+    const fieldRow=element('div')
+    fieldRow.className='weather-field'
+    const fieldLabel=element('label','Field')
+    this.opacityInput.type='range';this.opacityInput.min='0';this.opacityInput.max='100';this.opacityInput.step='1'
+    this.opacityInput.id='weatherFieldOpacity'
+    this.opacityInput.setAttribute('aria-label','Field opacity')
+    this.opacityOut.className='weather-marker'
+    try { const saved=localStorage.getItem('paloma-weather-opacity'),value=Number(saved);if(saved!==null&&Number.isFinite(value)&&value>=0&&value<=100)this.opacity=value } catch {}
+    this.opacityInput.value=String(this.opacity);this.opacityOut.textContent=this.opacity+' %'
+    this.opacityInput.oninput=()=>{
+      this.opacity=Number(this.opacityInput.value);this.opacityOut.textContent=this.opacity+' %'
+      this.fieldCanvas.setOpacity(this.opacity/100)
+      try { localStorage.setItem('paloma-weather-opacity',String(this.opacity)) } catch {}
+    }
+    fieldLabel.append(this.opacityInput);fieldRow.append(fieldLabel,this.opacityOut)
     this.legend.className='weather-legend'
     this.sourceNote.className='weather-meta'
     this.viewport.className='weather-viewport'
@@ -159,7 +180,7 @@ class WeatherPane {
     const submit=element('button','Load feed');submit.type='submit'
     this.feedMessage.className='weather-feed-message'
     this.sourceForm.append(label,submit,this.previewButton,this.feedMessage)
-    this.panel.append(bar,this.categories,timelineRow,this.strip,this.legend,this.sourceNote,this.viewport,this.sourceForm)
+    this.panel.append(bar,this.categories,timelineRow,fieldRow,this.strip,this.legend,this.sourceNote,this.viewport,this.sourceForm)
     this.closeButton.onclick=()=>this.close()
     this.change.onclick=()=>{
       this.sourceForm.hidden=!this.sourceForm.hidden
@@ -169,6 +190,12 @@ class WeatherPane {
     this.sourceForm.onsubmit=(e)=>{e.preventDefault();this.configure(this.input.value.trim())}
     this.previewButton.onclick=()=>this.configure(null)
     this.slider.oninput=()=>{
+      // While a finger is on the timeline, show the nearest frame at half
+      // resolution and park the particle flow: the view is changing faster than
+      // a full-resolution bake can keep up with. The 260 ms settle repaints full.
+      this.scrub=true
+      clearTimeout(this.scrubTimer)
+      this.scrubTimer=window.setTimeout(()=>{this.scrub=false;if(this.visible) void this.paint()},260)
       this.stop();this.position=Number(this.slider.value)/1000;void this.paint()
     }
     this.play.onclick=()=>{if(this.playing) this.stop();else this.start()}
@@ -318,7 +345,7 @@ class WeatherPane {
       if('points' in pair[0]) this.drawStrikes(map,pair[0].points,stamp.valid)
       else {
         const a=pair[0], b=pair[1]&&'values' in pair[1]?pair[1]:a
-        this.drawField(map,layer,a,b,stamp.mix)
+        await this.drawField(map,layer,a,b,stamp.mix,stamp.a+'-'+stamp.b+'-'+stamp.mix.toFixed(3))
       }
       this.displayValid=stamp.valid
     }catch {
@@ -329,37 +356,100 @@ class WeatherPane {
     } finally { if(this.frameAbort===ctrl)this.pending=false }
     this.refreshCoverage()
   }
-  private canvas(map:MapLibre,l:Layer):HTMLCanvasElement {
-    if(this.loadedCanvas&&this.fillKey===l.id&&map.getSource(fillId))return this.loadedCanvas
-    this.clear()
-    const c=element('canvas')
-    c.width=Math.min(240,Math.max(80,l.width*3))
-    c.height=Math.min(160,Math.max(48,l.height*3))
-    const [w,s,e,n]=l.bounds
-    map.addSource(fillId,{type:'canvas',canvas:c,animate:false,coordinates:[xyz(w,n),xyz(e,n),xyz(e,s),xyz(w,s)]})
-    map.addLayer({id:fillId,type:'raster',source:fillId,paint:{'raster-opacity':.93,'raster-fade-duration':0}})
-    this.fillKey=l.id
-    this.loadedCanvas=c
-    return c
+  /** The chart tiles the field is clipped against. */
+  setChart(tiles:ChartTiles) {
+    this.chart=tiles
+    this.chartCache.clear()
+    this.fieldTexture=null;this.fieldKey=''
   }
-  private drawField(map:MapLibre,l:Layer,a:Grid,b:Grid,mix:number) {
-    const c=this.canvas(map,l), ctx=c.getContext('2d')
-    if(!ctx)throw new Error('Canvas unavailable')
-    const image=ctx.createImageData(c.width,c.height)
-    const [w,s,e,n]=l.bounds, yn=yMerc(n), ys=yMerc(s)
-    for(let y=0;y<c.height;y++) {
-      const lat=yLat(yn+(ys-yn)*y/(c.height-1))
-      for(let x=0;x<c.width;x++) {
-        const v=this.vectorAt(l,a,b,mix,w+(e-w)*x/(c.width-1),Math.min(n,Math.max(s,lat)))
-        if(v)colorize(image.data,(y*c.width+x)*4,l.id,l.id==='wind'||l.id==='current'?Math.hypot(...v)*toKn:l.id==='gust'?v[0]*toKn:v[0])
-      }
+  /** Padded axis-aligned bounds of the current view, in WGS84. */
+  private view(map:MapLibre,scale=1):{bounds:Bounds;width:number;height:number;key:string} {
+    const area=map.getBounds(),canvas=map.getCanvas()
+    const w=area.getWest(),e=area.getEast()
+    const s=Math.max(-85,area.getSouth()),n=Math.min(85,area.getNorth())
+    const padX=(e-w)*.02,padY=(n-s)*.02
+    const bounds:[number,number,number,number]=[w-padX,s-padY,e+padX,n+padY]
+    const width=Math.min(1600,Math.max(64,Math.round((canvas.width||canvas.clientWidth)/scale)))
+    const height=Math.min(1600,Math.max(64,Math.round((canvas.height||canvas.clientHeight)/scale)))
+    return {bounds,width,height,key:width+'x'+height+'/'+bounds.map(v=>v.toFixed(5)).join(',')}
+  }
+  /** The chart raster under the view, sampled once per (view, chart) pair. */
+  private async chartUnder(view:{bounds:Bounds;width:number;height:number;key:string},signal:AbortSignal) {
+    const cached=this.chartCache.get(view.key)
+    if(cached) { this.maskSamples=cached.land; return cached.texture }
+    const tiles=this.chart
+    if(!tiles) return null
+    const sampled=await sampleChart(tiles,view.bounds,view.width,view.height,signal)
+    if(!sampled) return null
+    const mask=landMask(sampled)
+    let land=0
+    for(let i=0;i<mask.length;i++) if(mask[i]) land++
+    if(this.chartCache.size>3) this.chartCache.delete(this.chartCache.keys().next().value!)
+    this.chartCache.set(view.key,{texture:sampled,mask,land})
+    this.maskSamples=land
+    return sampled
+  }
+  private scalarAt(l:Layer,a:Grid,b:Grid,mix:number,lon:number,lat:number) {
+    const v=this.vectorAt(l,a,b,mix,lon,lat)
+    if(!v) return null
+    return l.id==='wind'||l.id==='current'?Math.hypot(...v)*toKn:l.id==='gust'?v[0]*toKn:v[0]
+  }
+  /**
+   * The field is baked, not blended by the GPU: `chart x tint` per pixel with
+   * alpha 0 on land. Drawing that texture over the chart at opacity a is
+   * exactly a multiply at a, so the chart's own ink (contours, soundings) stays
+   * dark through the wash and land is never tinted.
+   */
+  private async drawField(map:MapLibre,l:Layer,a:Grid,b:Grid,mix:number,frameKey:string) {
+    const view=this.view(map,this.scrub?2:1)
+    this.lastView=this.view(map).key
+    const ctrl=new AbortController()
+    const sampledAt=performance.now()
+    let chart
+    try { chart=await this.chartUnder(view,ctrl.signal) }
+    catch { chart=null }
+    const mask=this.chartCache.get(view.key)?.mask??null
+    this.chartMs=Math.round(performance.now()-sampledAt)
+    if(!chart||!mask) {
+      this.frameFault='Waiting for the chart underneath the field.'
+      this.refreshCoverage()
+      return
     }
-    ctx.putImageData(image,0,0)
-    // CanvasSource uploads once when play/pause transitions; no perpetual repaint.
-    const source=map.getSource<CanvasSource>(fillId)
-    source?.play();source?.pause();map.triggerRepaint()
+    if(map!==this.map) return
+    const key=l.id+'/'+frameKey+'/'+view.key
+    let texture=this.fieldTexture&&this.fieldKey===key?this.fieldTexture:null
+    const bakeAt=performance.now()
+    if(!texture) {
+      const {stops,colors}=scales[l.id]
+      texture=paintField({
+        width:view.width,height:view.height,bounds:view.bounds,
+        valueAt:(lon,lat)=>this.scalarAt(l,a,b,mix,lon,lat),
+        stops,palette:colors.map(hex),mask,chart,
+        floor:l.id==='radar'?stops[0]:undefined
+      })
+    }
+    this.decode=Math.round(performance.now()-bakeAt)
+    const previous=this.fieldTexture
+    this.fieldTexture=texture;this.fieldKey=key
+    this.fieldCanvas.attach(map).setOpacity(this.opacity/100)
+    if(previous&&previous!==texture&&!reduced()&&previous.width===texture.width) this.crossFade(previous,texture,view.bounds)
+    else this.fieldCanvas.draw(texture,view.bounds,null,1)
+    this.panel.dataset.clip='water'
     this.field=l.id==='wind'||l.id==='current'?{layer:l,a,b,mix}:null
-    this.refreshFlow()
+    // No particle flow while a finger is on the timeline: it would compete with
+    // the per-step bake for the frame budget. The settle repaint restarts it.
+    if(this.scrub) this.endFlow(); else this.refreshFlow()
+  }
+  /** Swap two baked textures over 200 ms so a time change never flashes. */
+  private crossFade(from:Texture,to:Texture,bounds:Bounds) {
+    if(this.fadeRaf) cancelAnimationFrame(this.fadeRaf)
+    const started=performance.now()
+    const step=(now:number)=>{
+      const t=Math.min(1,(now-started)/200)
+      if(this.map) this.fieldCanvas.draw(to,bounds,from,t)
+      this.fadeRaf=t<1?requestAnimationFrame(step):0
+    }
+    this.fadeRaf=requestAnimationFrame(step)
   }
   private vectorAt(l:Layer,a:Grid,b:Grid,mix:number,lon:number,lat:number) {
     const u=sample(l,a,lon,lat)
@@ -526,8 +616,14 @@ class WeatherPane {
   private clear() {
     this.endFlow()
     const map=this.map
-    if(map?.isStyleLoaded()||map?.getStyle()) for(const id of [glyphId,strikeId,fillId]) clearLayer(map,id)
-    this.loadedCanvas=null;this.fillKey='';this.displayValid=null;this.field=null
+    if(map?.isStyleLoaded()||map?.getStyle()) for(const id of [glyphId,strikeId]) clearLayer(map,id)
+    if(this.fadeRaf){cancelAnimationFrame(this.fadeRaf);this.fadeRaf=0}
+    this.fieldCanvas.detach()
+    this.displayValid=null;this.field=null
+    this.fieldTexture=null;this.fieldKey=''
+    this.chartCache.clear();this.lastView=''
+    this.maskSamples=0
+    delete this.panel.dataset.clip
   }
   private start(){
     const layer=this.manifest?.layers[this.active]
@@ -571,9 +667,38 @@ class WeatherPane {
       if(!this.inView(layer,map)) {
         this.stop();this.frameAbort?.abort();this.pending=false;this.clear()
       } else if(this.displayValid===null&&!this.pending) void this.paint()
+      // The baked texture only covers the view it was sampled for.
+      else if(this.field&&this.view(map).key!==this.lastView&&!this.pending) void this.paint()
       else if(this.field) this.refreshFlow()
       this.refreshCoverage()
     },140)
+  }
+  /** Debug/proof surface: what the renderer is actually showing. */
+  fieldState() {
+    return {
+      layer:this.active,
+      opacity:this.opacity,
+      decode:this.decode,
+      chartMs:this.chartMs,
+      clip:this.panel.dataset.clip??null,
+      mix:this.panel.dataset.clip?1:0,
+      mask:this.maskSamples,
+      debug:this.fieldCanvas.debug,
+      view:this.lastView,
+      width:this.fieldTexture?.width??0,
+      height:this.fieldTexture?.height??0
+    }
+  }
+  /** The baked texture, for pixel proof in the browser test. */
+  texture() {
+    const texture=this.fieldTexture
+    if(!texture) return null
+    const canvas=element('canvas')
+    canvas.width=texture.width;canvas.height=texture.height
+    const ctx=canvas.getContext('2d')
+    if(!ctx) return null
+    ctx.putImageData(new ImageData(new Uint8ClampedArray(texture.data),texture.width,texture.height),0,0)
+    return canvas.toDataURL('image/png')
   }
   private refreshCoverage=()=>{
     const layer=this.manifest?.layers[this.active]
@@ -647,4 +772,6 @@ class WeatherPane {
 const pane=new WeatherPane()
 export function attachWeatherMap(map:MapLibre) {pane.setMap(map)}
 export function detachWeatherMap(map:MapLibre) {pane.detach(map)}
-Object.assign(window,{PalomaWeather:{open:(returnTo?:HTMLElement)=>pane.open(returnTo),close:(restore?:boolean)=>pane.close(restore),configure:(options:{manifestUrl:string|null})=>pane.configure(options.manifestUrl)}})
+/** Chart tiles the field is water-clipped and multiplied against. */
+export function setWeatherChart(tiles:ChartTiles) {pane.setChart(tiles)}
+Object.assign(window,{PalomaWeather:{open:(returnTo?:HTMLElement)=>pane.open(returnTo),close:(restore?:boolean)=>pane.close(restore),configure:(options:{manifestUrl:string|null})=>pane.configure(options.manifestUrl),field:()=>pane.fieldState(),texture:()=>pane.texture()}})

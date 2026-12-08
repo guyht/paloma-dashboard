@@ -1,5 +1,5 @@
 import './style-chart'
-import { attachWeatherMap, detachWeatherMap, weatherAboveBasemap } from './weather'
+import { attachWeatherMap, detachWeatherMap, setWeatherChart, weatherAboveBasemap } from './weather'
 import { addProtocol, setMaxParallelImageRequests, Map as RasterMap, type RasterSourceSpecification, type Tile } from 'maplibre-gl'
 
 type Coverage = 'complete' | 'loading' | 'partial' | 'failed' | 'webgl'
@@ -119,7 +119,11 @@ class RasterPane {
       if (this.map !== map) return
       this.loaded = true
       this.attachSource()
-      if (this.host.id === 'primaryRaster') attachWeatherMap(map)
+      if (this.host.id === 'primaryRaster') {
+        attachWeatherMap(map)
+        // The weather field is water-clipped and multiplied against these tiles.
+        if (this.state) setWeatherChart(this.state.source)
+      }
       this.changed()
     })
     map.on('sourcedata', event => {
@@ -160,7 +164,10 @@ class RasterPane {
         this.state = { id, source, states: new Map(), changed: this.changed }
         sources.set(id, this.state)
         this.attachSource()
-        if (this.host.id === 'primaryRaster') weatherAboveBasemap(map, id)
+        if (this.host.id === 'primaryRaster') {
+          weatherAboveBasemap(map, id)
+          setWeatherChart(source)
+        }
       }
       if (this.width !== this.host.clientWidth || this.height !== this.host.clientHeight || !this.camera) {
         this.width = this.host.clientWidth

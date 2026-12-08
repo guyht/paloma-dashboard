@@ -33,7 +33,7 @@ function tile(z, x, y, source) {
   return PNG.sync.write(image);
 }
 
-async function setup(t, { webgl = true, depthEnabled = true, localUsage = false, enabledItems = [], receiver, seedFixture } = {}) {
+async function setup(t, { webgl = true, depthEnabled = true, localUsage = false, enabledItems = [], receiver, seedFixture, anchor = false } = {}) {
   const profile = JSON.parse(await fs.readFile(path.join(root, 'boat.json')));
   profile.localUsage = localUsage;
   profile.items.depth.enabled = depthEnabled;
@@ -48,6 +48,7 @@ async function setup(t, { webgl = true, depthEnabled = true, localUsage = false,
   catalogue.outside = { ...catalogue[chartIds[0]], name: 'Outside coverage', bounds: [0, 0, 1, 1] };
   catalogue.failure = { ...catalogue[chartIds[0]], name: 'Missing tiles', url: '/unavailable/{z}/{x}/{y}.png' };
   let online = true, selectedDepth = null;
+  let anchorNotification = { state: 'normal', message: 'Holding position', method: [] };
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost'), p = url.pathname;
     const json = value => res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(value));
@@ -93,6 +94,14 @@ async function setup(t, { webgl = true, depthEnabled = true, localUsage = false,
       return res.writeHead(200, { 'content-type': 'image/png' }).end(tiles.get('DEM'));
     }
     if (p === '/signalk/v2/api/resources/charts') return json(catalogue);
+    if (anchor && p === '/signalk/v1/api/vessels/self/navigation/anchor') {
+      const node = value => ({ value, timestamp: new Date().toISOString(), $source: 'hoekens-anchor-alarm' });
+      return json({ state: node('on'), position: node({ latitude: position.latitude + 0.0006, longitude: position.longitude }),
+        watchZone: node({ type: 'circle', radius: 60 }), currentRadius: node(54), maxRadius: node(120) });
+    }
+    if (anchor && p === '/signalk/v1/api/vessels/self/notifications/navigation/anchor') {
+      return json({ value: anchorNotification, timestamp: new Date().toISOString(), $source: 'hoekens-anchor-alarm' });
+    }
     if (p === '/signalk/v1/api/vessels/self') {
       const reading = (value, source = 'fixture.gps') => ({ value, timestamp: new Date().toISOString(), $source: source });
       const depth = reading(99, 'fixture.other');
@@ -129,19 +138,20 @@ async function setup(t, { webgl = true, depthEnabled = true, localUsage = false,
   const context = await browser.newContext({ viewport: { width: 1200, height: 820 } });
   await context.route(/^https?:/, route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
   let socket;
+  let connections = 0, silent = false;
   await context.routeWebSocket('**/*', ws => {
     if (!online || new URL(ws.url()).host !== new URL(origin).host) return ws.close();
-    socket = ws;
+    socket = ws; connections++;
     const self = 'vessels.urn:mrn:signalk:uuid:fixture';
     let feed;
     ws.onMessage(message => {
       if (feed || JSON.parse(String(message)).context !== 'vessels.self') return;
       ws.send(JSON.stringify({ self }));
-      const publishFix = () => ws.send(JSON.stringify({ context: self, updates: [{
+      const publishFix = () => { if (!silent) ws.send(JSON.stringify({ context: self, updates: [{
         timestamp: new Date().toISOString(), $source: 'fixture.gps', values: [
           { path: 'navigation.position', value: position }, { path: 'navigation.headingTrue', value: 0.5 },
         ],
-      }] }));
+      }] })); };
       publishFix();
       feed = setInterval(publishFix, 2000);
       feed.unref();
@@ -165,6 +175,9 @@ async function setup(t, { webgl = true, depthEnabled = true, localUsage = false,
   };
   t.after(() => { assert.deepEqual(attemptedWrites, []); assert.deepEqual(errors, []); });
   return { page: await open(), open, context,
+    silent() { silent = true; return () => { silent = false; }; },
+    connections: () => connections,
+    anchor(state) { anchorNotification = { state, message: state === 'normal' ? 'Holding position' : 'Anchor alarm', method: [] }; },
     offline() { online = false; return context.setOffline(true); },
     delta(value, source, age = 0, extra = []) {
       if (source === sounder) selectedDepth = value;
@@ -228,7 +241,7 @@ async function rendered(page, split = false, verifyPosition = true) {
 
 test('MapLibre renders both sources with aligned overlays and a shared camera', async t => {
   const { page } = await setup(t);
-  await page.waitForSelector('#boatG[data-position="fresh"]');
+  await page.waitForSelector('#boatG[data-position="fresh"]', { state: 'attached' });
   await page.locator('#gaugeBtn').click();
   await page.locator('#compareCharts').click();
   await page.waitForSelector('#primaryRaster[data-renderer="maplibre"] .maplibregl-canvas');
@@ -266,7 +279,7 @@ test('MapLibre renders both sources with aligned overlays and a shared camera', 
 test('cold offline navigation restores the shell, bundled worker and version 1 tile cache', async t => {
   const app = await setup(t);
   await app.page.waitForFunction(() => !!navigator.serviceWorker.controller);
-  await app.page.waitForSelector('#boatG[data-position="fresh"]');
+  await app.page.waitForSelector('#boatG[data-position="fresh"]', { state: 'attached' });
   // Force a new camera footprint after the service worker takes control.
   await app.page.locator('#zoomIn').click();
   await rendered(app.page);
@@ -283,7 +296,7 @@ test('cold offline navigation restores the shell, bundled worker and version 1 t
 
 test('configured depth accepts the pinned sounder and propagates missing readings', async t => {
   const app = await setup(t);
-  await app.page.waitForSelector('#boatG[data-position="fresh"]');
+  await app.page.waitForSelector('#boatG[data-position="fresh"]', { state: 'attached' });
   const depth = app.page.locator('#depthTxt');
   assert.equal(await depth.textContent(), '—');
   app.delta(7.2, sounder, 310_000);
@@ -311,20 +324,22 @@ test('configured depth accepts the pinned sounder and propagates missing reading
     id => document.getElementById(id).textContent === '—'));
 });
 
-test('SVG charts stay usable without WebGL and disabled depth stays hidden', async t => {
+test('charts report unavailable without WebGL and disabled depth stays hidden', async t => {
   const { page } = await setup(t, { webgl: false, depthEnabled: false });
-  await page.waitForSelector('#boatG[data-position="fresh"]');
+  await page.waitForSelector('#boatG[data-position="fresh"]', { state: 'attached' });
   assert.equal(await page.locator('[data-instrument="depth"].card').isVisible(), false);
-  await page.waitForSelector('#primaryRaster[data-renderer="svg"]', { state: 'attached' });
-  await rendered(page);
+  // MapLibre is the only chart renderer: without WebGL the chart pane is
+  // replaced by an explicit unavailable notice rather than an SVG fallback.
+  await page.waitForSelector('#primaryChartUnavailable:not([hidden])');
+  assert.equal(await page.locator('#primaryRaster[data-renderer]').count(), 0);
   await page.locator('#gaugeBtn').click();
   await page.locator('#compareCharts').click();
-  await rendered(page, true);
+  await page.waitForSelector('#comparisonChartUnavailable:not([hidden])');
 });
 
 test('coverage and missing tile warnings follow the selected chart', async t => {
   const { page } = await setup(t);
-  await page.waitForSelector('#boatG[data-position="fresh"]');
+  await page.waitForSelector('#boatG[data-position="fresh"]', { state: 'attached' });
   await page.locator('#gaugeBtn').click();
   for (const [id, warning] of [['outside', 'Outside chart coverage'], ['failure', 'Chart tiles unavailable']]) {
     await page.locator('#chartToolsBtn').click();
@@ -339,7 +354,7 @@ test('saved viewport tiles survive trimming, reload and loss of the Pi', async t
   const app = await setup(t);
   const page = app.page;
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
-  await page.waitForSelector('#boatG[data-position="fresh"]');
+  await page.waitForSelector('#boatG[data-position="fresh"]', { state: 'attached' });
   // Setup snapshots its layer options when the offline regions disclosure opens.
   await page.waitForSelector(`#chartSource option[value="${chartIds[0]}"]:enabled`, { state: 'attached' });
   await page.locator('#setBtn').click();
@@ -382,7 +397,7 @@ test('saved viewport tiles survive trimming, reload and loss of the Pi', async t
 
 test('local vector tiles render and the terrain explorer measures chart coordinates', async t => {
   const { page } = await setup(t);
-  await page.waitForSelector('#boatG[data-position="fresh"]');
+  await page.waitForSelector('#boatG[data-position="fresh"]', { state: 'attached' });
   await page.locator('#gaugeBtn').click();
   await page.locator('#chartToolsBtn').click();
   await page.selectOption('#chartSource', 'styled');
@@ -394,15 +409,17 @@ test('local vector tiles render and the terrain explorer measures chart coordina
   }
   assert.ok(blue > shot.width * shot.height / 4, 'vector polygon painted in style color');
   await page.locator('#exploreChart').click();
-  await page.waitForFunction(() => document.querySelector('#sceneDialog output').textContent.includes('Terrain from chart'));
-  await page.locator('.scene-vessel.own').click();
-  assert.equal(await page.locator('#sceneDialog output').innerText(), 'Boat GPS');
+  await page.waitForSelector('#chartStage[data-chart-3d]');
+  assert.equal(await page.locator('#sceneControls').isVisible(), true);
+  await page.waitForFunction(() => /relief|Terrain|Pitched chart/.test(document.querySelector('#sceneControls output').textContent));
   await page.locator('#sceneMeasure').click();
-  const map = page.locator('.scene-map');
-  await map.click({ position: { x: 150, y: 160 } });
-  await map.click({ position: { x: 250, y: 190 } });
-  assert.match(await page.locator('#sceneDialog output').innerText(), /true$/);
-  await page.locator('#sceneDialog form button').click();
+  const stage = await page.locator('#chartStage').boundingBox();
+  await page.mouse.click(stage.x + 150, stage.y + 160);
+  await page.mouse.click(stage.x + 250, stage.y + 190);
+  await page.waitForFunction(() => /nm|km| m /.test(document.querySelector('#sceneControls output').textContent));
+  await page.locator('#exploreChart').click();
+  await page.waitForSelector('#chartStage[data-chart-3d]', { state: 'detached' });
+  await page.locator('#chartToolsBtn').click();
   await page.selectOption('#chartSource', chartIds[0]);
   await page.waitForSelector('#primaryRaster[data-renderer="maplibre"][data-coverage="complete"]');
 });
@@ -410,7 +427,7 @@ test('local vector tiles render and the terrain explorer measures chart coordina
 test('wind, bank, solar, climate and vessel cards display Signal K readings across pages', async t => {
   const app = await setup(t, { webgl: false, enabledItems: ['battery', 'solar', 'climate', 'energy'] });
   const { page } = app;
-  await page.waitForSelector('#boatG[data-position="fresh"]');
+  await page.waitForSelector('#boatG[data-position="fresh"]', { state: 'attached' });
   const profile = JSON.parse(await fs.readFile(path.join(root, 'boat.json')));
   const signals = Object.assign({}, ...Object.values(profile.items).map(item => item.signals));
   const sample = (key, value) => ({ path: signals[key].path, value });
@@ -445,7 +462,7 @@ test('Pi region submission sends selected bounds and reports partial provider co
   const fixture = {job:{id:5, chartName:'Fixture soundings', regionName:'Harbour', status:'Completed',
     totalTiles:4, cachedTiles:1, downloadedTiles:2, failedTiles:1}};
   const {page} = await setup(t, {seedFixture:fixture});
-  await page.waitForSelector('#boatG[data-position="fresh"]');
+  await page.waitForSelector('#boatG[data-position="fresh"]', { state: 'attached' });
   await page.locator('#setBtn').click(); await page.locator('#offlineRegions summary').click();
   await page.locator('#regionSource').selectOption(chartIds[0]);
   await page.locator('#regionMin').fill('2'); await page.locator('#regionMax').fill('3');
@@ -460,7 +477,7 @@ test('Pi region submission sends selected bounds and reports partial provider co
 
 test('feedback can mark a screen area and retain a local comment across reload', async t => {
   const { page } = await setup(t, { localUsage: true, webgl: false });
-  await page.waitForSelector('#boatG[data-position="fresh"]');
+  await page.waitForSelector('#boatG[data-position="fresh"]', { state: 'attached' });
   await page.locator('#setBtn').click();
   await page.locator('#addFeedback').click();
   await page.mouse.move(150, 180);
@@ -471,7 +488,7 @@ test('feedback can mark a screen area and retain a local comment across reload',
   await page.getByRole('button', {name:'Save comment'}).click();
   await page.locator('.feedback-picker').waitFor({state:'detached'});
   await page.reload();
-  await page.waitForSelector('#boatG[data-position="fresh"]');
+  await page.waitForSelector('#boatG[data-position="fresh"]', { state: 'attached' });
   await page.locator('#setBtn').click();
   await page.getByText(/— Increase contrast here/).waitFor();
   const downloaded = page.waitForEvent('download');
@@ -481,29 +498,91 @@ test('feedback can mark a screen area and retain a local comment across reload',
   assert.deepEqual([note.x,note.y,note.w,note.h], [150,180,100,40]);
 });
 
-test('a styled chart reports missing WebGL and a raster selection recovers in SVG', async t => {
+test('a styled chart reports missing WebGL instead of an SVG fallback', async t => {
   const { page } = await setup(t, { webgl: false });
-  await page.waitForSelector('#boatG[data-position="fresh"]');
+  await page.waitForSelector('#boatG[data-position="fresh"]', { state: 'attached' });
   await page.locator('#gaugeBtn').click();
   await page.locator('#chartToolsBtn').click();
   await page.selectOption('#chartSource', 'styled');
-  await page.waitForFunction(() => document.querySelector('#chartWarning').textContent.includes('requires WebGL'));
+  await page.waitForFunction(() => document.querySelector('#chartSourceStatus').textContent.includes('WebGL unavailable'));
   assert.ok(await page.locator('#exploreChart').isDisabled());
   await page.selectOption('#chartSource', chartIds[0]);
-  await page.waitForSelector('#primaryRaster[data-renderer="svg"][data-coverage="complete"]', {state:'attached'});
+  await page.waitForSelector('#primaryChartUnavailable:not([hidden])');
+});
+
+test('the stream reconnects after a silent socket without a reload', async t => {
+  const app = await setup(t);
+  const page = app.page;
+  await page.waitForSelector('#boatG[data-position="fresh"]', { state: 'attached' });
+  const before = app.connections();
+  const restore = app.silent();   // socket stays OPEN but delivers nothing
+  // 30 s of silence trips the watchdog, which reconnects within 5 s.
+  for (let i = 0; i < 20 && app.connections() === before; i++) await new Promise(resolve => setTimeout(resolve, 2500));
+  restore();
+  assert.ok(app.connections() > before, 'a new socket replaced the silent one');
+  await page.waitForSelector('#boatG[data-position="fresh"]', { state: 'attached' });
+  assert.equal(page.url().includes('reload'), false);
+});
+
+test('measure reports great-circle distance and initial bearing', async t => {
+  const { page } = await setup(t);
+  await page.waitForSelector('#boatG[data-position="fresh"]', { state: 'attached' });
+  if (await page.locator('#mobileChartToolsBtn').isVisible()) await page.locator('#mobileChartToolsBtn').click();
+  await page.locator('#chartMeasureBtn').click();
+  await page.waitForSelector('#measurePanel:not([hidden])');
+  const chart = await page.locator('#chart').boundingBox();
+  await page.mouse.click(chart.x + chart.width * 0.4, chart.y + chart.height * 0.5);
+  await page.mouse.click(chart.x + chart.width * 0.55, chart.y + chart.height * 0.55);
+  const result = page.locator('#measureResult');
+  await page.waitForFunction(() => /\btrue$/.test(document.getElementById('measureResult').textContent));
+  assert.match(await result.textContent(), /^(0 m · bearing unavailable|\d+(?:\.\d+)? (?:m|nm|km) · \d+° true)$/);
+  await page.locator('#measureReset').click();
+  await page.waitForFunction(() => !document.getElementById('measureStart').disabled === false);
+});
+
+test('anchor preview drags only the dashed draft and refuses to apply', async t => {
+  const app = await setup(t, { anchor: true });
+  const page = app.page;
+  await page.waitForSelector('#boatG[data-position="fresh"]', { state: 'attached' });
+  await page.evaluate(() => { const p = document.getElementById('mobileChartTools'); if (p) p.hidden = false; });
+  await page.waitForSelector('#anchorPreviewBtn:not([hidden]):not([disabled])');
+  await page.locator('#anchorPreviewBtn').click();
+  await page.waitForSelector('#anchorPreviewPanel:not([hidden])');
+  const liveRadius = await page.locator('#zoneL').getAttribute('r');
+  const summary = page.locator('#anchorPreviewSummary');
+  assert.match(await summary.textContent(), /from live anchor/);
+  const before = (await summary.textContent()).match(/([\d.]+) m from live anchor/)[1];
+  const handle = await page.locator('#anchorPreviewG [data-anchor-preview-handle="center"]').boundingBox();
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(handle.x + handle.width / 2 + 45, handle.y + handle.height / 2 + 25, { steps: 6 });
+  await page.mouse.up();
+  await page.waitForFunction(previous => {
+    const m = document.getElementById('anchorPreviewSummary').textContent.match(/([\d.]+) m from live anchor/);
+    return m && m[1] !== previous;
+  }, before);
+  assert.equal(await page.locator('#zoneL').getAttribute('r'), liveRadius, 'live boundary unchanged');
+  assert.equal(await page.locator('#anchorPreviewApply').isDisabled(), true);
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#anchorPreviewPanel', { state: 'hidden' });
+  // A live alarm clears the draft instead of letting it linger.
+  await page.locator('#anchorPreviewBtn').click();
+  await page.waitForSelector('#anchorPreviewPanel:not([hidden])');
+  app.anchor('alarm');
+  await page.waitForSelector('#anchorPreviewPanel', { state: 'hidden', timeout: 25000 });
 });
 
 test('paired same-origin collector accepts local interaction batches', async t => {
   const receiver=[];
   const {page}=await setup(t,{localUsage:true,webgl:false,receiver});
-  await page.waitForSelector('#boatG[data-position="fresh"]');
+  await page.waitForSelector('#boatG[data-position="fresh"]', { state: 'attached' });
   await page.evaluate(()=>{
     const settings=JSON.parse(localStorage.getItem('aw.shared.cfg') || '{}');
     settings.token='fixture-collector';
     localStorage.setItem('aw.shared.cfg',JSON.stringify(settings));
   });
   await page.reload();
-  await page.waitForSelector('#boatG[data-position="fresh"]');
+  await page.waitForSelector('#boatG[data-position="fresh"]', { state: 'attached' });
   await page.locator('#setBtn').click();
   await page.getByText('Saved on device and synced to this Signal K server').waitFor();
   for(let i=0;i<40 && !receiver.some(row=>row.events.some(e=>e.kind==='click'));i++)

@@ -46,7 +46,8 @@ var FIX_LOST_MS = 45000;
 var WIN_MIN_MIN = 5, WIN_MAX_MIN = 5 * 24 * 60;
 // zoom factor relative to the anchor-radius fit; the floor is low enough to
 // reach the coarsest local chart tiles (chartPpm clamps the result anyway)
-var ZOOM_MIN = 0.0002, ZOOM_MAX = 6;
+// Tile zoom 4 is a regional overview supported by the installed chart catalogue.
+var CHART_MIN_TILE_ZOOM = 4, ZOOM_MAX = 6, CHART_MAX_PPM = 20;
 var KN = 1.94384, D2R = Math.PI / 180, R2D = 180 / Math.PI;
 var svgNS = 'http://www.w3.org/2000/svg';
 
@@ -178,7 +179,7 @@ function lowerBound(arr, t) {
 }
 
 /* Chart coordinates use Web Mercator, scaled to ground metres at the
- * reference latitude. MapLibre and the SVG annotation overlay share them. */
+ * reference latitude. Both raster engines and every SVG overlay share them. */
 function projectedWorldMetres(lat) {
   return 2 * MERC_C * Math.cos(clamp(lat, -85.05112878, 85.05112878) * D2R);
 }
@@ -355,6 +356,18 @@ var anchorOverlays=PalomaAnchorOverlays.create({current:overlayCurrent,headers:f
   },onChange:function(){scheduleRender();}
 });
 var anchorMapUI=PalomaAnchorMapUI.mount(anchorOverlays);
+var ownWeatherKey = null;
+function updateOwnWeather(t) {
+  var api=window.PalomaWeather;if(!api?.setOwnWind)return;
+  var w=D.trueWind, d=D.trueWindDirection, p=S.skPos;
+  var valid=S.sockState==='OPEN'&&p&&t-p.t<FIX_FRESH_MS&&w&&t-w.t<=30000&&numOr(w.v)!==null;
+  var direction=valid&&d&&Math.abs(d.t-w.t)<=15000&&t-d.t<=30000&&numOr(d.v)!==null?((d.v*R2D)%360+360)%360:null;
+  var key=valid?[p.lon,p.lat,w.t,w.v,direction].join('|'):'';
+  if(key===ownWeatherKey)return;
+  ownWeatherKey=key;
+  if(valid)api.setOwnWind(p.lon,p.lat,w.v,direction,w.t);
+  else api.setOwnWind(NaN,NaN,NaN,null,0);
+}
 function observeAnchorInputs(){
   var wind=D.trueWind,dir=D.trueWindDirection,heading=D.hdg,raw=D.depth,d=depthsM();
   var w=wind&&dir&&Math.abs(wind.t-dir.t)<=15000?{t:Math.min(wind.t,dir.t),speed:numOr(wind.v),direction:numOr(dir.v)}:wind&&numOr(wind.v)!==null&&wind.v<2/KN?{t:wind.t,speed:wind.v,direction:null}:null;
@@ -373,7 +386,6 @@ function syncServerAnchor() {
     serverZoneSignature = signature;
     radiusDraft = snapshot && snapshot.on && snapshot.zone && snapshot.zone.type === 'circle' ? snapshot.zone.radius : cfg.anchorRadiusDefault || 35;
   }
-  if (manualAnchor.draft && !manualAnchor.check(previewAuthority())) anchorPreviewDrag = null;
   if(typeof anchorOverlays!=='undefined')anchorOverlays.check();
   S.dist = snapshot && Number.isFinite(snapshot.distance) ? snapshot.distance : null;
   S.alarm = !!(cfg.anchorSet && snapshot.notification && /^(alarm|emergency)$/.test(snapshot.notification.state));
@@ -401,8 +413,13 @@ function placeServerAnchor(position) {
   if (!boatFix()) { $('anchorMessage').textContent = 'A fresh boat GPS fix is required.'; return; }
   var snap = anchorWatch.snapshot;
   var zone = snap.on ? snap.zone : { type: 'circle', radius: radiusDraft };
-  if (snap.on) return startAnchorPreview(position);
-  return anchorCommand('drop', { position: { latitude: position.lat, longitude: position.lon }, zone: zone });
+  return anchorCommand(snap.on ? 'setZone' : 'drop', { position: { latitude: position.lat, longitude: position.lon }, zone: zone });
+}
+function mayApplyLegacyRadius() {
+  var state = previewAuthority(), snap = state.snapshot;
+  return !manualAnchor.draft && state.usable && state.fix && !!state.identity &&
+    state.notification === 'normal' && snap.on === true && snap.zone && snap.zone.type === 'circle' &&
+    Number.isFinite(radiusDraft) && radiusDraft > 0 && radiusDraft !== snap.zone.radius;
 }
 function renderServerNavigation(t) {
   var snap = anchorWatch.snapshot, known = snap && snap.on !== null;
@@ -433,12 +450,11 @@ function renderServerNavigation(t) {
   var slider = $('radSlider');
   slider.min = Math.min(1, Math.floor(radiusDraft)); slider.max = Math.max(100, Math.ceil(radiusDraft / 100) * 100); slider.step = '1';
   if (document.activeElement !== slider) slider.value = radiusDraft;
-  slider.hidden = !!active;
-  slider.disabled = !usable || active;
-  $('anchorApply').hidden = !active;
-  $('anchorApply').disabled = !previewAvailable;
+  slider.disabled = !usable || active && (!circle || !previewAvailable || !!manualAnchor.draft);
+  $('anchorApply').hidden = !active || !circle;
+  $('anchorApply').disabled = !mayApplyLegacyRadius();
   $('radLbl').textContent = active && !circle ? 'WATCH ZONE · ' + (snap.zone ? snap.zone.type.toUpperCase() : 'UNKNOWN')
-    : (active ? 'LIVE RADIUS' : 'NEXT DROP RADIUS') + ' · ' + radiusDraft + ' M';
+    : (active ? 'RADIUS DRAFT' : 'NEXT DROP RADIUS') + ' · ' + radiusDraft + ' M';
   $('winLbl').textContent = 'TRACK · ' + fmtWin(cfg.windowMin);
   var warning = snap && snap.notification && /^(warn|alert|alarm|emergency)$/.test(snap.notification.state);
   var safety = [S.alarm || warning ? (snap.notification && snap.notification.message || '⚠ ANCHOR ALARM') : '',
@@ -878,14 +894,35 @@ function fmtDist(m) {
 /* ---------- SignalK connection ---------- */
 var pathMap = window.PalomaStream.indexBindings(BoatProfile.bindings);
 var streamIdentityKnown = false;
+var sockStarted = 0, sockLastDelta = 0;
+var STREAM_HANDSHAKE_MS = 15000, STREAM_SILENT_MS = 30000, STREAM_QUIET_MS = 120000, STREAM_RESUME_MS = 12000;
 var transport = window.PalomaStream.createSignalKStream(pathMap.keys(), {
   url: skWsUrl,
-  connecting: function () { streamIdentityKnown = false; S.sockState = 'CONNECTING'; resetNavReads(); },
+  connecting: function () {
+    sockStarted = Date.now(); sockLastDelta = 0;
+    streamIdentityKnown = false; S.sockState = 'CONNECTING'; resetNavReads();
+  },
   opened: streamOpened,
   message: receivePacket,
   closed: function () { S.sockState = 'CLOSED'; resetNavReads(); scheduleRender(true); }
 });
 function connect() { transport.connect(); }
+
+// An apparently OPEN connection can stop receiving data without a close event.
+function streamAge() { return Date.now() - Math.max(sockStarted, sockLastDelta); }
+function ensureStream() {
+  var sock = transport.socket;
+  // Missing or closing sockets are handled by the transport's close retry.
+  if (sock && sock.readyState <= WebSocket.OPEN && streamAge() > STREAM_RESUME_MS) connect();
+}
+setInterval(function () {
+  var sock = transport.socket;
+  if (document.hidden || !sock) return; // Resume checks the link when visible again.
+  if ((sock.readyState === WebSocket.CONNECTING && streamAge() > STREAM_HANDSHAKE_MS) ||
+      (sock.readyState === WebSocket.OPEN && streamAge() > (sockLastDelta ? STREAM_SILENT_MS : STREAM_QUIET_MS))) connect();
+}, 5000);
+window.addEventListener('online', ensureStream);
+window.addEventListener('pageshow', function (e) { if (e.persisted) ensureStream(); });
 
 function skWsUrl() {
   var proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
@@ -921,7 +958,7 @@ function receivePacket(d) {
   }
   if (!d.updates) return;
   var t = Date.now();
-  S.lastDelta = t;
+  S.lastDelta = sockLastDelta = t;
   PERF.deltas++;
   (d.updates || []).forEach(function (u) { PERF.values += (u.values || []).length; });
   if (typeof d.context === 'string' && d.context.indexOf('vessels.') === 0 && d.context !== 'vessels.self') {
@@ -1264,6 +1301,7 @@ function getLock() {
 document.addEventListener('visibilitychange', function () {
   if (document.visibilityState === 'visible') {
     getLock(); flushStores();
+    ensureStream();
     wxMaybeRefresh();
     anchorWatch.refresh(); fetchRecordedTracks();
     if (curPage === PAGE_BATT) histMaybeFetch(false);   // reopened on the trends page
@@ -1372,7 +1410,8 @@ var RING_STEPS = [
   { m: 10 }, { m: 25 }, { m: 50 }, { m: 100 }, { m: 250 }, { m: 500 },
   { m: 1852 / 2, nm: 1 }, { m: 1852, nm: 1 }, { m: 1852 * 2, nm: 1 },
   { m: 1852 * 5, nm: 1 }, { m: 1852 * 10, nm: 1 }, { m: 1852 * 25, nm: 1 },
-  { m: 1852 * 50, nm: 1 }, { m: 1852 * 100, nm: 1 }
+  { m: 1852 * 50, nm: 1 }, { m: 1852 * 100, nm: 1 }, { m: 1852 * 200, nm: 1 },
+  { m: 1852 * 500, nm: 1 }, { m: 1852 * 1000, nm: 1 }
 ];
 var RING_MAX = 6;   // past this the labels are more clutter than information
 function ringLabel(st, k) {
@@ -1428,14 +1467,19 @@ function syncVB() {
 
 /* ---------- chart geometry & zoom ---------- */
 var rafId = null, wheelSaveT = null;
-function chartPpm() {
+function chartScaleBase() {
   // fit the alarm zone into the shorter axis (0.41 of it, as the old fixed
   // 330-of-800 did) whatever shape the panel now is
-  var base = clamp(Math.min(comparingCharts ? VB.w * 2 : VB.w, VB.h) * 0.41 / (cfg.radius * 1.15), 1.2, 14);
-  // 0.0025 px/m is the pi's coarsest tile level (z8, ~390 m/px here), which
-  // puts roughly 300 km across the screen — the old 0.015 floor stopped at 50 km
-  return clamp(base * cfg.zoom, 0.0025, 20);
+  return clamp(Math.min(comparingCharts ? VB.w * 2 : VB.w, VB.h) * 0.41 / (cfg.radius * 1.15), 1.2, 14);
 }
+function clampChartZoom(zoom) {
+  var base = chartScaleBase(), ref = centerRef();
+  // Use the same Mercator reference as the canvas and the chart annotations.
+  // Clamp the stored zoom as well as the drawn scale so + works immediately at the floor.
+  var minPpm = 256 * Math.pow(2, CHART_MIN_TILE_ZOOM) / projectedWorldMetres(ref ? ref.lat : 0);
+  return clamp(zoom, minPpm / base, Math.min(ZOOM_MAX, CHART_MAX_PPM / base));
+}
+function chartPpm() { return chartScaleBase() * clampChartZoom(cfg.zoom); }
 /* scheduleRender(true) redraws only the map half. Pinching or dragging used to
  * rebuild every gauge, chart and trend on the page at 60 Hz for no reason,
  * which is most of why zooming felt heavy. A full render still wins if one is
@@ -1450,7 +1494,7 @@ function scheduleRender(mapOnly) {
   });
 }
 function applyZoom(f) {
-  cfg.zoom = clamp(cfg.zoom * f, ZOOM_MIN, ZOOM_MAX);
+  cfg.zoom = clampChartZoom(clampChartZoom(cfg.zoom) * f);
   scheduleRender();
 }
 
@@ -1573,6 +1617,11 @@ function finishMeasure() {
   if (measureReturnToChart) chart.focus({preventScroll:true});
 }
 function viewCenter(a) { return (view.mx || view.my) ? fromXY(view.mx, view.my, a) : a; }
+
+/* The SVG raster engine remains available on devices without WebGL2. */
+var TILE_MARGIN = 0.12;   // fetch this far beyond the viewport, so a pan has cover
+var TILE_UNDER = 2;       // levels below the target kept loaded as the fill layer
+var TILE_QMS = 140;       // how often the wanted-tile queue is rebuilt while moving
 
 /* --- Web Mercator XYZ grid --- */
 var MERC_C = 20037508.342789244;
@@ -1748,9 +1797,11 @@ function activateMapChart() {
     locLayer.source = chart; locLayer.ready = !!(chart && chart.available);
     if (locLayer.ready) {
       locLayer.min = chart.minzoom; locLayer.max = chart.maxzoom; locLayer.bounds = chart.bounds;
+      locLayer.cors = new URL(chart.url).origin !== location.origin;
     }
     wmsLayer.ready = chs;
   }
+  $('exploreChart').hidden = !window.PalomaStyle;
   refreshChartPicker(); sendChartCacheRules(); scheduleRender();
 }
 function restoreChartCatalogue() {
@@ -1863,7 +1914,8 @@ function stopChart3D(remember = true) {
         Math.abs(start.zoom - end.zoom) > 1e-7) {
       view.browse = { lon: clamp(end.lon, -180, 180), lat: clamp(end.lat, -85.05112878, 85.05112878) };
       view.follow = false;
-      cfg.zoom = clamp(cfg.zoom * Math.pow(2, end.zoom - start.zoom), ZOOM_MIN, ZOOM_MAX);
+      var ref = centerRef();
+      if (ref) cfg.zoom = clampChartZoom(256 * Math.pow(2, end.zoom + 1) / projectedWorldMetres(ref.lat) / chartScaleBase());
       updateCamera(centerRef());
     }
   }
@@ -1882,13 +1934,13 @@ $('exploreChart').addEventListener('click', function () {
   if (chart3D) { stopChart3D(); return; }
   var map = activePrimaryMap();
   if (!map || !centerRef() || ED.on || manualAnchor.draft || !window.PalomaStyle) return;
-  cancelChartGesture(); closeMenu(false); closeAis(false);
+  cancelChartGesture(); closeMenu(); closeAis(false);
   if (measure.on) finishMeasure();
   closeChartSurface(false);
   chart3DComparison = comparingCharts;
   if (comparingCharts) setComparison(false);
   $('chartStage').setAttribute('data-chart-3d','true');
-  try { chart3D = PalomaStyle.mountRelief(map, measureText, function () { scheduleRender(true); }); }
+  try { chart3D = PalomaStyle.mountRelief(map, measureText, function () { scheduleRender(true); }, CHART_MIN_TILE_ZOOM - 1); }
   catch {
     $('chartStage').removeAttribute('data-chart-3d');
     if (chart3DComparison) { chart3DComparison = false; setComparison(true); refreshChartPair(); }
@@ -2097,7 +2149,8 @@ function render(mapOnly) {
     (comparisonBlocked && !stage.classList.contains('comparison-blocked'));
   stage.classList.toggle('chart-blocked', blocked);
   var coordinateToolsUnavailable = blocked || !a;
-  ['chartMeasureBtn','mapActionsBtn','chartWeatherBtn'].forEach(function(id) { $(id).disabled = coordinateToolsUnavailable || !!chart3D; });
+  $('chartMeasureBtn').disabled = coordinateToolsUnavailable || !!chart3D;
+  $('chartWeatherBtn').disabled = coordinateToolsUnavailable;
   ['zoomIn','zoomOut'].forEach(function(id) { $(id).disabled = coordinateToolsUnavailable; });
   if (chart3D) { el.ctrBtn.textContent = 'Center'; el.ctrBtn.setAttribute('aria-label','Center on boat'); el.ctrBtn.setAttribute('aria-pressed','false'); }
   $('rteBtn').disabled = !!chart3D;
@@ -2107,6 +2160,7 @@ function render(mapOnly) {
     window.PalomaWeather?.close(false);
   }
   stage.classList.toggle('comparison-blocked', comparisonBlocked);
+  $('chart').inert = blocked || !!chart3D;
   if (newlyBlocked) {
     cancelChartGesture();
     closeMenu();
@@ -2164,7 +2218,7 @@ function render(mapOnly) {
   el.trackLbl.textContent = 'TRACK ' + fmtWin(cfg.windowMin) + ' · ' + n + ' PTS';
   renderServerNavigation(t);
   syncMapFs();
-  if(!mapOnly)observeAnchorInputs();
+  if(!mapOnly){observeAnchorInputs();updateOwnWeather(t);}
   anchorMapUI.render(overlayCurrent(),{underway:underway,ppm:ppm,depth:depthsM().bow,tide:overlayTideRange(),project:a?function(p){var q=toXY(p.lat,p.lon,a);return {x:VB.cx+q.x*ppm,y:VB.cy-q.y*ppm};}:null});
 
   // distance
@@ -2285,6 +2339,12 @@ var resHtml = null;
 function resourceLabels(labels, ppm) {
   var occupied = [], out = '';
   var left = view.mx * ppm, top = -view.my * ppm;
+  var railBounds;
+  if (labels.length && controlsMode === 'rail') {
+    // Convert the rail from viewport pixels to the same chart space as the names.
+    railBounds = { right: left + rail.offsetLeft + rail.offsetWidth + 5,
+      top: top + rail.offsetTop, bottom: top + rail.offsetTop + rail.offsetHeight };
+  }
   labels.sort(function (a, b) { return b.priority - a.priority; });
   labels.forEach(function (label) {
     var width = Math.min(VB.w - 16, label.name.length * 7.5 + 4);
@@ -2293,6 +2353,9 @@ function resourceLabels(labels, ppm) {
     for (var i = 0; i < offsets.length; i++) {
       var y = clamp(label.point.y + offsets[i], top + 16, top + VB.h - 5);
       var labelX = x;
+      if (railBounds && y - 13 < railBounds.bottom && y + 4 > railBounds.top) {
+        labelX = Math.max(labelX, railBounds.right + 2);
+      }
       var box = { left: labelX - 2, right: labelX + width, top: y - 13, bottom: y + 4 };
       if (occupied.some(function (other) {
         return box.left < other.right && box.right > other.left && box.top < other.bottom && box.bottom > other.top;
@@ -2617,7 +2680,7 @@ function previewResource(kind, id) {
   if (points.length > 1 && maxLon - minLon <= 180) {
     var edge = toXY(maxLat, maxLon, { lat: minLat, lon: minLon });
     var px = Math.min((VB.w - 60) / Math.max(Math.abs(edge.x), 1), (VB.h - 60) / Math.max(Math.abs(edge.y), 1));
-    cfg.zoom = clamp(cfg.zoom * px / chartPpm(), ZOOM_MIN, ZOOM_MAX);
+    cfg.zoom = clampChartZoom(px / chartScaleBase());
   }
   view.browse = focus; view.follow = false; resourcePreview = kind + ':' + id;
   closeRoutes();
@@ -2647,7 +2710,7 @@ function renderRouteList() {
         '<button class="tbtn" data-act="preview">Show on chart</button>' +
         (cfg.token ? '<button class="tbtn" data-act="go">' + (k === activeRouteId ? 'Restart course' : 'Activate route') + '</button>' : '') +
         (tools ? '<button class="tbtn" data-act="rev">Reverse course</button>' +
-          '<button class="tbtn" data-act="edit"' + (ED.on ? ' disabled' : '') + '>Edit a copy</button>' : '') +
+          '<button class="tbtn" data-act="edit"' + (ED.on ? ' disabled' : '') + '>Edit a copy</button><button class="tbtn" data-act="del">Delete</button>' : '') +
         '</span></div>';
   }
   for (k in RES.waypoints) {
@@ -2660,7 +2723,8 @@ function renderRouteList() {
         '<span class="lbl">WAYPOINT' + dd + (k === destId ? ' · DESTINATION' : '') + '</span></span>' +
       '<span class="fx ac gap8">' +
         '<button class="tbtn" data-act="preview">Show on chart</button>' +
-        (cfg.token ? '<button class="tbtn" data-act="go">Activate waypoint</button>' : '') + '</span></div>';
+        (cfg.token ? '<button class="tbtn" data-act="go">Activate waypoint</button>' : '') +
+        (tools ? '<button class="tbtn" data-act="del">Delete</button>' : '') + '</span></div>';
   }
   $('rteList').innerHTML = rows || '<div class="note m0">No routes or waypoints on the server yet.</div>';
 }
@@ -2737,20 +2801,17 @@ function renderAis(a, ppm, t) {
     }
     list.sort(function (m, n) { return m.d - n.d; });
     list = list.slice(0, 40);
-    var taken = {};
     list.forEach(function (it) {
       var status = it.state.status, v = it.v, selected = aisSelection === it.id;
       var angle = status === 'moving' ? Math.round(it.state.cog) % 360 : 0;
       var leader = status === 'moving' ? Math.min(300, it.state.sog * 60 * ppm) : 0;
-      var name = v.name || v.label || 'AIS target', label = name;
-      var cell = Math.round(it.sx / 138) + ':' + Math.round(it.sy / 30);
-      if (taken[cell] && !selected) label = '';
-      else taken[cell] = 1;
+      var name = v.name || v.label || 'AIS target';
+      var label = selected ? name : '';
       if (label.length > 20) label = label.slice(0, 19) + '…';
-      var symbol = status === 'moving' ? '<path class="aisT" d="M0 -11 7 8 0 5 -7 8Z"/>'
-        : status === 'stationary' ? '<path class="aisT" d="M0 -6 6 0 0 6 -6 0Z"/>'
-        : status === 'stale' ? '<path class="aisT" d="M-4 -4 4 4 M4 -4 -4 4"/>'
-        : '<path class="aisT" d="M0 -6 6 0 0 6 -6 0Z"/>';
+      var path = 'M0 -9 9 0 0 9 -9 0Z';
+      if (status === 'moving') path = 'M0 -13.86 8.82 10.08 0 6.3 -8.82 10.08Z';
+      if (status === 'stale') path = 'M-8 -8 8 8 M8 -8 -8 8';
+      var symbol = '<path class="ais-rim" d="' + path + '"/><path class="aisT" d="' + path + '"/>';
       var line = ' x1="0" y1="-12" x2="0" y2="' + (-12 - leader).toFixed(0) + '"/>';
       out += '<g class="ais-target" tabindex="0" role="button" aria-label="' + escXml(name + ', ' + status) +
         '" aria-pressed="' + selected + '" data-ais="' + escXml(it.id) + '" data-status="' + status +
@@ -3298,7 +3359,11 @@ document.addEventListener('pointerdown', function(e) {
 });
 chart.addEventListener('keydown', function(e) {
   if (e.target !== chart) return;
-  if (e.key === 'ContextMenu' || e.shiftKey && e.key === 'F10') {
+  if (e.key === 'Escape' && window.PalomaWeather?.cancelPointPick?.()) {
+    e.preventDefault(); e.stopPropagation();
+  } else if ((e.key === 'Enter' || e.key === ' ') && !measure.on && !ED.on && !manualAnchor.draft && window.PalomaWeather?.pickPoint?.()) {
+    e.preventDefault(); e.stopPropagation();
+  } else if (e.key === 'ContextMenu' || e.shiftKey && e.key === 'F10') {
     e.preventDefault();
     var r = chart.getBoundingClientRect();
     openMenu(r.left + VB.cx, r.top + VB.cy, true);
@@ -3318,7 +3383,7 @@ var lpTimer = null, lpStart = null, heldUntil = 0;
 var touches = new Map(), pinch = null, panPt = null, edDrag = null;
 function chartInteractionBlocked(clientX) {
   var state = $('chartStage').classList, bounds = chart.getBoundingClientRect();
-  return state.contains('chart-blocked') ||
+  return !!chart3D || state.contains('chart-blocked') ||
     (state.contains('comparison-blocked') && clientX >= bounds.left + bounds.width / 2);
 }
 function cancelChartGesture() {
@@ -3339,6 +3404,7 @@ chart.addEventListener('pointerdown', function (e) {
   if (!touches.size && grabAnchorPreview(e)) return;
   var target = touches.size ? null : hitAis(e.clientX, e.clientY);
   aisPress = target ? { id: target, pointer: e.pointerId, x:e.clientX, y:e.clientY } : null;
+  if (target && e.cancelable) e.preventDefault();
   touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
   try { chart.setPointerCapture(e.pointerId); } catch (err) {}
   if (touches.size === 2) {
@@ -3346,7 +3412,7 @@ chart.addEventListener('pointerdown', function (e) {
     measureDrag = null; closeMenu(); scheduleRender(true);
     var p = Array.from(touches.values());
     var mid = evToVb((p[0].x + p[1].x) / 2, (p[0].y + p[1].y) / 2);
-    pinch = { d0: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y), z0: cfg.zoom, m: vbToM(mid) };
+    pinch = { d0: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y), z0: clampChartZoom(cfg.zoom), m: vbToM(mid) };
     return;
   }
   if (touches.size > 1) return;
@@ -3374,7 +3440,7 @@ chart.addEventListener('pointerdown', function (e) {
     heldUntil = Date.now() + 1400;
     var target = aisPress && aisPress.id;
     aisPress = null; lpStart = null; panPt = null;
-    if (target) selectAis(target, false);
+    if (target) selectAis(target, true);
     else openMenu(e.clientX, e.clientY);
   }, 550);
 });
@@ -3401,7 +3467,7 @@ chart.addEventListener('pointermove', function (e) {
     var p = Array.from(touches.values());
     var d = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
     if (pinch.d0 > 0) {
-      cfg.zoom = clamp(pinch.z0 * d / pinch.d0, ZOOM_MIN, ZOOM_MAX);
+      cfg.zoom = clampChartZoom(pinch.z0 * d / pinch.d0);
       glueTo(pinch.m, evToVb((p[0].x + p[1].x) / 2, (p[0].y + p[1].y) / 2));
       scheduleRender(true);
     }
@@ -3436,6 +3502,12 @@ chart.addEventListener('pointermove', function (e) {
       if (ev === 'pointerup' && measureDrag.moved) measure.place(measureDrag.preview,measureDrag.key);
       measureDrag = null; scheduleRender(true);
     }
+    if (ev === 'pointerup' && Date.now() >= heldUntil && !measure.on && !ED.on && !manualAnchor.draft &&
+        !pinch && !edDrag && panPt && panPt.id === e.pointerId && !panPt.on &&
+        Math.hypot(e.clientX-panPt.x,e.clientY-panPt.y)<=6 &&
+        (!aisPress && (window.PalomaWeather?.pickPoint?.(e.clientX,e.clientY)||window.PalomaWeather?.pickStation?.(e.clientX,e.clientY)))) {
+      cancelChartGesture(); return;
+    }
     if (measure.on && ev === 'pointerup' && !pinch && !edDrag &&
         panPt && panPt.id === e.pointerId && !panPt.on) pickMeasurePoint(e);
     if (aisPress && aisPress.pointer === e.pointerId) {
@@ -3443,7 +3515,7 @@ chart.addEventListener('pointermove', function (e) {
       aisPress = null;
       if (!measure.on && ev === 'pointerup' && !pinch && !edDrag && panPt && !panPt.on &&
           Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) <= 6 &&
-          hitAis(e.clientX, e.clientY) === pressed.id) selectAis(pressed.id, false);
+          hitAis(e.clientX, e.clientY) === pressed.id) selectAis(pressed.id, true);
     }
     touches.delete(e.pointerId);
     if (pinch && touches.size < 2) {
@@ -3469,7 +3541,7 @@ chart.addEventListener('wheel', function (e) {
   if (anchorPreviewDrag) return;
   var v = evToVb(e.clientX, e.clientY);
   var m = vbToM(v);
-  cfg.zoom = clamp(cfg.zoom * Math.exp(-e.deltaY * 0.0018), ZOOM_MIN, ZOOM_MAX);
+  cfg.zoom = clampChartZoom(clampChartZoom(cfg.zoom) * Math.exp(-e.deltaY * 0.0018));
   glueTo(m, v);   // zoom about the cursor
   scheduleRender(true);
   clearTimeout(wheelSaveT);
@@ -3504,15 +3576,10 @@ function placeChartSourceStatus() {
 var readingsOpen = null;
 var chartSurface = null;
 var controlsMode = null;
+var measureOrigin = null;
 var quickTools = $('mobileChartTools'), quickToolsBtn = $('mobileChartToolsBtn');
-var chartToolbar = $('chartToolbar');
-chartWrap.prepend(chartToolbar);
-if ('ResizeObserver' in window) {
-  var chartStatus = $('alarmChip').parentElement;
-  new ResizeObserver(function () {
-    chartWrap.style.setProperty('--chart-status-height', chartStatus.offsetHeight + 'px');
-  }).observe(chartStatus);
-}
+var rail = $('chartToolRail'), chartToolbar = $('chartToolbar');
+var routesHome = $('rteScrim').parentElement;
 var triggerIds = { tools:'mobileChartToolsBtn', layers:'chartToolsBtn', routes:'rteBtn',
   measure:'chartMeasureBtn', instruments:'chartInstrumentsBtn', readings:'watchSummary' };
 function chartLayout() {
@@ -3530,49 +3597,69 @@ function syncChartReadings() {
   $('chartPanelBtn').setAttribute('aria-expanded', String(open));
   $('watchSummary').setAttribute('aria-expanded', String(chartSurface === 'readings'));
 }
-function placeChartControls(mode, fullscreen) {
+function placeChartControls(mode) {
+  if (controlsMode === mode) return;
+  var previous = controlsMode;
   var focused = document.activeElement;
-  var changed = controlsMode !== mode;
   controlsMode = mode;
-  if (changed) {
-    placeChartSourceStatus();
-    $('chartPage').dataset.controls = mode;
-  }
-  $('chartInstrumentsBtn').hidden = !fullscreen;
-  $('chartPanelBtn').hidden = mode !== 'phone';
-  if ((changed && (chartSurface === 'tools' || (chartSurface === 'readings' && mode === 'phone'))) ||
-      (chartSurface === 'instruments' && !fullscreen)) {
-    chartSurface = null;
-    syncTaskPanels();
-    if (focused && focused !== document.body && !focused.getClientRects().length)
-      quickToolsBtn.focus({ preventScroll:true });
+  placeChartSourceStatus();
+  var mobile = mode === 'phone', full = mode === 'rail';
+  chartWrap.prepend(chartToolbar);
+  var group = full ? rail : quickTools;
+  group.append($('chartToolsBtn'), $('rteBtn'), $('chartMeasureBtn'), $('chartWeatherBtn'), $('anchorPreviewBtn'), $('chartInstrumentsBtn'));
+  quickTools.append($('chartCompactBtn'), $('chartPanelBtn'));
+  $('chartMeasureBtn').hidden = mobile;
+  $('chartInstrumentsBtn').hidden = !full;
+  $('chartPanelBtn').hidden = !mobile;
+  rail.hidden = !full;
+  quickToolsBtn.hidden = full;
+  quickToolsBtn.textContent = mobile ? 'Tools' : 'Chart tools';
+  $('chartPage').dataset.controls = mode;
+  (mobile ? routesHome : chartWrap).append($('rteScrim'));
+  if (chartSurface === 'tools' || (chartSurface === 'instruments' && !full) ||
+      (chartSurface === 'readings' && mobile)) chartSurface = null;
+  syncTaskPanels();
+  if (previous && focused !== document.body) {
+    if (focused.getClientRects().length && document.activeElement !== focused) focused.focus({ preventScroll:true });
+    else if (!focused.getClientRects().length) (full ? $('chartToolsBtn') : quickToolsBtn).focus({ preventScroll:true });
   }
 }
 function syncMapFs() {
-  var layout = chartLayout(), full = cfg.chartLayout === 'full';
+  var layout = chartLayout(), full = layout === 'full';
   $('compareCharts').hidden = !full;
   if (comparingCharts && (!full || curPage !== 0)) setComparison(false);
   el.app.classList.toggle('mapfs', full && curPage === 0);
   $('chartPage').dataset.chartLayout = layout;
-  placeChartControls(chartPhone.matches ? 'phone' : full ? 'fullscreen' : 'dashboard', full);
+  placeChartControls(chartPhone.matches ? 'phone' : full ? 'rail' : 'dashboard');
   cfg.gaugesOpen = layout !== 'full' || chartSurface === 'instruments';
   el.gaugesCol.hidden = !cfg.gaugesOpen;
-  el.gaugeBtn.textContent = chartPhone.matches ? (full ? 'Restore' : 'Full chart') : (full ? 'Back to dashboard' : 'Expand');
-  el.gaugeBtn.title = full ? 'Restore chart with gauges' : 'Expand to full chart';
-  el.gaugeBtn.setAttribute('aria-pressed', String(full));
-  $('chartCompactBtn').textContent = layout === 'compact' ? 'Split view' : 'Compact view';
+  var button = el.gaugeBtn;
+  var mode = (chartPhone.matches ? 'phone-' : 'helm-') + (full ? 'full' : 'split');
+  if (button.dataset.mode !== mode) {
+    button.dataset.mode = mode;
+    var corners = full ? 'M3 9h6V3m12 6h-6V3M3 15h6v6m12-6h-6v6' : 'M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6';
+    var label = full ? 'Gauges' : 'Chart';
+    button.innerHTML = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="' + corners + '"/></svg><span>' + label + '</span>';
+    button.title = full ? 'Return to gauges' : 'Expand chart';
+    button.setAttribute('aria-label', button.title);
+    button.setAttribute('aria-controls', 'chartWrap');
+    button.removeAttribute('aria-pressed');
+    button.setAttribute('aria-expanded', String(full));
+  }
+  $('chartCompactBtn').textContent = layout === 'compact' ? 'Split view' : chartPhone.matches ? 'Gauges' : 'Compact gauges';
   $('chartCompactBtn').setAttribute('aria-pressed', String(layout === 'compact'));
 }
 function setChartLayout(layout) {
-  if (chartSurface === 'tools') closeChartSurface(false);
-  if (layout === 'full' && cfg.chartLayout !== 'full') {
-    cfg.chartRestore = ['split', 'compact'].includes(cfg.chartLayout) ? cfg.chartLayout : null;
-  }
+  var previous = chartLayout();
+  var scale = chartPpm();
+  if (layout === 'full' && previous !== 'full') cfg.chartRestore = previous;
   cfg.chartLayout = layout;
   readingsOpen = null;
   syncMapFs();
   syncChartReadings();
   if (layout === 'full') $('chartPage').scrollTop = 0;
+  syncVB();
+  cfg.zoom = clampChartZoom(scale / chartScaleBase());
   saveCfg();
   scheduleRender();
 }
@@ -3590,7 +3677,7 @@ function syncTaskPanels() {
   syncChartReadings();
 }
 function showChartSurface(name) {
-  if (name) window.PalomaWeather?.close(false);
+  if (name) { stopAnchorPreview(false); window.PalomaWeather?.close(false); }
   if (chartSurface === 'measure' && name !== 'measure') {
     measure.on = false; measureDrag = null; measure.clear();
     $('measurePanel').hidden = true;
@@ -3603,16 +3690,10 @@ function showChartSurface(name) {
   if (initial) $(initial).focus({ preventScroll:true });
   scheduleRender(true);
 }
-$('mapActionsBtn').addEventListener('click', function () {
-  closeChartSurface(false);
-  var box = chart.getBoundingClientRect();
-  openMenu(box.left + box.width / (comparingCharts ? 4 : 2), box.top + box.height / 2, true);
-  if (S.menu) S.menu.restore = quickToolsBtn;
-});
 $('chartWeatherBtn').addEventListener('click', function () {
   stopAnchorPreview(false);
   closeChartSurface(false);
-  window.PalomaWeather?.open(quickToolsBtn);
+  window.PalomaWeather?.open($('chartWeatherBtn').getClientRects().length ? $('chartWeatherBtn') : quickToolsBtn);
 });
 window.addEventListener('paloma-weather-change', function (e) {
   $('chartWeatherBtn').setAttribute('aria-expanded', String(e.detail));
@@ -3632,7 +3713,14 @@ function toggleChartSurface(name) {
   else showChartSurface(name);
 }
 $('gaugeBtn').addEventListener('click', function () {
-  setChartLayout(cfg.chartLayout === 'full' ? cfg.chartRestore : 'full');
+  setChartLayout(chartLayout() === 'full' ? (cfg.chartRestore || 'split') : 'full');
+});
+el.gaugeBtn.addEventListener('keydown', function (event) {
+  if (event.key === 'Escape' && !chartSurface && chartLayout() === 'full') {
+    event.preventDefault();
+    setChartLayout(cfg.chartRestore || 'split');
+    el.gaugeBtn.focus({preventScroll:true});
+  }
 });
 $('chartCompactBtn').addEventListener('click', function () {
   closeChartSurface(true);
@@ -3645,7 +3733,8 @@ $('chartPanelBtn').addEventListener('click', function () {
   } else toggleChartSurface('readings');
 });
 quickToolsBtn.addEventListener('click', function () {
-  toggleChartSurface('tools');
+  if (chartSurface === 'layers' && chartPhone.matches) closeChartSurface(true);
+  else toggleChartSurface('tools');
 });
 $('chartToolsBtn').addEventListener('click', function () { toggleChartSurface('layers'); });
 $('chartToolsClose').addEventListener('click', function () { closeChartSurface(true); });
@@ -3658,8 +3747,8 @@ document.addEventListener('keydown', function (e) {
   else closeChartSurface(true);
 });
 document.addEventListener('pointerdown', function (e) {
-  if (e.target.closest('#sceneControls') || (chartSurface !== 'tools' && chartSurface !== 'layers')) return;
-  if (!e.target.closest('#chartToolbar,#mobileChartTools,#chartTools')) {
+  if (e.target.closest('#sceneControls,#chartStage[data-chart-3d] .raster-pane,.weather-drawer') || (chartSurface !== 'tools' && chartSurface !== 'layers')) return;
+  if (!e.target.closest('#chartToolbar,#chartToolRail,#mobileChartTools,#chartTools')) {
     var panel = chartSurface === 'tools' ? quickTools : $('chartTools');
     closeChartSurface(panel.contains(document.activeElement));
   }
@@ -3674,6 +3763,7 @@ if (chartPhone.addEventListener) chartPhone.addEventListener('change', function 
 /* ---------- routes sheet + editor wiring ---------- */
 $('rteBtn').addEventListener('click', openRoutes);
 $('rteClose').addEventListener('click', closeRoutes);
+$('rteScrim').addEventListener('click', function (e) { if (e.target === $('rteScrim')) closeRoutes(); });
 $('rteTools').addEventListener('toggle', function () { if (!$('rteScrim').hidden) renderRouteList(); });
 function startMeasure() {
   if (!centerRef() || $('chartStage').classList.contains('chart-blocked')) return;
@@ -3692,6 +3782,7 @@ $('measureReset').addEventListener('click', function() { measure.clear(); measur
     measure.replace = key; chart.focus(); scheduleRender(true);
   });
 });
+$('measureBtn').addEventListener('click', startMeasure);
 $('rteNew').addEventListener('click', function () { if (cfg.token) edStart(null); });
 $('rteStopNav').addEventListener('click', function () {
   btnBusy(this, clearCourse().then(renderRouteList), 'STOPPED');
@@ -3711,6 +3802,15 @@ $('rteList').addEventListener('click', function (e) {
   if (act === 'preview') { previewResource(kind, id); return; }
   if (!cfg.token) return;
   if (act === 'edit') { edStart(id); return; }
+  if (act === 'del') {
+    if (btn.dataset.armed !== '1') {
+      btn.dataset.armed = '1'; btn.textContent = 'SURE?';
+      setTimeout(function () { btn.dataset.armed = ''; btn.textContent = 'DEL'; }, 4000);
+      return;
+    }
+    btnBusy(btn, deleteResource(kind, id).then(loadResources).then(renderRouteList), 'GONE');
+    return;
+  }
   if (act === 'go') {
     btnBusy(btn, (kind === 'routes' ? activateRoute(id, false) : activateWaypoint(id))
       .then(renderRouteList), 'ON');
@@ -3792,7 +3892,10 @@ $('themeBtn').addEventListener('click', function () {
   saveCfg(); render();
 });
 $('radSlider').addEventListener('input', function (e) { radiusDraft = +e.target.value; cfg.anchorRadiusDefault = radiusDraft; saveCfg(); render(); });
-$('anchorApply').addEventListener('click', function () { startAnchorPreview(); });
+$('anchorApply').addEventListener('click', function () {
+  // Dedicated legacy radius action only. Map preview edits never touch radiusDraft.
+  if (mayApplyLegacyRadius()) anchorCommand('setZone', {zone:{type:'circle', radius:radiusDraft}});
+});
 $('anchorPreviewBtn').addEventListener('click', function () { startAnchorPreview(); });
 $('anchorPreviewCancel').addEventListener('click', function () { stopAnchorPreview(true); });
 ['anchorPreviewLat', 'anchorPreviewLon', 'anchorPreviewRadius'].forEach(function (id) {
@@ -3865,6 +3968,7 @@ function setPage(i, initializing) {
   var next = clamp(i, 0, PAGE_N - 1);
   if (next !== curPage) {
     if (chart3D) stopChart3D();
+    stopAnchorPreview(false);
     window.PalomaWeather?.close(false);
     LS.set('aw.shared.page', pagesEl.children[next].id);
     if (chartSurface) closeChartSurface(false);
@@ -4129,7 +4233,8 @@ function renderDebug() {
   addP('TRACK', track.length + ' pts');
   addP('DOM', document.getElementsByTagName('*').length + ' nodes · trk ' + el.trkG.children.length +
     ' · ais ' + el.aisG.children.length +
-    ' · chart ' + (primaryRaster.host.dataset.coverage || 'inactive') +
+    ' · tiles ' + locLayer.g.querySelectorAll('image').length +
+    ' · wms ' + wmsLayer.g.querySelectorAll('image').length +
     ' · res ' + el.resG.children.length);
   addP('STREAM', PERF.dRate.toFixed(1) + ' deltas/s · ' + PERF.vRate.toFixed(1) + ' values/s · ' +
     Object.keys(D).length + ' mapped · ' + Object.keys(OTHER).length + ' unmapped · ' +

@@ -170,7 +170,7 @@ async function setup(t, { webgl = true, depthEnabled = true, localUsage = false,
     }
     if (p === '/signalk/v2/api/resources/charts') return json(catalogue);
     if (anchor && p === '/signalk/v1/api/vessels/self/navigation/anchor')
-      return json({state:watchReading('on'),position:watchReading(position),watchZone:watchReading(anchor),currentRadius:watchReading(12)});
+      return json({state:watchReading('on'),position:watchReading(position),watchZone:watchReading(anchor),currentRadius:watchReading(12),maxRadius:watchReading(31)});
     if (anchor && p === '/signalk/v1/api/vessels/self/notifications/navigation/anchor')
       return json(watchReading(watchNotification));
     if (p === '/signalk/v1/api/vessels/self') {
@@ -628,7 +628,7 @@ for (const [width, height] of [[390, 844], [844, 390]]) test('phone Layers panel
 test('anchor band carries the watch at app level and survives night mode and 150% text', async t => {
   const app = await setup(t, { anchor: { type: 'circle', radius: 40 } });
   const { page } = app;
-  await page.waitForSelector('#boatG[data-position="fresh"]');
+  await page.waitForSelector('#boatG[data-position="fresh"]', { state: 'attached' });
   await page.waitForFunction(() => document.querySelector('#anchorBand').classList.contains('watch'));
   app.delta(6.4, sounder);
   await page.waitForFunction(() => document.querySelector('#abDepth').textContent === '6.4 m');
@@ -638,12 +638,23 @@ test('anchor band carries the watch at app level and survives night mode and 150
   });
   assert.deepEqual(placement, { parent: 'app', inPages: false, z: '40' });
   const cells = await page.evaluate(() => Object.fromEntries(
-    ['abFrom','abBoundary','abBearing','abDrift','abDepth','abRadius'].map(id => [id, document.getElementById(id).textContent])));
+    ['abFrom','abBoundary','abBearing','abDrift','abDepth','abSwing','abMax'].map(id => [id, document.getElementById(id).textContent])));
   assert.equal(cells.abFrom, '12 m', 'distance from the anchor');
   assert.equal(cells.abBoundary, '28 m', 'metres left to the boundary');
-  assert.equal(cells.abRadius, '40 m', 'watch radius');
+  assert.equal(cells.abSwing, '30%', 'share of the watch radius the boat has used');
+  assert.equal(cells.abMax, '31 m', 'furthest swing this watch');
   assert.match(cells.abBearing, /^\d{1,3}°$/, 'bearing to the anchor');
   assert.match(cells.abDepth, /^\d+\.\d m$/);
+  // Both band actions are app-level and thumb-sized, whatever the layout.
+  const acts = await page.evaluate(() => ['abRadiusBtn', 'abDisarmBtn'].map(id => {
+    const button = document.getElementById(id), rect = button.getBoundingClientRect();
+    return { id, w: rect.width, h: rect.height, disabled: button.disabled };
+  }));
+  for (const act of acts) {
+    assert.ok(act.w >= 44 && act.h >= 44, `${act.id} is a 44 px target (${act.w}x${act.h})`);
+  }
+  assert.equal(acts.find(act => act.id === 'abDisarmBtn').disabled, false, 'Disarm is live while the watch is armed');
+  assert.equal(acts.find(act => act.id === 'abRadiusBtn').disabled, false, 'Change radius is always reachable');
   // The alarm moved out of the status row, so raising it must not reflow that row.
   const rowHeight = () => page.locator('#chartPanel .nav-state-row').evaluate(el => el.getBoundingClientRect().height);
   const alarmVisible = () => page.locator('#alarmChip').evaluate(chip => {
@@ -684,6 +695,80 @@ test('anchor band carries the watch at app level and survives night mode and 150
       await fs.mkdir(process.env.PALOMA_PROOF_DIR, { recursive: true });
       await page.screenshot({ path: path.join(process.env.PALOMA_PROOF_DIR, `anchor-band-${width}x${height}.png`), animations: 'disabled' });
     }
+  }
+});
+
+test('anchor band degrades to em dashes and one short reason when the anchor API is missing', async t => {
+  // No anchor option: both anchor endpoints 404 exactly as on the live helm,
+  // whose Signal K has no navigation.anchor node (hoekens-anchor-alarm only).
+  const { page } = await setup(t);
+  await page.waitForSelector('#anchorBand', { state: 'attached' });
+  await page.waitForFunction(() => {
+    const band = document.getElementById('anchorBand');
+    return !!band && band.classList.contains('open');
+  }, null, { timeout: 45000 });
+  await page.waitForFunction(() => {
+    const reason = document.getElementById('abReason');
+    return !!reason && /Anchor API/.test(reason.textContent);
+  }, null, { timeout: 45000 });
+
+  const state = await page.evaluate(() => ({
+    fields: ['abFrom','abBoundary','abBearing','abDrift','abDepth','abSwing','abMax'].map(id => document.getElementById(id).textContent),
+    reason: document.getElementById('abReason').textContent,
+    watch: document.getElementById('abWatchLbl').textContent,
+    // The raw, doubled line this replaced must not appear anywhere on the page.
+    body: document.body.innerText,
+    statusHidden: document.getElementById('anchorStatus').hidden,
+    actions: ['abRadiusBtn','abDisarmBtn'].map(id => {
+      const button = document.getElementById(id), rect = button.getBoundingClientRect();
+      return { id, w: rect.width, h: rect.height, disabled: button.disabled };
+    }),
+  }));
+  assert.deepEqual(state.fields, ['—','—','—','—','—','—','—'], 'every field blanks rather than guessing');
+  assert.equal(state.watch, 'WATCH UNKNOWN');
+  assert.equal(state.reason, 'Anchor API not on this Signal K (404)', 'one short reason, stated once');
+  assert.equal((state.body.match(/Anchor API not on this Signal K/g) || []).length, 1, 'the reason is not duplicated');
+  assert.doesNotMatch(state.body, /unavailable; Anchor/i, 'no message concatenated onto itself');
+  assert.doesNotMatch(state.body, /\(404\)[\s\S]*\(404\)/, 'no repeated HTTP status text');
+  assert.equal(state.statusHidden, true, 'the chart status row no longer repeats the band');
+  for (const action of state.actions) {
+    assert.ok(action.w >= 44 && action.h >= 44, `${action.id} stays a 44 px target while degraded (${action.w}x${action.h})`);
+  }
+  assert.equal(state.actions.find(action => action.id === 'abDisarmBtn').disabled, true, 'Disarm is honestly disabled without an anchor API');
+  assert.equal(state.actions.find(action => action.id === 'abRadiusBtn').disabled, false, 'Change radius stays reachable');
+
+  for (const [width, height] of [[1024, 768], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const band = await page.evaluate(() => {
+      const node = document.getElementById('anchorBand'), rect = node.getBoundingClientRect();
+      const reason = document.getElementById('abReason');
+      return { w: rect.width, h: rect.height, right: rect.right, bottom: rect.bottom,
+        lines: Math.round(reason.getBoundingClientRect().height / parseFloat(getComputedStyle(reason).lineHeight) || 1),
+        scroll: node.scrollWidth - node.clientWidth };
+    });
+    assert.ok(band.w > 0 && band.h > 0, `band present at ${width}x${height}`);
+    assert.ok(band.right <= width + 1 && band.bottom <= height, `band inside the viewport at ${width}x${height}`);
+    assert.ok(band.scroll <= 1, `band does not overflow at ${width}x${height}`);
+    assert.ok(band.lines <= 2, `reason reads as at most two short lines at ${width}x${height}`);
+  }
+  // Full-chart mode is where an alarm matters most: the band must survive it.
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  if (!await page.evaluate(() => document.getElementById('app').classList.contains('mapfs'))) {
+    await page.evaluate(() => document.getElementById('gaugeBtn').click());
+  }
+  await page.waitForFunction(() => document.getElementById('app').classList.contains('mapfs'));
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  const full = await page.evaluate(() => {
+    const node = document.getElementById('anchorBand'), rect = node.getBoundingClientRect();
+    return { w: rect.width, visible: rect.height > 0 && rect.width > 0 && rect.bottom <= innerHeight };
+  });
+  assert.ok(full.visible, 'band stays up in full-chart mode');
+  assert.ok(full.w >= 900, `band spans the width in full-chart mode (${full.w})`);
+  if (process.env.PALOMA_PROOF_DIR) {
+    await fs.mkdir(process.env.PALOMA_PROOF_DIR, { recursive: true });
+    await page.screenshot({ path: path.join(process.env.PALOMA_PROOF_DIR, 'anchor-band-degraded-fullchart.png'), animations: 'disabled' });
   }
 });
 

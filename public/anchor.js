@@ -84,11 +84,10 @@ var PalomaAnchor = (function () {
   function create(options) {
     options = options || {};
     var now = options.now || Date.now, fetcher = options.fetcher || fetch;
-    var readErrorMessage = null;
     var records = {}, revision = 0, generation = 0, refreshId = 0, readController = null, commandController = null;
-    var api = { snapshot: empty(), pending: null, message: '', lastReceived: null,
+    var api = { snapshot: empty(), pending: null, message: '', reason: '', since: null, lastReceived: null,
       refresh: refresh, observe: observe, usable: usable, tick: tick, reset: reset, command: command };
-    function empty() { return { on: null, position: null, zone: null, distance: null, notification: null }; }
+    function empty() { return { on: null, position: null, zone: null, distance: null, max: null, notification: null }; }
     function changed() { if (options.onChange) options.onChange(api); }
     function base() { return String(typeof options.baseUrl === 'function' ? options.baseUrl() : options.baseUrl || '').replace(/\/$/, ''); }
     function headers() { return Object.assign({}, typeof options.headers === 'function' ? options.headers() : options.headers || {}); }
@@ -106,7 +105,7 @@ var PalomaAnchor = (function () {
       return undefined;
     }
     function field(path) {
-      return path === NOTIFICATION ? 'notification' : ({ state: 'on', position: 'position', watchZone: 'zone', currentRadius: 'distance' })[path.slice(ANCHOR.length)];
+      return path === NOTIFICATION ? 'notification' : ({ state: 'on', position: 'position', watchZone: 'zone', currentRadius: 'distance', maxRadius: 'max' })[path.slice(ANCHOR.length)];
     }
     function apply(path, value, timestamp, source, maxRevision) {
       if (source !== SOURCE) return;
@@ -117,6 +116,7 @@ var PalomaAnchor = (function () {
       records[path] = { timestamp: timestamp, revision: ++revision, received: now(), value: parsed };
       var key = field(path);
       if (key) api.snapshot[key] = parsed;
+      if (path === ANCHOR + 'state') api.since = parsed === true ? (api.since === null ? now() : api.since) : null;
       // Invalid records clear the displayed value, but do not renew freshness.
       if (path === ANCHOR + 'state') api.lastReceived = parsed === null ? null : now();
       confirm();
@@ -139,8 +139,8 @@ var PalomaAnchor = (function () {
       var settings = { cache: 'no-store', credentials: 'include', headers: headers(), signal: controller.signal };
       try {
         var results = await Promise.all([
-          fetcher(base() + '/signalk/v1/api/vessels/self/navigation/anchor', settings).then(async function (res) { if (!res.ok) throw new Error('Anchor state unavailable (' + res.status + ')'); return res.json(); }),
-          fetcher(base() + '/signalk/v1/api/vessels/self/notifications/navigation/anchor', settings).then(async function (res) { if (res.status === 404) return null; if (!res.ok) throw new Error('Anchor notification unavailable (' + res.status + ')'); return res.json(); })
+          fetcher(base() + '/signalk/v1/api/vessels/self/navigation/anchor', settings).then(async function (res) { if (!res.ok) throw readFault('Anchor API', res.status); return res.json(); }),
+          fetcher(base() + '/signalk/v1/api/vessels/self/notifications/navigation/anchor', settings).then(async function (res) { if (res.status === 404) return null; if (!res.ok) throw readFault('Anchor notification', res.status); return res.json(); })
         ]);
         if (epoch !== generation || id !== refreshId) return false;
         var data = results[0];
@@ -151,20 +151,26 @@ var PalomaAnchor = (function () {
             (!selected.timestamp || Number.isFinite(Date.parse(selected.timestamp)) && Date.parse(selected.timestamp) <= now());
           if (!valid && (!records[path] || records[path].revision <= before)) {
             delete records[path]; api.snapshot[field(path)] = null;
-            if (key === 'state') api.lastReceived = null;
+            if (key === 'state') { api.lastReceived = null; api.since = null; }
           }
         });
-        if (api.message === readErrorMessage) api.message = '';
-        readErrorMessage = null;
+        if (api.reason) { api.reason = ''; }
         ['state', 'position', 'watchZone', 'maxRadius', 'currentRadius'].forEach(function (key) { node(ANCHOR + key, data && data[key], before); });
         if (results[1] === null) {
           if (!records[NOTIFICATION] || records[NOTIFICATION].revision <= before) api.snapshot.notification = null;
         } else node(NOTIFICATION, results[1], before);
         changed(); return true;
       } catch (error) {
-        if (epoch === generation && id === refreshId) { readErrorMessage = 'Anchor state unavailable; ' + error.message; api.message = readErrorMessage; changed(); }
+        if (epoch === generation && id === refreshId) { api.reason = error && error.reason || 'Anchor API unreachable'; changed(); }
         return false;
       } finally { clearTimeout(timer); if (readController === controller) readController = null; }
+    }
+    function readFault(what, status) {
+      // One short human reason, never the raw HTTP text and never a doubled
+      // sentence: the band shows it on a single line under blank fields.
+      var error = new Error(what + ' ' + status);
+      error.reason = status === 404 ? what + ' not on this Signal K (404)' : what + ' error ' + status;
+      return error;
     }
     function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
     function confirm() {
@@ -229,7 +235,7 @@ var PalomaAnchor = (function () {
       if (readController) readController.abort();
       if (commandController) commandController.abort();
       readController = commandController = null; records = {};
-      readErrorMessage = null; api.snapshot = empty(); api.pending = null; api.message = ''; api.lastReceived = null; changed();
+      api.snapshot = empty(); api.pending = null; api.message = ''; api.reason = ''; api.since = null; api.lastReceived = null; changed();
     }
     return api;
   }

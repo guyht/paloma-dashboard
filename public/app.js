@@ -1988,17 +1988,12 @@ function activateMapChart() {
   $('exploreChart').hidden = !window.PalomaStyle;
   refreshChartPicker(); sendChartCacheRules(); scheduleRender();
 }
-/* Keep the quick-switch pair grounded in what the server actually serves: a
- * saved pair can name charts the catalogue no longer offers (or that cannot be
- * requested), and then the toggle points at a chart that will never paint. */
+/* Keep the quick-switch pair grounded in charted water: a saved pair can name
+ * charts the catalogue no longer offers, or an online imagery service that
+ * answers an unlicensed tile with a hatched, watermarked preview. The adapter
+ * resolves it against the served charts (see PalomaChartSources.resolvePair). */
 function resolveChartPair() {
-  var served = mapCharts.rows, pair = mapCharts.pair.filter(function (id) {
-    return served.some(function (c) { return c.id === id && c.available; });
-  });
-  served.forEach(function (c) {
-    if (pair.length < 2 && c.available && pair.indexOf(c.id) === -1) pair.push(c.id);
-  });
-  if (pair.length === 2) mapCharts.pair = pair;
+  mapCharts.pair = PalomaChartSources.resolvePair(mapCharts.rows, mapCharts.pair, mapCharts.selected);
 }
 /* The tile zoom this view actually needs. A chart whose deepest real level is
  * far below it would paint a blurred blow-up, so the catalogue prefers one that
@@ -2070,9 +2065,11 @@ function restoreChartCatalogue() {
   if (Array.isArray(saved.charts)) saved.charts.forEach(function (c) { if (c && typeof c.id === 'string') resources[c.id] = c; });
   mapCharts.rows = PalomaChartSources.catalogue(resources, mapCharts.server); mapCharts.zoomChecked = false;
   mapCharts.pair=Array.isArray(saved.pair)&&saved.pair.length===2&&saved.pair.every(function(id){return typeof id==='string';})?saved.pair:['navionics-sonar','satellite-esri-world-imagery-online'];
-  resolveChartPair();
   mapCharts.selected = typeof saved.selected === 'string' ? saved.selected : null;
   if (!mapCharts.selected && mapCharts.rows.length) mapCharts.selected = mapCharts.rows[0].id;
+  // Resolve the pair after the selection, so a hole in a stale pair is filled
+  // with the chart the helm is actually showing rather than a blind first row.
+  resolveChartPair();
   activateMapChart();
 }
 function loadChartLayer() {
@@ -2085,7 +2082,6 @@ function loadChartLayer() {
     if (!j || typeof j !== 'object' || Array.isArray(j)) throw new Error('Invalid chart catalogue');
     mapCharts.rows = PalomaChartSources.catalogue(j, server);
     mapCharts.offline = false; mapCharts.zoomChecked = false;
-    resolveChartPair();
     // The served catalogue decides the default: a saved id that is gone or
     // cannot be requested is replaced by the quick pair, then by any chart the
     // server actually offers.
@@ -2096,6 +2092,7 @@ function loadChartLayer() {
     // A chart that cannot paint this view's zoom would only show a blurred
     // blow-up of a shallower level; the once-per-load choice in render() picks
     // the deepest chart that actually paints here.
+    resolveChartPair();
     saveChartCatalogue(); activateMapChart();
   }).catch(function () {
     if (server !== skUrl('')) return;

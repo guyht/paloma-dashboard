@@ -1221,6 +1221,11 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
 .chart-unavailable:not([hidden]){position:absolute;inset:0;display:grid;place-items:center;padding:20px;color:var(--ink);background:var(--panel);text-align:center}
 .chart-unavailable p{margin:.55em 0 0;max-width:32ch;font-size:13px;color:var(--sub)}
 .chart-unavailable strong{font-size:17px}
+/* A chart that is missing or whose tiles all failed is a plain surface: the
+   notice sits over live overlays instead of covering them. */
+#chartStage.chart-plain #primaryRaster[data-coverage=failed]{visibility:hidden}
+.chart-unavailable.notice:not([hidden]){background:none;pointer-events:none}
+.chart-unavailable.notice > div{background:color-mix(in srgb, var(--panel) 88%, transparent);border:1px solid var(--sub);border-radius:10px;padding:10px 14px}
 #chartStage.comparing #primaryChartUnavailable{right:50%}
 #comparisonChartUnavailable{left:50%}
 .chart-blocked #chart,.comparison-blocked #comparisonPane{visibility:hidden;pointer-events:none}

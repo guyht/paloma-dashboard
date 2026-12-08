@@ -1878,8 +1878,11 @@ function renderPane(pane, layer, a, ppm) {
   var camera = { lon: center.lon, lat: clamp(center.lat, -85.05112878, 85.05112878), zoom: tileZoom - 1 };
   if (kind === 'style') coverage = pane.style ? pane.style.update(layer.source.url, camera) : 'webgl';
   else coverage = pane.renderer ? pane.renderer.update(
-    { key: key, min: layer.min, max: layer.max, bounds: layer.bounds, url: layer.url }, camera
+    { key: key, min: layer.min, max: layer.max, paintMax: layer.paintMax, bounds: layer.bounds, url: layer.url }, camera
   ) : 'webgl';
+  // A raster with no tiles is not a chart: leave a plain surface for the
+  // "No chart available" notice, but keep the pane laid out so the renderer
+  // keeps a live size and can recover when tiles return.
   pane.host.hidden = coverage === 'webgl';
   var bounds = layer.bounds || [-180, -85.05112878, 180, 85.05112878];
   var sw = fromXY(view.mx - VB.cx / ppm, view.my - VB.cy / ppm, a);
@@ -1973,7 +1976,9 @@ function activateMapChart() {
     resetTileLayer(locLayer); resetTileLayer(wmsLayer);
     locLayer.source = chart; locLayer.ready = !!(chart && chart.available);
     if (locLayer.ready) {
-      locLayer.min = chart.minzoom; locLayer.max = chart.maxzoom; locLayer.bounds = chart.bounds;
+      locLayer.min = chart.minzoom; locLayer.max = chart.maxzoom;
+      locLayer.paintMax = chart.paintMax === undefined ? chart.maxzoom : chart.paintMax;
+      locLayer.bounds = chart.bounds;
       locLayer.cors = new URL(chart.url).origin !== location.origin;
     }
     wmsLayer.ready = chs;
@@ -1981,12 +1986,25 @@ function activateMapChart() {
   $('exploreChart').hidden = !window.PalomaStyle;
   refreshChartPicker(); sendChartCacheRules(); scheduleRender();
 }
+/* Keep the quick-switch pair grounded in what the server actually serves: a
+ * saved pair can name charts the catalogue no longer offers (or that cannot be
+ * requested), and then the toggle points at a chart that will never paint. */
+function resolveChartPair() {
+  var served = mapCharts.rows, pair = mapCharts.pair.filter(function (id) {
+    return served.some(function (c) { return c.id === id && c.available; });
+  });
+  served.forEach(function (c) {
+    if (pair.length < 2 && c.available && pair.indexOf(c.id) === -1) pair.push(c.id);
+  });
+  if (pair.length === 2) mapCharts.pair = pair;
+}
 function restoreChartCatalogue() {
   mapCharts.server = skUrl(''); mapCharts.signature = ''; mapCharts.offline = true;
   var saved = LS.get(chartStoreKey(), {}), resources = Object.create(null);
   if (Array.isArray(saved.charts)) saved.charts.forEach(function (c) { if (c && typeof c.id === 'string') resources[c.id] = c; });
   mapCharts.rows = PalomaChartSources.catalogue(resources, mapCharts.server);
   mapCharts.pair=Array.isArray(saved.pair)&&saved.pair.length===2&&saved.pair.every(function(id){return typeof id==='string';})?saved.pair:['navionics-sonar','satellite-esri-world-imagery-online'];
+  resolveChartPair();
   mapCharts.selected = typeof saved.selected === 'string' ? saved.selected : null;
   if (!mapCharts.selected && mapCharts.rows.length) mapCharts.selected = mapCharts.rows[0].id;
   activateMapChart();
@@ -2001,7 +2019,11 @@ function loadChartLayer() {
     if (!j || typeof j !== 'object' || Array.isArray(j)) throw new Error('Invalid chart catalogue');
     mapCharts.rows = PalomaChartSources.catalogue(j, server);
     mapCharts.offline = false;
-    if (!mapCharts.selected) {
+    resolveChartPair();
+    // The served catalogue decides the default: a saved id that is gone or
+    // cannot be requested is replaced by the quick pair, then by any chart the
+    // server actually offers.
+    if (!mapCharts.rows.some(function (c) { return c.id === mapCharts.selected && c.available; })) {
       var first = mapCharts.rows.find(function(c){return c.id===mapCharts.pair[0]&&c.available;}) || mapCharts.rows.find(function (c) { return c.available; });
       mapCharts.selected = first ? first.id : '__chs__';
     }
@@ -2055,7 +2077,7 @@ function refreshChartPair(){
   if (comparingCharts && comparisonLayer.source !== chart) {
     resetTileLayer(comparisonLayer);
     Object.assign(comparisonLayer, { source: chart, ready: true, min: chart.minzoom, max: chart.maxzoom,
-      bounds: chart.bounds });
+      paintMax: chart.paintMax === undefined ? chart.maxzoom : chart.paintMax, bounds: chart.bounds });
   }
   if (comparingCharts) {
     $('primarySourceLabel').textContent = selectedMapChart().name;
@@ -2357,12 +2379,34 @@ function render(mapOnly) {
   var comparisonCovered = comparingCharts ? renderPane(secondaryRaster, comparisonLayer, a, ppm) : '';
   var blocked = covered === 'webgl';
   var comparisonBlocked = comparisonCovered === 'webgl';
-  $('primaryChartUnavailable').hidden = !blocked;
+  // No chart chosen, none available, or none of its tiles loaded: say so on a
+  // plain surface instead of letting a blank (or a provider's watermark
+  // placeholder) read as charted water. The overlays stay live either way.
+  var publicChart = mapCharts.selected === '__chs__' ? null : selectedMapChart();
+  var missingChart = mapCharts.selected === '__chs__' ? (covered === 'failed' ? 'failed' : '') :
+    !mapCharts.rows.length && mapCharts.loading ? '' :
+    !publicChart || !publicChart.available ? 'none' :
+    covered === 'failed' ? 'failed' : '';
+  var chartNotice = blocked ? 'webgl' : a ? missingChart : '';
+  var primaryNotice = $('primaryChartUnavailable');
+  primaryNotice.hidden = !chartNotice;
+  primaryNotice.classList.toggle('notice', !!chartNotice && chartNotice !== 'webgl');
+  if (chartNotice) {
+    var noticeTitle = chartNotice === 'webgl' ? 'Chart unavailable' : 'No chart available';
+    var noticeText = chartNotice === 'webgl'
+      ? 'This chart needs WebGL. Try reloading or a WebGL-enabled browser.'
+      : chartNotice === 'failed'
+        ? 'No tiles of this chart loaded. Boat, AIS, route and range rings stay live.'
+        : publicChart ? publicChart.reason : 'Signal K served no usable chart.';
+    $('primaryChartUnavailableTitle').textContent = noticeTitle;
+    $('primaryChartUnavailableText').textContent = noticeText;
+  }
   $('comparisonChartUnavailable').hidden = !comparisonBlocked;
   var stage = $('chartStage');
   var newlyBlocked = (blocked && !stage.classList.contains('chart-blocked')) ||
     (comparisonBlocked && !stage.classList.contains('comparison-blocked'));
   stage.classList.toggle('chart-blocked', blocked);
+  stage.classList.toggle('chart-plain', !!chartNotice && chartNotice !== 'webgl');
   var coordinateToolsUnavailable = blocked || !a;
   $('chartMeasureBtn').disabled = coordinateToolsUnavailable || !!chart3D;
   $('chartWeatherBtn').disabled = coordinateToolsUnavailable;

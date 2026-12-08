@@ -42,6 +42,21 @@ test('empty/malformed resources do not throw and zoom zero stays zero',()=>{
  assert.equal(api.catalogue(null,base).length,0);assert.equal(api.catalogue({a:null},base)[0].available,false);
  assert.equal(api.catalogue({a:{...raster,minzoom:0,maxzoom:0}},base)[0].maxzoom,0);
 });
+test('navionics preview zoom is capped so a watermarked hatch is never requested',()=>{
+ const rows=api.catalogue({
+  sonar:{...raster,url:'/signalk/chart-tiles/navionics-sonar/{z}/{x}/{y}',minzoom:3,maxzoom:18},
+  plain:{...raster,url:'/signalk/chart-tiles/navionics/{z}/{x}/{y}',minzoom:3,maxzoom:18},
+  cmap:{...raster,url:'/signalk/chart-tiles/c-map-metres/{z}/{x}/{y}',minzoom:1,maxzoom:18}
+ },base);
+ assert.equal(rows[0].maxzoom,18);assert.equal(rows[0].paintMax,16);
+ assert.equal(api.tileURL(rows[0],16,1,2),base+'/signalk/chart-tiles/navionics-sonar/16/1/2');
+ assert.equal(api.tileURL(rows[0],17,1,2),null);
+ assert.equal(rows[1].paintMax,16);
+ assert.equal(rows[2].paintMax,18);
+ assert.ok(api.tileURL(rows[2],17,1,2));
+ assert.equal(api.persistable(rows).find(c=>c.id==='sonar').paintMax,16);
+});
+
 test('Signal K styles have stable safe metadata and no raster tile URLs or region promise',()=>{
  const rows=api.catalogue({coast:{type:'mapstyleJSON',url:'/charts/styles/coast.json'},private:{type:'mapstyleJSON',url:'/chart?key=secret'}},base);
  assert.equal(rows[0].kind,'style');assert.equal(rows[0].available,true);assert.equal(rows[0].cacheable,false);

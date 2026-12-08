@@ -2,6 +2,17 @@
  * Private provider fields never cross this adapter's explicit field list. */
 var PalomaChartSources = (function () {
   'use strict';
+  /* Navionics' public tile service answers zoom 17-18 with a hatched "preview"
+   * tile carrying a Navionics watermark instead of chart data. Painted at the
+   * helm that reads as charted water, so ask no deeper than the last zoom that
+   * carries real soundings and let the renderer overzoom that level. */
+  var PREVIEW_ZOOM = 16;
+  function paintCeiling(url, maxzoom) {
+    var path = '';
+    try { path = new URL(url).pathname; } catch (_) { return maxzoom; }
+    if (/\/chart-tiles\/navionics(?:-sonar)?\//i.test(path)) return Math.min(maxzoom, PREVIEW_ZOOM);
+    return maxzoom;
+  }
   function safeToSave(url) {
     try {
       var u = new URL(url);
@@ -39,6 +50,7 @@ var PalomaChartSources = (function () {
       }
       if (!/{z}/.test(out.url) || !/{x}/.test(out.url) || !/{-?y}/.test(out.url) || /{(?!z}|x}|-?y})[^}]*}/.test(out.url)) return fail('Needs an XYZ/TMS tile URL or SignalK proxy');
       out.serverCached = u.origin === new URL(server).origin && /^\/signalk\/chart-tiles\/[^/]+\/(?:%7Bz%7D|{z})\/(?:%7Bx%7D|{x})\/(?:%7B-?y%7D|{-?y})(?:\.[a-z0-9]+)?$/i.test(u.pathname);
+      out.paintMax = paintCeiling(out.url, out.maxzoom);
     } catch (_) { return fail('Invalid tile URL'); }
     out.cacheable = safeToSave(out.url);
     out.available = true;
@@ -49,14 +61,15 @@ var PalomaChartSources = (function () {
     return Object.keys(resources).map(function (id) { return normalize(id, resources[id], server); });
   }
   function tileURL(chart, z, x, y) {
-    if (!chart || !chart.available || chart.kind === 'style' || ![z, x, y].every(Number.isInteger) || z < chart.minzoom || z > chart.maxzoom || x < 0 || y < 0 || x >= Math.pow(2, z) || y >= Math.pow(2, z)) return null;
+    var top = chart && (chart.paintMax === undefined ? chart.maxzoom : chart.paintMax);
+    if (!chart || !chart.available || chart.kind === 'style' || ![z, x, y].every(Number.isInteger) || z < chart.minzoom || z > top || x < 0 || y < 0 || x >= Math.pow(2, z) || y >= Math.pow(2, z)) return null;
     var flipped = Math.pow(2, z) - 1 - y;
     return chart.url.replace(/{z}/g, z).replace(/{x}/g, x).replace(/{-y}/g, flipped).replace(/{y}/g, chart.scheme === 'tms' ? flipped : y);
   }
   function persistable(charts) {
     return charts.filter(function (c) { return c.available && safeToSave(c.url); }).map(function (c) {
       return { id: c.id, name: c.name, type: c.type, format: c.format, projection: c.projection,
-        scheme: c.scheme, minzoom: c.minzoom, maxzoom: c.maxzoom, bounds: c.bounds, url: c.url };
+        scheme: c.scheme, minzoom: c.minzoom, maxzoom: c.maxzoom, paintMax: c.paintMax, bounds: c.bounds, url: c.url };
     });
   }
   return { catalogue: catalogue, tileURL: tileURL, persistable: persistable };

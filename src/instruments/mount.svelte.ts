@@ -1,4 +1,6 @@
 import { mount } from 'svelte';
+// Rail typography tokens: the one place the instrument cards take type from.
+import './rail-theme.css';
 import VesselDetails from './VesselDetails.svelte';
 import AisInspector from './AisInspector.svelte';
 import ForecastCard from './ForecastCard.svelte';

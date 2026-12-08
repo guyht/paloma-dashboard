@@ -197,6 +197,16 @@ test('layer sheet: grouped tiles, honest badges, one field at a time, independen
   assert.equal(await page.locator('.weather-tile[data-layer="gust"]').getAttribute('aria-pressed'), 'true')
   assert.equal(await page.locator('#weatherLayersBtn').textContent().then(t => t.includes('Gusts')), true)
 
+  // The pointer is still resting on the tile just picked, so the hover style
+  // must not outrank the selected fill: `.weather-tile:hover:not(:disabled)`
+  // alone is more specific than `.weather-tile.on` and painted the chosen tile
+  // dark-on-dark the moment it was clicked.
+  const gustTile = page.locator('#weatherLayerSheet .weather-tile[data-layer="gust"]')
+  await gustTile.hover()
+  const hoveredFill = await gustTile.evaluate(el => getComputedStyle(el).backgroundColor)
+  assert.equal(hoveredFill, 'rgba(255, 255, 255, 0.95)',
+    'the hovered selected tile keeps the selected fill, not the hover wash')
+
   // Overlays are independent of the field: toggling them neither changes the
   // field nor rebakes its texture.
   const fieldBefore = await page.evaluate(() => ({ layer: window.PalomaWeather.field().layer, texture: window.PalomaWeather.texture() }))

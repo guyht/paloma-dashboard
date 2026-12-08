@@ -124,19 +124,22 @@ async function run(engine, name, viewport) {
 
   if (phone) await page.evaluate(() => document.querySelector('#historyBtn').click());
   else await page.click('#historyBtn');
-  await page.waitForSelector('#chartWrap.axis-open .time-axis');
+  await page.waitForSelector('#chartWrap.axis-open .history-axis-host .time-axis[data-host="history"]');
   if (MODE === 'degraded') {
-    await page.waitForFunction(() => document.querySelector('.time-axis')?.classList.contains('unavailable'));
-    assert.equal(await page.locator('.ta-empty').isVisible(), true);
-    assert.equal(await page.locator('.ta-past').evaluate(el => el.classList.contains('void')), true);
+    await page.waitForFunction(() => document.querySelector('.time-axis[data-host="history"]')?.classList.contains('unavailable'));
+    // The past half is greyed and labelled; nothing is invented.
+    assert.equal(await page.locator('.time-axis .ta-past').isVisible(), true);
+    assert.match((await page.locator('.time-axis .ta-past span').textContent()) || '', /No recorded data/i);
+    assert.equal(await page.locator('.ta-past').evaluate(el => el.getBoundingClientRect().width > 0), true);
     assert.equal(await page.locator('#historyBanner').isVisible(), false);
     // A scrub attempt in the degraded state must not fabricate a history mode.
-    const box = await page.locator('.ta-track').boundingBox();
+    const box = await page.locator('.time-axis .ta-rail').boundingBox();
     await page.mouse.move(box.x + box.width * 0.33, box.y + box.height / 2);
     await page.mouse.down();
     await page.mouse.move(box.x + box.width * 0.12, box.y + box.height / 2, { steps: 8 });
     await page.mouse.up();
     assert.equal(await page.locator('#historyBanner').isVisible(), false);
+    assert.equal(await page.locator('.time-axis[data-host="history"] .ta-past').isVisible(), true);
     if (!narrow) assert.equal(await page.locator(liveWind).textContent(), liveWindText);
     const degradedDir = process.env.PALOMA_PROOF_DIR;
     if (degradedDir) { await fs.mkdir(degradedDir, { recursive: true }); await page.screenshot({ path: path.join(degradedDir, `history-degraded-${viewport.width}.png`), animations: 'disabled' }); }
@@ -147,8 +150,10 @@ async function run(engine, name, viewport) {
   }
 
   // Wait for the first recorded window.
-  await page.waitForFunction(() => window.PalomaHistory && !document.querySelector('.time-axis').classList.contains('unavailable'));
-  const box = await page.locator('.ta-track').boundingBox();
+  await page.waitForFunction(() => window.PalomaHistory && !document.querySelector('.time-axis[data-host="history"]')?.classList.contains('unavailable'));
+  // With recorded rows the past half unlocks, so no greyed "no data" band.
+  assert.equal(await page.locator('.time-axis[data-host="history"] .ta-past').isHidden(), true);
+  const box = await page.locator('.time-axis .ta-rail').boundingBox();
   await page.mouse.move(box.x + box.width * 0.333, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width * 0.18, box.y + box.height / 2, { steps: 12 });

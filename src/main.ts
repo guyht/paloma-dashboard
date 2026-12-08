@@ -14,3 +14,10 @@ Object.assign(window, { PalomaDepth: mountDepth(target) });
 
 import { mountInstruments } from './instruments/mount.svelte';
 Object.assign(window, { PalomaInstruments: mountInstruments() });
+
+// The shared TimeAxis is used by two surfaces: the weather overlay (module
+// side) and history playback (public/history.js, a classic script that runs
+// before this bundle). Exposing the class lets both mount the same component
+// with host 'weather' or 'history' instead of a second axis implementation.
+import { TimeAxis } from './time-axis';
+Object.assign(window, { PalomaTimeAxis: TimeAxis });

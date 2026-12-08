@@ -8,6 +8,9 @@ import { sources, fixture } from './helpers/vessel-fixture.mjs';
 
 const root = path.resolve(import.meta.dirname, '../public');
 const MODE = process.env.HISTORY_DEGRADED === '1' ? 'degraded' : 'full';
+// Amber scope run: proves amber is only ever a "not live" mark in history.
+const AMBER = process.env.HISTORY_AMBER === '1';
+const THEME = process.env.HISTORY_THEME || 'day';
 const server = http.createServer(async (req, res) => {
   try {
     const pathname = new URL(req.url, 'http://localhost').pathname;
@@ -100,6 +103,18 @@ async function run(engine, name, viewport) {
     return route.continue();
   });
   await page.goto(origin, { waitUntil: 'networkidle' });
+  if (AMBER) {
+    // The stored theme key belongs to the app's own config store, so set the
+    // theme the way a hand does: cycle the header's theme control.
+    await page.waitForSelector('#themeBtn', { state: 'attached' });
+    for (let i = 0; i < 3; i++) {
+      const isNight = await page.locator('.app').evaluate(el => el.classList.contains('night'));
+      if ((THEME === 'night') === isNight) break;
+      await page.evaluate(() => document.querySelector('#themeBtn').click());
+      await page.waitForTimeout(120);
+    }
+    assert.equal(await page.locator('.app').evaluate(el => el.classList.contains('night')), THEME === 'night', `theme did not switch to ${THEME}`);
+  }
   await page.waitForSelector('#historyBtn', { state: 'attached' });
   const liveTimer = setInterval(() => { if (stream) sendLive(stream); }, 400);
   const narrow = viewport.width < 520;
@@ -121,6 +136,23 @@ async function run(engine, name, viewport) {
     { sel: liveWind, text: liveWindText }, { timeout: 15000 })
     .catch(async e => { console.log('wind now', await page.locator('#windSpd').textContent(), 'conn', await page.locator('#connChip').textContent(), errors); throw e; });
   clearInterval(liveTimer);
+
+  // Amber scope: remember the live ink of the labels and the rail geometry so
+  // history mode can be proved not to recolour labels or move the rail.
+  let liveInk = null;
+  if (AMBER) {
+    liveInk = await page.evaluate(() => {
+      const color = s => { const el = document.querySelector(s); return el ? getComputedStyle(el).color : null; };
+      return {
+        gauge: color('#gaugesCol .lbl'),
+        readings: color('#chartReadings .lbl'),
+        cards: [...document.querySelectorAll('#gaugesCol .card')].map(c => {
+          const r = c.getBoundingClientRect();
+          return [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(',');
+        })
+      };
+    });
+  }
 
   if (phone) await page.evaluate(() => document.querySelector('#historyBtn').click());
   else await page.click('#historyBtn');
@@ -173,6 +205,57 @@ async function run(engine, name, viewport) {
   assert.equal(await page.locator('#historyG .hist-track.dashed').count(), 1);
   assert.equal(await page.locator('#boatG').evaluate(el => el.classList.contains('history-live-ghost')), true);
   assert.equal(await page.locator('.history-recorded-card').count() > 0, true);
+
+  if (AMBER) {
+    // The phone keeps the rail behind the Gauges toggle: open it so the card
+    // labels and the axis band are both on screen for the record.
+    if (narrow) { await page.click('#gaugeBtn'); await page.waitForSelector('#gaugesCol:not([hidden])'); await page.waitForTimeout(400); }
+    const hist = await page.evaluate(() => {
+      const color = s => { const el = document.querySelector(s); return el ? getComputedStyle(el).color : null; };
+      const card = document.querySelector('#windGauge, #windCard');
+      const after = card ? getComputedStyle(card, '::after') : null;
+      const rail = document.querySelector('.time-axis[data-host="history"] .ta-rail');
+      const banner = document.querySelector('#historyBanner');
+      return {
+        gauge: color('#gaugesCol .lbl'),
+        readings: color('#chartReadings .lbl'),
+        banner: banner ? getComputedStyle(banner).color : null,
+        tag: after ? after.color : null,
+        tagText: after ? after.content : null,
+        band: rail ? getComputedStyle(rail).backgroundImage : null,
+        cards: [...document.querySelectorAll('#gaugesCol .card')].map(c => {
+          const r = c.getBoundingClientRect();
+          return [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(',');
+        })
+      };
+    });
+    const amberInk = /rgb\((?:169, 116, 24|255, 176, 46|217, 126, 11)\)/;
+    assert.ok(liveInk.gauge && !amberInk.test(liveInk.gauge), `live card label is already amber: ${liveInk.gauge}`);
+    assert.ok(liveInk.readings && !amberInk.test(liveInk.readings), `live readout label is already amber: ${liveInk.readings}`);
+    assert.equal(hist.gauge, liveInk.gauge, 'history mode must not recolour card labels');
+    assert.equal(hist.readings, liveInk.readings, 'history mode must not recolour readout labels');
+    assert.match(hist.banner || '', /rgb\(240, 192, 112\)/, 'the VIEWING HISTORY banner stays amber');
+    assert.match(hist.tagText || '', /RECORDED/, 'recorded cards keep their tag');
+    assert.match(hist.tag || '', amberInk, 'RECORDED tags stay amber');
+    assert.match(hist.band || '', /rgba?\(201, 138, 30|rgba?\(255, 176, 46/, 'the axis past band stays amber');
+    // History docks the axis and swaps in shorter recorded content, so card
+    // heights differ from live by design; a colour rule must not move a card
+    // sideways, wrap a label or drop one from the column.
+    assert.equal(hist.cards.length, liveInk.cards.length, 'history mode must not add or drop rail cards');
+    if (!narrow) hist.cards.forEach((box, i) => {
+      const [x, , w] = box.split(',');
+      const [lx, , lw] = liveInk.cards[i].split(',');
+      if (w === '0') return;
+      assert.equal(x, lx, `rail card ${i} moved horizontally in history mode`);
+      assert.equal(w, lw, `rail card ${i} changed width in history mode`);
+    });
+    const amberDir = process.env.PALOMA_PROOF_DIR;
+    if (amberDir) {
+      await fs.mkdir(amberDir, { recursive: true });
+      await page.screenshot({ path: path.join(amberDir, `history-amber-${THEME}-${viewport.width}.png`), animations: 'disabled' });
+    }
+    console.log(`${name} ${viewport.width}x${viewport.height} ${THEME}: amber scope OK (labels ${hist.gauge}, banner amber, tags amber, past band amber, rail ${hist.cards.length} cards)`);
+  }
 
   // Leaving history restores live values.
   const shotDir = process.env.PALOMA_PROOF_DIR;

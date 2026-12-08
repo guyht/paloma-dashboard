@@ -148,9 +148,6 @@ test('field overlay: multiply over water, land untouched, opacity slider, cached
   await page.waitForSelector('#primaryRaster[data-renderer="maplibre"][data-coverage="complete"]')
   const box = await page.locator('#primaryRaster').boundingBox()
   const chartOnly = PNG.sync.read(await page.screenshot({ clip: box }))
-  // Software WebGL caps the whole map, weather or not. Measure that ceiling so
-  // the scrub figure is read against it rather than against a GPU.
-  const idleFps = await countFrames(page)
 
   await page.evaluate(() => window.PalomaWeather.open())
   await page.waitForSelector('#chartWeatherDrawer')
@@ -158,6 +155,11 @@ test('field overlay: multiply over water, land untouched, opacity slider, cached
   await page.waitForSelector('#chartWeatherDrawer[data-frame="2026-12-01T12:00:00.000Z"]')
   await page.waitForSelector('#chartWeatherDrawer[data-clip="water"]')
   await page.waitForFunction(() => Boolean(window.PalomaWeather.field()?.layer && window.PalomaWeather.texture()))
+  // Software WebGL caps the whole map, weather or not. Measure the same page's
+  // idle rate *with the field drawn* — the chart-only rate also includes the
+  // first bake and reload — so a scrub figure is read against its own ceiling.
+  await new Promise(resolve => setTimeout(resolve, 400))
+  const idleFps = await countFrames(page)
 
   const state = await page.evaluate(() => window.PalomaWeather.field())
   if (process.env.PALOMA_FIELD_DEBUG) {

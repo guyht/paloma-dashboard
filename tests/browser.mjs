@@ -385,16 +385,16 @@ test('configured depth accepts the pinned sounder and propagates missing reading
   await app.page.waitForSelector('#depthTxt.vstale');
   assert.equal(await depth.textContent(), '7.2');
   app.delta(4.2, sounder);
-  await app.page.waitForFunction(() => document.querySelector('#dBow').textContent === '6.4');
-  // Temperature from this update proves the same delta reached the view.
+  // The shallowest sounding of the last hour survives the newer reading.
+  await app.page.waitForFunction(() => document.querySelector('#depthMin1h').textContent === '4.2');
+  // Temperature from this update proves the same delta reached the view. Water
+  // temperature is a CLIMATE reading in the rail now.
   app.delta(90, 'fixture.other', 0, [{ path: 'environment.water.temperature', value: 301.15 }]);
   await app.page.waitForFunction(() => document.querySelector('#wtempTxt').textContent === '28.0');
   assert.equal(await depth.textContent(), '4.2');
   app.delta(0.5, sounder);
-  await app.page.waitForFunction(() => document.querySelector('#dKeel').classList.contains('drw'));
+  await app.page.waitForFunction(() => document.querySelector('#depthMin1h').textContent === '0.5');
   assert.equal(await depth.textContent(), '0.5');
-  assert.equal(await app.page.locator('#dTrue').textContent(), '2.0');
-  assert.equal(await app.page.locator('#dBow').textContent(), '2.7');
   if (process.env.PALOMA_PROOF_DIR) {
     await fs.mkdir(process.env.PALOMA_PROOF_DIR, { recursive: true });
     await app.page.locator('.card[data-instrument="depth"]').screenshot({
@@ -402,7 +402,7 @@ test('configured depth accepts the pinned sounder and propagates missing reading
     });
   }
   app.delta(null, sounder);
-  await app.page.waitForFunction(() => ['depthTxt', 'dTrue', 'dKeel', 'dBow'].every(
+  await app.page.waitForFunction(() => ['depthTxt', 'depthMin1h'].every(
     id => document.getElementById(id).textContent === '—'));
 });
 

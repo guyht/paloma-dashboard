@@ -235,7 +235,7 @@ async function run(engine, name, viewport) {
     // dense column, not from the sparse one the provider lists first.
     await page.evaluate(t => window.__palomaHistory.setTime(t), await at(0.10));
     await waitText('#windSpd', '9.7');
-    assert.equal(await text('#dirTxt'), 'S 166°');
+    assert.equal(await text('#trueDirTxt'), '166° T');
     assert.equal(await text('#uwSog'), '3.9');
     assert.equal(await text('#uwCog'), '138°');
     assert.equal(await text('#trueWindSpd'), '7.8');
@@ -247,7 +247,9 @@ async function run(engine, name, viewport) {
     await page.evaluate(t => window.__palomaHistory.setTime(t), await at(0.40));
     await waitText('#windSpd', '—');
     await waitText('#trueWindSpd', '7.8');
-    assert.equal(await text('#dirTxt'), '—');
+    // The rail no longer prints an apparent-direction readout (the dial is a
+    // reference rose); the recorded true direction must survive this band.
+    assert.notEqual(await text('#trueDirTxt'), '—');
     assert.equal(await page.locator('#windCard').evaluate(el => el.classList.contains('history-recorded-card')), true);
 
     // And the dense binding holds further along the window too.

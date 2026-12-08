@@ -2530,7 +2530,7 @@ function renderGaugeCards(t) {
   window.PalomaDepth.update({
     belowKeel: keelNow, waterline: depths.wl, keel: depths.keel, bow: depths.bow,
     waterCelsius: tempC('wtemp'), depthAge: staleLevel('depth'), temperatureAge: staleLevel('wtemp'),
-    min1h: min1h
+    min1h: keelNow == null ? null : min1h
   });
 
   // The primary SOC and electrical bank can have independent sources.

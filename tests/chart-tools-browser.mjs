@@ -45,12 +45,12 @@ try {
   await page.goto(origin);
   await page.waitForSelector('#boatG[data-position="fresh"]');
   await page.locator('#gaugeBtn').click();
-  await page.locator('#mobileChartToolsBtn').click();
+  if (!(await page.locator('#chartToolsBtn').isVisible())) await page.locator('#mobileChartToolsBtn').click();
   await page.locator('#rteBtn').click();
   await page.locator('#rteList .resrow').filter({hasText:'Reef passage'}).getByRole('button',{name:'Show on chart'}).click();
   await page.waitForSelector('#resG .wpt', {state:'attached'});
   const chart = page.locator('#chart');
-  await page.locator('#mobileChartToolsBtn').click();
+  if (!(await page.locator('#chartToolsBtn').isVisible())) await page.locator('#mobileChartToolsBtn').click();
   await page.locator('#mapActionsBtn').click();
   await page.getByLabel('Map target').selectOption({label:'Route: Reef passage'});
   await page.getByRole('button',{name:'Measure this leg'}).click();
@@ -82,7 +82,7 @@ try {
   await page.waitForFunction(() => /090° true/.test(document.querySelector('#measureResult').textContent));
   await page.keyboard.press('Escape');
   assert.equal(await chart.evaluate(el => el === document.activeElement),true);
-  await page.locator('#mobileChartToolsBtn').click();
+  if (!(await page.locator('#chartToolsBtn').isVisible())) await page.locator('#mobileChartToolsBtn').click();
   await page.locator('#rteBtn').click();
   await page.locator('#rteList .resrow').filter({hasText:'Reef passage'}).getByRole('button',{name:'Show on chart'}).click();
   await chart.focus();

@@ -17,6 +17,14 @@ const chartIds = ['navionics-sonar', 'satellite-esri-world-imagery-online'];
 const water = [[34, 170, 187], [152, 96, 41]];
 const northSouth = [229, 22, 211], eastWest = [246, 208, 16];
 
+// In rail layouts the chart tools sit directly in #chartToolRail and the popup
+// trigger is hidden; on phones the same buttons live behind #mobileChartToolsBtn.
+async function openChartTools(page, { touch = false } = {}) {
+  if (await page.locator('#chartToolsBtn').isVisible()) return;
+  const trigger = page.locator('#mobileChartToolsBtn');
+  if (touch) await trigger.tap(); else await trigger.click();
+}
+
 function tile(z, x, y, source) {
   const size = 256 * 2 ** z;
   const radians = position.latitude * Math.PI / 180;
@@ -389,7 +397,7 @@ for (const kind of ['maplibre', 'maplibre-style']) test('context loss disables '
   if (kind === 'maplibre-style') {
     await page.waitForSelector('#primaryRaster[data-renderer="maplibre"][data-coverage="complete"]');
     await page.locator('#gaugeBtn').click();
-    await page.locator('#mobileChartToolsBtn').click();
+    await openChartTools(page);
     await page.locator('#chartToolsBtn').click();
     await page.selectOption('#chartSource', 'styled');
     await page.locator('#chartToolsClose').click();
@@ -412,7 +420,7 @@ test('coverage and missing tile warnings follow the selected chart', async t => 
   await page.waitForSelector('#boatG[data-position="fresh"]');
   await page.locator('#gaugeBtn').click();
   for (const [id, warning] of [['outside', 'Outside chart coverage'], ['failure', 'Chart tiles unavailable']]) {
-    if (!(await page.locator('#chartToolsBtn').isVisible())) await page.locator('#mobileChartToolsBtn').click();
+    if (!(await page.locator('#chartToolsBtn').isVisible())) await openChartTools(page);
     await page.locator('#chartToolsBtn').click();
     await page.selectOption('#chartSource', id);
     await page.locator('#chartToolsClose').click();
@@ -582,7 +590,7 @@ test('3D guards source changes and leaves planning if the catalogue replaces the
 test('3D renderer loss clears terrain before showing editable flat tools again', async t => {
   const {page} = await setup(t);
   await page.waitForSelector('#primaryRaster[data-coverage="complete"]');
-  await page.locator('#mobileChartToolsBtn').click();
+  await openChartTools(page);
   await page.locator('#chartToolsBtn').click();
   await page.selectOption('#chartSource', 'styled');
   await page.waitForSelector('#primaryRaster[data-renderer="maplibre-style"][data-coverage="complete"]');
@@ -612,7 +620,7 @@ test('3D and Full chart remain reachable on narrow and landscape phones', async 
     assert.ok(a.x >= 0 && a.x + a.width <= viewport.width && b.x >= 0 && b.x + b.width <= viewport.width);
     assert.ok(Math.abs(a.y - b.y) < 4, 'both primary controls stay in the same row');
     if (!(await page.locator('.app.mapfs').count())) await full.click();
-    await page.locator('#mobileChartToolsBtn').click();
+    await openChartTools(page);
     await page.locator('#chartWeatherBtn').click();
     const weather = page.locator('.weather-drawer');
     await weather.waitFor();
@@ -640,7 +648,7 @@ test('local vector tiles render and the terrain explorer measures chart coordina
   const { page } = await setup(t);
   await page.waitForSelector('#boatG[data-position="fresh"]');
   await page.locator('#gaugeBtn').click();
-  if (!(await page.locator('#chartToolsBtn').isVisible())) await page.locator('#mobileChartToolsBtn').click();
+  if (!(await page.locator('#chartToolsBtn').isVisible())) await openChartTools(page);
   await page.locator('#chartToolsBtn').click();
   await page.selectOption('#chartSource', 'styled');
   await page.waitForSelector('#primaryRaster[data-renderer="maplibre-style"][data-coverage="complete"]');
@@ -679,7 +687,7 @@ test('local vector tiles render and the terrain explorer measures chart coordina
   await page.locator('#sceneMeasureClear').click();
   assert.equal(await points.count(), 0);
   await page.locator('#exploreChart').click();
-  if (!(await page.locator('#chartToolsBtn').isVisible())) await page.locator('#mobileChartToolsBtn').click();
+  if (!(await page.locator('#chartToolsBtn').isVisible())) await openChartTools(page);
   await page.locator('#chartToolsBtn').click();
   await page.selectOption('#chartSource', chartIds[0]);
   await page.waitForSelector('#primaryRaster[data-renderer="maplibre"][data-coverage="complete"]');
@@ -691,7 +699,7 @@ test('selected raster drapes over one signed land and seabed terrain mesh', asyn
   const { page } = await setup(t, { relief });
   await page.waitForSelector('#boatG[data-position="fresh"]');
   await page.locator('#gaugeBtn').click();
-  await page.locator('#mobileChartToolsBtn').click();
+  await openChartTools(page);
   await page.locator('#chartToolsBtn').click();
   await page.selectOption('#chartSource', chartIds[0]);
   await page.evaluate(() => {
@@ -798,7 +806,7 @@ test('styled and raster charts both refuse to render without WebGL', async t => 
   const { page } = await setup(t, { webgl: false });
   await page.waitForSelector('#primaryChartUnavailable');
   await page.locator('#gaugeBtn').click();
-  if (!(await page.locator('#chartToolsBtn').isVisible())) await page.locator('#mobileChartToolsBtn').click();
+  if (!(await page.locator('#chartToolsBtn').isVisible())) await openChartTools(page);
   await page.locator('#chartToolsBtn').click();
   await page.selectOption('#chartSource', 'styled');
   await page.waitForFunction(() => document.querySelector('#chartSourceStatus').textContent.includes('Styled chart · offline regions unavailable · WebGL unavailable'));
@@ -834,7 +842,7 @@ test('anchor preview adjusts only dashed geometry and cancels when an alarm arri
   await page.locator('#gaugeBtn').click();
   await page.waitForSelector('#chartPage[data-chart-layout="full"]');
   await page.waitForSelector('#anchorPreviewBtn:not([disabled]):not([hidden])',{state:'attached'});
-  await page.locator('#mobileChartToolsBtn').click();
+  await openChartTools(page);
   await page.locator('#anchorPreviewBtn').click();
   await page.waitForSelector('#anchorPreviewPanel');
   assert.equal(await page.locator('#anchorPreviewApply').isDisabled(), true);
@@ -869,7 +877,7 @@ test('phone tap opens anchor preview; non-circular zones have no radius control'
   const {page} = await setup(t, {anchor:{type:'sector',radius:35,startAngle:300,endAngle:60},
     viewport:{width:390,height:844}, hasTouch:true});
   await page.waitForSelector('#anchorPreviewBtn:not([disabled]):not([hidden])',{state:'attached'});
-  await page.locator('#mobileChartToolsBtn').tap();
+  await openChartTools(page, { touch: true });
   await page.locator('#anchorPreviewBtn').tap();
   await page.waitForSelector('#anchorPreviewPanel');
   assert.equal(await page.locator('#anchorPreviewRadiusField').isHidden(),true);
@@ -887,7 +895,7 @@ test('Weather is visibly rendered in MapLibre, browsable by touch-width slider, 
   const region = await page.locator('#primaryRaster').boundingBox();
   const clip = { x:region.x + 45, y:region.y + 106, width:120, height:48 };
   const before = await page.screenshot({clip});
-  await page.locator('#mobileChartToolsBtn').click();
+  await openChartTools(page);
   await page.getByRole('button',{name:'Weather',exact:true}).click();
   const drawer = page.locator('.weather-drawer');
   await drawer.locator('[role=status]').filter({hasText:'Simulated colors'}).waitFor();
@@ -981,7 +989,7 @@ test('Weather is visibly rendered in MapLibre, browsable by touch-width slider, 
     await page.mouse.move(chart.x + chart.width*.5,chart.y + chart.height*.42);
     for(let i=0;i<5;i++) await page.mouse.wheel(0,1150);
     await page.evaluate(() => window.PalomaWeather.configure({manifestUrl:'/weather/vortex.json'}));
-    await page.locator('#mobileChartToolsBtn').click();
+    await openChartTools(page);
     await page.getByRole('button',{name:'Weather',exact:true}).click();
     await drawer.locator('.weather-meta').filter({hasText:'Synthetic regional curl fixture'}).waitFor();
     await page.waitForSelector('.weather-drawer[data-flow="animated"]');
@@ -998,7 +1006,7 @@ test('the 3D planning view mirrors an active watch alarm', async t => {
   const app = await setup(t,{anchor:{type:'circle',radius:40}});
   const {page} = app;
   await page.waitForSelector('#primaryRaster[data-coverage="complete"]');
-  await page.locator('#mobileChartToolsBtn').click();
+  await openChartTools(page);
   await page.locator('#chartToolsBtn').click();
   await page.selectOption('#chartSource','styled');
   await page.locator('#exploreChart').click();

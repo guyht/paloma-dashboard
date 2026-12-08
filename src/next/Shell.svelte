@@ -3,6 +3,8 @@
   import { helm } from './state.svelte';
   import InstrumentsRail from '../features/instruments/InstrumentsRail.svelte';
   import MapView from '../features/chart/MapView.svelte';
+  import Band from '../features/anchor/Band.svelte';
+  import '../features/anchor/anchor.svelte';
 
   const tabs = [
     { id: 'chart', label: 'Chart' },
@@ -29,6 +31,8 @@
       <div class="font-mono text-[15px] font-medium tabular-nums">{helm.clock}</div>
     </div>
   </header>
+
+  <Band />
 
   <nav class="flex shrink-0 items-center gap-1 border-b border-rule bg-panel px-3" aria-label="Pages">
     {#each tabs as tab (tab.id)}

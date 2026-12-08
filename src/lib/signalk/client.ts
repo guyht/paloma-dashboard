@@ -91,7 +91,7 @@ export class SignalKClient {
       for (const update of delta.data.updates ?? []) {
         for (const entry of update.values) {
           if (entry.path in KNOWN_HINT) this.hasData = true;
-          this.snapshot[entry.path] = entry.value;
+          this.store(entry.path, entry.value);
         }
       }
       this.emit();
@@ -107,6 +107,19 @@ export class SignalKClient {
     };
   }
 
+  /** Store a value, expanding position-like objects into dotted paths so
+   *  'navigation.position.latitude' works whether it arrived as a delta object
+   *  or as a nested REST document. */
+  private store(path: string, value: unknown) {
+    const inner = (value as { value?: unknown })?.value ?? value;
+    this.snapshot[path] = inner;
+    if (inner && typeof inner === 'object') {
+      const o = inner as Record<string, unknown>;
+      if (typeof o.latitude === 'number') this.snapshot[`${path}.latitude`] = o.latitude;
+      if (typeof o.longitude === 'number') this.snapshot[`${path}.longitude`] = o.longitude;
+    }
+  }
+
   /** Turn a nested vessel document into flat dotted paths. */
   private flatten(node: unknown, prefix = '') {
     if (!node || typeof node !== 'object') return;
@@ -115,7 +128,7 @@ export class SignalKClient {
       if (value && typeof value === 'object' && !Array.isArray(value) && !('value' in value)) {
         this.flatten(value, path);
       } else {
-        this.snapshot[path] = (value as { value?: unknown })?.value ?? value;
+        this.store(path, value);
       }
     }
   }

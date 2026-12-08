@@ -9,11 +9,37 @@
   import 'maplibre-gl/dist/maplibre-gl.css';
   import { catalogue, resolvePair, type Chart } from './catalog';
   import { signalk } from '../../lib/signalk/client';
+  import { loadGrid, loadManifest, frameAt, defaultLayerFor, type Manifest } from '../weather/manifest';
+  import { clearField, drawField } from '../weather/FieldLayer';
+  import { helm } from '../../next/state.svelte';
 
   let { server = '' }: { server?: string } = $props();
   let host: HTMLDivElement;
   let map: Map | null = null;
   let status = $state<'loading' | 'ready' | 'empty' | 'failed'>('loading');
+  let weatherOn = $state(false);
+  let weatherBusy = $state(false);
+  let manifest: Manifest | null = null;
+
+  /* Weather is baked data served beside the app, not a Signal K resource: it
+     must work whether or not the chart catalogue answers. */
+  async function toggleWeather() {
+    if (!map) return;
+    if (weatherOn) { clearField(map); weatherOn = false; return; }
+    weatherBusy = true;
+    try {
+      manifest ??= await loadManifest(server);
+      const want = defaultLayerFor(helm.mode);
+      const layer = manifest.layers.find((l) => l.kind === want) ?? manifest.layers[0];
+      const frame = frameAt(layer, Date.now());
+      const grid = await loadGrid(server, frame);
+      weatherOn = drawField(map, layer, grid, manifest.bounds);
+    } catch {
+      weatherOn = false;
+    } finally {
+      weatherBusy = false;
+    }
+  }
 
   const EMPTY_STYLE = {
     version: 8 as const,
@@ -96,6 +122,16 @@
 
 <div class="relative h-full w-full overflow-hidden rounded-xl border border-rule bg-[#dfe9ea]">
   <div bind:this={host} class="h-full w-full"></div>
+
+  <button
+    type="button"
+    onclick={toggleWeather}
+    aria-pressed={weatherOn}
+    disabled={weatherBusy}
+    class="absolute left-2 top-2 z-10 inline-flex h-9 items-center gap-2 rounded-lg border border-rule bg-panel/95 px-3 text-[12px] font-medium text-ink shadow-sm disabled:opacity-50 aria-[pressed=true]:bg-ink aria-[pressed=true]:text-panel"
+  >
+    {weatherBusy ? 'Loading…' : 'Weather'}
+  </button>
   {#if status !== 'ready'}
     <div class="absolute inset-0 flex items-center justify-center">
       <span class="rounded-lg bg-panel/90 px-3 py-1.5 text-[12px] font-medium text-ink-dim">

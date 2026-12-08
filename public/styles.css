@@ -1083,13 +1083,26 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
 }
 
 .chart-camera{display:contents}
-.tool-icon{display:none}
+/* Chart tools carry a drawn icon on the rail and in the phone palette; the old
+   horizontal toolbar hid History's so the label fit, which left two rail tools
+   reading as bare text. */
+.chart-tools .tool-icon{display:block;width:24px;height:24px;min-width:24px;flex:none;
+  fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+/* Gauges is a toggle whose label is rewritten per layout, so its icon is a mask
+   that survives the textContent swap. */
+#chartCompactBtn::before{
+  content:"";width:24px;height:24px;min-width:24px;background:currentColor;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round'%3E%3Cpath d='M4.2 17.4A7.8 7.8 0 0 1 19.8 17.4'/%3E%3Cpath d='M12 17.4l4.1-5.2'/%3E%3Ccircle cx='12' cy='17.4' r='1.3' fill='black' stroke='none'/%3E%3C/svg%3E") center/contain no-repeat
+}
 #chartPage:is([data-controls="dashboard"],[data-controls="rail"]){
   --tool-edge:12px;
   --drawer-left:var(--tool-edge);
   --drawer-top:64px
 }
 #chartPage[data-controls="rail"]{--drawer-left:98px;--drawer-top:12px}
+/* Any helm width keeps the same rail, so drawers and overlays clear it in both
+   the full-chart and the split/compact layouts. */
+#chartPage[data-rail="on"]{--drawer-left:98px;--drawer-top:64px}
 #chartPage:not([data-controls="phone"]) #chartToolbar{
   position:absolute;inset:var(--tool-edge);z-index:8;background:transparent;border:0;pointer-events:none
 }
@@ -1097,14 +1110,19 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
 #chartPage:not([data-controls="phone"]) #chartToolbar .tbtn,
 #chartToolRail .tbtn{pointer-events:auto;background:var(--panel);box-shadow:0 2px 6px #0003}
 #chartPage:not([data-controls="phone"]) .chart-camera{
-  position:absolute;right:0;bottom:36px;display:flex;flex-direction:column;
-  background:var(--panel);border:1px solid var(--line);border-radius:9px;overflow:hidden;box-shadow:0 2px 8px #0004
+  position:absolute;right:0;bottom:36px;display:flex;flex-direction:column;gap:8px;
+  background:none;border:0;border-radius:0;overflow:visible;box-shadow:none
 }
+/* One box per camera control, 8 px apart: a borderless column of separate 44 px
+   targets, never one tall button with dividers pretending to be a stack. */
 #chartPage:not([data-controls="phone"]) #chartToolbar .chart-camera .tbtn{
-  width:56px;border:0;border-radius:0;box-shadow:none;padding:4px
+  width:44px;height:44px;min-width:44px;min-height:44px;border:1px solid var(--line);border-radius:10px;
+  background:var(--panel);box-shadow:0 2px 6px #0004;padding:0;font-size:0
 }
-#chartPage:not([data-controls="phone"]) #chartToolbar .chart-camera .tbtn+.tbtn{border-top:1px solid var(--line)}
-#chartPage:not([data-controls="phone"]) #ctrBtn{display:grid;justify-items:center;align-content:center;gap:2px;font-size:11px}
+#chartPage:not([data-controls="phone"]) #chartToolbar .chart-camera .tbtn svg{width:24px;height:24px;margin:auto}
+#chartPage:not([data-controls="phone"]) #ctrBtn{display:grid;justify-items:center;align-content:center;gap:0;font-size:0}
+/* The helm shows the drawn crosshair alone; the phone keeps the word. */
+#chartPage:not([data-controls="phone"]) #ctrBtn .camera-label{display:none}
 #chartPage:not([data-controls="phone"]) #ctrBtn::before{
   content:"";width:24px;height:24px;background:currentColor;
   mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='6.4'/%3E%3Cpath d='M12 1.6v3.1M12 19.3v3.1M1.6 12h3.1M19.3 12h3.1'/%3E%3Ccircle cx='12' cy='12' r='1.5' fill='black' stroke='none'/%3E%3C/svg%3E") center/contain no-repeat
@@ -1117,7 +1135,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
 #chartPage:not([data-controls="phone"]) #mobileChartTools:not([hidden]){
   width:min(250px,calc(100% - 90px));display:grid;grid-template-columns:1fr 1fr;gap:6px
 }
-#chartPage[data-controls="rail"] #chartToolRail{
+#chartPage[data-rail="on"] #chartToolRail{
   display:grid;inset:12px auto auto 12px;width:76px;padding:4px;gap:3px;max-height:calc(100% - 96px)
 }
 #chartToolRail .tbtn{
@@ -1131,7 +1149,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
 }
 #chartWrap>#rteScrim .sheet{width:100%;max-height:none;border:0;box-shadow:none;padding:12px}
 #chartWrap>#rteScrim #rteList{max-height:none!important;overflow:visible!important}
-#chartPage[data-controls="rail"] #chartWrap>#instrumentsDrawer{--drawer-width:430px;max-height:min(78dvh,calc(100% - 90px))}
+#chartPage[data-rail="on"] #chartWrap>#instrumentsDrawer{--drawer-width:430px;max-height:min(78dvh,calc(100% - 90px))}
 #instrumentsDrawer .chart-tools-heading{position:sticky;top:-10px;z-index:1;padding:4px 0 8px;background:var(--panel)}
 #instrumentsDrawer #gaugesCol{width:100%;grid-template-rows:auto auto auto;gap:8px}
 #chartPage:not([data-controls="phone"]) #measurePanel{inset:var(--drawer-top) auto auto var(--drawer-left)}
@@ -1151,6 +1169,14 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
 }
 
 .map-sources{position:absolute;z-index:4;right:8px;top:50%;transform:translateY(-50%);display:grid;gap:3px}
+/* On the helm the basemap switch stacks above the camera column instead of being
+   centred: at 1024x768 the chart is 527 px tall, and a centred 44 px button ran
+   6.7 px into the follow button. The column is 4 x 44 px + 3 x 8 px gaps = 200 px
+   tall and sits 48 px (12 px toolbar inset + 36 px) off the chart's bottom edge. */
+#chartPage:not([data-controls="phone"]) .map-sources{top:auto;bottom:calc(48px + 200px + 12px);transform:none}
+/* Shorter charts cannot hold the toolbar, the switch and the camera stack: the
+   switch steps aside (the Layers sheet still owns the chart source). */
+#chartPage[data-chrome-fit="off"]:not([data-controls="phone"]) .map-sources{display:none}
 .map-sources .tbtn{min-height:44px;max-width:116px;background:var(--panel);font:600 12px var(--font-ui)}
 .map-sources .tbtn[aria-pressed="true"]{border-color:var(--cy);color:var(--cy)}
 
@@ -1244,6 +1270,9 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
 .scene-anchor-status{margin:0;padding:.5rem .75rem;background:#9c1f28;color:var(--on-accent);font-weight:700;text-align:center}
 
 #chartWrap:has(.chart-blocked) .map-sources,#chartWrap:has(.weather-drawer:not([hidden])) .map-sources{display:none}
+/* A tools sheet owns the chart while it is open: the basemap switch goes with it,
+   or its 44 px box sits under the phone palette and its label shows through. */
+#chartWrap:has(:is(#mobileChartTools,#chartTools,#instrumentsDrawer,#rteScrim):not([hidden])) .map-sources{display:none}
 
 #sceneRulerTools:not([hidden]){display:flex;gap:.35rem;flex-wrap:wrap;margin:.35rem 0}
 #sceneControls .tbtn{min-height:40px}
@@ -1266,10 +1295,18 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
 @media(max-width:365px){#gaugeBtn[data-mode] span{display:none}}
 #chartPanel #chartWarning:not([hidden]){display:block;overflow-wrap:anywhere}
 #chartPage[data-controls="dashboard"] #chartPanel .chart-status{position:static;transform:none;width:auto;max-width:100%;max-height:none;align-self:stretch;flex:none}
-#chartPage[data-controls="rail"] #chartToolRail{width:max-content;grid-template-columns:max-content}
+#chartPage[data-rail="on"] #chartToolRail{width:max-content;grid-template-columns:max-content}
 #chartToolRail .tbtn{min-width:100%;width:auto;padding-inline:8px}
-#chartPage[data-controls="rail"] #chartToolbar .pbar{justify-content:flex-end;gap:8px}
-#chartPage[data-controls="rail"] #gaugeBtn{margin-inline-start:0}
+#chartPage[data-rail="on"] #chartToolbar .pbar{justify-content:flex-end;gap:8px}
+#chartPage[data-rail="on"] #gaugeBtn{margin-inline-start:0}
+/* The corner compass is north-up truth for a north-up chart: an indicator, not a
+   target, so it never takes a tap away from the map. */
+#chartCompass{display:none}
+#chartPage:not([data-controls="phone"]) #chartCompass{
+  display:grid;place-items:center;width:44px;height:44px;box-sizing:border-box;
+  border:1px solid var(--line);border-radius:10px;background:var(--panel);
+  box-shadow:0 2px 6px #0004;color:var(--sub);pointer-events:none
+}
 
 /* AIS contacts only: keep the release geometry, hit areas and focus ring. */
 .ais-target .aisT{fill:#6517a7;stroke:#2c1046}

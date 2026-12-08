@@ -10,7 +10,11 @@
 //
 // Usage:
 //   node tools/verify-live.mjs --url=https://paloma.manee-beaufort.ts.net:3000/paloma-dashboard/ \
-//        [--expect-commit=<sha>] [--expect-version=<x.y.z>] [--html-dir=public] [--require-canvas]
+//        [--expect-commit=<sha>] [--expect-version=<x.y.z>] [--html-dir=public] [--require-canvas] \
+//        [--layout]
+//
+// --layout re-measures the chart chrome at 1024x768, 844x390 and 390x844 on the
+// served page: rail above 720 px, palette below it, no overlapping controls.
 //
 // Exit code 0 only when every check passes.
 
@@ -39,6 +43,30 @@ const page = await context.newPage();
 const consoleErrors = [];
 page.on('console', m => { if (m.type() === 'error') consoleErrors.push(m.text().slice(0, 200)); });
 page.on('pageerror', e => consoleErrors.push('pageerror: ' + e.message.slice(0, 200)));
+// Every intersecting pair among the visible leaf controls on the chart page.
+const rectHits = () => page.evaluate(() => {
+  const shown = el => {
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' || cs.pointerEvents === 'none') return false;
+    if (el.closest('[hidden]')) return false;
+    return el.getClientRects().length > 0;
+  };
+  const boxes = [];
+  for (const el of document.querySelectorAll('#chartPage button, #chartPage select, #chartPage input')) {
+    if (!shown(el)) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1 || r.right < 0 || r.bottom < 0 || r.x > innerWidth || r.y > innerHeight) continue;
+    boxes.push({ id: el.id || el.tagName.toLowerCase(), x: r.x, y: r.y, right: r.right, bottom: r.bottom });
+  }
+  const hits = [];
+  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+    const a = boxes[i], b = boxes[j];
+    const ix = Math.min(a.right, b.right) - Math.max(a.x, b.x);
+    const iy = Math.min(a.bottom, b.bottom) - Math.max(a.y, b.y);
+    if (ix > 0.5 && iy > 0.5) hits.push(`${a.id} x ${b.id} = ${ix.toFixed(1)}x${iy.toFixed(1)}`);
+  }
+  return hits;
+});
 
 try {
   const response = await page.goto(url, { waitUntil: 'load', timeout: 45000 });
@@ -117,6 +145,79 @@ try {
   if (args['expect-version'] && state.build?.version !== args['expect-version']) {
     failures.push(`stamp version ${state.build?.version} != expected ${args['expect-version']}`);
   }
+  // --- chart chrome geometry, measured on the served page --------------------
+  // A card is not done because the rail exists in a branch: the live layout has
+  // to publish the rail from 720 px, keep the palette below it, and place every
+  // visible control in its own box. Intersections are measured, never eyeballed.
+  if (args.layout) {
+    receipt.layout = {};
+    for (const [width, height] of [[1024, 768], [844, 390], [390, 844]]) {
+      await page.setViewportSize({ width, height });
+      await page.waitForFunction(() => !!document.getElementById('chartPage')?.dataset.rail, null, { timeout: 20000 }).catch(() => {});
+      await page.waitForTimeout(600);
+      const view = await page.evaluate(() => {
+        const chartPage = document.getElementById('chartPage');
+        const shown = el => {
+          const cs = getComputedStyle(el);
+          if (cs.display === 'none' || cs.visibility === 'hidden' || cs.pointerEvents === 'none') return false;
+          if (el.closest('[hidden]')) return false;
+          return el.getClientRects().length > 0;
+        };
+        const boxes = [];
+        for (const el of document.querySelectorAll('#chartPage button, #chartPage select, #chartPage input')) {
+          if (!shown(el)) continue;
+          const r = el.getBoundingClientRect();
+          if (r.width < 1 || r.height < 1) continue;
+          boxes.push({ id: el.id || el.tagName.toLowerCase(), x: r.x, y: r.y, right: r.right, bottom: r.bottom });
+        }
+        const hits = [];
+        for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+          const a = boxes[i], b = boxes[j];
+          const ix = Math.min(a.right, b.right) - Math.max(a.x, b.x);
+          const iy = Math.min(a.bottom, b.bottom) - Math.max(a.y, b.y);
+          if (ix > 0.5 && iy > 0.5) hits.push(`${a.id} x ${b.id} = ${ix.toFixed(1)}x${iy.toFixed(1)}`);
+        }
+        const railButtons = [...document.querySelectorAll('#chartToolRail .tbtn')]
+          .filter(shown).map(el => el.textContent.trim());
+        const paletteTrigger = document.getElementById('mobileChartToolsBtn');
+        return {
+          controls: chartPage?.dataset.controls || null,
+          rail: chartPage?.dataset.rail || null,
+          railButtons,
+          railVisible: !!document.getElementById('chartToolRail') && shown(document.getElementById('chartToolRail')),
+          paletteTriggerVisible: !!paletteTrigger && shown(paletteTrigger),
+          hits,
+        };
+      });
+      const key = width + 'x' + height;
+      receipt.layout[key] = view;
+      if (view.hits.length) failures.push(`overlapping controls at ${key}: ${view.hits.join('; ')}`);
+      if (width >= 720 && height > 500) {
+        if (view.rail !== 'on') failures.push(`${key} does not carry the tool rail (data-rail=${view.rail})`);
+        if (view.paletteTriggerVisible) failures.push(`${key} still shows the Chart tools disclosure`);
+        for (const tool of ['Weather', 'Layers', 'Measure', 'Instruments', 'Gauges']) {
+          if (!view.railButtons.includes(tool)) failures.push(`${key} rail is missing ${tool}: ${JSON.stringify(view.railButtons)}`);
+        }
+      } else {
+        if (view.rail !== 'off') failures.push(`${key} should fall back to the palette (data-rail=${view.rail})`);
+        if (!view.paletteTriggerVisible) failures.push(`${key} has no palette trigger — no path to the tools`);
+        // The palette is the only route at this width, so it is measured open too:
+        // a popup that lands on the map controls is the same defect as a bar that does.
+        const trigger = page.locator('#mobileChartToolsBtn');
+        if (await trigger.isVisible()) {
+          await trigger.click();
+          await page.waitForTimeout(500);
+          const openHits = await rectHits();
+          receipt.layout[key].paletteHits = openHits;
+          if (openHits.length) failures.push(`open palette overlaps controls at ${key}: ${openHits.join('; ')}`);
+          await trigger.click();
+          await page.waitForTimeout(200);
+        }
+      }
+    }
+    await page.setViewportSize({ width: 1024, height: 768 });
+  }
+
   if (args['require-canvas']) {
     const drawn = state.canvases.filter(c => c.w > 0 && c.h > 0 && c.boxW > 0);
     if (!drawn.length) failures.push('no chart canvas in the live DOM');

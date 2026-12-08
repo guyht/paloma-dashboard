@@ -547,13 +547,14 @@ test('one Tools palette keeps Layers and Routes reachable across chart layouts',
         return page_.dataset.controls === expected ? expected : false;
       });
       const controls = await settled.jsonValue();
-      // Rail layouts keep the tool buttons in the toolbar. Every other layout holds
-      // the same buttons in one popup palette, opened by the toolbar's Tools trigger.
-      const tools = controls === 'rail'
+      // The rail is up from 720 px in every layout; below that the same buttons
+      // ride in one popup palette opened by the toolbar's Tools trigger.
+      const railed = await page.evaluate(() => document.getElementById('chartPage').dataset.rail === 'on');
+      const tools = railed
         ? page.locator('#chartToolsBtn') : page.locator('#mobileChartToolsBtn');
       // Opening the palette re-parents the toolbar (chartWrap.prepend), which detaches
       // the trigger mid-click; fire the toggle in the page instead.
-      if (controls !== 'rail') {
+      if (!railed) {
         await page.evaluate(() => document.querySelector('#mobileChartToolsBtn').click());
         await page.waitForSelector('#mobileChartToolsBtn[aria-expanded="true"]');
       }
@@ -566,8 +567,9 @@ test('one Tools palette keeps Layers and Routes reachable across chart layouts',
       const measure = await page.locator('#chartMeasureBtn').boundingBox();
       if (measure) assert.ok(measure.width >= 44 && measure.height >= 44, '#chartMeasureBtn');
       assert.ok(['rail', 'phone', 'dashboard'].includes(controls), `unexpected controls mode ${controls}`);
-      // Instruments are a rail-layout drawer; phones reach the gauges via Gauges/Readings.
-      assert.equal(await instruments.isVisible(), controls === 'rail');
+      // Instruments are a rail tool: one tap wherever the rail is up, and absent
+      // on the phone where Gauges/Readings are the route to the gauges.
+      assert.equal(await instruments.isVisible(), railed);
       assert.ok(await alarmVisible(), 'alarm stays unobscured with Tools open');
       if (full && process.env.PALOMA_UI_SCREENSHOTS)
         await page.screenshot({ path: path.join(process.env.PALOMA_UI_SCREENSHOTS, 'tools-' + width + '.png'), animations: 'disabled' });

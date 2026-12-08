@@ -1165,6 +1165,21 @@ for (const [layout, viewport, hasTouch] of [
       }) };
   }, ICON_GLYPHS.source);
 
+  // Every page, not just the one in view: the energy sheet's disclosure toggle
+  // and the anchor-watch sliders are controls too, and they sit on panels the
+  // chart page never shows. Off-screen pages still have a box, so this catches
+  // a 20 px summary line that the on-screen audit cannot see.
+  const panelTargets = await page.evaluate(() => {
+    const small = [];
+    for (const el of document.querySelectorAll('button,select,summary,input:not([type="hidden"]):not([type="checkbox"])')) {
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height || el.closest('[hidden]')) continue;
+      if (r.width < 44 || r.height < 44) small.push({ tag: el.tagName, id: el.id, cls: String(el.className), w: +r.width.toFixed(1), h: +r.height.toFixed(1), text: (el.textContent || '').trim().slice(0, 24) });
+    }
+    return small;
+  });
+  assert.deepEqual(panelTargets, [], 'range inputs and disclosure toggles are 44 px targets on every page');
+
   if (process.env.PALOMA_PROOF_DIR) {
     await fs.mkdir(process.env.PALOMA_PROOF_DIR, { recursive: true });
     await fs.writeFile(path.join(process.env.PALOMA_PROOF_DIR, 'chrome-audit-' + layout + '.json'), JSON.stringify(report, null, 2));

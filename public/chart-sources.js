@@ -66,11 +66,35 @@ var PalomaChartSources = (function () {
     var flipped = Math.pow(2, z) - 1 - y;
     return chart.url.replace(/{z}/g, z).replace(/{x}/g, x).replace(/{-y}/g, flipped).replace(/{y}/g, chart.scheme === 'tms' ? flipped : y);
   }
+  /* The quick-switch pair is a boat's two charts, and a saved pair is not a
+   * promise: it can name an id the catalogue dropped, or an online imagery
+   * service that answers an unlicensed tile with a hatched, watermarked
+   * preview. Painted at the helm that reads as charted water, so the pair is
+   * resolved against what the server actually serves — the boat's own cached
+   * charts first — and falls back to online sources only when it has none. */
+  function resolvePair(charts, pair, selected) {
+    charts = charts || []; pair = pair || [];
+    var available = charts.filter(function (c) { return c.available && c.kind !== 'style'; });
+    var served = available.filter(function (c) { return c.serverCached; });
+    var pool = served.length ? served : available;
+    function depth(c) { return c.paintMax === undefined ? c.maxzoom : c.paintMax; }
+    function has(id) { return pool.some(function (c) { return c.id === id; }); }
+    var out = [];
+    function fill(id) {
+      if (out.length < 2 && typeof id === 'string' && has(id) && out.indexOf(id) === -1) out.push(id);
+    }
+    pair.forEach(fill);
+    fill(selected);
+    pool.slice().sort(function (a, b) { return depth(b) - depth(a); }).forEach(function (c) { fill(c.id); });
+    if (!out.length) return [];
+    while (out.length < 2) out.push(out[0]);
+    return out;
+  }
   function persistable(charts) {
     return charts.filter(function (c) { return c.available && safeToSave(c.url); }).map(function (c) {
       return { id: c.id, name: c.name, type: c.type, format: c.format, projection: c.projection,
         scheme: c.scheme, minzoom: c.minzoom, maxzoom: c.maxzoom, paintMax: c.paintMax, bounds: c.bounds, url: c.url };
     });
   }
-  return { catalogue: catalogue, tileURL: tileURL, persistable: persistable };
+  return { catalogue: catalogue, tileURL: tileURL, resolvePair: resolvePair, persistable: persistable };
 }());

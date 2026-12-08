@@ -2369,9 +2369,15 @@ function render(mapOnly) {
 
   // mode: anchor keeps the sliders and the alarm, underway swaps in the data
   // strip. The anchor alarm itself keeps running either way — raising the
-  // anchor is what turns it off, not looking at a different panel.
-  el.modeBtn.innerHTML = underway ? icon('route-passage', 20) + '<span class="ic-t">UNDERWAY</span>'
-    : icon('anchor', 20) + '<span class="ic-t">ANCHOR</span>';
+  // anchor is what turns it off, not looking at a different panel. The icon
+  // markup is rewritten only when the mode changes: this runs on every frame,
+  // and replacing two SVG nodes per frame costs a style pass over the chart.
+  var modeName = underway ? 'underway' : 'anchor';
+  if (el.modeBtn.dataset.mode !== modeName) {
+    el.modeBtn.dataset.mode = modeName;
+    el.modeBtn.innerHTML = underway ? icon('route-passage', 20) + '<span class="ic-t">UNDERWAY</span>'
+      : icon('anchor', 20) + '<span class="ic-t">ANCHOR</span>';
+  }
   el.modeBtn.className = 'tbtn tab' + (underway ? '' : ' on');
   syncChartReadings();
   if (underway && !routeEditorActive()) renderUnderway(t, a);

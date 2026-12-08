@@ -1,4 +1,4 @@
-export interface Reading { value: number | null; age: number }
+export interface Reading { value: number | null; age: number; ago?: number | null }
 export interface Wind {
   apparent: Reading; direction: Reading; trueSpeed: Reading; trueDirection: Reading; gust: number | null;
 }
@@ -9,6 +9,11 @@ export interface Solar {
   watts: Reading; amps: Reading; yieldWh: number | null; states: string[];
   arrays: { watts: Reading; amps: Reading }[];
 }
+/* The POWER card's projections. Both come from this boat's own record (see
+   PalomaEnergy.nightSocDrop and the consumption baseline), never from an
+   assumed bank size: a value the boat has not recorded is null and renders as
+   an em dash in the design's position. */
+export interface Overnight { ah: number | null; sunrise: number | null; fridge: number | null }
 export interface Climate {
   inside: Reading; humidity: Reading; outside: Reading; outsideHumidity: Reading; status: string;
 }
@@ -19,6 +24,10 @@ export function signed(v: number | null, precision: number) {
   return v === null ? '—' : (v >= 0 ? '+' : '') + (precision === 0 ? Math.round(v) : v.toFixed(precision));
 }
 export function percent(v: number | null) { return v === null ? '—' : Math.round(v * 100) + '%'; }
+/* The mockup's top-right freshness chip ("5 s"): the age of the reading in
+   seconds, as the data store recorded it. Nothing to show reads as an em dash,
+   the same as any other unrecorded value. */
+export function ago(r: Reading) { return r.ago == null ? '—' : Math.round(r.ago) + ' s'; }
 export function direction(v: number | null) {
   if (v === null) return '—';
   return ['N', 'E', 'S', 'W'][Math.round(v / 90) % 4] + ' ' + String(Math.round(v)).padStart(3, '0') + '°';

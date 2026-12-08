@@ -9,10 +9,9 @@ import type { Energy } from './energy';
 import EnergyBank from './EnergyBank.svelte';
 import type { Vessel, AisDetails } from './readings';
 import WindCard from './WindCard.svelte';
-import BatteryCard from './BatteryCard.svelte';
-import SolarCard from './SolarCard.svelte';
+import PowerCard from './PowerCard.svelte';
 import ClimateCard from './ClimateCard.svelte';
-import { missing, hours, type Wind, type Battery, type Solar, type Climate, type HourBucket, type Hour } from './readings';
+import { missing, hours, type Wind, type Battery, type Solar, type Climate, type Overnight, type HourBucket, type Hour } from './readings';
 
 function container(id: string) {
   const target = document.getElementById(id);
@@ -30,6 +29,13 @@ export function mountInstruments() {
   const solar = $state<{ reading: Solar }>({
     reading: { watts: missing, amps: missing, yieldWh: null, states: [], arrays: Array.from({length: 3}, () => ({watts: missing, amps: missing})) }
   });
+  // The rail's POWER card: one card, three feeds. Battery stays its own state
+  // because the energy page's bank card reads it too.
+  const power = $state<{ reading: Battery; solar: Solar; overnight: Overnight }>({
+    reading: { soc: missing, secondary: missing, volts: missing, amps: missing, power: missing },
+    solar: { watts: missing, amps: missing, yieldWh: null, states: [], arrays: Array.from({length: 3}, () => ({watts: missing, amps: missing})) },
+    overnight: { ah: null, sunrise: null, fridge: null }
+  });
   const climate = $state<{ reading: Climate }>({
     reading: { inside: missing, humidity: missing, outside: missing, outsideHumidity: missing, status: 'Waiting for sensors' }
   });
@@ -46,16 +52,16 @@ export function mountInstruments() {
   mount(AverageCard, { target: container('energyAverages'), props: energy });
   mount(EnergyBank, { target: container('energyBank'), props: battery });
   mount(WindCard, { target: container('windCard'), props: wind });
-  mount(BatteryCard, { target: container('houseGauge'), props: battery });
-  mount(SolarCard, { target: container('solarGauge'), props: solar });
+  mount(PowerCard, { target: container('powerCard'), props: power });
   mount(ClimateCard, { target: container('climateCard'), props: climate });
   return {
     vessel(reading: Vessel) { vessel.reading = reading; },
     energy(reading: Energy) { energy.reading = reading; },
     ais(reading: AisDetails) { ais.reading = reading; },
     wind(reading: Wind) { wind.reading = reading; },
-    battery(reading: Battery) { battery.reading = reading; },
-    solar(reading: Solar) { solar.reading = reading; },
+    battery(reading: Battery) { battery.reading = reading; power.reading = reading; },
+    solar(reading: Solar) { solar.reading = reading; power.solar = reading; },
+    overnight(reading: Overnight) { power.overnight = reading; },
     climate(reading: Climate) { climate.reading = reading; },
     history(buckets: Record<number, HourBucket>, now: number) {
       wind.history = hours('gust', buckets, now);

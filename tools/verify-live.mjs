@@ -120,7 +120,29 @@ try {
   if (args['require-canvas']) {
     const drawn = state.canvases.filter(c => c.w > 0 && c.h > 0 && c.boxW > 0);
     if (!drawn.length) failures.push('no chart canvas in the live DOM');
-    else if (!drawn.some(c => c.painted)) failures.push('chart canvas present but not painted (no pixels)');
+    else {
+      // A WebGL canvas cannot be read back through getContext('2d'), and a
+      // screenshot of an element is the only honest "is anything drawn" test.
+      // Count distinct colours in the rendered pixels: a blank canvas has one.
+      let painted = false;
+      let distinct = 0;
+      try {
+        const shot = await page.locator('canvas').first().screenshot({ timeout: 10000 });
+        const { PNG } = await import('pngjs');
+        const png = PNG.sync.read(shot);
+        const seen = new Set();
+        for (let i = 0; i < png.data.length; i += 4) {
+          seen.add((png.data[i] << 16) | (png.data[i + 1] << 8) | png.data[i + 2]);
+          if (seen.size > 24) break;
+        }
+        distinct = seen.size;
+        painted = distinct > 8;
+      } catch (error) {
+        failures.push('canvas screenshot failed: ' + error.message.slice(0, 120));
+      }
+      receipt.canvasDistinctColours = distinct;
+      if (!painted) failures.push('chart canvas present but flat (' + distinct + ' distinct colours)');
+    }
   }
 } catch (error) {
   failures.push('verification error: ' + error.message);

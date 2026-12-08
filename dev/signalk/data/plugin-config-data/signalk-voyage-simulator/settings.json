@@ -1,0 +1,19 @@
+{
+  "autoStart": true,
+  "simulating": true,
+  "startPosition": "9.3631, -79.9021",
+  "endPosition": "9.4700, -79.7800",
+  "updateInterval": 1,
+  "timeAcceleration": 1,
+  "useRealWeather": false,
+  "windSpeedMin": 5,
+  "windSpeedMax": 9,
+  "windDirection": 60,
+  "windVariation": 30,
+  "currentSpeed": 0.4,
+  "currentDirection": 200,
+  "waveHeight": 1,
+  "autoTack": true,
+  "targetVMG": true,
+  "setCourse": true
+}

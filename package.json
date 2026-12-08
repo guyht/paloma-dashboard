@@ -1,6 +1,6 @@
 {
   "name": "paloma-dashboard",
-  "version": "1.7.10",
+  "version": "1.7.11",
   "type": "module",
   "description": "Configurable Signal K anchor watch and instrument dashboard",
   "keywords": [
@@ -24,7 +24,9 @@
     "test:browser": "node --test --test-concurrency=1 tests/browser.mjs tests/chart-tools-browser.mjs tests/weather-field-browser.mjs tests/weather-layers-browser.mjs tests/time-axis-browser.mjs tests/history-browser.mjs",
     "test:time-axis": "node --test tests/time-axis-browser.mjs",
     "verify:live": "node tools/verify-live.mjs",
-    "test:pack": "node --test tests/pack-boat-json.test.mjs"
+    "test:pack": "node --test tests/pack-boat-json.test.mjs",
+    "dev:signalk": "cd dev/signalk && ./node_modules/.bin/signalk-server -c data -p 3000",
+    "dev:signalk:install": "cd dev/signalk && npm install --no-audit --no-fund"
   },
   "repository": {
     "type": "git",

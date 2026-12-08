@@ -64,3 +64,24 @@ test('Signal K styles have stable safe metadata and no raster tile URLs or regio
  assert.deepEqual(Array.from(api.persistable(rows),c=>c.id),['coast']);
  assert.equal(api.catalogue({coast:api.persistable(rows)[0]},base)[0].url,base+'/charts/styles/coast.json');
 });
+
+test('quick-switch pair never puts an online imagery preview on the helm',()=>{
+ const rows=api.catalogue({
+  'cad-charts':{...raster,name:'CAD Charts',url:'/signalk/chart-tiles/cad-charts/{z}/{x}/{y}',minzoom:1},
+  'c-map-metres':{...raster,name:'C-MAP (metres)',url:'/signalk/chart-tiles/c-map-metres/{z}/{x}/{y}',minzoom:1},
+  'navionics-sonar':{...raster,name:'Navionics SonarChart',url:'/signalk/chart-tiles/navionics-sonar/{z}/{x}/{y}',minzoom:3},
+  'satellite-esri-world-imagery-online':{...raster,name:'Satellite',format:'jpg',
+   url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',minzoom:1,maxzoom:19}
+ },base);
+ // The saved pair from last season still names the watermarked imagery source.
+ const pair=api.resolvePair(rows,['navionics-sonar','satellite-esri-world-imagery-online'],'c-map-metres');
+ assert.deepEqual(Array.from(pair),['navionics-sonar','c-map-metres']);
+ for(const id of pair){const chart=rows.find(c=>c.id===id);assert.equal(chart.serverCached,true);}
+ // A pair member the catalogue dropped is replaced by the chart on screen,
+ // then by the deepest chart the boat serves (ties keep catalogue order).
+ assert.deepEqual(Array.from(api.resolvePair(rows,['gone','gone'],'c-map-metres')),['c-map-metres','cad-charts']);
+ // With nothing but imagery, the pair still resolves and never invents an id.
+ assert.deepEqual(Array.from(api.resolvePair([rows[3]],['satellite-esri-world-imagery-online'],null)),
+  ['satellite-esri-world-imagery-online','satellite-esri-world-imagery-online']);
+ assert.deepEqual(Array.from(api.resolvePair([],['a','b'],null)),[]);
+});

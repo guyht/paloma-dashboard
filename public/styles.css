@@ -86,7 +86,7 @@ svg{font-family:var(--font-ui)}
 .lbl{font-family:var(--font-label);font-size:10px;line-height:1.2;color:var(--sub);letter-spacing:.08em;text-transform:uppercase}
 /* The instrument rail is the surface Guy watches: its labels keep the 12 px
    floor set by the rail review, above the 10 px chrome-label role. */
-#gaugesCol .lbl{font-size:12px}
+#gaugesCol .lbl{font-size:12px;line-height:1.1}
 /* Drawn chrome icons: one family on a 24 px grid at a single 1.75 stroke with
    round caps, inheriting currentColor. Nothing below 20 px — the stroke
    collapses at retina downscale. See 06-iconography.html for the specimen. */

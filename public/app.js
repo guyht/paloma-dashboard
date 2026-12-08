@@ -4416,6 +4416,28 @@ $('themeBtn').addEventListener('click', function () {
   cfg.theme = { day: 'night', night: 'auto', auto: 'day' }[cfg.theme] || 'day';
   saveCfg(); render();
 });
+/* The helm menu holds Setup, the page tabs, the GPS source and the theme, so it
+   must open: prior to this the shell shipped the button and the container with
+   no handler, leaving those controls unreachable. */
+(function () {
+  var btn = document.getElementById('helmMenuBtn'), menu = document.getElementById('helmMenu');
+  if (!btn || !menu) return;
+  function setOpen(open) {
+    menu.hidden = !open;
+    btn.setAttribute('aria-expanded', String(open));
+  }
+  btn.addEventListener('click', function (e) { e.stopPropagation(); setOpen(menu.hidden); });
+  document.addEventListener('pointerdown', function (e) {
+    if (menu.hidden || menu.contains(e.target) || btn.contains(e.target)) return;
+    setOpen(false);
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !menu.hidden) { setOpen(false); btn.focus(); }
+  });
+  menu.addEventListener('click', function (e) {
+    if (e.target.closest('button')) setOpen(false);
+  });
+})();
 $('radSlider').addEventListener('input', function (e) { radiusDraft = +e.target.value; cfg.anchorRadiusDefault = radiusDraft; saveCfg(); render(); });
 $('anchorApply').addEventListener('click', function () {
   // Dedicated legacy radius action only. Map preview edits never touch radiusDraft.

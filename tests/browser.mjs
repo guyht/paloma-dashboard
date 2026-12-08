@@ -25,6 +25,17 @@ async function openChartTools(page, { touch = false } = {}) {
   if (touch) await trigger.tap(); else await trigger.click();
 }
 
+// Setup and the page tabs live in the helm menu (1.7.9 shell). Click through it
+// when the control is not already on screen.
+async function helmClick(page, selector, index) {
+  const target = index === undefined ? page.locator(selector) : page.locator(selector).nth(index);
+  if (!(await target.isVisible())) {
+    await page.locator('#helmMenuBtn').click();
+    await page.waitForFunction(() => !document.getElementById('helmMenu').hidden);
+  }
+  await target.click();
+}
+
 function tile(z, x, y, source) {
   const size = 256 * 2 ** z;
   const radians = position.latitude * Math.PI / 180;
@@ -461,7 +472,7 @@ test('saved viewport tiles survive trimming, reload and loss of the Pi', async t
   await page.waitForSelector('#boatG[data-position="fresh"]');
   // Setup snapshots its layer options when the offline regions disclosure opens.
   await page.waitForSelector(`#chartSource option[value="${chartIds[0]}"]:enabled`, { state: 'attached' });
-  await page.locator('#setBtn').click();
+  await helmClick(page, '#setBtn');
   await page.locator('#offlineRegions summary').click();
   await page.locator('#regionSource').selectOption(chartIds[0]);
   await page.locator('#regionName').fill('Harbour');
@@ -491,7 +502,7 @@ test('saved viewport tiles survive trimming, reload and loss of the Pi', async t
   }, url);
   assert.deepEqual(tile, [200, 'image/png']);
   await cold.waitForFunction(() => document.querySelector('#deviceCacheStatus').dataset.state === 'controlled');
-  await cold.locator('#setBtn').click(); await cold.locator('#offlineRegions summary').click();
+  await helmClick(cold, '#setBtn'); await cold.locator('#offlineRegions summary').click();
   await cold.waitForFunction(text => document.querySelector('#regionList').textContent.includes(text), savedHarbour);
   if (process.env.PALOMA_PROOF_DIR) {
     await fs.mkdir(process.env.PALOMA_PROOF_DIR, { recursive: true });
@@ -905,7 +916,7 @@ test('wind, bank, solar, climate and vessel cards display Signal K readings acro
   assert.equal(await page.locator('#humTxt').textContent(), '0');
   assert.equal(await page.locator('#boatIdentity').textContent(), 'Fixture vessel');
   assert.equal(await page.locator('#boatDraft').textContent(), '1.50 m');
-  await page.locator('.pdot').nth(1).click();
+  await helmClick(page, '.pdot', 1);
   await page.waitForFunction(() => document.querySelector('#bankSocTxt').textContent === '15.0%');
   assert.equal(await page.locator('#bankPowerTxt').textContent(), '-24 W');
   await page.waitForFunction(() => document.querySelector('#energyLoadW').textContent === '45 W');
@@ -919,7 +930,7 @@ test('Pi region submission sends selected bounds and reports partial provider co
     totalTiles:4, cachedTiles:1, downloadedTiles:2, failedTiles:1}};
   const {page} = await setup(t, {seedFixture:fixture});
   await page.waitForSelector('#boatG[data-position="fresh"]');
-  await page.locator('#setBtn').click(); await page.locator('#offlineRegions summary').click();
+  await helmClick(page, '#setBtn'); await page.locator('#offlineRegions summary').click();
   await page.locator('#regionSource').selectOption(chartIds[0]);
   await page.locator('#regionMin').fill('2'); await page.locator('#regionMax').fill('3');
   await page.locator('#regionSeed').click();
@@ -934,7 +945,7 @@ test('Pi region submission sends selected bounds and reports partial provider co
 test('feedback can mark a screen area and retain a local comment across reload', async t => {
   const { page } = await setup(t, { localUsage: true, webgl: false });
   await page.waitForSelector('#primaryChartUnavailable');
-  await page.locator('#setBtn').click();
+  await helmClick(page, '#setBtn');
   await page.locator('#addFeedback').click();
   await page.mouse.move(150, 180);
   await page.mouse.down();
@@ -945,7 +956,7 @@ test('feedback can mark a screen area and retain a local comment across reload',
   await page.locator('.feedback-picker').waitFor({state:'detached'});
   await page.reload();
   await page.waitForSelector('#primaryChartUnavailable');
-  await page.locator('#setBtn').click();
+  await helmClick(page, '#setBtn');
   await page.getByText(/— Increase contrast here/).waitFor();
   const downloaded = page.waitForEvent('download');
   await page.locator('#exportUsage').click();
@@ -1010,7 +1021,7 @@ test('paired same-origin collector accepts local interaction batches', async t =
   });
   await page.reload();
   await page.waitForSelector('#primaryChartUnavailable');
-  await page.locator('#setBtn').click();
+  await helmClick(page, '#setBtn');
   await page.getByText('Saved on device and synced to this Signal K server').waitFor();
   for(let i=0;i<40 && !receiver.some(row=>row.events.some(e=>e.kind==='click'));i++)
     await new Promise(resolve=>setTimeout(resolve,250));

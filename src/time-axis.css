@@ -1,0 +1,236 @@
+/* Shared TimeAxis — one component, two hosts. */
+.time-axis {
+  --ta-now: 33.3333%;
+  --ta-accent: #43d6c5;
+  --ta-ink: #eef6f4;
+  --ta-muted: #9fb5b3;
+  --ta-edge: rgba(255, 255, 255, .16);
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  height: 64px;
+  padding: 0 12px;
+  color: var(--ta-ink);
+  background: rgba(8, 16, 21, .94);
+  border-top: 1px solid var(--ta-edge);
+  font: 12px/1.2 var(--font-ui, "Space Grotesk", system-ui, sans-serif);
+  text-align: start;
+  user-select: none;
+}
+.time-axis[hidden] { display: none; }
+
+/* Host 1 — the weather overlay owns the chart's bottom edge only. */
+.time-axis[data-host="weather"] {
+  position: absolute;
+  z-index: 12;
+  inset: auto 0 var(--chart-status-edge, 0px) 0;
+  height: 64px;
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, .28);
+}
+
+/* Host 2 — history mode docks the same bar under the rail. */
+.time-axis[data-host="history"] {
+  position: relative;
+  height: 88px;
+  border-radius: 0;
+  border-top: 1px solid var(--ta-edge);
+}
+
+.ta-play {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #071014;
+  background: #f4fbf8;
+  cursor: pointer;
+  padding: 0;
+}
+.ta-play svg { width: 18px; height: 18px; fill: currentColor; display: block; }
+.ta-play[aria-pressed="true"] { background: var(--ta-accent); }
+.ta-play:disabled { opacity: .38; cursor: default; }
+.ta-play:focus-visible, .ta-nowbtn:focus-visible, .ta-rail:focus-visible {
+  outline: 2px solid var(--ta-accent);
+  outline-offset: 2px;
+}
+
+.ta-rail {
+  position: relative;
+  height: 48px;
+  min-width: 0;
+  touch-action: none;
+  cursor: ew-resize;
+}
+.ta-rail::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 22px;
+  height: 2px;
+  background: rgba(255, 255, 255, .22);
+}
+.ta-past {
+  position: absolute;
+  left: 0;
+  top: 19px;
+  height: 8px;
+  border-radius: 2px;
+  background: repeating-linear-gradient(-45deg, rgba(255, 255, 255, .10) 0 4px, rgba(255, 255, 255, .03) 4px 8px);
+  overflow: visible;
+  pointer-events: none;
+}
+.ta-past span {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: rgba(8, 16, 21, .78);
+  color: var(--ta-muted);
+  font-size: 9px;
+  letter-spacing: .02em;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.ta-ticks { position: absolute; inset: 0; pointer-events: none; }
+.ta-hour {
+  position: absolute;
+  top: 17px;
+  width: 1px;
+  height: 12px;
+  background: rgba(255, 255, 255, .24);
+}
+/* Hour text under each six-hour mark; the day row stays below it. `top` is
+   measured from the 1 px tick, which itself starts at 17 px in the rail. */
+.ta-hour-label {
+  position: absolute;
+  top: 9px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #c8d8d5;
+  font-size: 9px;
+  line-height: 1;
+  letter-spacing: .02em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ta-day {
+  position: absolute;
+  top: 37px;
+  width: 1px;
+  height: 12px;
+  background: rgba(255, 255, 255, .5);
+}
+.ta-day-label {
+  position: absolute;
+  top: 0;
+  left: 4px;
+  color: var(--ta-muted);
+  font-size: 10px;
+  white-space: nowrap;
+  line-height: 1;
+}
+.ta-day-end .ta-day-label { left: auto; right: 4px; }
+.ta-now {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ta-accent);
+  pointer-events: none;
+}
+.ta-now span {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translate(-50%, -1px);
+  color: var(--ta-accent);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .08em;
+}
+.ta-cursor {
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  width: 2px;
+  margin-left: -1px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .45);
+  pointer-events: none;
+}
+.ta-cursor-time {
+  position: absolute;
+  top: -2px;
+  left: 50%;
+  transform: translate(-50%, -100%);
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: #f4fbf8;
+  color: #071014;
+  font-family: var(--font-mono, "Chivo Mono", ui-monospace, monospace);
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.ta-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  min-width: 92px;
+}
+.ta-readout {
+  color: var(--ta-ink);
+  font-family: var(--font-mono, "Chivo Mono", ui-monospace, monospace);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* Reserved slot: hidden, not removed, so the readout width never jumps. */
+.ta-live { visibility: hidden; }
+.ta-live[data-on="true"] { visibility: visible; }
+.ta-nowbtn {
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid rgba(67, 214, 197, .55);
+  border-radius: 7px;
+  color: var(--ta-accent);
+  background: rgba(67, 214, 197, .10);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ta-nowbtn:disabled { opacity: .55; cursor: default; }
+
+@media (pointer: coarse) {
+  .ta-play { width: 44px; height: 44px; }
+  .ta-nowbtn { min-height: 44px; }
+}
+@media (max-width: 720px) {
+  .time-axis { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 8px; padding: 0 8px; }
+  .ta-meta { min-width: 0; }
+  .ta-readout { display: none; }
+  .ta-past span { display: none; }
+}
+/* Phone rail (~245 px for 13 ticks): the day names and the cursor bubble carry
+   the time, so the hour row would only collide. Suppress it, keep the marks. */
+@media (max-width: 520px) {
+  .ta-hour-label { display: none; }
+  .ta-day { top: 30px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .time-axis * { animation: none !important; transition: none !important; }
+}
+.time-axis[data-live="true"] .ta-cursor-time{display:none}
+
+/* 3D planning owns the chart's bottom edge: its panel and ruler sit exactly
+   where the axis docks, so the axis stands down while the scene is pitched. */
+#chartWrap:has(#chartStage[data-chart-3d]) .time-axis[data-host="weather"] { display: none; }

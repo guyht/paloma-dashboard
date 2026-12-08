@@ -65,6 +65,16 @@ async function setup(t, { webgl = true, depthEnabled = true, localUsage = false,
   const weatherBounds = [-100,-5,-48,29];
   const vortexRun = new Date(Date.now()-60_000).toISOString();
   const vortexBounds = [position.longitude-1,position.latitude-1,position.longitude+1,position.latitude+1];
+  // A pressure field with one closed low and eight 4 hPa bands, sized to the
+  // fixture chart's zoomed-in view so the isobars and the low are on screen.
+  const isobarBounds = [position.longitude-0.0008,position.latitude-0.0006,position.longitude+0.0008,position.latitude+0.0006];
+  const isobarGrid = (() => {
+    const values = [];
+    for (let y = 0; y < 19; y++) for (let x = 0; x < 25; x++) {
+      values.push(1030 - 30 * Math.exp(-(((x - 16) ** 2 + (y - 9) ** 2) / 26)));
+    }
+    return { values };
+  })();
   const vortex = {values:[],north:[]};
   for(let y=0;y<21;y++)for(let x=0;x<21;x++){
     const u=x-9.3,v=y-9.3,speed=Math.min(17,Math.hypot(u,v)*5);
@@ -112,6 +122,19 @@ async function setup(t, { webgl = true, depthEnabled = true, localUsage = false,
     if (p === '/weather/wind1.json') return json({values:[15,15,15,15],north:[5,5,5,5]});
     if (p === '/weather/rain0.json') return json({values:[30,30,30,30]});
     if (p === '/weather/strike0.json') return json({points:[[-79.95,9.38,weatherRun]]});
+    if (p === '/weather/isobars.json') {
+      // The test sizes the pressure grid to the live chart view (query box) so
+      // the fixture is deterministic at any zoom or CI viewport.
+      const box = ['w','s','e','n'].map(key => Number(url.searchParams.get(key)));
+      const bounds = box.every(Number.isFinite) && box[2] > box[0] && box[3] > box[1] ? box : isobarBounds;
+      return json({
+        v:1,source:'Isobar fixture provider',maxAgeMinutes:180,layers:{
+          wind:{run:weatherRun,bounds:weatherBounds,width:2,height:2,frames:[{valid:weatherRun,url:'wind0.json'}]},
+          pressure:{run:weatherRun,bounds,width:25,height:19,frames:[{valid:weatherRun,url:'pressure0.json?wx3=1'}]}
+        }
+      });
+    }
+    if (p === '/weather/pressure0.json') return json(isobarGrid);
     if (p === '/fixture/style.json') return json({
       version: 8, sources: {
         coast: { type: 'vector', tiles: ['./vector/{z}/{x}/{y}.pbf'], maxzoom: 14 },
@@ -493,7 +516,7 @@ test('one Tools palette keeps Layers and Routes reachable across chart layouts',
     const rect = el.getBoundingClientRect();
     return rect.width > 0 && el === document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
   });
-  for (const [width,height] of [[390,844], [375,667], [844,390], [1200,820]]) {
+  for (const [width,height] of [[390,844], [375,667], [844,390], [1024,768], [1200,820]]) {
     await page.setViewportSize({ width, height });
     for (const full of [false, true]) {
       if (full) await expand.click();
@@ -560,6 +583,68 @@ test('one Tools palette keeps Layers and Routes reachable across chart layouts',
         // No instrument drawer on this layout; still collapse the full chart.
         await expand.click();
       }
+    }
+  }
+});
+
+test('anchor band carries the watch at app level and survives night mode and 150% text', async t => {
+  const app = await setup(t, { anchor: { type: 'circle', radius: 40 } });
+  const { page } = app;
+  await page.waitForSelector('#boatG[data-position="fresh"]');
+  await page.waitForFunction(() => document.querySelector('#anchorBand').classList.contains('watch'));
+  app.delta(6.4, sounder);
+  await page.waitForFunction(() => document.querySelector('#abDepth').textContent === '6.4 m');
+  const placement = await page.evaluate(() => {
+    const band = document.getElementById('anchorBand');
+    return { parent: band.parentElement.id, inPages: !!band.closest('#pages'), z: getComputedStyle(band).zIndex };
+  });
+  assert.deepEqual(placement, { parent: 'app', inPages: false, z: '40' });
+  const cells = await page.evaluate(() => Object.fromEntries(
+    ['abFrom','abBoundary','abBearing','abDrift','abDepth','abRadius'].map(id => [id, document.getElementById(id).textContent])));
+  assert.equal(cells.abFrom, '12 m', 'distance from the anchor');
+  assert.equal(cells.abBoundary, '28 m', 'metres left to the boundary');
+  assert.equal(cells.abRadius, '40 m', 'watch radius');
+  assert.match(cells.abBearing, /^\d{1,3}°$/, 'bearing to the anchor');
+  assert.match(cells.abDepth, /^\d+\.\d m$/);
+  // The alarm moved out of the status row, so raising it must not reflow that row.
+  const rowHeight = () => page.locator('#chartPanel .nav-state-row').evaluate(el => el.getBoundingClientRect().height);
+  const alarmVisible = () => page.locator('#alarmChip').evaluate(chip => {
+    const rect = chip.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0 && chip === document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+  });
+  const raiseAlarm = () => page.evaluate(() => {
+    const chip = document.getElementById('alarmChip');
+    const show = () => { chip.hidden = false; chip.textContent = '⚠ ANCHOR ALARM'; };
+    new MutationObserver(() => { if (chip.hidden) show(); }).observe(chip, { attributeFilter: ['hidden'] });
+    show();
+  });
+  for (const [width, height] of [[390,844], [1024,768]]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const withoutAlarm = await rowHeight();
+    await raiseAlarm();
+    await page.waitForFunction(() => !document.getElementById('alarmChip').hidden);
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.equal(await rowHeight(), withoutAlarm, `alarm does not reflow the status row at ${width}x${height}`);
+    for (const night of [true, false]) {
+      await page.evaluate(value => document.getElementById('app').classList.toggle('night', value), night);
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      assert.ok(await alarmVisible(), `alarm visible in ${night ? 'night' : 'day'} mode at ${width}x${height}`);
+      // 150% text: the band must wrap rather than clip, and the alarm must stay on screen.
+      await page.evaluate(() => { document.getElementById('app').style.zoom = '1.5'; });
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      assert.ok(await alarmVisible(), `alarm visible at 150% text, ${night ? 'night' : 'day'}, ${width}x${height}`);
+      const fits = await page.evaluate(() => {
+        const band = document.getElementById('anchorBand');
+        return band.scrollWidth <= band.clientWidth + 1 &&
+          [...band.querySelectorAll('.ab-v,.ab-cell .lbl')].every(node => node.scrollWidth <= node.clientWidth + 1);
+      });
+      assert.ok(fits, `band fits its cells at 150% text, ${night ? 'night' : 'day'}, ${width}x${height}`);
+      await page.evaluate(() => { document.getElementById('app').style.zoom = ''; });
+    }
+    if (process.env.PALOMA_PROOF_DIR) {
+      await fs.mkdir(process.env.PALOMA_PROOF_DIR, { recursive: true });
+      await page.screenshot({ path: path.join(process.env.PALOMA_PROOF_DIR, `anchor-band-${width}x${height}.png`), animations: 'disabled' });
     }
   }
 });
@@ -947,7 +1032,7 @@ test('phone tap opens anchor preview; non-circular zones have no radius control'
   await page.waitForSelector('#anchorPreviewPanel',{state:'hidden'});
 });
 
-test('Weather is visibly rendered in MapLibre, browsable by touch-width slider, and source-bound', async t => {
+test('Weather is visibly rendered in MapLibre, scrubbed by the shared time axis, and source-bound', async t => {
   const { page } = await setup(t,{viewport:{width:390,height:844},deviceScaleFactor:2,hasTouch:true});
   await page.waitForSelector('#boatG[data-position="fresh"]');
   await page.locator('#gaugeBtn').click();
@@ -955,12 +1040,16 @@ test('Weather is visibly rendered in MapLibre, browsable by touch-width slider, 
   const region = await page.locator('#primaryRaster').boundingBox();
   const clip = { x:region.x + 45, y:region.y + 106, width:120, height:48 };
   const before = await page.screenshot({clip});
+  const statusBefore = await page.locator('.chart-status').boundingBox()
   await openChartTools(page);
   await page.getByRole('button',{name:'Weather',exact:true}).click();
   const drawer = page.locator('.weather-drawer');
   await drawer.locator('[role=status]').filter({hasText:'Simulated colors'}).waitFor();
   assert.match(await drawer.textContent(), /Synthetic preview/);
-  assert.equal(await drawer.getByRole('button',{name:'Radar',exact:true}).isEnabled(),false);
+  await page.locator('#weatherLayersBtn').click();
+  await page.waitForSelector('#weatherLayerSheet:not([hidden])');
+  assert.equal(await page.locator('#weatherLayerSheet .weather-tile[data-layer="radar"]').isEnabled(),false);
+  await page.locator('#weatherLayerSheet .weather-sheet-done').click();
   const first = await drawer.getAttribute('data-frame');
   let after;
   for(let i=0;i<10;i++){
@@ -1009,38 +1098,87 @@ test('Weather is visibly rendered in MapLibre, browsable by touch-width slider, 
   await page.waitForSelector('#chartStage:not([data-chart-3d])');
   await page.waitForSelector('.weather-drawer[data-flow="animated"]');
   assert.equal(await drawer.getAttribute('data-frame'), first, 'returning to 2D resumes on the same forecast frame');
-  await drawer.getByRole('button',{name:'Currents',exact:true}).click();
+  await page.locator('#weatherLayersBtn').click();
+  await page.waitForSelector('#weatherLayerSheet:not([hidden])');
+  await page.locator('#weatherLayerSheet .weather-tile[data-layer="current"]').click();
+  await page.locator('#weatherLayerSheet .weather-sheet-done').click();
   await page.waitForSelector('.weather-drawer[data-flow="animated"]');
 
-  const range=drawer.getByRole('slider');
-  const rail=await range.boundingBox();
-  const x=rail.x+12,y=rail.y+rail.height/2;
-  await page.mouse.move(x,y);
-  await page.mouse.down();
-  await page.mouse.move(rail.x+rail.width*.78,y,{steps:9});
-  await page.mouse.up();
-  await page.waitForFunction(f=>document.querySelector('.weather-drawer').dataset.frame!==f, first);
-  await drawer.getByRole('button',{name:'Play',exact:true}).click();
-  await drawer.getByRole('button',{name:'Pause',exact:true}).waitFor();
-  await drawer.getByRole('button',{name:'Pause',exact:true}).click();
-  await drawer.getByRole('button',{name:'Waves',exact:true}).click();
+  const axis = page.locator('.time-axis')
+  await axis.waitFor()
+  const nowPin = await page.evaluate(() => {
+    const pin = document.querySelector('.time-axis .ta-now').getBoundingClientRect()
+    const rail = document.querySelector('.time-axis .ta-rail').getBoundingClientRect()
+    return (pin.left - rail.left) / rail.width
+  })
+  assert.ok(Math.abs(nowPin - 1 / 3) < .005, 'now is pinned at 33 %')
+  const rail=await axis.locator('.ta-rail').boundingBox()
+  const boatBefore = await page.locator('#boatG').getAttribute('transform')
+  const scaleBefore = await page.locator('#chartScale').textContent()
+  const x=rail.x+rail.width/3,y=rail.y+rail.height/2
+  await page.mouse.move(x,y)
+  await page.mouse.down()
+  await page.mouse.move(rail.x+rail.width*.78,y,{steps:9})
+  await page.mouse.up()
+  await page.waitForFunction(f=>document.querySelector('.weather-drawer').dataset.frame!==f, first)
+  const boatAfter = await page.locator('#boatG').getAttribute('transform')
+  assert.equal(await page.locator('#chartScale').textContent(), scaleBefore, 'scrubbing never changes zoom')
+  const centre = value => /translate\(([\d.]+) ([\d.]+)\)/.exec(value ?? '')?.slice(1).map(Number) ?? []
+  assert.deepEqual(centre(boatAfter), centre(boatBefore), 'scrubbing never re-centres the chart')
+  const afterPin = await page.evaluate(() => {
+    const pin = document.querySelector('.time-axis .ta-now').getBoundingClientRect()
+    const rail = document.querySelector('.time-axis .ta-rail').getBoundingClientRect()
+    return (pin.left - rail.left) / rail.width
+  })
+  assert.ok(Math.abs(afterPin - nowPin) < .002, 'the now-pin never moves while scrubbing')
+  assert.match(await axis.textContent(), /No recorded data/, 'the axis labels the empty past')
+  await axis.getByRole('button',{name:'Play',exact:true}).click()
+  await axis.getByRole('button',{name:'Pause',exact:true}).waitFor()
+  await page.waitForTimeout(1000)
+  await axis.getByRole('button',{name:'Pause',exact:true}).click()
+  await axis.getByRole('button',{name:'Back to now'}).click()
+  const pickLayer = async id => {
+    await page.locator('#weatherLayersBtn').click();
+    await page.waitForSelector('#weatherLayerSheet:not([hidden])');
+    await page.locator('#weatherLayerSheet .weather-tile[data-layer="'+id+'"]').click();
+    await page.locator('#weatherLayerSheet .weather-sheet-done').click();
+  };
+  const overlaySwitch = async id => {
+    await page.locator('#weatherLayersBtn').click();
+    await page.waitForSelector('#weatherLayerSheet:not([hidden])');
+    await page.locator('#weatherLayerSheet .weather-ov[data-overlay="'+id+'"]').click();
+    await page.locator('#weatherLayerSheet .weather-sheet-done').click();
+  };
+  await pickLayer('wave');
   assert.match(await drawer.textContent(), /significant height/);
-  assert.equal(await drawer.getAttribute('data-flow'),null,'waves never use synthetic vectors');
+  // Wind arrows are an overlay, not a property of the wave field: switched
+  // off there is no flow at all; switched back on they animate over the waves.
+  await overlaySwitch('arrows');
+  await page.waitForFunction(()=>!document.querySelector('.weather-drawer').dataset.flow);
+  await overlaySwitch('arrows');
+  await page.waitForSelector('.weather-drawer[data-flow="animated"]');
   if(process.env.PALOMA_PROOF_DIR) await page.screenshot({path:path.join(process.env.PALOMA_PROOF_DIR,'weather-mobile-preview.png')});
   await page.evaluate(() => window.PalomaWeather.configure({manifestUrl:'/weather/manifest.json'}));
   await drawer.locator('.weather-meta').filter({hasText:'Browser fixture provider'}).waitFor();
   await page.waitForSelector('.weather-drawer[data-frame]');
   assert.doesNotMatch(await drawer.textContent(), /Synthetic preview/);
-  assert.equal(await drawer.getByRole('button',{name:'Waves',exact:true}).isEnabled(),false);
-  await drawer.getByRole('button',{name:'Radar',exact:true}).click();
+  await page.locator('#weatherLayersBtn').click();
+  await page.waitForSelector('#weatherLayerSheet:not([hidden])');
+  assert.equal(await page.locator('#weatherLayerSheet .weather-tile[data-layer="wave"]').isEnabled(),false);
+  await page.locator('#weatherLayerSheet .weather-tile[data-layer="radar"]').click();
+  await page.locator('#weatherLayerSheet .weather-sheet-done').click();
   await page.waitForSelector('.weather-drawer[data-frame="2026-12-01T12:00:00.000Z"]');
   assert.match(await drawer.textContent(), /Observed .*12:00 UTC/);
-  await drawer.getByRole('button',{name:'Lightning',exact:true}).click();
+  await pickLayer('lightning');
   await page.waitForSelector('.weather-drawer[data-frame="2026-12-01T12:00:00.000Z"]');
   assert.match(await drawer.textContent(), /no detections in this frame, not no lightning/);
   await drawer.getByRole('button',{name:'Close',exact:true}).click();
   await drawer.waitFor({state:'hidden'});
   await page.waitForSelector('#primaryRaster[data-renderer="maplibre"] canvas.maplibregl-canvas');
+  assert.equal(await page.locator('.time-axis').count(), 0, 'the axis leaves with the weather overlay')
+  const statusAfter = await page.locator('.chart-status').boundingBox()
+  assert.equal(statusAfter.height, statusBefore.height, 'the previous bottom bar is restored untouched')
+  assert.equal(statusAfter.y, statusBefore.y, 'the instrument rail never moves')
 
   if(process.env.PALOMA_WEATHER_REGIONAL_PROOF_DIR) {
     // Zoom from the flat harbour view to the broad coastal region, then use
@@ -1074,4 +1212,234 @@ test('the 3D planning view mirrors an active watch alarm', async t => {
   await page.locator('#sceneControls .scene-anchor-status').filter({ hasText:'Dragging' }).waitFor();
   await page.locator('#exploreChart').click();
   await page.locator('#alarmChip').filter({hasText:'Dragging'}).waitFor();
+});
+
+
+// The chrome draws its icons. A borrowed font glyph carries the text font's
+// weight, baseline and shape, which is why the chrome read as assembled rather
+// than designed — and the triangle it used for AIS traffic means "warning" in
+// every marine convention. Guard both halves of that: no glyph in the DOM, and
+// every control a thumb-sized target with every icon drawn at least at 20 px.
+const ICON_GLYPHS = /[\u25cc\u25cf\u2715\u2716\u2717\u263c\u2699\u26a0\u2693\u26f5\u21c4\u2303\u27f3\uff0b\u22b9\u2b26\u25ab\u25ce\u2301\u25b2\u25eb\u2922\u263e\u2713]/;
+
+for (const [layout, viewport, hasTouch] of [
+  ['phone', { width: 390, height: 844 }, true],
+  ['tablet', { width: 768, height: 1024 }, true],
+  ['helm', { width: 1024, height: 768 }, false],
+  ['desk', { width: 1200, height: 820 }, false],
+]) test('chrome icons are drawn and every control is a 44 px target (' + layout + ')', async t => {
+  const { page } = await setup(t, { viewport, hasTouch });
+  await page.waitForSelector('#boatG[data-position="fresh"]');
+  await page.waitForSelector('#connChip .ic', { state: 'attached' });
+  // Give the renderers a frame to settle the tool rail and the chart cluster.
+  await page.waitForTimeout(300);
+
+  const report = await page.evaluate(glyphSource => {
+    const glyphs = new RegExp(glyphSource);
+    const visible = el => {
+      const r = el.getBoundingClientRect(), s = getComputedStyle(el);
+      return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' &&
+        s.display !== 'none' && s.opacity !== '0' && !el.closest('[hidden]');
+    };
+    const glyphText = [];
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      if (!glyphs.test(node.nodeValue)) continue;
+      const el = node.parentElement;
+      if (!el || !visible(el) || el.closest('svg')) continue;
+      glyphText.push({ tag: el.tagName.toLowerCase(), cls: el.className && el.className.baseVal === undefined ? el.className : '', text: node.nodeValue.trim().slice(0, 40) });
+    }
+    const undersized = [];
+    for (const el of document.querySelectorAll('button,[role="button"],select,input:not([type="hidden"]),summary')) {
+      if (!visible(el) || el.disabled) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < 44 || r.height < 44) undersized.push({ id: el.id, cls: String(el.className || ''), w: +r.width.toFixed(1), h: +r.height.toFixed(1), text: (el.textContent || el.value || '').trim().slice(0, 24) });
+    }
+    const tinyIcons = [];
+    for (const el of document.querySelectorAll('svg.ic,.tool-icon')) {
+      if (!visible(el)) continue;
+      const r = el.getBoundingClientRect();
+      const cluster = !!el.closest('#chartToolbar, #chartToolRail');
+      const floor = cluster ? 24 : 20;
+      if (r.width < floor || r.height < floor) tinyIcons.push({ id: el.parentElement && el.parentElement.id, w: +r.width.toFixed(1), h: +r.height.toFixed(1), floor });
+    }
+    return { glyphText, undersized, tinyIcons, icons: document.querySelectorAll('svg.ic').length,
+      pageDots: [...document.querySelectorAll('.pdot')].map(el => {
+        const r = el.getBoundingClientRect();
+        const hits = [...document.querySelectorAll('header *')].filter(o => o !== el && !el.contains(o) && !o.contains(el) && visible(o))
+          .filter(o => { const q = o.getBoundingClientRect(); return q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top; })
+          .map(o => o.id || String(o.className));
+        return { x: +r.x.toFixed(1), w: +r.width.toFixed(1), overlaps: hits };
+      }) };
+  }, ICON_GLYPHS.source);
+
+  // Every page, not just the one in view: the energy sheet's disclosure toggle
+  // and the anchor-watch sliders are controls too, and they sit on panels the
+  // chart page never shows. Off-screen pages still have a box, so this catches
+  // a 20 px summary line that the on-screen audit cannot see.
+  const panelTargets = await page.evaluate(() => {
+    const small = [];
+    for (const el of document.querySelectorAll('button,select,summary,input:not([type="hidden"]):not([type="checkbox"])')) {
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height || el.closest('[hidden]')) continue;
+      if (r.width < 44 || r.height < 44) small.push({ tag: el.tagName, id: el.id, cls: String(el.className), w: +r.width.toFixed(1), h: +r.height.toFixed(1), text: (el.textContent || '').trim().slice(0, 24) });
+    }
+    return small;
+  });
+  assert.deepEqual(panelTargets, [], 'range inputs and disclosure toggles are 44 px targets on every page');
+
+  if (process.env.PALOMA_PROOF_DIR) {
+    await fs.mkdir(process.env.PALOMA_PROOF_DIR, { recursive: true });
+    await fs.writeFile(path.join(process.env.PALOMA_PROOF_DIR, 'chrome-audit-' + layout + '.json'), JSON.stringify(report, null, 2));
+    await page.screenshot({ path: path.join(process.env.PALOMA_PROOF_DIR, 'chrome-' + layout + '.png') });
+  }
+  assert.deepEqual(report.glyphText, [], 'no font glyph stands in for an icon');
+  assert.deepEqual(report.undersized, [], 'every visible control is at least 44x44');
+  assert.deepEqual(report.tinyIcons, [], 'no drawn icon is below its 20/24 px floor');
+  assert.ok(report.icons > 10, 'the drawn icon family is actually in the chrome');
+  const dots = report.pageDots.filter(d => d.w > 0);
+  if (dots.length) {
+    assert.equal(dots.length, 3, 'all three page dots are in the header');
+    for (const dot of dots) {
+      assert.ok(dot.w >= 44, 'page dot hit area is 44 px wide');
+      assert.deepEqual(dot.overlaps, [], 'a page dot never lands on another header control');
+    }
+  }
+  if (process.env.PALOMA_PROOF_DIR && dots.length) {
+    for (const [index, name] of [[1, 'energy'], [2, 'vessel']]) {
+      await page.locator('.pdot').nth(index).click();
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: path.join(process.env.PALOMA_PROOF_DIR, 'chrome-' + layout + '-' + name + '.png') });
+    }
+  }
+});
+
+test('isobars overlay draws labelled 4 hPa bands, one real low, and toggles without repainting the field', async t => {
+  const { page } = await setup(t,{viewport:{width:1024,height:768}});
+  await page.waitForSelector('#boatG[data-position="fresh"]');
+  await page.locator('#gaugeBtn').click();
+  await page.waitForSelector('#primaryRaster[data-renderer="maplibre"][data-coverage="complete"]');
+  await openChartTools(page);
+  await page.getByRole('button',{name:'Weather',exact:true}).click();
+  const drawer = page.locator('.weather-drawer');
+  await drawer.locator('[role=status]').filter({hasText:'Simulated colors'}).waitFor();
+  // Point the drawer at a feed whose pressure grid carries one closed low,
+  // sized to the chart's actual view so the fixture is zoom-independent.
+  await page.waitForFunction(()=>window.PalomaWeather?.field?.().bounds);
+  const view = await page.evaluate(()=>window.PalomaWeather.field().bounds);
+  const [vw,vs,ve,vn] = view;
+  const box = [vw+(ve-vw)*.05, vs+(vn-vs)*.05, ve-(ve-vw)*.05, vn-(vn-vs)*.05];
+  const query = ['w','s','e','n'].map((key,index)=>key+'='+box[index]).join('&');
+  await drawer.getByRole('button',{name:'Feed',exact:true}).click();
+  await drawer.getByLabel('Weather manifest URL').fill('/weather/isobars.json?'+query);
+  await drawer.getByRole('button',{name:'Load feed',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('.weather-drawer')?.textContent?.includes('Isobar fixture provider'),null,{timeout:5000});
+  // Isobars are a switch in the layer sheet and on by default (14-layers).
+  await page.waitForFunction(()=>Number(document.querySelector('.weather-drawer')?.dataset.isobarlabels||0)>0,null,{timeout:5000});
+  const read = () => page.evaluate(()=>{
+    const data = document.querySelector('.weather-drawer')?.dataset ?? {};
+    return {levels:Number(data.isobarlevels||0),labels:Number(data.isobarlabels||0),centres:Number(data.isobarcentres||0),values:(data.isobarvalues||'').split(',').filter(Boolean)};
+  });
+  const drawn = await read();
+  assert.ok(drawn.levels >= 6, 'at least six 4 hPa bands are drawn, got '+drawn.levels);
+  assert.ok(drawn.labels >= 4, 'the bands carry labels, got '+drawn.labels);
+  assert.equal(drawn.centres, 1, 'exactly one centre marker for the single closed low');
+  assert.ok(drawn.values.length >= 4, 'labels are hPa values');
+  assert.ok(drawn.values.every(value=>Number(value) % 4 === 0), 'labels sit on 4 hPa intervals: '+drawn.values.join(','));
+
+  // Count raster uploads so a field repaint caused by the toggle is visible.
+  await page.evaluate(()=>{
+    window.__weatherPuts = 0;
+    const original = CanvasRenderingContext2D.prototype.putImageData;
+    CanvasRenderingContext2D.prototype.putImageData = function(...args){ window.__weatherPuts++; return original.apply(this,args); };
+  });
+  await page.waitForTimeout(350);
+  const baseline = await page.evaluate(()=>window.__weatherPuts);
+  const toggleIsobars = async () => {
+    await page.locator('#weatherLayersBtn').click();
+    await page.waitForSelector('#weatherLayerSheet:not([hidden])');
+    await page.locator('#weatherLayerSheet .weather-ov[data-overlay="isobars"]').click();
+    await page.locator('#weatherLayerSheet .weather-sheet-done').click();
+  };
+  await toggleIsobars();
+  await page.waitForFunction(()=>document.querySelector('.weather-drawer')?.dataset.isobars===undefined);
+  const started = Date.now();
+  await toggleIsobars();
+  await page.waitForFunction(()=>document.querySelector('.weather-drawer')?.dataset.isobars==='on',null,{timeout:2000});
+  const enabled = Date.now() - started;
+  const after = await page.evaluate(()=>window.__weatherPuts);
+  assert.equal(after, baseline, 'toggling isobars leaves the field raster untouched');
+  assert.ok(enabled <= 1000, 'isobars appear within 1 s of enabling, took '+enabled+' ms');
+  await page.screenshot({path:(process.env.WX3_EVIDENCE||path.join(process.cwd(),'weather-isobars-1024.png')).replace(/\.png$/,'-drawer.png')});
+  // Capture the chart itself without the drawer covering the middle of the view.
+  await page.evaluate(()=>{const panel=document.querySelector('.weather-drawer');if(panel instanceof HTMLElement)panel.style.display='none'});
+  await page.waitForTimeout(250);
+  await page.screenshot({path:process.env.WX3_EVIDENCE||path.join(process.cwd(),'weather-isobars-1024.png')});
+  await page.evaluate(()=>{const panel=document.querySelector('.weather-drawer');if(panel instanceof HTMLElement)panel.style.display=''});
+  await drawer.getByRole('button',{name:'Close',exact:true}).click();
+});
+test('instrument labels sit on the 12 px floor and their cards grow instead of clipping', async t => {
+  const { page } = await setup(t, { webgl: false, enabledItems: ['battery', 'solar', 'climate', 'energy'] });
+  await page.waitForSelector('#primaryChartUnavailable');
+  const shots = process.env.PALOMA_UI_SCREENSHOTS;
+  // Every label that names a reading is 12 px or larger; the numbers, units and
+  // the axis annotations inside the mini charts keep their own sizes.
+  const labels = () => page.evaluate(() => [...document.querySelectorAll('#gaugesCol .lbl')]
+    .filter(el => el.getBoundingClientRect().height > 0)
+    .map(el => ({ text: el.textContent.trim().slice(0, 28), px: parseFloat(getComputedStyle(el).fontSize) })));
+  const fit = () => page.evaluate(() => {
+    const rail = document.getElementById('gaugesCol');
+    const cards = [...rail.querySelectorAll('.card')].map(card => ({
+      id: card.id, over: card.scrollHeight - card.clientHeight }));
+    const rows = [...document.getElementById('windCard').querySelectorAll('.grow')]
+      .map(el => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; });
+    const overlap = rows.some((row, i) => i && row.top < rows[i - 1].bottom - .5);
+    const railBox = rail.getBoundingClientRect(), pageBox = rail.parentElement.getBoundingClientRect();
+    // A phone page scrolls, so the rail may sit below the fold; what must never
+    // happen is the rail spilling past the page's own scrollable extent.
+    const outside = railBox.bottom - (pageBox.top + Math.max(rail.parentElement.clientHeight, rail.parentElement.scrollHeight)) - 1;
+    return { cards, overlap, scroll: rail.scrollHeight - rail.clientHeight, outside };
+  });
+  for (const [width, height] of [[1024, 768], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+    if (width < 600 && !(await page.locator('#gaugesCol').isVisible())) {
+      await page.evaluate(() => document.getElementById('chartCompactBtn').click());
+      await page.waitForFunction(() => document.getElementById('chartPage').dataset.chartLayout === 'compact');
+      await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+    }
+    for (const night of [false, true]) {
+      await page.evaluate(v => document.getElementById('app').classList.toggle('night', v), night);
+      await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+      const small = (await labels()).filter(label => label.px < 12);
+      assert.deepEqual(small, [], `instrument labels below 12 px at ${width}x${height}`);
+      const state = await fit();
+      assert.ok(state.cards.every(card => card.over <= 2),
+        `cards fit their contents at ${width}x${height}: ${JSON.stringify(state.cards)}`);
+      assert.equal(state.overlap, false, `wind card rows do not overlap at ${width}x${height}`);
+      assert.ok(state.outside <= 1, `rail stays inside the page at ${width}x${height}`);
+      if (width === 1024) assert.ok(state.scroll <= 2,
+        `instrument rail fits 1024x768 with the band down: ${state.scroll} px over`);
+      if (shots)
+        await page.screenshot({ path: path.join(shots, 'instruments-' + width + (night ? '-night' : '-day') + '.png'), animations: 'disabled' });
+    }
+    await page.evaluate(() => document.getElementById('app').classList.remove('night'));
+  }
+  // At anchor the alarm band is up and costs the rail height. The cards must still
+  // lay out as rows that grow (nothing clipped per card); the rail scrolls if the
+  // viewport cannot hold all five at 12 px.
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.evaluate(() => {
+    const chip = document.getElementById('alarmChip');
+    const show = () => { chip.hidden = false; chip.textContent = 'ANCHOR ALARM'; };
+    new MutationObserver(() => { if (chip.hidden) show(); }).observe(chip, { attributeFilter: ['hidden'] });
+    show();
+  });
+  await page.waitForFunction(() => document.getElementById('anchorBand').getBoundingClientRect().height > 0);
+  await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const bandUp = await fit();
+  assert.ok(bandUp.cards.every(card => card.over <= 2), 'cards fit their contents with the alarm band up');
+  assert.ok(bandUp.outside <= 1, 'rail box stays inside the page with the alarm band up');
+  assert.deepEqual((await labels()).filter(label => label.px < 12), []);
 });

@@ -1,6 +1,6 @@
 {
   "name": "paloma-dashboard",
-  "version": "1.2.1",
+  "version": "1.7.4",
   "type": "module",
   "description": "Configurable Signal K anchor watch and instrument dashboard",
   "keywords": [
@@ -20,7 +20,8 @@
     "test": "node --test tests/*.test.cjs tests/*.test.mjs",
     "build": "vite build",
     "check": "svelte-check --tsconfig ./tsconfig.json",
-    "test:browser": "node --test --test-concurrency=1 tests/browser.mjs tests/chart-tools-browser.mjs"
+    "test:browser": "node --test --test-concurrency=1 tests/browser.mjs tests/chart-tools-browser.mjs tests/weather-field-browser.mjs tests/weather-layers-browser.mjs tests/time-axis-browser.mjs tests/history-browser.mjs",
+    "test:time-axis": "node --test tests/time-axis-browser.mjs"
   },
   "repository": {
     "type": "git",

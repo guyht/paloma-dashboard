@@ -46,16 +46,43 @@ input,textarea,select,.other,.note,.dbg td.val{-webkit-touch-callout:default;
 .px{font-family:'Silkscreen',monospace;letter-spacing:.5px}
 .mono{font-family:'Chivo Mono',monospace}
 .sub{color:var(--sub)}
-.lbl{font-family:'Silkscreen',monospace;font-size:10px;color:var(--sub);letter-spacing:1px}
+.lbl{font-family:'Silkscreen',monospace;font-size:12px;line-height:1.1;color:var(--sub);letter-spacing:.8px}
+/* Drawn chrome icons: one family on a 24 px grid at a single 1.75 stroke with
+   round caps, inheriting currentColor. Nothing below 20 px — the stroke
+   collapses at retina downscale. See 06-iconography.html for the specimen. */
+.ic{display:inline-block;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;min-width:20px;min-height:20px;vertical-align:-.28em}
+.ic-t{white-space:nowrap}
 .chip{font-family:'Silkscreen',monospace;font-size:10px;padding:5px 9px;border-radius:6px;border:1px solid var(--line);color:var(--sub)}
+#gpsChip,#connChip,#alarmChip{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px}
+/* Form controls in the sheets are pressed with a thumb at the helm too. */
+.field :is(input,select),.fit-geometry input,#anchorPreviewPanel input,#regionName,#regionSource,#regionMin,#regionMax,.vessel-profile input{min-height:44px}
 .chip.live{color:var(--cy);border-color:var(--cy)}
 .chip.warn{color:var(--am);border-color:var(--am)}
 .chip.alrm{color:#fff;background:var(--red);border-color:var(--red);animation:blink 1s steps(2) infinite}
 /* Anchor band: app level, directly under the header and outside #pages. #pages
    carries a transform, so anything inside it is trapped below .scrim{z-index:20}
-   and an open panel could hide a live alarm. */
-.anchor-band{position:relative;z-index:40;display:flex;align-items:center;gap:8px;padding:0 8px}
-.anchor-band:empty{display:none}
+   and an open panel could hide a live alarm. It is hidden until the watch is
+   armed or an alarm is up, so an idle dashboard spends no height on it. */
+.anchor-band{position:relative;z-index:40;display:none;align-items:center;flex-wrap:wrap;gap:4px 18px;
+  padding:6px 12px;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.anchor-band.watch,.anchor-band:has(#alarmChip:not([hidden])){display:flex}
+.ab-watch{display:flex;align-items:center;gap:7px;padding-right:14px;border-right:1px solid var(--line);
+  font-family:'Silkscreen',monospace;font-size:10px;letter-spacing:1px;color:var(--cy);white-space:nowrap}
+.ab-watch.stale{color:var(--am)}
+.ab-dot{width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}
+.ab-cell{display:flex;flex-direction:column;gap:1px;min-width:0}
+.ab-cell .lbl{font-size:9px;letter-spacing:.7px;white-space:nowrap}
+.ab-v{font:500 17px/1.1 'Chivo Mono',monospace;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ab-v.warn{color:var(--am)}.ab-v.bad{color:var(--red)}.ab-v.dim{color:var(--sub)}
+.anchor-band .nav-alarm{flex:0 0 auto;max-width:100%}
+@media(max-width:600px){
+  .anchor-band.watch,.anchor-band:has(#alarmChip:not([hidden])){
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;gap:4px 10px;padding:6px 9px}
+  .anchor-band .nav-alarm{grid-column:1/-1;justify-self:start;margin-bottom:2px}
+  .ab-watch{border-right:0;padding-right:0;grid-column:1/-1}
+  .ab-v{font-size:15px}
+  .ab-cell .lbl{font-size:8px;white-space:normal;line-height:1.15}
+}
 #gpsChip{cursor:pointer;-webkit-tap-highlight-color:transparent}
 @keyframes blink{50%{opacity:.45}}
 .tbtn{font-family:'Silkscreen',monospace;font-size:10px;padding:6px 10px;border-radius:6px;border:1px solid var(--line);background:none;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;-webkit-tap-highlight-color:transparent}
@@ -68,9 +95,15 @@ input,textarea,select,.other,.note,.dbg td.val{-webkit-touch-callout:default;
 .pages{display:flex;height:100%;gap:16px;will-change:transform;transition:transform .28s ease}
 .pages.drag{transition:none}
 .page{flex:0 0 100%;min-width:0;display:flex;gap:12px;min-height:0}
-.pgdots{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;gap:9px;z-index:3}
-.pdot{width:9px;height:9px;border-radius:50%;border:1px solid var(--sub);background:none;padding:0;cursor:pointer}
-.pdot.on{background:var(--cy);border-color:var(--cy)}
+/* The page marker is a 44 px target around a 9 px dot, so the group needs
+   132 px of header. It sits in the header's flow (not absolutely centred) so
+   the third dot can never land on the GPS chip. */
+.pgldots{position:static;transform:none;display:flex;gap:0;z-index:3;flex:0 0 auto;margin-inline:auto}
+/* 44 px touch target, 9 px dot: the page marker is the whole button now. */
+.pdot{position:relative;width:44px;height:44px;border:0;border-radius:50%;background:none;padding:0;cursor:pointer}
+.pdot::before{content:"";display:block;width:9px;height:9px;margin:0 auto;border-radius:50%;border:1px solid var(--sub)}
+.pdot.on{background:none;border-color:transparent}
+.pdot.on::before{background:var(--cy);border-color:var(--cy)}
 
 /* chart */
 /* Range rings and the crosshair. --grid is a hair off --panel by design, which
@@ -282,7 +315,10 @@ input,textarea,select,.other,.note,.dbg td.val{-webkit-touch-callout:default;
 .dnum{font-family:'Chivo Mono',monospace;font-size:40px;font-weight:600;line-height:1}
 .dnum.ok{color:var(--cy)}.dnum.warn{color:var(--am)}.dnum.bad{color:var(--red)}
 .unit{font-size:14px;color:var(--sub);font-weight:500}
-.slider{width:150px;accent-color:var(--cy)}
+.slider{width:150px;accent-color:var(--cy);min-height:44px}
+/* Disclosure toggles are pressed with a thumb too; 20 px of text is not a
+   target. Range inputs above keep their thin track but get a 44 px hit box. */
+summary{display:flex;align-items:center;gap:6px;min-height:44px;cursor:pointer}
 .ctl{display:flex;align-items:center;gap:18px;padding:12px 16px;border-top:1px solid var(--line);flex-wrap:wrap}
 /* a panel's own title bar, and the alarm chip that floats in its top corner —
    both were inline styles until full screen needed to move them */
@@ -297,8 +333,13 @@ input,textarea,select,.other,.note,.dbg td.val{-webkit-touch-callout:default;
 .zsel{font-family:'Silkscreen',monospace;font-size:10px;letter-spacing:.5px;padding:5px 8px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--cy);max-width:65%;min-width:0}
 
 /* gauges */
-.gauges{width:clamp(330px,36vw,436px);flex-shrink:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1.05fr 1.25fr 1fr;gap:12px;min-height:0}
-.gauges>.card{min-width:0}
+.gauges{width:clamp(330px,36vw,436px);flex-shrink:0;display:grid;grid-template-columns:1fr 1fr;
+  /* Rows are content floors first, then share the leftover height. The 12 px label
+     floor makes the cards taller than the old fixed fractions, so a fraction with a
+     min-content floor grows the row instead of clipping the card. */
+  grid-template-rows:minmax(min-content,1.35fr) minmax(min-content,1.25fr) minmax(min-content,1fr);
+  gap:6px;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.gauges>.card{min-width:0;padding:10px 14px}
 .gauges.eg{grid-template-columns:1fr;grid-template-rows:1fr 1fr 1.1fr}
 .tnum{font-family:'Chivo Mono',monospace;font-size:9px;fill:var(--sub)}
 .span2{grid-column:span 2}
@@ -307,9 +348,9 @@ input,textarea,select,.other,.note,.dbg td.val{-webkit-touch-callout:default;
 /* The three derived depths under the sounding. Deliberately quiet: the big
    number is still the reading, and these are only what it means. Fixed thirds
    rather than flex so the columns do not shuffle sideways as digits change. */
-.dsub{display:grid;grid-template-columns:repeat(3,1fr);gap:0 8px;margin-top:7px}
+.dsub{display:grid;grid-template-columns:repeat(3,1fr);gap:0 8px;margin-top:5px}
 .dsub .col{gap:1px;min-width:0}
-.dsub .lbl{font-size:8px;letter-spacing:.5px;white-space:nowrap}
+.dsub .lbl{font-size:12px;letter-spacing:.2px;white-space:nowrap}
 .dsub .mono{font-size:15px;line-height:1.1;color:var(--ink)}
 .dsub .drw{color:var(--am)}
 .dsub .bad{color:var(--red)}
@@ -317,15 +358,16 @@ input,textarea,select,.other,.note,.dbg td.val{-webkit-touch-callout:default;
 .tick{stroke:var(--sub);stroke-width:1.5}
 .tickM{stroke:var(--ink);stroke-width:2.5}
 .wring{fill:none;stroke:var(--grid);stroke-width:2}
-.card4{font-family:'Silkscreen',monospace;font-size:11px;fill:var(--sub)}
+.card4{font-family:'Silkscreen',monospace;font-size:12px;fill:var(--sub)}
 .needle{fill:var(--cy)}
 .true-needle{fill:var(--am);stroke:var(--bg);stroke-width:1}
 .wind-apparent{color:var(--cy)}
 .wind-true{color:var(--am)}
 .wind-readings .mono{font-size:27px;line-height:1.1}
-.wind-readings .lbl{font-size:7px;letter-spacing:1px}
+.wind-readings .lbl{font-size:12px;letter-spacing:.5px}
 .wind-readings #trueWindSpd{margin-top:7px}
 .grow{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.gauges .grow{line-height:1}
 .barbg{height:14px;border-radius:3px;background:var(--grid);overflow:hidden;flex:1;position:relative}
 .barfill{height:100%;background:repeating-linear-gradient(90deg,var(--cy) 0 8px,transparent 8px 11px);transition:width .8s}
 .barfill.amb{background:repeating-linear-gradient(90deg,var(--am) 0 8px,transparent 8px 11px)}
@@ -349,7 +391,7 @@ input,textarea,select,.other,.note,.dbg td.val{-webkit-touch-callout:default;
 .bankcard{flex:0 0 32%;min-height:150px;padding:12px 18px}
 .bankrow{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:12px;align-items:center;min-width:0}
 .bankrow>.col{min-width:0;gap:2px}
-.bankcard .lbl{font-size:11px}
+.bankcard .lbl{font-size:12px}
 /* Sized off BOTH axes: the strip is five columns wide, so scaling on height
    alone overflows them on a narrow viewport (the charge figure ran into the
    bank current at iPad-portrait width). */
@@ -360,7 +402,7 @@ input,textarea,select,.other,.note,.dbg td.val{-webkit-touch-callout:default;
 .bsep{border-left:1px solid var(--line);padding-left:14px}
 .battgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;min-height:0}
 .battcard{padding:12px 14px}
-.battcard .lbl{font-size:9px}
+.battcard .lbl{font-size:12px}
 .battcard .dnum{font-size:clamp(20px,3.2vh,28px)}
 .battcard .midnum{font-size:15px}
 .battcard .fs14{font-size:12px}
@@ -447,7 +489,7 @@ input,textarea,select,.other,.note,.dbg td.val{-webkit-touch-callout:default;
    across the cabin like everything else here. */
 .boatspecs .rowline{padding:6px 0;border-bottom:1px solid var(--grid)}
 .boatspecs .rowline:last-of-type{border-bottom:0}
-.boatspecs .lbl{font-size:9px}
+.boatspecs .lbl{font-size:12px}
 .boatspecs .note{font-size:11px;line-height:1.45;margin-top:8px}
 .cyv{color:var(--cy)}
 
@@ -490,7 +532,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
      them and let the grid gap do the separating */
   .bankrow{grid-template-columns:1fr 1fr;gap:12px 18px}
   .bankrow .bsep{border-left:0;padding-left:0}
-  .gauges{width:100%;flex:0 0 auto;grid-template-rows:180px 235px 190px}
+  .gauges{width:100%;flex:0 0 auto;grid-template-rows:auto auto auto}
   .gauges.eg{grid-template-rows:140px 140px 170px}
   .envgrid{grid-template-columns:1fr;grid-template-rows:none;grid-auto-rows:minmax(230px,auto);overflow:auto}
   .app{gap:10px}
@@ -602,7 +644,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
   /* space-between scatters the items across two lines once the bar wraps */
   .pbar{flex-wrap:wrap;gap:6px;justify-content:flex-start}
   .pbar .gap8{flex-wrap:wrap;gap:6px;flex:1 1 auto;justify-content:flex-end}
-  .pbar .tbtn{font-size:9px;padding:5px 8px}
+  .pbar .tbtn{font-size:12px;padding:5px 8px}
   #chartLbl,#trackLbl{display:none}   /* the slider below is labelled already */
   .ctl{gap:10px 14px;padding:10px 12px}
   /* The 150px sliders overflow two-up. Note the flex has to go on the COLUMN
@@ -621,12 +663,12 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
   .dnum{font-size:28px}
   .midnum{font-size:16px}
   .dsub .mono{font-size:13px}
-  .dsub .lbl{font-size:7px;letter-spacing:.3px}
+  .dsub .lbl{font-size:12px;letter-spacing:.2px}
   .uwv{font-size:18px}
   .rpmnum{font-size:30px}
   .bankcard .dnum{font-size:clamp(26px,7vw,40px)}
   .bankcard .midnum{font-size:clamp(14px,3.4vw,20px)}
-  .bankcard .lbl{font-size:10px}
+  .bankcard .lbl{font-size:12px}
   .aisL{font-size:11px}
   .restxt{font-size:10px}
 
@@ -643,9 +685,9 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
 #mpptSt{overflow-wrap:anywhere}
 .rowline{display:flex;justify-content:space-between;gap:16px;padding:6px 0}
 #houseGauge .midnum{font-size:16px}
-#houseGauge .lbl{font-size:8px;letter-spacing:.5px}
+#houseGauge .lbl{font-size:12px;letter-spacing:.4px}
 #houseGauge>.fx{gap:8px}
-#solarGauge{min-height:190px}
+#solarGauge{min-height:0}
 
 /* The house-energy page: equipment, live readings and a fixed graph deck. */
 .energy-page{display:grid;grid-template-rows:auto auto auto minmax(0,1fr);gap:9px;min-height:0;width:100%}
@@ -655,15 +697,15 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
 .equipment-strip{display:grid;grid-template-columns:1fr 1fr 1.1fr;gap:9px}
 .equipment-panel{border:1px solid var(--line);border-radius:9px;background:var(--panel);padding:7px 12px;min-width:0}
 .equipment-title .chip{font-size:9px;padding:3px 7px}
-.equipment-numbers{display:flex;gap:18px;justify-content:flex-start;margin:5px 0;font-size:11px;color:var(--sub)}
+.equipment-numbers{display:flex;gap:18px;justify-content:flex-start;margin:5px 0;font-size:12px;color:var(--sub)}
 .equipment-numbers b{font-family:'Chivo Mono',monospace;font-size:12px;color:var(--ink);font-weight:500}
-.sensor-note{font-size:10px;line-height:1.35;color:var(--sub)}
+.sensor-note{font-size:12px;line-height:1.35;color:var(--sub)}
 .tracking-switch{font:11px 'Chivo Mono',monospace;border:1px solid var(--sub);border-radius:20px;padding:4px 14px;background:var(--grid);color:var(--ink);cursor:pointer;min-width:68px}
 .tracking-switch.on{border-color:var(--cy);color:var(--cy);background:var(--glow)}
 .tracking-switch:disabled{cursor:wait;opacity:.5}
 .energy-overview{display:grid;grid-template-columns:1fr 1.45fr 1.2fr;gap:9px;min-width:0}
 .energy-overview>.card{padding:10px 12px;gap:6px;min-width:0}
-.energy-overview .lbl{font-size:8px;line-height:1.5;letter-spacing:.7px}
+.energy-overview .lbl{font-size:12px;line-height:1.4;letter-spacing:.5px}
 .energy-house-values{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:1}
 .energy-soc{display:flex;align-items:center;gap:12px}
 .energy-soc .dnum{font-size:clamp(28px,3.8vw,52px);white-space:nowrap}
@@ -687,27 +729,27 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
 .energy-charts{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:1fr 1fr;gap:9px;min-height:0}
 .energy-charts>.chartbox{grid-column:span 2;min-width:0;min-height:0;padding:9px 10px 4px;overflow:hidden;gap:1px}
 .energy-charts>.chart-daily,.energy-charts>.chart-battery{grid-column:span 3}
-.chartbox>.lbl{font-size:9px;line-height:1.35;flex-shrink:0}
+.chartbox>.lbl{font-size:12px;line-height:1.35;flex-shrink:0}
 .chartbox>svg{display:block;width:100%;flex:1;min-height:0;overflow:hidden}
 .chartbox svg:focus-visible{outline:1px solid var(--cy);outline-offset:0}
 .air-reading{display:flex;justify-content:space-between;align-items:center;gap:7px;margin-top:16px;font:12px 'Chivo Mono',monospace;white-space:nowrap}
 .air-reading b{font-size:17px;font-weight:500}
-.air-card .sensor-note{font-size:9px;text-align:right}
+.air-card .sensor-note{font-size:12px;text-align:right}
 @media (min-width:601px) and (max-width:1000px){
  .energy-overview{grid-template-columns:1fr 1.5fr}
  .energy-averages{grid-column:span 2}
  .energy-averages .consumption-table{line-height:1.1}
- .energy-averages .sensor-note{font-size:9px}
+ .energy-averages .sensor-note{font-size:12px}
  .energy-charts{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,minmax(100px,1fr))}
  .energy-charts>.chartbox,.energy-charts>.chart-daily,.energy-charts>.chart-battery{grid-column:span 1}
  .energy-charts>.chartbox:last-child{grid-column:span 2}
- .energy-heading>.lbl{font-size:9px}
+ .energy-heading>.lbl{font-size:12px}
 }
 @media (max-width:600px),(max-height:500px) and (orientation:landscape){
  #energyPage{overflow-y:auto}
  .energy-page{display:flex;flex-direction:column;gap:10px;flex:none!important;min-height:min-content}
  .energy-heading{flex-wrap:wrap;gap:8px}
- .energy-heading>.lbl{font-size:10px}
+ .energy-heading>.lbl{font-size:12px}
  .energy-window{width:100%;justify-content:space-between}
  .equipment-strip,.energy-overview{grid-template-columns:1fr}
  .equipment-panel{padding:10px 12px}
@@ -796,14 +838,14 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
 .vessel-profile input{width:100%;min-width:0;padding:8px;border:1px solid var(--line);border-radius:5px;background:var(--panel);color:var(--ink);font:13px 'Chivo Mono',monospace}
 .vessel-profile .sensor-note{flex-basis:100%}
 .vessel-equipment{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;margin-top:15px}
-.vessel-equipment .lbl{font-size:9px;letter-spacing:1px}
+.vessel-equipment .lbl{font-size:12px;letter-spacing:.8px}
 .vessel-equipment p{font-size:13px;margin:6px 0;line-height:1.5}
 @media(max-width:600px){.tide-panel{width:78px;padding:8px 6px}.tide-reading b{font-size:16px}.vessel-equipment{grid-template-columns:1fr 1fr}.vessel-equipment p{font-size:12px}}
 
 #vesselPage>.col>.card{flex:0 0 auto}
 .vessel-facts{display:grid;grid-template-columns:1fr 1fr;column-gap:28px}
 .vessel-facts .rowline{border-bottom:1px solid var(--grid);min-width:0}
-.vessel-facts .rowline .lbl{font-size:9px;letter-spacing:1px}
+.vessel-facts .rowline .lbl{font-size:12px;letter-spacing:.8px}
 #vesselSketch{max-height:280px}
 @media(max-width:600px){.vessel-facts{grid-template-columns:1fr}}
 
@@ -843,7 +885,10 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
 #chartPage .pbar{padding:7px 9px;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:5px 6px}
 #chartPage .pbar .tbtn,.chart-tools .tbtn,.chart-readings-heading .tbtn,#chartSource{
   min-width:44px;min-height:44px;font:600 13px/1.1 'Space Grotesk',sans-serif;color:var(--ink);background:var(--panel);padding:6px 9px}
-#chartPage .pbar #zoomIn,#chartPage .pbar #zoomOut{font-size:21px}
+/* The rail is the surface Guy watches at anchor: 12 px is the floor, and every
+   icon in it is drawn at 24 px so the 1.75 stroke holds at the helm distance. */
+.chart-readings .lbl,.chart-readings-heading .lbl,.ctl .lbl,#chartToolRail .tbtn{font-size:12px}
+#chartPage .pbar .tbtn .ic{width:24px;height:24px;min-width:24px;min-height:24px}
 #chartPage .pbar .tbtn[aria-pressed="true"],#chartPage .pbar .tbtn[aria-expanded="true"],.chart-tools .tbtn[aria-pressed="true"]{
   border-color:var(--cy);background:var(--glow)}
 #chartPage .pbar .tbtn:focus-visible,.chart-tools :is(.tbtn,select):focus-visible,.chart-readings .tbtn:focus-visible{
@@ -958,8 +1003,8 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
 #chartPage:not([data-controls="phone"]) #chartToolbar .chart-camera .tbtn+.tbtn{border-top:1px solid var(--line)}
 #chartPage:not([data-controls="phone"]) #ctrBtn{display:grid;justify-items:center;align-content:center;gap:2px;font-size:11px}
 #chartPage:not([data-controls="phone"]) #ctrBtn::before{
-  content:"";width:18px;height:18px;background:currentColor;
-  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Ccircle cx='12' cy='12' r='7'/%3E%3Cpath d='M12 1v5m0 12v5M1 12h5m12 0h5'/%3E%3Ccircle cx='12' cy='12' r='2' fill='black'/%3E%3C/svg%3E") center/contain no-repeat
+  content:"";width:24px;height:24px;background:currentColor;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='6.4'/%3E%3Cpath d='M12 1.6v3.1M12 19.3v3.1M1.6 12h3.1M19.3 12h3.1'/%3E%3Ccircle cx='12' cy='12' r='1.5' fill='black' stroke='none'/%3E%3C/svg%3E") center/contain no-repeat
 }
 #chartPage:not([data-controls="phone"]) #chartWrap>:is(#chartTools,#mobileChartTools,#instrumentsDrawer,#rteScrim){
   position:absolute;inset:var(--drawer-top) auto auto var(--drawer-left);z-index:8;
@@ -974,10 +1019,10 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
 }
 #chartToolRail .tbtn{
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
-  height:58px;padding:3px 0;border:1px solid transparent;box-shadow:none;font-size:11px
+  height:58px;padding:3px 0;border:1px solid transparent;box-shadow:none;font-size:12px
 }
 #chartToolRail .tbtn:is([aria-expanded="true"],[aria-pressed="true"]){border-color:var(--cy);color:var(--cy)}
-#chartToolRail .tool-icon{display:block;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#chartToolRail .tbtn .ic{width:24px;height:24px;min-width:24px;min-height:24px}
 #chartPage:not([data-controls="phone"]) #rteScrim{
   display:block;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 5px 18px #0005
 }
@@ -985,7 +1030,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
 #chartWrap>#rteScrim #rteList{max-height:none!important;overflow:visible!important}
 #chartPage[data-controls="rail"] #chartWrap>#instrumentsDrawer{--drawer-width:430px;max-height:min(78dvh,calc(100% - 90px))}
 #instrumentsDrawer .chart-tools-heading{position:sticky;top:-10px;z-index:1;padding:4px 0 8px;background:var(--panel)}
-#instrumentsDrawer #gaugesCol{width:100%;grid-template-rows:170px 225px 165px;gap:8px}
+#instrumentsDrawer #gaugesCol{width:100%;grid-template-rows:auto auto auto;gap:8px}
 #chartPage:not([data-controls="phone"]) #measurePanel{inset:var(--drawer-top) auto auto var(--drawer-left)}
 
 /* Reserve the same edges for optional navigation overlays in both chart modes. */

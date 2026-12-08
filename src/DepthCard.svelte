@@ -19,7 +19,7 @@
   <span class="col"><span class="lbl">KEEL</span><span class="mono fw6 {depthClass}" class:drw={reading.keel !== null && reading.keel > 0 && reading.keel < 1} class:bad={reading.keel !== null && reading.keel <= 0} id="dKeel">{formatSubDepth(reading.keel)}</span></span>
   <span class="col"><span class="lbl">BOW</span><span class="mono fw6 {depthClass}" id="dBow">{formatSubDepth(reading.bow)}</span></span>
 </div>
-<div class="lbl" style="font-size:8px;margin-top:6px">DEPTH / HR · 24H</div>
+<div class="lbl" style="margin-top:6px">DEPTH / HR · 24H</div>
 <svg id="depthChart" bind:clientWidth={chartWidth} bind:clientHeight={chartHeight} viewBox="0 0 {width} 56" style="width:100%;height:46px;margin-top:2px">
   {#if range}
     <line x1="30" x2={width - 2} y1="4" y2="4" stroke="var(--grid)" stroke-dasharray="3 4"/>

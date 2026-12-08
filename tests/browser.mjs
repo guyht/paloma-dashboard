@@ -501,20 +501,23 @@ test('saved viewport tiles survive trimming, reload and loss of the Pi', async t
 
 
 test('one Tools palette keeps Layers and Routes reachable across chart layouts', async t => {
-  const { page } = await setup(t);
+  const app = await setup(t, { anchor: { type: 'circle', radius: 40 } });
+  const { page } = app;
   const expand = page.locator('#gaugeBtn');
   const instruments = page.locator('#chartInstrumentsBtn');
-  await page.waitForSelector('#boatG[data-position="fresh"]');
+  await page.waitForSelector('#boatG[data-position="fresh"]', { state: 'attached' });
   const alarm = page.locator('#alarmChip');
-  // Feed a layout-only sustained alarm, with no anchor event or Signal K writes.
-  await alarm.evaluate(el => {
-    const show = () => { el.hidden = false; el.textContent = '⚠ ANCHOR ALARM'; };
-    new MutationObserver(() => { if (el.hidden) show(); }).observe(el, { attributeFilter: ['hidden'] });
-    show();
-  });
+  // A real alarm from the anchor watch: the chip now lives in the app-level band,
+  // so the band is up and armed for every layout the loop below walks through.
+  await page.waitForFunction(() => document.getElementById('anchorBand').classList.contains('watch'));
+  app.anchorAlarm();
+  await page.waitForFunction(() => !document.getElementById('alarmChip').hidden);
   const alarmVisible = () => alarm.evaluate(el => {
     const rect = el.getBoundingClientRect();
-    return rect.width > 0 && el === document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+    const at = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+    // The chip is a composed control (drawn icon + label), so the point under its
+    // centre is one of its own children when it is the topmost thing there.
+    return rect.width > 0 && !!at && el.contains(at);
   });
   for (const [width,height] of [[390,844], [375,667], [844,390], [1024,768], [1200,820]]) {
     await page.setViewportSize({ width, height });
@@ -1535,6 +1538,10 @@ test('instrument labels sit on the 12 px floor and their cards grow instead of c
     const outside = railBox.bottom - (pageBox.top + Math.max(rail.parentElement.clientHeight, rail.parentElement.scrollHeight)) - 1;
     return { cards, overlap, scroll: rail.scrollHeight - rail.clientHeight, outside };
   });
+  // This fixture has no anchor API, so the degraded band stands at the top by
+  // design; the rail geometry below is what the assertion calls "the band down",
+  // so take the band out of the layout for the measurement.
+  await page.evaluate(() => { document.getElementById('anchorBand').hidden = true; });
   for (const [width, height] of [[1024, 768], [390, 844]]) {
     await page.setViewportSize({ width, height });
     await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
@@ -1565,6 +1572,7 @@ test('instrument labels sit on the 12 px floor and their cards grow instead of c
   // viewport cannot hold all five at 12 px.
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.evaluate(() => {
+    document.getElementById('anchorBand').hidden = false;
     const chip = document.getElementById('alarmChip');
     const show = () => { chip.hidden = false; chip.textContent = 'ANCHOR ALARM'; };
     new MutationObserver(() => { if (chip.hidden) show(); }).observe(chip, { attributeFilter: ['hidden'] });

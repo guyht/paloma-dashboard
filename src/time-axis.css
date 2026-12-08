@@ -1,10 +1,10 @@
 /* Shared TimeAxis — one component, two hosts. */
 .time-axis {
   --ta-now: 33.3333%;
-  --ta-accent: #43d6c5;
-  --ta-ink: #eef6f4;
-  --ta-muted: #9fb5b3;
-  --ta-edge: rgba(255, 255, 255, .16);
+  --ta-accent: var(--chrome-accent, #43d6c5);
+  --ta-ink: var(--chrome-ink, #eef6f4);
+  --ta-muted: var(--chrome-ink-dim, #9fb5b3);
+  --ta-edge: var(--chrome-rule, rgba(255, 255, 255, .16));
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) auto;
   align-items: center;
@@ -13,7 +13,7 @@
   height: 64px;
   padding: 0 12px;
   color: var(--ta-ink);
-  background: rgba(8, 16, 21, .94);
+  background: var(--chrome, rgba(8, 16, 21, .94));
   border-top: 1px solid var(--ta-edge);
   font: 12px/1.2 var(--font-ui, "Space Grotesk", system-ui, sans-serif);
   text-align: start;
@@ -45,8 +45,8 @@
   border-radius: 50%;
   display: grid;
   place-items: center;
-  color: #071014;
-  background: #f4fbf8;
+  color: var(--chrome, #071014);
+  background: var(--chrome-ink, #f4fbf8);
   cursor: pointer;
   padding: 0;
 }
@@ -93,7 +93,7 @@
   border-radius: 3px;
   background: rgba(8, 16, 21, .78);
   color: var(--ta-muted);
-  font-size: 9px;
+  font-size: 10px;
   letter-spacing: .02em;
   white-space: nowrap;
   overflow: hidden;
@@ -113,8 +113,8 @@
   top: 9px;
   left: 50%;
   transform: translateX(-50%);
-  color: #c8d8d5;
-  font-size: 9px;
+  color: var(--chrome-ink-dim, #c8d8d5);
+  font-size: 10px;
   line-height: 1;
   letter-spacing: .02em;
   font-variant-numeric: tabular-nums;
@@ -156,7 +156,7 @@
   left: 50%;
   transform: translate(-50%, -1px);
   color: var(--ta-accent);
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 700;
   letter-spacing: .08em;
 }
@@ -177,8 +177,8 @@
   transform: translate(-50%, -100%);
   padding: 2px 5px;
   border-radius: 4px;
-  background: #f4fbf8;
-  color: #071014;
+  background: var(--chrome-ink, #f4fbf8);
+  color: var(--chrome, #071014);
   font-family: var(--font-mono, "Chivo Mono", ui-monospace, monospace);
   font-size: 10px;
   font-weight: 700;

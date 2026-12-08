@@ -846,7 +846,7 @@ class WeatherPane {
         ctx.lineWidth=1
         ctx.beginPath();ctx.arc(cx,cy,10,0,Math.PI*2);ctx.fill();ctx.stroke()
         ctx.fillStyle='#8d1e1e'
-        ctx.font='700 15px ui-serif,Georgia,serif'
+        ctx.font='700 14px ui-monospace,SFMono-Regular,Menlo,monospace'
         ctx.fillText(label.text,cx,cy+1)
         ctx.font=monospace
       } else {

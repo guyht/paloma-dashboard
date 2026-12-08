@@ -62,6 +62,8 @@ class RasterPane {
   private height = 0
   private camera?: Camera
 
+  activeMap() { return this.loaded ? this.map : undefined }
+
   constructor(private host: HTMLElement, private changed: () => void) {}
 
   suspend() {
@@ -80,7 +82,6 @@ class RasterPane {
   private fallback() {
     this.unavailable = true
     this.suspend()
-    this.host.dataset.renderer = 'svg'
     this.changed()
   }
 
@@ -140,11 +141,14 @@ class RasterPane {
     map.on('idle', this.changed)
   }
 
-  update(source: ChartSource, camera: Camera): Coverage | null {
-    if (this.unavailable) return null
+  update(source: ChartSource, camera: Camera): Coverage | 'webgl' | null {
+    if (this.unavailable) return 'webgl'
     this.host.hidden = false
+    if (!this.map) {
+      try { this.open(camera) }
+      catch { this.fallback(); return 'webgl' }
+    }
     try {
-      if (!this.map) this.open(camera)
       const map = this.map!
       if (source.key !== this.state?.source.key) {
         if (this.state) {

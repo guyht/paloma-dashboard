@@ -42,6 +42,7 @@
         <button class="tbtn" id="zoomIn" type="button" aria-label="Zoom in">+</button>
         </div>
         <button type="button" class="tbtn" id="anchorPreviewBtn" aria-controls="anchorPreviewPanel" aria-expanded="false" hidden>Anchor preview</button>
+        <button class="tbtn" id="exploreChart" type="button" aria-pressed="false" title="Toggle 3D relief on the current chart" disabled>3D</button>
         <button class="tbtn" id="chartToolsBtn" type="button" aria-expanded="false" aria-controls="chartTools"><svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8l9-5 9 5-9 5z M3 12l9 5 9-5 M3 16l9 5 9-5"/></svg>Layers</button>
         <button class="tbtn" id="rteBtn" aria-controls="rteScrim" aria-expanded="false" type="button"><svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 17l4-10 6 10 4-10 M3 17h4v4H3z M17 3h4v4h-4z"/></svg>Routes</button>
         <button class="tbtn" id="chartMeasureBtn" aria-controls="measurePanel" aria-pressed="false" type="button" hidden><svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 16L16 3l5 5L8 21z M8 11l3 3 M12 7l3 3"/></svg>Measure</button>
@@ -69,7 +70,6 @@
         <div class="chart-tools-heading"><strong>Chart layers</strong><button class="tbtn" id="chartToolsClose" type="button">Close</button></div>
         <div class="chart-source-row"><label for="chartSource">Chart source</label><select id="chartSource" aria-label="Chart source"></select></div>
         <div id="layerSourceDetails"></div>
-        <button type="button" id="exploreChart" class="tbtn" hidden>Explore in 3D</button>
         <div class="chart-layer-buttons" role="group" aria-label="Chart overlays">
           <button class="tbtn" data-instrument="wind" id="windRoseBtn" type="button" aria-pressed="false">Wind rose</button>
           <button class="tbtn" data-instrument="depth" id="tideToggle" type="button" aria-pressed="false" aria-controls="tidePanel">Tide</button>
@@ -429,9 +429,5 @@
 <script src="device-cache.js"></script>
 <script src="ais.js"></script>
 <script type="module" src="startup.js"></script>
-<dialog id="sceneDialog" aria-labelledby="sceneTitle">
-  <header><strong id="sceneTitle">3D chart</strong><button id="sceneMeasure" class="tbtn" type="button" aria-pressed="false">Measure</button><form method="dialog"><button class="tbtn">Close</button></form></header>
-  <div class="scene-map"></div><footer><p class="scene-warning" role="alert" hidden>Chart resources unavailable · coverage incomplete</p><output aria-live="polite"></output></footer>
-</dialog>
 </body>
 </html>

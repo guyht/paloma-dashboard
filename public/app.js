@@ -356,6 +356,18 @@ var anchorOverlays=PalomaAnchorOverlays.create({current:overlayCurrent,headers:f
   },onChange:function(){scheduleRender();}
 });
 var anchorMapUI=PalomaAnchorMapUI.mount(anchorOverlays);
+var ownWeatherKey = null;
+function updateOwnWeather(t) {
+  var api=window.PalomaWeather;if(!api?.setOwnWind)return;
+  var w=D.trueWind, d=D.trueWindDirection, p=S.skPos;
+  var valid=S.sockState==='OPEN'&&p&&t-p.t<FIX_FRESH_MS&&w&&t-w.t<=30000&&numOr(w.v)!==null;
+  var direction=valid&&d&&Math.abs(d.t-w.t)<=15000&&t-d.t<=30000&&numOr(d.v)!==null?((d.v*R2D)%360+360)%360:null;
+  var key=valid?[p.lon,p.lat,w.t,w.v,direction].join('|'):'';
+  if(key===ownWeatherKey)return;
+  ownWeatherKey=key;
+  if(valid)api.setOwnWind(p.lon,p.lat,w.v,direction,w.t);
+  else api.setOwnWind(NaN,NaN,NaN,null,0);
+}
 function observeAnchorInputs(){
   var wind=D.trueWind,dir=D.trueWindDirection,heading=D.hdg,raw=D.depth,d=depthsM();
   var w=wind&&dir&&Math.abs(wind.t-dir.t)<=15000?{t:Math.min(wind.t,dir.t),speed:numOr(wind.v),direction:numOr(dir.v)}:wind&&numOr(wind.v)!==null&&wind.v<2/KN?{t:wind.t,speed:wind.v,direction:null}:null;
@@ -2207,7 +2219,7 @@ function render(mapOnly) {
   el.trackLbl.textContent = 'TRACK ' + fmtWin(cfg.windowMin) + ' · ' + n + ' PTS';
   renderServerNavigation(t);
   syncMapFs();
-  if(!mapOnly)observeAnchorInputs();
+  if(!mapOnly){observeAnchorInputs();updateOwnWeather(t);}
   anchorMapUI.render(overlayCurrent(),{underway:underway,ppm:ppm,depth:depthsM().bow,tide:overlayTideRange(),project:a?function(p){var q=toXY(p.lat,p.lon,a);return {x:VB.cx+q.x*ppm,y:VB.cy-q.y*ppm};}:null});
 
   // distance
@@ -3952,6 +3964,9 @@ function pageX(dx) {
 function setPage(i, initializing) {
   var next = clamp(i, 0, PAGE_N - 1);
   if (next !== curPage) {
+    if (chart3D) stopChart3D();
+    stopAnchorPreview(false);
+    window.PalomaWeather?.close(false);
     LS.set('aw.shared.page', pagesEl.children[next].id);
     if (chartSurface) closeChartSurface(false);
   }

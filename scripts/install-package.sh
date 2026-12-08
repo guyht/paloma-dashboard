@@ -96,6 +96,8 @@ mkdir -p "$package_dir"
 rsync -ac --delete \
   --exclude 'public/boat.json' \
   --exclude 'RELEASE.json' \
+  --exclude '/weather' \
+  --exclude 'public/weather' \
   "$staging/" "$package_dir/"
 
 boat_after=""

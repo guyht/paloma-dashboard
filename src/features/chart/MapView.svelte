@@ -9,9 +9,10 @@
   import 'maplibre-gl/dist/maplibre-gl.css';
   import { catalogue, resolvePair, type Chart } from './catalog';
   import { signalk } from '../../lib/signalk/client';
-  import { loadGrid, loadManifest, frameAt, defaultLayerFor, type Manifest } from '../weather/manifest';
+  import { loadGrid, loadManifest, frameAt, defaultLayerFor, type Manifest, type Layer } from '../weather/manifest';
   import { clearField, drawField } from '../weather/FieldLayer';
   import { clearIsobars, drawIsobars } from '../weather/IsobarLayer';
+  import TimeAxis from '../weather/TimeAxis.svelte';
   import { helm } from '../../next/state.svelte';
 
   let { server = '' }: { server?: string } = $props();
@@ -21,6 +22,20 @@
   let weatherOn = $state(false);
   let weatherBusy = $state(false);
   let manifest: Manifest | null = null;
+  /* Plain variable, not $state: the UI never reads it, and a rune here was the
+     one new thing in a refactor that broke map construction. */
+  let activeLayer: Layer | null = null;
+
+  async function renderAt(time: number) {
+    if (!map || !manifest || !activeLayer) return;
+    drawField(map, activeLayer, await loadGrid(server, frameAt(activeLayer, time)), manifest.bounds);
+
+    // Pressure is contoured as well as tinted: isobars are what a sailor reads.
+    const pressure = manifest.layers.find((l) => l.kind === 'pressure');
+    if (pressure) {
+      drawIsobars(map, pressure, await loadGrid(server, frameAt(pressure, time)), manifest.bounds);
+    }
+  }
 
   /* Weather is baked data served beside the app, not a Signal K resource: it
      must work whether or not the chart catalogue answers. */
@@ -31,17 +46,9 @@
     try {
       manifest ??= await loadManifest(server);
       const want = defaultLayerFor(helm.mode);
-      const layer = manifest.layers.find((l) => l.kind === want) ?? manifest.layers[0];
-      const frame = frameAt(layer, Date.now());
-      const grid = await loadGrid(server, frame);
-      weatherOn = drawField(map, layer, grid, manifest.bounds);
-      // Pressure is contoured as well as tinted: isobars are what a sailor reads.
-      const pressure = manifest.layers.find((l) => l.kind === 'pressure');
-      if (pressure && weatherOn) {
-        const pFrame = frameAt(pressure, Date.now());
-        const pGrid = await loadGrid(server, pFrame);
-        drawIsobars(map, pressure, pGrid, manifest.bounds);
-      }
+      activeLayer = manifest.layers.find((l) => l.kind === want) ?? manifest.layers[0];
+      await renderAt(Date.now());
+      weatherOn = true;
     } catch {
       weatherOn = false;
     } finally {
@@ -143,6 +150,12 @@
   >
     {weatherBusy ? 'Loading…' : 'Weather'}
   </button>
+
+  {#if weatherOn}
+    <div class="pointer-events-none absolute inset-x-2 bottom-2 z-10 flex justify-center">
+      <TimeAxis onchange={(t) => renderAt(t)} />
+    </div>
+  {/if}
   {#if status !== 'ready'}
     <div class="absolute inset-0 flex items-center justify-center">
       <span class="rounded-lg bg-panel/90 px-3 py-1.5 text-[12px] font-medium text-ink-dim">

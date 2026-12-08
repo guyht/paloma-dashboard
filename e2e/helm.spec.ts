@@ -98,3 +98,22 @@ test('settings is a modal above the anchor band and switches the theme', async (
   await page.getByRole('button', { name: 'Close settings' }).click();
   await expect(dialog).toBeHidden();
 });
+
+test('weather overlays the chart and the time axis scrubs the baked window', async ({ page }) => {
+  await page.goto('./');
+  const weather = page.getByRole('button', { name: 'Weather' });
+
+  await weather.click();
+  await expect(weather).toHaveAttribute('aria-pressed', 'true');
+
+  const slider = page.getByRole('slider', { name: 'Weather time' });
+  await expect(slider).toBeVisible();
+  const axis = slider.locator('xpath=../..');
+  await expect(axis).toContainText(/now/i);
+
+  await slider.fill('900');
+  await expect(axis).toContainText(/\+\d+ h/);
+
+  await page.getByRole('button', { name: 'Now' }).click();
+  await expect(axis).toContainText(/^now/i);
+});

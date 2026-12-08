@@ -10,7 +10,12 @@ import { defineConfig, devices } from '@playwright/test';
 export default defineConfig({
   testDir: './e2e',
   timeout: 45_000,
-  expect: { timeout: 10_000 },
+  expect: {
+    timeout: 10_000,
+    // Antialiasing on a WebGL page is not bit-identical between runs; a small
+    // ratio absorbs that without hiding layout drift.
+    toHaveScreenshot: { maxDiffPixelRatio: 0.03 }
+  },
   fullyParallel: false,
   reporter: [['list']],
   use: {

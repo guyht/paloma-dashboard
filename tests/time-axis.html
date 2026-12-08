@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TimeAxis fixture</title>
+<style>
+  html,body{margin:0;background:#0d1a20;color:#eef6f4;font-family:system-ui,sans-serif}
+  #chart{position:relative;width:1024px;height:520px;background:#123}
+  #bottomBar{height:44px;display:flex;align-items:center;padding:0 12px;background:#1a2b33;color:#cfe}
+  #history{width:1024px;height:88px;position:relative}
+</style>
+</head>
+<body>
+<div id="chart"><div id="bottomBar">route / mode actions</div></div>
+<div id="history"></div>
+<script type="module">
+  import { TimeAxis } from '/src/time-axis.ts'
+  const now = Date.now()
+  const frame = 3 * 3600_000
+  const frames = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16].map(i => now + i * frame)
+  const chart = document.getElementById('chart')
+  const events = []
+  const axis = new TimeAxis(chart, {
+    now,
+    host: 'weather',
+    onTime: (time, detail) => events.push({ time, live: detail.live, at: performance.now() })
+  })
+  axis.setFrames(frames)
+  window.axis = axis
+  window.events = events
+  window.axisFrames = frames
+  window.axisNow = now
+  window.mountHistory = () => {
+    const history = document.getElementById('history')
+    axis.mount(history)
+    axis.setAnchor(now)
+    axis.setFrames(frames, { keepTime: true })
+    axis.setTime(now + 6 * frame, { emit: false, snap: false })
+  }
+  window.hideAxis = () => { axis.hide(); document.getElementById('bottomBar').hidden = false }
+</script>
+</body>
+</html>

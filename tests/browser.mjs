@@ -976,7 +976,7 @@ test('phone tap opens anchor preview; non-circular zones have no radius control'
   await page.waitForSelector('#anchorPreviewPanel',{state:'hidden'});
 });
 
-test('Weather is visibly rendered in MapLibre, browsable by touch-width slider, and source-bound', async t => {
+test('Weather is visibly rendered in MapLibre, scrubbed by the shared time axis, and source-bound', async t => {
   const { page } = await setup(t,{viewport:{width:390,height:844},deviceScaleFactor:2,hasTouch:true});
   await page.waitForSelector('#boatG[data-position="fresh"]');
   await page.locator('#gaugeBtn').click();
@@ -984,6 +984,7 @@ test('Weather is visibly rendered in MapLibre, browsable by touch-width slider, 
   const region = await page.locator('#primaryRaster').boundingBox();
   const clip = { x:region.x + 45, y:region.y + 106, width:120, height:48 };
   const before = await page.screenshot({clip});
+  const statusBefore = await page.locator('.chart-status').boundingBox()
   await openChartTools(page);
   await page.getByRole('button',{name:'Weather',exact:true}).click();
   const drawer = page.locator('.weather-drawer');
@@ -1041,17 +1042,39 @@ test('Weather is visibly rendered in MapLibre, browsable by touch-width slider, 
   await drawer.getByRole('button',{name:'Currents',exact:true}).click();
   await page.waitForSelector('.weather-drawer[data-flow="animated"]');
 
-  const range=drawer.getByRole('slider',{name:'Weather time'});
-  const rail=await range.boundingBox();
-  const x=rail.x+12,y=rail.y+rail.height/2;
-  await page.mouse.move(x,y);
-  await page.mouse.down();
-  await page.mouse.move(rail.x+rail.width*.78,y,{steps:9});
-  await page.mouse.up();
-  await page.waitForFunction(f=>document.querySelector('.weather-drawer').dataset.frame!==f, first);
-  await drawer.getByRole('button',{name:'Play',exact:true}).click();
-  await drawer.getByRole('button',{name:'Pause',exact:true}).waitFor();
-  await drawer.getByRole('button',{name:'Pause',exact:true}).click();
+  const axis = page.locator('.time-axis')
+  await axis.waitFor()
+  const nowPin = await page.evaluate(() => {
+    const pin = document.querySelector('.time-axis .ta-now').getBoundingClientRect()
+    const rail = document.querySelector('.time-axis .ta-rail').getBoundingClientRect()
+    return (pin.left - rail.left) / rail.width
+  })
+  assert.ok(Math.abs(nowPin - 1 / 3) < .005, 'now is pinned at 33 %')
+  const rail=await axis.locator('.ta-rail').boundingBox()
+  const boatBefore = await page.locator('#boatG').getAttribute('transform')
+  const scaleBefore = await page.locator('#chartScale').textContent()
+  const x=rail.x+rail.width/3,y=rail.y+rail.height/2
+  await page.mouse.move(x,y)
+  await page.mouse.down()
+  await page.mouse.move(rail.x+rail.width*.78,y,{steps:9})
+  await page.mouse.up()
+  await page.waitForFunction(f=>document.querySelector('.weather-drawer').dataset.frame!==f, first)
+  const boatAfter = await page.locator('#boatG').getAttribute('transform')
+  assert.equal(await page.locator('#chartScale').textContent(), scaleBefore, 'scrubbing never changes zoom')
+  const centre = value => /translate\(([\d.]+) ([\d.]+)\)/.exec(value ?? '')?.slice(1).map(Number) ?? []
+  assert.deepEqual(centre(boatAfter), centre(boatBefore), 'scrubbing never re-centres the chart')
+  const afterPin = await page.evaluate(() => {
+    const pin = document.querySelector('.time-axis .ta-now').getBoundingClientRect()
+    const rail = document.querySelector('.time-axis .ta-rail').getBoundingClientRect()
+    return (pin.left - rail.left) / rail.width
+  })
+  assert.ok(Math.abs(afterPin - nowPin) < .002, 'the now-pin never moves while scrubbing')
+  assert.match(await axis.textContent(), /No recorded data/, 'the axis labels the empty past')
+  await axis.getByRole('button',{name:'Play',exact:true}).click()
+  await axis.getByRole('button',{name:'Pause',exact:true}).waitFor()
+  await page.waitForTimeout(1000)
+  await axis.getByRole('button',{name:'Pause',exact:true}).click()
+  await axis.getByRole('button',{name:'Back to now'}).click()
   await drawer.getByRole('button',{name:'Waves',exact:true}).click();
   assert.match(await drawer.textContent(), /significant height/);
   assert.equal(await drawer.getAttribute('data-flow'),null,'waves never use synthetic vectors');
@@ -1070,6 +1093,10 @@ test('Weather is visibly rendered in MapLibre, browsable by touch-width slider, 
   await drawer.getByRole('button',{name:'Close',exact:true}).click();
   await drawer.waitFor({state:'hidden'});
   await page.waitForSelector('#primaryRaster[data-renderer="maplibre"] canvas.maplibregl-canvas');
+  assert.equal(await page.locator('.time-axis').count(), 0, 'the axis leaves with the weather overlay')
+  const statusAfter = await page.locator('.chart-status').boundingBox()
+  assert.equal(statusAfter.height, statusBefore.height, 'the previous bottom bar is restored untouched')
+  assert.equal(statusAfter.y, statusBefore.y, 'the instrument rail never moves')
 
   if(process.env.PALOMA_WEATHER_REGIONAL_PROOF_DIR) {
     // Zoom from the flat harbour view to the broad coastal region, then use

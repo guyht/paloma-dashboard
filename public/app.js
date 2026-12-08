@@ -2009,8 +2009,12 @@ function chartPaintDepth(chart) {
   if (!chart || chart.kind === 'style') return -1;
   return chart.paintMax === undefined ? chart.maxzoom : chart.paintMax;
 }
+/* The proxied, server-cached charts are the boat's own chart set; an online
+ * imagery service can be deeper but it is not a chart, so it never wins here. */
 function deepestChart() {
-  return mapCharts.rows.filter(function (c) { return c.available && c.kind !== 'style'; })
+  var charts = mapCharts.rows.filter(function (c) { return c.available && c.kind !== 'style'; });
+  var served = charts.filter(function (c) { return c.serverCached; });
+  return (served.length ? served : charts)
     .reduce(function (best, c) { return !best || chartPaintDepth(c) > chartPaintDepth(best) ? c : best; }, null);
 }
 function restoreChartCatalogue() {

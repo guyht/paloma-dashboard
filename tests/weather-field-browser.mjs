@@ -284,6 +284,46 @@ test('field overlay: multiply over water, land untouched, opacity slider, cached
     await setOpacity(page, '55', box)
     await page.screenshot({ path: path.join(process.env.PALOMA_FIELD_PROOF_DIR, 'field-55.png') })
   }
+
+  // A moved view must be re-sampled, not left stale: zoom out two steps and
+  // check the field still covers what is on screen and still stops at land.
+  await setOpacity(page, '55', box)
+  const firstView = await page.evaluate(() => window.PalomaWeather.field())
+  for (let i = 0; i < 3; i++) { await page.locator('#zoomOut').click(); await page.waitForTimeout(400) }
+  await page.waitForFunction(first => {
+    const state = window.PalomaWeather.field()
+    return state.clip === 'water' && state.view !== first.view
+  }, firstView, { timeout: 30000 })
+  // The rebake is asynchronous: wait until the texture size/view pair is settled.
+  await page.waitForTimeout(2500)
+  const settled = await page.evaluate(() => window.PalomaWeather.field())
+  const zoomed = PNG.sync.read(await page.screenshot({ clip: box }))
+  await page.evaluate(() => {
+    const input = document.querySelector('#weatherFieldOpacity')
+    input.value = '0'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    return true
+  })
+  const bare = PNG.sync.read(await page.screenshot({ clip: box }))
+  await page.evaluate(() => {
+    const input = document.querySelector('#weatherFieldOpacity')
+    input.value = '55'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  let zLand = 0, zLandKept = 0, zWater = 0, zWaterChanged = 0
+  const za = pixels(bare), zb = pixels(zoomed)
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = y * width + x
+      if (near(za[i], LAND, 6)) { zLand++; if (delta(za[i], zb[i]) <= 4) zLandKept++ }
+      else if (near(za[i], WATER, 6)) { zWater++; if (delta(za[i], zb[i]) > 18) zWaterChanged++ }
+    }
+  }
+  console.log('ZOOMED', JSON.stringify({ settled, land: zLand, landKept: zLandKept, water: zWater, waterChanged: zWaterChanged }))
+  assert.ok(zLand > 400 && zWater > 400, 'the zoomed view still shows both: ' + zLand + '/' + zWater)
+  assert.ok(zLandKept >= zLand - Math.round(zLand * 0.01), 'zoomed: land untouched: ' + zLandKept + '/' + zLand)
+  assert.ok(zWaterChanged > zWater * 0.9, 'zoomed: water tinted: ' + zWaterChanged + '/' + zWater)
+  await page.screenshot({ path: path.join(process.env.PALOMA_FIELD_PROOF_DIR || '.', 'field-zoomed.png'), clip: box })
 })
 
 async function setOpacity(page, value, clip) {

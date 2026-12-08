@@ -235,7 +235,9 @@ async function run(engine, name, viewport) {
     // dense column, not from the sparse one the provider lists first.
     await page.evaluate(t => window.__palomaHistory.setTime(t), await at(0.10));
     await waitText('#windSpd', '9.7');
-    assert.equal(await text('#dirTxt'), 'S 166°');
+    // The card no longer draws a compass: the footer carries the apparent angle
+    // off the bow (52° starboard here) rather than a compass direction.
+    assert.equal(await text('#windAngleTxt'), '52° S');
     assert.equal(await text('#uwSog'), '3.9');
     assert.equal(await text('#uwCog'), '138°');
     assert.equal(await text('#trueWindSpd'), '7.8');
@@ -247,7 +249,7 @@ async function run(engine, name, viewport) {
     await page.evaluate(t => window.__palomaHistory.setTime(t), await at(0.40));
     await waitText('#windSpd', '—');
     await waitText('#trueWindSpd', '7.8');
-    assert.equal(await text('#dirTxt'), '—');
+    assert.equal(await text('#windAngleTxt'), '—');
     assert.equal(await page.locator('#windCard').evaluate(el => el.classList.contains('history-recorded-card')), true);
 
     // And the dense binding holds further along the window too.

@@ -486,7 +486,7 @@ test('TRUE WIND, DEPTH and COURSE are the design cards, 2-up, in rail type', asy
     sample('sog', 2.6), sample('cog', 3.73),                  // 214° over ground
     sample('hdg', 3.6),
   ]);
-  await page.waitForFunction(() => document.querySelector('#trueWindSpd').textContent === '14');
+  await page.waitForFunction(() => document.querySelector('#trueWindSpd').textContent === '14.0');
   await page.waitForFunction(() => document.querySelector('#cogTxt').textContent === '214');
   // A sparkline with 24 hours behind it draws a path, not an empty box.
   for (const id of ['windCard', 'depthCard', 'courseCard']) {
@@ -532,6 +532,49 @@ test('TRUE WIND, DEPTH and COURSE are the design cards, 2-up, in rail type', asy
       await page.locator('#' + id).screenshot({ path: path.join(process.env.PALOMA_PROOF_DIR, id + '.png') });
     }
     await page.locator('#gaugesCol').screenshot({ path: path.join(process.env.PALOMA_PROOF_DIR, 'rail.png') });
+  }
+});
+
+test('the three cards hold their lines on the 1024 helm', async t => {
+  const app = await setup(t, { viewport: { width: 1024, height: 768 } });
+  const { page } = app;
+  await page.waitForSelector('#boatG[data-position="fresh"]');
+  // A day of history, so the shot is the shipped card and not an empty band.
+  const nowHour = Math.floor(Date.now() / 3600000);
+  const buckets = {};
+  for (let i = 23; i >= 0; i--) {
+    const h = nowHour - i;
+    buckets[h] = { g: +(8 + 6 * Math.sin(i / 3.2)).toFixed(1), n: 4, sx: 0.4, sy: 0.9,
+      ssS: 0.6, ssN: 1, ps: +(4.2 + 1.8 * Math.sin(i / 2.4)).toFixed(2), pn: 1,
+      ds: +(6.4 + 0.6 * Math.cos(i / 4)).toFixed(2), dn: 1 };
+  }
+  await page.evaluate(b => localStorage.setItem('aw.shared.hr', b), JSON.stringify(buckets));
+  await page.reload();
+  await page.waitForSelector('#boatG[data-position="fresh"]');
+  const profile = JSON.parse(await fs.readFile(path.join(root, 'boat.default.json')));
+  const signals = Object.assign({}, ...Object.values(profile.items).map(item => item.signals));
+  const sample = (key, value) => ({ path: signals[key].path, value });
+  app.delta(6.4, sounder, 0, [sample('windSpd', 7.2), sample('windAng', 0.73),
+    sample('trueWind', 7.2), sample('trueWindDirection', 5.86), sample('sog', 2.6), sample('cog', 3.73)]);
+  await page.waitForFunction(() => document.querySelector('#cogTxt').textContent === '214');
+  // At the helm's own width the rail is ~370 px: no card may scroll sideways and
+  // the 2-up pair must still be a pair.
+  const rail = await page.evaluate(() => {
+    const col = document.getElementById('gaugesCol');
+    const boxes = ['depthCard', 'courseCard'].map(id => {
+      const r = document.getElementById(id).getBoundingClientRect();
+      return { id, x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width) };
+    });
+    const overflowing = ['windCard', 'depthCard', 'courseCard'].filter(id => {
+      const el = document.getElementById(id);
+      return el.scrollWidth - el.clientWidth > 1;
+    });
+    return { width: Math.round(col.getBoundingClientRect().width), boxes, overflowing };
+  });
+  assert.deepEqual(rail.overflowing, [], 'no rail card overflows at 1024');
+  assert.ok(Math.abs(rail.boxes[0].y - rail.boxes[1].y) <= 2, 'DEPTH and COURSE still share a row at 1024');
+  if (process.env.PALOMA_PROOF_DIR) {
+    await page.locator('#gaugesCol').screenshot({ path: path.join(process.env.PALOMA_PROOF_DIR, 'rail-1024.png') });
   }
 });
 

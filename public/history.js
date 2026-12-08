@@ -492,6 +492,7 @@ var PalomaHistory = (function () {
         I.wind({
           apparent: R(sample.windSpd == null ? null : sample.windSpd * KN),
           direction: R(wdg),
+          apparentAngle: R(sample.windAng == null ? null : sample.windAng * R2D),
           trueSpeed: R(sample.trueWind == null ? null : sample.trueWind * KN),
           trueDirection: R(sample.trueWindDirection == null ? null : (sample.trueWindDirection * R2D + 720) % 360),
           gust: null

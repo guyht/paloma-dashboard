@@ -2707,7 +2707,7 @@ function renderGaugeCards(t) {
     apparent: reading('windSpd', wkn), direction: { value: wdg, age: Math.max(staleLevel('windAng'), staleLevel('hdg')) },
     apparentAngle: reading('windAng', awaRad == null ? null : awaRad * R2D),
     trueSpeed: reading('trueWind', tws == null ? null : tws * KN), trueDirection: reading('trueWindDirection', twd),
-    gust: gustKn == null ? S.gust : gustKn
+    gust: gustKn
   });
 
   var depths = depthsM(), keelNow = depthM(), nowTick = Date.now();

@@ -6,7 +6,7 @@
   // The compass dial and the gust-reset button are gone: the dial made the card
   // about the pointer rather than the wind, and the reset was a control the
   // helm never needed (the 24 h line already carries the peak).
-  import { age, ageText, decimal, type Wind, type Hour } from './readings';
+  import { age, ageText, decimal, type Wind, type Hour, type Reading } from './readings';
   import Spark from './Spark.svelte';
 
   let { reading, history }: { reading: Wind; history: Hour[] } = $props();
@@ -18,8 +18,10 @@
   });
   let trueDir = $derived(reading.trueDirection.value);
   // Port/starboard is the sign convention the rest of the app uses: + is
-  // starboard. The mockup's "42° P" is a wind angle off the bow.
-  let appAngle = $derived(reading.apparentAngle.value);
+  // starboard. The mockup's "42° P" is a wind angle off the bow. Recorded
+  // history does not carry an apparent angle, so the line degrades to "—".
+  let appAngleReading = $derived(reading.apparentAngle ?? { value: null, age: 2, secs: null } as Reading);
+  let appAngle = $derived(appAngleReading.value);
   let appAngleTxt = $derived(appAngle === null ? '—'
     : Math.round(Math.abs(appAngle)) + '° ' + (appAngle >= 0 ? 'S' : 'P'));
 </script>
@@ -30,7 +32,7 @@
 </div>
 
 <div class="rail-val">
-  <span class="rail-num {age(reading.trueSpeed)}" id="trueWindSpd">{decimal(reading.trueSpeed.value, 0)}</span>
+  <span class="rail-num {age(reading.trueSpeed)}" id="trueWindSpd">{decimal(reading.trueSpeed.value)}</span>
   <span class="rail-unit">kn</span>
 </div>
 
@@ -50,6 +52,6 @@
     <span class={age(reading.apparent)} id="windSpd">{decimal(reading.apparent.value)}</span>
     <span class="rail-unit">kn</span>
     <span class="rail-sep">·</span>
-    <span class={age(reading.apparentAngle)} id="windAngleTxt">{appAngleTxt}</span>
+    <span class={age(appAngleReading)} id="windAngleTxt">{appAngleTxt}</span>
   </span>
 </div>

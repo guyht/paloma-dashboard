@@ -65,6 +65,14 @@ button,input,select,textarea{font-family:inherit}
   padding:calc(10px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
   background:var(--bg);color:var(--ink);font-family:var(--font-ui);transition:background .4s,color .4s}
 
+/* The shell bars stay dark in both modes, as in the design: a paper chart and
+   white cards framed by near-black chrome, with the mode pill as the one light
+   control. Scoping the palette here keeps every child on the tokens. */
+.helm-hdr,.anchor-band,.statusbar{
+  --panel:#111a23;--ink:#eef6f4;--ink-dim:#9fb5b3;--rule:rgba(255,255,255,.14);
+  --grid:#1a2530;--shadow:rgba(0,0,0,.45);
+  color:var(--chrome-ink);background:var(--chrome)}
+
 
 /* atomics */
 .fx{display:flex}.col{display:flex;flex-direction:column}

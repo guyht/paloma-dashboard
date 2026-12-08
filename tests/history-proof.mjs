@@ -130,6 +130,8 @@ async function run(engine, name, viewport) {
     await page.mouse.up();
     assert.equal(await page.locator('#historyBanner').isVisible(), false);
     if (!narrow) assert.equal(await page.locator(liveWind).textContent(), liveWindText);
+    const degradedDir = process.env.PALOMA_PROOF_DIR;
+    if (degradedDir) { await fs.mkdir(degradedDir, { recursive: true }); await page.screenshot({ path: path.join(degradedDir, `history-degraded-${viewport.width}.png`), animations: 'disabled' }); }
     console.log(`${name} ${viewport.width}x${viewport.height}: degraded greyed state OK (${errors.length} page errors)`);
     assert.deepEqual(errors, []);
     await browser.close();

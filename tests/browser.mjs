@@ -1483,7 +1483,7 @@ test('instrument labels sit on the 12 px floor and their cards grow instead of c
       assert.equal(state.overlap, false, `wind card rows do not overlap at ${width}x${height}`);
       assert.ok(state.outside <= 1, `rail stays inside the page at ${width}x${height}`);
       if (width === 1024) assert.ok(state.scroll <= 2,
-        `instrument rail fits 1024x768 with the band down: ${state.scroll} px over`);
+        `instrument rail fits 1024x768 with the band down: ${state.scroll} px over ${JSON.stringify(state.cards)}`);
       if (shots)
         await page.screenshot({ path: path.join(shots, 'instruments-' + width + (night ? '-night' : '-day') + '.png'), animations: 'disabled' });
     }

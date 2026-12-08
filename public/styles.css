@@ -60,7 +60,6 @@ input,textarea,select,.other,.note,.dbg td.val{-webkit-touch-callout:default;
 /* Form controls and icons do not get the UA font: an unstyled input or button
    falls back to Arial and every value in it renders off-design. */
 button,input,select,textarea{font-family:inherit}
-svg{font-family:var(--font-ui)}
 
 .app{position:fixed;inset:0;height:100dvh;display:flex;flex-direction:column;gap:12px;
   padding:calc(14px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));

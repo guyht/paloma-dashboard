@@ -15,7 +15,11 @@
 <div id="history"></div>
 <script type="module">
   import { TimeAxis } from '/src/time-axis.ts'
-  const now = Date.now()
+  // `?now=2026-12-08T12:00` freezes the anchor at a local wall-clock instant so
+  // a test can sit exactly on (or a few minutes before) a six-hour boundary
+  // instead of only meeting one when the runner's clock happens to.
+  const frozen = new URLSearchParams(location.search).get('now')
+  const now = frozen ? new Date(frozen).getTime() : Date.now()
   const frame = 3 * 3600_000
   const frames = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16].map(i => now + i * frame)
   const chart = document.getElementById('chart')

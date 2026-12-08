@@ -138,9 +138,11 @@
 }
 .ta-day-end .ta-day-label { left: auto; right: 4px; }
 /* The hour tick nearest the right edge moves with the clock: when its centred
-   label would spill into the Now button, end-align it with its own mark. */
-.ta-hour-end .ta-hour-label { left: auto; right: 0; transform: none; }
-.ta-hour-start .ta-hour-label { left: 0; transform: none; }
+   label would spill into the Now button, end-align it with its own mark. The
+   mark itself is a 1 px hairline sitting on the tick, so inset the text a
+   further 2 px to keep the whole box inside the rail, not just level with it. */
+.ta-hour-end .ta-hour-label { left: auto; right: 3px; transform: none; }
+.ta-hour-start .ta-hour-label { left: 1px; transform: none; }
 .ta-now {
   position: absolute;
   top: 2px;

@@ -207,3 +207,62 @@ test('TimeAxis at 390 px: hour row suppressed, one row, no label collisions', as
     await server.close()
   }
 })
+
+// The six-hourly tick lands on the rail's right edge at 00/06/12/18 local and
+// crawls away from it for the next half hour, so the right-most hour label
+// hangs past the rail for that whole window. Freeze the anchor on the boundary
+// and just after it: before the end flip the label measured +6.52 px at 12:00,
+// +5.57 at 12:05 and +4.62 at 12:10, which is what used to redden this suite
+// for the first minutes after every boundary (t_1c4c7963).
+test('TimeAxis at 1024 px: hour labels stay inside the rail across a six-hour boundary', async t => {
+  const server = await startServer()
+  const browser = await (process.env.PALOMA_BROWSER === 'webkit' ? webkit : chromium).launch()
+  try {
+    const page = await browser.newPage({ viewport: { width: 1100, height: 760 }, deviceScaleFactor: 1 })
+    const errors = []
+    page.on('pageerror', error => errors.push(error.message))
+    for (const stamp of ['2026-12-08T12:00', '2026-12-08T12:05', '2026-12-08T12:10']) {
+      await page.goto(origin + '/tests/time-axis.html?now=' + stamp)
+      await page.waitForFunction(() => window.axis && document.querySelector('.time-axis'))
+      const state = await page.evaluate(() => {
+        const grab = sel => [...document.querySelectorAll(sel)]
+          .filter(el => getComputedStyle(el).display !== 'none')
+          .map(el => {
+            const r = el.getBoundingClientRect()
+            return {
+              text: el.textContent, left: r.left, right: r.right, top: r.top, bottom: r.bottom,
+              flipped: el.parentElement.classList.contains('ta-hour-end')
+            }
+          })
+        const railBox = document.querySelector('.ta-rail').getBoundingClientRect()
+        return {
+          hours: grab('.ta-hour-label'),
+          days: grab('.ta-day-label'),
+          marks: document.querySelectorAll('.ta-hour').length,
+          rail: { left: railBox.left, right: railBox.right, width: railBox.width }
+        }
+      })
+      assert.ok(state.rail.width > 800, `${stamp}: the axis spans the chart bottom edge at 1024 px`)
+      assert.equal(state.hours.length, state.marks, `${stamp}: every six-hour mark shows its hour`)
+      for (const label of state.hours) {
+        const past = Math.max(state.rail.left - label.left, label.right - state.rail.right)
+        assert.ok(past <= 1,
+          `${stamp}: hour label "${label.text}" stays on the rail (${past.toFixed(2)} px outside the rail)`)
+      }
+      const last = state.hours.at(-1)
+      assert.ok(last.flipped, `${stamp}: the hour tick at the right edge is flipped inside the rail`)
+      const allLabels = [...state.hours, ...state.days]
+      for (let i = 0; i < allLabels.length; i++) {
+        for (let j = i + 1; j < allLabels.length; j++) {
+          const a = allLabels[i], b = allLabels[j]
+          const overlap = a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5
+          assert.ok(!overlap, `${stamp}: labels "${a.text}" and "${b.text}" overlap at 1024 px`)
+        }
+      }
+    }
+    assert.deepEqual(errors, [])
+  } finally {
+    await browser.close()
+    await server.close()
+  }
+})

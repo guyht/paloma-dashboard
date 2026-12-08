@@ -33,9 +33,10 @@ function tile(z, x, y, source) {
   return PNG.sync.write(image);
 }
 
-async function setup(t, { webgl = true, depthEnabled = true, localUsage = false, enabledItems = [], receiver, seedFixture } = {}) {
+async function setup(t, { webgl = true, depthEnabled = true, localUsage = false, enabledItems = [], receiver, seedFixture, relief } = {}) {
   const profile = JSON.parse(await fs.readFile(path.join(root, 'boat.json')));
   profile.localUsage = localUsage;
+  if (relief) profile.relief = relief;
   profile.items.depth.enabled = depthEnabled;
   for (const name of enabledItems) profile.items[name].enabled = true;
   profile.items.depth.signals.depth = { path: depthPath, source: sounder };
@@ -149,7 +150,7 @@ async function setup(t, { webgl = true, depthEnabled = true, localUsage = false,
     });
   });
   // Headless Chromium uses SwiftShader. Exercise the real MapLibre shader pipeline
-  // even when that software driver is flagged as slow, and test fallback separately.
+  // even when that software driver is flagged as slow.
   await context.addInitScript(allowWebGL => {
     const original = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function(type, ...options) {
@@ -216,7 +217,7 @@ async function rendered(page, split = false, verifyPosition = true) {
   const state = await page.locator('#chartWrap').evaluate(e => ({
     panes: [...e.querySelectorAll('.raster-pane')].map(p => ({ ...p.dataset })),
     source: document.getElementById('chartSourceStatus').textContent,
-    images: [...e.querySelectorAll('#tileG image')].length,
+    images: [...e.querySelectorAll('#primaryRaster image')].length,
     canvases: [...e.querySelectorAll('canvas')].map(c => [c.width, c.height]),
   }));
   if (process.env.PALOMA_PROOF_DIR) {
@@ -276,9 +277,26 @@ test('cold offline navigation restores the shell, bundled worker and version 1 t
   await app.offline();
   const cold = await app.open();
   await cold.waitForSelector('#primaryRaster[data-renderer="maplibre"] .maplibregl-canvas');
+  // Fonts are part of the shell, not a network dependency: a cold offline start
+  // must render the dashboard in its own faces, not fall back to system fonts.
+  const fonts = await cold.evaluate(async () => {
+    await document.fonts.ready;
+    return [...document.fonts].map(face => [face.family, face.status]);
+  });
+  for (const family of ['Chivo Mono', 'Silkscreen', 'Space Grotesk'])
+    assert.ok(fonts.some(([name, status]) => name.replace(/["']/g, '') === family && status === 'loaded'),
+      family + ' is cached and loaded offline');
   await rendered(cold, false, false);
   await cold.waitForFunction(() => document.querySelector('#chartSourceStatus').textContent.includes('saved catalogue'));
   assert.equal(await cold.locator('#boatG[data-position="fresh"]').count(), 0);
+});
+
+test('the relief tile source reaches the app when the profile defines it', async t => {
+  const relief = { tiles: 'relief/panama-etopo-2022-v1/{z}/{x}/{y}.png', encoding: 'terrarium',
+    minzoom: 6, maxzoom: 13, bounds: [-83, 7, -77, 10], attribution: 'ETOPO 2022' };
+  const { page } = await setup(t, { relief });
+  await page.waitForSelector('#boatG[data-position="fresh"]');
+  assert.deepEqual(await page.evaluate(() => window.BoatProfile.relief), relief);
 });
 
 test('configured depth accepts the pinned sounder and propagates missing readings', async t => {
@@ -311,15 +329,18 @@ test('configured depth accepts the pinned sounder and propagates missing reading
     id => document.getElementById(id).textContent === '—'));
 });
 
-test('SVG charts stay usable without WebGL and disabled depth stays hidden', async t => {
+test('without WebGL the raster chart reports unavailable and disabled depth stays hidden', async t => {
   const { page } = await setup(t, { webgl: false, depthEnabled: false });
   await page.waitForSelector('#boatG[data-position="fresh"]');
   assert.equal(await page.locator('[data-instrument="depth"].card').isVisible(), false);
-  await page.waitForSelector('#primaryRaster[data-renderer="svg"]', { state: 'attached' });
-  await rendered(page);
+  // MapLibre is the only chart renderer. A device without WebGL gets no raster
+  // chart at all, rather than a second SVG renderer inside app.js.
+  await page.waitForSelector('#primaryRaster[data-renderer="svg"][data-coverage="null"]', { state: 'attached' });
+  assert.equal(await page.locator('#primaryRaster .maplibregl-canvas').count(), 0);
+  assert.equal(await page.locator('#primaryRaster image').count(), 0);
   await page.locator('#gaugeBtn').click();
   await page.locator('#compareCharts').click();
-  await rendered(page, true);
+  await page.waitForSelector('#comparisonRaster[data-renderer="svg"][data-coverage="null"]', { state: 'attached' });
 });
 
 test('coverage and missing tile warnings follow the selected chart', async t => {
@@ -481,7 +502,7 @@ test('feedback can mark a screen area and retain a local comment across reload',
   assert.deepEqual([note.x,note.y,note.w,note.h], [150,180,100,40]);
 });
 
-test('a styled chart reports missing WebGL and a raster selection recovers in SVG', async t => {
+test('a styled chart reports missing WebGL and a raster selection stays unavailable without it', async t => {
   const { page } = await setup(t, { webgl: false });
   await page.waitForSelector('#boatG[data-position="fresh"]');
   await page.locator('#gaugeBtn').click();
@@ -490,7 +511,10 @@ test('a styled chart reports missing WebGL and a raster selection recovers in SV
   await page.waitForFunction(() => document.querySelector('#chartWarning').textContent.includes('requires WebGL'));
   assert.ok(await page.locator('#exploreChart').isDisabled());
   await page.selectOption('#chartSource', chartIds[0]);
-  await page.waitForSelector('#primaryRaster[data-renderer="svg"][data-coverage="complete"]', {state:'attached'});
+  // Switching back to a raster source cannot recover through an SVG engine:
+  // there is no chart, and the pane says so instead of claiming coverage.
+  await page.waitForSelector('#primaryRaster[data-coverage="null"]', {state:'attached'});
+  assert.equal(await page.locator('#primaryRaster image').count(), 0);
 });
 
 test('paired same-origin collector accepts local interaction batches', async t => {

@@ -114,7 +114,16 @@ function isTile(url, clientId) {
 }
 function rasterResponse(r) { return r && r.ok && r.type !== 'opaque' && /^image\/(png|jpeg|webp|gif|avif)(?:;|$)/i.test(r.headers.get('content-type') || ''); }
 var SHELL = [
-  './', 'index.html', 'device-cache.js', 'offline-regions.js', 'app.js', 'ais.js', 'tracks.js', 'anchor.js', 'chart-sources.js', 'bindings.js', 'startup.js', 'boat.json', 'boat.schema.json', 'energy.js', 'charts.js', 'tides.js', 'anchoring.js', 'anchor-overlays.js', 'anchor-map-ui.js', 'styles.css',
+  './', 'index.html', 'chart-tools.js', 'device-cache.js', 'offline-regions.js', 'app.js', 'ais.js', 'tracks.js', 'anchor.js', 'chart-sources.js', 'bindings.js', 'startup.js', 'boat.json', 'boat.schema.json', 'energy.js', 'charts.js', 'tides.js', 'anchoring.js', 'anchor-overlays.js', 'anchor-map-ui.js', 'styles.css',
+  'fonts.css',
+  'fonts/ChivoMono-400.woff2',
+  'fonts/ChivoMono-500.woff2',
+  'fonts/ChivoMono-600.woff2',
+  'fonts/Silkscreen-400.woff2',
+  'fonts/SpaceGrotesk-400.woff2',
+  'fonts/SpaceGrotesk-500.woff2',
+  'fonts/SpaceGrotesk-600.woff2',
+  'fonts/SpaceGrotesk-700.woff2',
   'icon.svg', 'manifest.webmanifest'
 ].concat(self.dashboardAssets);
 

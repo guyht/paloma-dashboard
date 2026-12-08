@@ -12,6 +12,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 
 <link rel="stylesheet" href="build/main.css">
+<link rel="stylesheet" href="fonts.css">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -110,8 +111,6 @@
         <div class="raster-pane" id="comparisonRaster" aria-hidden="true" hidden></div>
       <svg id="chart" viewBox="0 0 800 800" style="width:100%;height:100%" preserveAspectRatio="xMidYMid meet">
         <svg id="primaryPane" width="100%" height="100%" overflow="hidden"><g id="panG">
-          <g id="tileG"></g>
-          <g id="wmsG"></g>
           <g id="chartOverlays"><g id="ringG"></g>
           <circle class="zone" id="zoneF" cx="400" cy="400" r="0"></circle>
           <circle class="zoneL" id="zoneL" cx="400" cy="400" r="0"></circle><path class="zone" id="zoneShapeF" display="none"></path><path class="zoneL" id="zoneShapeL" display="none"></path>
@@ -134,7 +133,7 @@
           </g>
         </g></svg>
         <svg id="comparisonPane" x="50%" width="50%" height="100%" overflow="hidden" display="none">
-          <g id="comparisonPan"><g id="comparisonTiles"></g><use href="#chartOverlays"></use></g>
+          <g id="comparisonPan"><use href="#chartOverlays"></use></g>
           <path d="M0 0V10000" stroke="currentColor" stroke-width="2"/>
         </svg>
       </svg>

@@ -567,6 +567,19 @@
     "localUsage": {
       "type": "boolean",
       "description": "Enable local interaction recording and feedback controls for this installation."
+    },
+    "relief": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tiles", "encoding", "minzoom", "maxzoom", "bounds", "attribution"],
+      "properties": {
+        "tiles": { "type": "string", "minLength": 1 },
+        "encoding": { "type": "string" },
+        "minzoom": { "type": "number" },
+        "maxzoom": { "type": "number" },
+        "bounds": { "type": "array" },
+        "attribution": { "type": "string", "minLength": 1 }
+      }
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",

@@ -18,9 +18,24 @@ Search for `paloma-dashboard` under available webapps in the server’s App Stor
 
 ## Development and release
 
-Use Node.js 24. From the source checkout, run `npm ci`, `npm run check`, `npm test`, and `npm run build`. Serve `public/` with `python3 -m http.server 8080 --directory public --bind 127.0.0.1`. To run the browser fixtures, install the Playwright browsers and run `npm run test:browser`. Static previews show missing readings until connected to Signal K.
+Use Node.js 24. From the source checkout, run `npm ci`, `npm run check`, `npm test`, and `npm run build`. Serve `public/` with `python3 -m http.server 8080 --directory public --bind 127.0.0.1`. Static previews show missing readings until connected to Signal K.
 
 Run `npm pack` after building. The archive contains the Svelte instrument code, the MapLibre renderer, its worker and styles, and the editable boat profile. Signal K serves these static assets locally. The TypeScript and Svelte source is in `src/`; the existing marine calculations, controls and service worker are in `public/`.
+
+### Browser checks
+
+From the repository root with Node.js 24, install dependencies, build the dashboard, and run the Chromium fixtures. The tests serve the dashboard with synthetic Signal K data.
+
+```sh
+npm ci
+npm run build
+npx --no-install playwright install chromium
+npm run test:browser
+```
+
+On Linux, add `--with-deps` to the Playwright install command if you need system dependencies. To run the same fixtures in WebKit, install it with `npx --no-install playwright install webkit` and run `PALOMA_BROWSER=webkit npm run test:browser`.
+
+For screenshots from a pull request, open the PR’s **Checks** tab, select **Dashboard browser checks**, and open the workflow run’s **Summary**. While signed in to GitHub, download `dashboard-chromium-<PR head SHA>` from **Artifacts** within three days. The archive contains the screenshots captured during the run, `browser.log`, and `commit.txt` with the tested SHA.
 
 ## Charts and offline operation
 

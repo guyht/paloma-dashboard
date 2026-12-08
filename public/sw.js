@@ -114,7 +114,7 @@ function isTile(url, clientId) {
 }
 function rasterResponse(r) { return r && r.ok && r.type !== 'opaque' && /^image\/(png|jpeg|webp|gif|avif)(?:;|$)/i.test(r.headers.get('content-type') || ''); }
 var SHELL = [
-  './', 'index.html', 'chart-tools.js', 'device-cache.js', 'offline-regions.js', 'app.js', 'ais.js', 'tracks.js', 'anchor.js', 'chart-sources.js', 'bindings.js', 'startup.js', 'boat.json', 'boat.schema.json', 'energy.js', 'charts.js', 'tides.js', 'anchoring.js', 'anchor-overlays.js', 'anchor-map-ui.js', 'styles.css',
+  './', 'index.html', 'chart-tools.js', 'device-cache.js', 'offline-regions.js', 'app.js', 'ais.js', 'tracks.js', 'anchor.js', 'chart-sources.js', 'bindings.js', 'startup.js', 'boat.default.json', 'boat.schema.json', 'energy.js', 'charts.js', 'tides.js', 'anchoring.js', 'anchor-overlays.js', 'anchor-map-ui.js', 'styles.css',
   'fonts.css',
   'fonts/ChivoMono-400.woff2',
   'fonts/ChivoMono-500.woff2',
@@ -148,7 +148,15 @@ async function migrateLegacyTiles() {
 }
 self.addEventListener('install', function (e) {
   e.waitUntil(Promise.all([
-    caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }),
+    caches.open(CACHE).then(function (c) {
+      return c.addAll(SHELL).then(function () {
+        // The vessel profile belongs to the boat, not to the package. Cache it
+        // when this install has one and carry on when it does not.
+        return Promise.all(['boat.json', 'boat.default.json'].map(function (name) {
+          return c.add(new URL(name, self.registration.scope).href).catch(function () {});
+        }));
+      });
+    }),
     migrateLegacyTiles()
   ]).then(function () { return self.skipWaiting(); }));
 });

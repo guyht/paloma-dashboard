@@ -42,7 +42,7 @@ function tile(z, x, y, source) {
 }
 
 async function setup(t, { webgl = true, depthEnabled = true, localUsage = false, enabledItems = [], receiver, seedFixture, relief, anchor, viewport = { width: 1200, height: 820 }, hasTouch = false, deviceScaleFactor = 1 } = {}) {
-  const profile = JSON.parse(await fs.readFile(path.join(root, 'boat.json')));
+  const profile = JSON.parse(await fs.readFile(path.join(root, 'boat.default.json')));
   profile.localUsage = localUsage;
   if (relief) profile.relief = relief;
   profile.items.depth.enabled = depthEnabled;
@@ -884,7 +884,7 @@ test('wind, bank, solar, climate and vessel cards display Signal K readings acro
   const app = await setup(t, { webgl: false, enabledItems: ['battery', 'solar', 'climate', 'energy'] });
   const { page } = app;
   await page.waitForSelector('#primaryChartUnavailable');
-  const profile = JSON.parse(await fs.readFile(path.join(root, 'boat.json')));
+  const profile = JSON.parse(await fs.readFile(path.join(root, 'boat.default.json')));
   const signals = Object.assign({}, ...Object.values(profile.items).map(item => item.signals));
   const sample = (key, value) => ({ path: signals[key].path, value });
   const values = Object.entries({ windSpd: 5, windAng: 0, soc: 0.15, shuntPower: 0,

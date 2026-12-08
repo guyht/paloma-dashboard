@@ -4454,6 +4454,34 @@ window.addEventListener('paloma-weather-change', function (e) {
 $('watchSummary').addEventListener('click', function () {
   toggleChartSurface('readings');
 });
+
+/* ---------- Plan / Sail / Anchor mode switch ----------
+   index.html ships the three buttons with data-set-mode, but nothing wired
+   them: clicking did nothing, no button showed as selected, and the page had
+   no mode at all. The app has two chart states (cfg.mapMode anchor|underway);
+   the design has three modes, so plan and sail both mean under way. */
+(function () {
+  var opts = document.querySelectorAll('.mode-opt[data-set-mode]');
+  if (!opts.length) return;
+  var VALID = { plan: 1, sail: 1, anchor: 1 };
+  function applyMode(mode) {
+    if (!VALID[mode]) return;
+    cfg.mode = mode;
+    document.documentElement.dataset.mode = mode;
+    document.documentElement.dataset.mapMode = mode === 'anchor' ? 'anchor' : 'underway';
+    Array.prototype.forEach.call(opts, function (b) {
+      var on = b.dataset.setMode === mode;
+      if (b.classList.contains('on') !== on) b.classList.toggle('on', on);
+      if (b.getAttribute('aria-pressed') !== String(on)) b.setAttribute('aria-pressed', String(on));
+    });
+    saveCfg();
+    window.dispatchEvent(new CustomEvent('paloma-mode', { detail: { mode: mode } }));
+  }
+  Array.prototype.forEach.call(opts, function (b) {
+    b.addEventListener('click', function () { applyMode(b.dataset.setMode); });
+  });
+  applyMode(VALID[cfg.mode] ? cfg.mode : 'anchor');
+})();
 function closeChartSurface(restore) {
   var previous = chartSurface;
   showChartSurface(null);

@@ -1389,9 +1389,20 @@ test('instrument labels sit on the 12 px floor and their cards grow instead of c
     .filter(el => el.getBoundingClientRect().height > 0)
     .map(el => ({ text: el.textContent.trim().slice(0, 28), px: parseFloat(getComputedStyle(el).fontSize) })));
   const fit = () => page.evaluate(() => {
+    // The fixture vessel has no battery, solar or climate sensors, so those
+    // cards would render em dashes and never reach the width a real reading
+    // needs. Write representative values in, then measure in this same task so
+    // the instrument renderer cannot overwrite them mid-measure.
+    const write = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
+    write('voltTxt', '26.80'); write('ampsTxt', '+0.0'); write('epochSocTxt', '98.0%');
+    write('housePowerTxt', '+0 W'); write('itempTxt', '29.6'); write('humTxt', '76');
+    write('otempTxt', '28.2'); write('ohumTxt', '84');
     const rail = document.getElementById('gaugesCol');
     const cards = [...rail.querySelectorAll('.card')].map(card => ({
-      id: card.id, over: card.scrollHeight - card.clientHeight }));
+      id: card.id, over: card.scrollHeight - card.clientHeight,
+      // 12 px labels can push a number past the card's right edge, where the
+      // card box then paints it clipped; horizontal overflow is the tell.
+      ox: card.scrollWidth - card.clientWidth }));
     const rows = [...document.getElementById('windCard').querySelectorAll('.grow')]
       .map(el => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; });
     const overlap = rows.some((row, i) => i && row.top < rows[i - 1].bottom - .5);
@@ -1415,7 +1426,7 @@ test('instrument labels sit on the 12 px floor and their cards grow instead of c
       const small = (await labels()).filter(label => label.px < 12);
       assert.deepEqual(small, [], `instrument labels below 12 px at ${width}x${height}`);
       const state = await fit();
-      assert.ok(state.cards.every(card => card.over <= 2),
+      assert.ok(state.cards.every(card => card.over <= 2 && card.ox <= 1),
         `cards fit their contents at ${width}x${height}: ${JSON.stringify(state.cards)}`);
       assert.equal(state.overlap, false, `wind card rows do not overlap at ${width}x${height}`);
       assert.ok(state.outside <= 1, `rail stays inside the page at ${width}x${height}`);
@@ -1439,7 +1450,7 @@ test('instrument labels sit on the 12 px floor and their cards grow instead of c
   await page.waitForFunction(() => document.getElementById('anchorBand').getBoundingClientRect().height > 0);
   await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
   const bandUp = await fit();
-  assert.ok(bandUp.cards.every(card => card.over <= 2), 'cards fit their contents with the alarm band up');
+  assert.ok(bandUp.cards.every(card => card.over <= 2 && card.ox <= 1), 'cards fit their contents with the alarm band up');
   assert.ok(bandUp.outside <= 1, 'rail box stays inside the page with the alarm band up');
   assert.deepEqual((await labels()).filter(label => label.px < 12), []);
 });

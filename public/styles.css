@@ -366,7 +366,11 @@ summary{display:flex;align-items:center;gap:6px;min-height:44px;cursor:pointer}
 .wind-readings .mono{font-size:27px;line-height:1.1}
 .wind-readings .lbl{font-size:12px;letter-spacing:.5px}
 .wind-readings #trueWindSpd{margin-top:7px}
-.grow{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+/* A label and its value share one line only while they fit. 12 px labels plus a
+   16 px value need ~100 px; in the narrow two-up rail they do not, so the row
+   wraps and the card grows a line instead of pushing the number past its edge. */
+.grow{display:flex;align-items:baseline;justify-content:space-between;gap:0 8px;flex-wrap:wrap}
+.grow>:last-child{margin-left:auto}
 .gauges .grow{line-height:1}
 .barbg{height:14px;border-radius:3px;background:var(--grid);overflow:hidden;flex:1;position:relative}
 .barfill{height:100%;background:repeating-linear-gradient(90deg,var(--cy) 0 8px,transparent 8px 11px);transition:width .8s}
@@ -732,7 +736,8 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--cy)}
 .chartbox>.lbl{font-size:12px;line-height:1.35;flex-shrink:0}
 .chartbox>svg{display:block;width:100%;flex:1;min-height:0;overflow:hidden}
 .chartbox svg:focus-visible{outline:1px solid var(--cy);outline-offset:0}
-.air-reading{display:flex;justify-content:space-between;align-items:center;gap:7px;margin-top:16px;font:12px 'Chivo Mono',monospace;white-space:nowrap}
+.air-reading{display:flex;justify-content:space-between;align-items:center;gap:2px 7px;margin-top:16px;font:12px 'Chivo Mono',monospace;flex-wrap:wrap}
+.air-reading>:last-child{white-space:nowrap;margin-left:auto}
 .air-reading b{font-size:17px;font-weight:500}
 .air-card .sensor-note{font-size:12px;text-align:right}
 @media (min-width:601px) and (max-width:1000px){

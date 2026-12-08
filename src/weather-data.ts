@@ -1,6 +1,16 @@
 export type Bounds = [number,number,number,number]
-export type LayerId = 'wind'|'gust'|'wave'|'current'|'radar'|'lightning'
-export const layerIds: LayerId[] = ['wind','gust','wave','current','radar','lightning']
+export type LayerId = 'wind'|'gust'|'wave'|'current'|'pressure'|'precip'|'wavePeriod'|'waveDirection'|'swell'|'swellPeriod'|'swellDirection'|'radar'|'lightning'
+export const layerIds: LayerId[] = ['wind','gust','wave','current','pressure','precip','wavePeriod','waveDirection','swell','swellPeriod','swellDirection','radar','lightning']
+// Every supplied layer is a grid unless it is a point list. The accepted value
+// range is part of the contract: a pressure grid in kPa, a precip grid in
+// inches or a direction in radians is rejected here rather than drawn wrong.
+export const gridRanges:Record<Exclude<LayerId,'lightning'>,[number,number]> = {
+  wind:[-150,150], gust:[0,150], wave:[0,45], current:[-20,20],
+  pressure:[850,1100], precip:[0,200],
+  wavePeriod:[0,60], waveDirection:[0,360],
+  swell:[0,45], swellPeriod:[0,60], swellDirection:[0,360],
+  radar:[-40,100]
+}
 export type Frame = {valid:number;url:string}
 export type Layer = {id:LayerId;kind:'forecast'|'observed';run:number|null;bounds:Bounds;width:number;height:number;frames:Frame[]}
 export type Manifest = {source:string;maxAgeMinutes:number;layers:Partial<Record<LayerId,Layer>>;preview:boolean}
@@ -89,8 +99,7 @@ export function parseFrame(value:unknown,layer:Layer,valid=0):WeatherFrame {
       return n
     }))
   }
-  const max=layer.id==='current'?20:layer.id==='wave'?45:layer.id==='radar'?100:150
-  const min=isFlow(layer.id)?-max:layer.id==='radar'?-40:0
+  const [min,max]=gridRanges[layer.id]
   const values=component(r.values,min,max)
   return isFlow(layer.id)?{values,north:component(r.north,min,max)}:{values}
 }
@@ -133,7 +142,7 @@ export function status(m:Manifest,l:Layer,now=Date.now()) {
 export function preview():Manifest {
   const layers:Manifest['layers']={}
   const run=Date.UTC(2026,11,1,12)
-  for(const id of ['wind','gust','wave','current'] as const) {
+  for(const id of ['wind','gust','wave','current','pressure','precip'] as const) {
     layers[id]={id,kind:'forecast',run,width:57,height:37,bounds:[-100,-5,-48,29],frames:Array.from({length:13},(_,i)=>({valid:run+i*3*3600000,url:''}))}
   }
   return {preview:true,source:'Caribbean demo',maxAgeMinutes:1,layers}
@@ -151,6 +160,10 @@ export function previewFrame(l:Layer,index:number):Grid {
     if(l.id==='gust') values[p]=4+18*mass+8*ripple
     if(l.id==='wave') values[p]=.4+3*mass+1.7*band*ripple
     if(l.id==='current') { values[p]=-1.2*mass+.8*ripple;north![p]=.55*Math.sin(x*.18-y*.15+t) }
+    // A broad pressure wave with one closed low and one closed high, so the
+    // preview exercises isobars and both centre markers without a live feed.
+    if(l.id==='pressure') values[p]=1012+11*Math.sin(x*.17+t*.05)+7*Math.cos(y*.14)-9*mass
+    if(l.id==='precip') values[p]=Math.max(0,7*mass*ripple+2*band-1)
   }
   return {values,north}
 }

@@ -29,6 +29,9 @@
 .weather-swatches span { flex:1; min-width:0; text-align:center; padding-top:2px; border-top:5px solid var(--weather-swatch); font-size:10px; color:#e8f1ea; }
 .weather-legend > span { color:#e1eddd; font-size:11px; }
 .weather-meta, .weather-viewport { color:#c6d9d5; font-size:11px; line-height:1.3; overflow-wrap:anywhere; }
+.weather-isobar-switch { display:inline-flex; align-items:center; gap:.3rem; font-size:11px; color:#e1eddd; white-space:nowrap; }
+.weather-isobar-switch input { width:16px; height:16px; accent-color:#c3de8e; margin:0; }
+@media (pointer:coarse) { .weather-isobar-switch { min-height:44px; } }
 .weather-viewport { color:#ffe49d; }
 .weather-source-form { display:flex; flex-wrap:wrap; gap:.4rem; align-items:end; padding-top:.5rem; border-top:1px solid #557273; }
 .weather-source-form label { flex:1 1 12rem; display:grid; gap:.18rem; font-size:11px; }

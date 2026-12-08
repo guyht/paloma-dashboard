@@ -587,6 +587,44 @@ test('one Tools palette keeps Layers and Routes reachable across chart layouts',
   }
 });
 
+// The phone palette is the only route to the tool buttons and Layers replaces it
+// in place. A touch helm has no Escape key, so the layers panel must carry its
+// own way back: open it, and get the palette back with the same layout.
+for (const [width, height] of [[390, 844], [844, 390]]) test('phone Layers panel returns to the tools palette at ' + width + 'x' + height, async t => {
+  const { page } = await setup(t, { viewport: { width, height }, hasTouch: true });
+  await page.waitForSelector('#boatG[data-position="fresh"]');
+  await page.waitForFunction(() => document.getElementById('chartPage').dataset.controls === 'phone');
+  const palette = page.locator('#mobileChartTools'), layers = page.locator('#chartTools');
+  const paletteLayout = () => page.locator('#mobileChartTools .tbtn').evaluateAll(btns => btns
+    .map(btn => { const r = btn.getBoundingClientRect(); return [btn.id, Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)]; })
+    .filter(([, , , w]) => w > 0));
+  assert.equal(await palette.isVisible(), false);
+
+  await page.locator('#mobileChartToolsBtn').tap();
+  await palette.waitFor({ state: 'visible' });
+  const before = await paletteLayout();
+  assert.ok(before.length >= 3, 'the palette lists the tool buttons');
+
+  await page.locator('#chartToolsBtn').tap();
+  await layers.waitFor({ state: 'visible' });
+  assert.equal(await palette.isVisible(), false, 'Layers replaces the palette');
+  assert.equal(await page.locator('#chartToolsBack').isVisible(), true, 'the layers panel offers a written way back');
+
+  await page.locator('#chartToolsBack').tap();
+  await palette.waitFor({ state: 'visible' });
+  assert.equal(await layers.isVisible(), false, 'Back closes the layers panel');
+  assert.equal(await page.locator('#mobileChartToolsBtn').getAttribute('aria-expanded'), 'true');
+  assert.deepEqual(await paletteLayout(), before, 'the palette returns with the same layout');
+
+  // The Tools trigger is the other way out: it leads back to the palette instead
+  // of closing every surface and leaving the user on a bare chart.
+  await page.locator('#chartToolsBtn').tap();
+  await layers.waitFor({ state: 'visible' });
+  await page.locator('#mobileChartToolsBtn').tap();
+  await palette.waitFor({ state: 'visible' });
+  assert.equal(await layers.isVisible(), false);
+});
+
 test('anchor band carries the watch at app level and survives night mode and 150% text', async t => {
   const app = await setup(t, { anchor: { type: 'circle', radius: 40 } });
   const { page } = app;

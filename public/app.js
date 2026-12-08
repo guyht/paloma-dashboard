@@ -2601,13 +2601,13 @@ function renderPredictor(a, ppm, t) {
 /* ---------- route editor ----------
  * Points are held locally while editing and written back as one resource on
  * save, so a half-built route never lands on the plotter. */
-var ED = { on: false, id: null, name: 'Route', pts: [], sel: -1 };
+var ED = { on: false, id: null, name: 'Route', pts: [], sel: -1, valid: null, pairedToken: null };
 function routeEditorActive() { return ED.on && !chartSurface; }
 function edStart(id) {
   if (ED.on) return;
   var r = id ? RES.routes[id] : null;
-  ED.on = true; ED.id = id || null;
-  ED.name = r ? (r.name || 'Route') : 'Route ' + (Object.keys(RES.routes).length + 1);
+  ED.on = true; ED.id = null; ED.valid = readNavContext(); ED.pairedToken = cfg.token;
+  ED.name = r ? (r.name || 'Route') + ' copy' : 'Route ' + (Object.keys(RES.routes).length + 1);
   ED.pts = r ? featPts(r) : [];
   ED.sel = -1;
   closeRoutes();
@@ -2641,10 +2641,10 @@ function renderEditUI() {
   el.edName.textContent = ED.name;
   el.edInfo.textContent = ED.pts.length + (ED.pts.length > 1 ? ' · ' + fmtDist(routeLength(ED.pts)) : '');
   el.edDelPt.hidden = ED.sel < 0;
-  el.edSave.disabled = ED.pts.length < 2 || !cfg.token;
+  el.edSave.disabled = ED.pts.length < 2 || !cfg.token || !ED.valid?.() || cfg.token !== ED.pairedToken;
   el.edHint.textContent = !cfg.token ? 'Not paired — editing works but SAVE needs write access (SETUP → PAIR WITH SIGNALK).'
-    : ED.pts.length < 2 ? 'Long-press the chart to add points. A route needs at least two.'
-    : 'Long-press to add, tap a point to select, drag to move.';
+    : ED.pts.length < 2 ? 'Open Map actions (right-click, hold or Shift+F10) to add points. A route needs at least two.'
+    : 'Map actions to add; tap a point to select or drag to move.';
 }
 
 /* ---------- routes sheet ---------- */
@@ -2699,7 +2699,7 @@ function renderRouteList() {
         '<button class="tbtn" data-act="preview">Show on chart</button>' +
         (cfg.token ? '<button class="tbtn" data-act="go">' + (k === activeRouteId ? 'Restart course' : 'Activate route') + '</button>' : '') +
         (tools ? '<button class="tbtn" data-act="rev">Reverse course</button>' +
-          '<button class="tbtn" data-act="edit"' + (ED.on ? ' disabled' : '') + '>Edit</button><button class="tbtn" data-act="del">Delete</button>' : '') +
+          '<button class="tbtn" data-act="edit"' + (ED.on ? ' disabled' : '') + '>Edit a copy</button><button class="tbtn" data-act="del">Delete</button>' : '') +
         '</span></div>';
   }
   for (k in RES.waypoints) {
@@ -3206,60 +3206,214 @@ function glueTo(m, v) {   // pan so meter point m sits under viewBox point v
   freezeCamera();
 }
 
-function openMenu(clientX, clientY) {
-  if (measure.on || (ED.on && !routeEditorActive())) return;
-  var a0 = centerRef();
-  if (!a0) return;
-  var v = evToVb(clientX, clientY);
-  if (v.x < 0 || v.x > VB.w || v.y < 0 || v.y > VB.h) return;
-  // while editing, a long-press means "add a point here" — no menu
-  if (ED.on) {
-    var m0 = vbToM(v), p0 = fromXY(m0.x, m0.y, a0);
-    edAdd(p0.lat, p0.lon);
-    return;
+function mapTargets(v, ref) {
+  var hits = [], draft = routeEditorActive(), tolerance = 18;
+  function route(points, id, name, kind) {
+    var screen = points.map(function(p) { return chartPixel(p, ref); });
+    var nearest = null;
+    screen.forEach(function (p,i) {
+      if (!i || Math.hypot(p.x-screen[i-1].x,p.y-screen[i-1].y) < 1) return;
+      var hit = segmentHit(v, screen[i-1], p);
+      if (hit.distance <= tolerance && (!nearest || hit.distance < nearest.distance)) {
+        nearest = { kind:kind, id:id, name:name, before:i-1, points:points, distance:hit.distance };
+      }
+    });
+    if (nearest) hits.push(nearest);
   }
-  var pr = chartWrap.getBoundingClientRect();
-  var m = vbToM(v);
-  S.menu = { x: clientX - pr.left, y: clientY - pr.top, mx: m.x, my: m.y };
-  menuWrap.style.left = Math.round(S.menu.x) + 'px';
-  menuWrap.style.top = Math.round(S.menu.y) + 'px';
-  menuWrap.hidden = false;
+  if (draft) route(ED.pts.slice(), ED.id, ED.name, 'draft');
+  else {
+    Object.keys(RES.waypoints).forEach(function (id) {
+      var w = RES.waypoints[id], p = featPts(w)[0];
+      if (!p) return;
+      var xy = chartPixel(p,ref), distance = Math.hypot(xy.x-v.x,xy.y-v.y);
+      if (distance <= tolerance) hits.push({kind:'waypoints',id:id,name:w.name || 'Waypoint',point:p,distance:distance});
+    });
+    Object.keys(RES.routes).forEach(function (id) {
+      var r = RES.routes[id];
+      route(featPts(r),id,r.name || 'Route','routes');
+    });
+  }
+  return hits.sort(function(a,b) { return a.distance-b.distance || Number(b.kind === 'waypoints')-Number(a.kind === 'waypoints'); }).slice(0, 12);
 }
-function closeMenu() { S.menu = null; menuWrap.hidden = true; }
-
-menuBtn.addEventListener('click', function (e) {
-  e.stopPropagation();
-  var m = S.menu; if (!m) return;
-  var a = centerRef(); if (!a) return;
-  placeServerAnchor(fromXY(m.mx, m.my, a));
-  closeMenu();
+function openMenu(clientX, clientY, keyboard) {
+  if (chartInteractionBlocked(clientX)) return;
+  if (ED.on && !routeEditorActive() && !measure.on) return;
+  var ref = centerRef(), v = evToVb(clientX, clientY), p = chartPoint(v);
+  if (!ref || !p) return;
+  var pr = chartWrap.getBoundingClientRect();
+  var targets = measure.on ? [] : mapTargets(v, ref);
+  S.menu = { p:p, targets:targets, selected:0, valid:readNavContext(),
+    x:clientX-pr.left, y:clientY-pr.top, restore:keyboard ? document.activeElement : chart };
+  renderMapActions();
+  menuWrap.hidden = false;
+  menuWrap.style.left = '0px'; menuWrap.style.top = '0px';
+  menuWrap.style.left = Math.max(0, Math.min(S.menu.x, pr.width-menuWrap.offsetWidth)) + 'px';
+  menuWrap.style.top = Math.max(0, Math.min(S.menu.y, pr.height-menuWrap.offsetHeight)) + 'px';
+  menuWrap.focus({ preventScroll:true });
+}
+function closeMenu(restore) {
+  var menu = S.menu;
+  S.menu = null; menuWrap.hidden = true;
+  if (restore === true && menu && menu.restore) menu.restore.focus({preventScroll:true});
+}
+function openMeasureAt(a,b) {
+  startMeasure.call({id:'chart'});
+  if (a) measure.place(a, 'a');
+  if (b) measure.place(b, 'b');
+  scheduleRender(true);
+}
+function coordinateLabel(p) {
+  return Math.abs(p.lat).toFixed(5) + '° ' + (p.lat < 0 ? 'S' : 'N') + ' · ' +
+    Math.abs(p.lon).toFixed(5) + '° ' + (p.lon < 0 ? 'W' : 'E');
+}
+function renderMapActions() {
+  var m = S.menu, target = m.targets[m.selected], draft = routeEditorActive();
+  var options = $('mapActionTargets'), buttons = $('mapActionButtons');
+  options.replaceChildren(); buttons.replaceChildren();
+  $('mapActionTitle').textContent = target ? target.name + (target.points ? ' · leg ' + (target.before+1) : '') : 'Map position';
+  $('menuMarkBtn').hidden = !!target || draft || measure.on;
+  menuBtn.hidden = $('menuMarkBtn').hidden || !anchorWatch.snapshot.on;
+  menuBtn.textContent = 'Preview moving anchor here';
+  var coordinates = coordinateLabel(m.p);
+  $('mapPosition').textContent = coordinates;
+  function invoke(fn) {
+    if (S.menu !== m || !m.valid()) { closeMenu(true); return; }
+    closeMenu(true); fn();
+  }
+  function button(host, label, fn) {
+    var btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'cmenub'; btn.textContent = label;
+    btn.addEventListener('click', fn);
+    host.append(btn);
+  }
+  function action(label, fn) { button(buttons,label,function() { invoke(fn); }); }
+  if (m.targets.length) {
+    var select = document.createElement('select');
+    select.setAttribute('aria-label','Map target');
+    m.targets.concat([null]).forEach(function(t,i) {
+      var opt = document.createElement('option');
+      opt.value = i; opt.textContent = t ? (t.kind === 'waypoints' ? 'Waypoint: ' : 'Route: ') + t.name : 'Map position';
+      select.append(opt);
+    });
+    select.value = m.selected;
+    select.addEventListener('change', function() { m.selected = +select.value; renderMapActions(); options.firstChild.focus(); });
+    options.append(select);
+  }
+  if (measure.on) {
+    action('Set start here', function() { measure.place(m.p,'a'); scheduleRender(true); });
+    if (measure.a) action('Set end here', function() { measure.place(m.p,'b'); scheduleRender(true); });
+  } else if (target && target.points) {
+    var a = target.points[target.before], b = target.points[target.before+1];
+    action('Measure this leg', function() { openMeasureAt(a,b); });
+    if (target.kind === 'draft') action('Insert point in this leg', function() {
+      if (!routeEditorActive() || ED.pts[target.before] !== a || ED.pts[target.before+1] !== b) return;
+      ED.sel = target.before; edAdd(m.p.lat,m.p.lon);
+    });
+    else {
+      action('Show whole route', function() { previewResource('routes',target.id); });
+      if (!ED.on) action('Edit a copy of this route', function() {
+        edStart(null);
+        ED.name = target.name + ' copy';
+        ED.pts = target.points.map(function(p) { return {lat:p.lat,lon:p.lon}; });
+        renderEditUI(); scheduleRender(true);
+      });
+    }
+  } else if (target) {
+    action('Show waypoint', function() { previewResource('waypoints',target.id); });
+    action('Measure from waypoint', function() { openMeasureAt(target.point); });
+    action('Use waypoint as local mark', function() { setMark(target.point.lat,target.point.lon); scheduleRender(true); });
+  } else if (draft) {
+    action('Append draft point', function() { ED.sel = -1; edAdd(m.p.lat,m.p.lon); });
+  } else {
+    action('Measure from here', function() { openMeasureAt(m.p); });
+    action('Start route draft here', function() { edStart(null); edAdd(m.p.lat,m.p.lon); });
+  }
+}
+menuBtn.addEventListener('click', function () {
+  var m = S.menu;
+  if (!m || !m.valid() || !anchorWatch.snapshot.on) { closeMenu(true); return; }
+  // Chart context is preview-only. Starting a watch stays in the dedicated controls.
+  startAnchorPreview(m.p);
+});
+$('menuMarkBtn').addEventListener('click', function () {
+  var m = S.menu; if (!m || !m.valid()) { closeMenu(true); return; }
+  setMark(m.p.lat, m.p.lon);
+  closeMenu(true);
   render();
 });
-$('menuMarkBtn').addEventListener('click', function (e) {
-  e.stopPropagation();
-  var m = S.menu; if (!m) return;
-  var a = centerRef(); if (!a) return;
-  var p = fromXY(m.mx, m.my, a);
-  setMark(p.lat, p.lon);
-  closeMenu();
-  render();
+$('menuClose').addEventListener('click', function() { closeMenu(true); });
+menuWrap.addEventListener('keydown', function(e) {
+  if (e.key !== 'Escape') return;
+  e.preventDefault(); e.stopPropagation(); closeMenu(true);
+});
+document.addEventListener('pointerdown', function(e) {
+  if (S.menu && !menuWrap.contains(e.target)) closeMenu();
+});
+chart.addEventListener('keydown', function(e) {
+  if (e.target !== chart) return;
+  if (e.key === 'Escape' && window.PalomaWeather?.cancelPointPick?.()) {
+    e.preventDefault(); e.stopPropagation();
+  } else if ((e.key === 'Enter' || e.key === ' ') && !measure.on && !ED.on && !manualAnchor.draft && window.PalomaWeather?.pickPoint?.()) {
+    e.preventDefault(); e.stopPropagation();
+  } else if (e.key === 'ContextMenu' || e.shiftKey && e.key === 'F10') {
+    e.preventDefault();
+    var r = chart.getBoundingClientRect();
+    openMenu(r.left + VB.cx, r.top + VB.cy, true);
+  } else if (/^Arrow(Left|Right|Up|Down)$/.test(e.key) && centerRef()) {
+    e.preventDefault();
+    var shift = (e.shiftKey ? 80 : 24) / chartPpm();
+    view.mx += e.key === 'ArrowLeft' ? -shift : e.key === 'ArrowRight' ? shift : 0;
+    view.my += e.key === 'ArrowDown' ? -shift : e.key === 'ArrowUp' ? shift : 0;
+    freezeCamera(); scheduleRender(true);
+  } else if (measure.on && (e.key === 'Enter' || e.key === ' ')) {
+    e.preventDefault();
+    if (measure.place(chartPoint({x:VB.cx,y:VB.cy}))) scheduleRender(true);
+  }
 });
 
-var lpTimer = null, lpStart = null;
+var lpTimer = null, lpStart = null, heldUntil = 0;
 var touches = new Map(), pinch = null, panPt = null, edDrag = null;
+function chartInteractionBlocked(clientX) {
+  var state = $('chartStage').classList, bounds = chart.getBoundingClientRect();
+  return !!chart3D || state.contains('chart-blocked') ||
+    (state.contains('comparison-blocked') && clientX >= bounds.left + bounds.width / 2);
+}
+function cancelChartGesture() {
+  clearTimeout(lpTimer);
+  lpStart = pinch = panPt = aisPress = edDrag = measureDrag = null;
+  if (anchorPreviewDrag) cancelAnchorPreviewDrag();
+  for (var id of touches.keys()) {
+    if (chart.hasPointerCapture(id)) chart.releasePointerCapture(id);
+  }
+  touches.clear();
+}
+
 
 chart.addEventListener('pointerdown', function (e) {
-  if (e.button === 2) return;
+  if (e.button !== 0 || chartInteractionBlocked(e.clientX)) return;
+  heldUntil = 0;
+  if (anchorPreviewDrag) { cancelAnchorPreviewDrag(); return; }
+  if (!touches.size && grabAnchorPreview(e)) return;
   var target = touches.size ? null : hitAis(e.clientX, e.clientY);
   aisPress = target ? { id: target, pointer: e.pointerId, x:e.clientX, y:e.clientY } : null;
+  if (target && e.cancelable) e.preventDefault();
   touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
   try { chart.setPointerCapture(e.pointerId); } catch (err) {}
   if (touches.size === 2) {
-    clearTimeout(lpTimer); lpStart = null; panPt = null; closeMenu();
+    clearTimeout(lpTimer); lpStart = null; panPt = null; aisPress = null; edDrag = null;
+    measureDrag = null; closeMenu(); scheduleRender(true);
     var p = Array.from(touches.values());
     var mid = evToVb((p[0].x + p[1].x) / 2, (p[0].y + p[1].y) / 2);
-    pinch = { d0: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y), z0: cfg.zoom, m: vbToM(mid) };
+    pinch = { d0: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y), z0: clampChartZoom(cfg.zoom), m: vbToM(mid) };
     return;
+  }
+  if (touches.size > 1) return;
+  if (measure.on) {
+    var endpoint = measureEndpointHit(e);
+    if (endpoint) {
+      measureDrag = { key:endpoint, id:e.pointerId, preview:measure[endpoint], x:e.clientX, y:e.clientY };
+      return;
+    }
   }
   // editing: grabbing an existing point drags it instead of panning the chart
   if (routeEditorActive()) {
@@ -3660,8 +3814,9 @@ $('edDelPt').addEventListener('click', function () {
   renderEditUI(); render();
 });
 $('edSave').addEventListener('click', function () {
+  if (!cfg.token || !ED.valid?.() || cfg.token !== ED.pairedToken || ED.pts.length < 2 || this.disabled) return;
   var self = this;
-  btnBusy(self, saveRoute(ED.id, ED.name, ED.pts).then(function () {
+  btnBusy(self, saveRoute(null, ED.name, ED.pts).then(function () {
     return loadResources();
   }).then(function () { edStop(); }), 'SAVED');
 });

@@ -2,8 +2,8 @@
   import RailCard from '../RailCard.svelte';
   import { fmt } from '../../../lib/units/format';
 
-  let { soc = null, solar = null, volts = null, amps = null }: {
-    soc?: number | null; solar?: number | null; volts?: number | null; amps?: number | null;
+  let { soc = null, solar = null, volts = null, amps = null, ahTonight = null }: {
+    soc?: number | null; solar?: number | null; volts?: number | null; amps?: number | null; ahTonight?: number | null;
   } = $props();
 
   /* Signal K publishes state of charge as a ratio (0..1), not a percentage;
@@ -20,4 +20,7 @@
     <span>{volts === null ? '—' : fmt(volts, 1)} V</span>
     <span>{amps === null ? '—' : fmt(amps, 1)} A</span>
   </div>
+  {#if ahTonight !== null}
+    <div class="font-mono text-[11px] tabular-nums text-ink-dim">{fmt(ahTonight, 0)} Ah tonight</div>
+  {/if}
 </RailCard>

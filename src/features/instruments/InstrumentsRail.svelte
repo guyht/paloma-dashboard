@@ -6,6 +6,7 @@
   import ClimateCard from './cards/ClimateCard.svelte';
   import WaypointCard from './cards/WaypointCard.svelte';
   import { SampleBuffer } from '../../lib/util/buffer';
+  import { ampHoursUntilSunrise, hoursUntilSunrise } from '../../lib/solar/sun';
 
   /* One hour of depth at 30 s resolution: enough for a minimum that means
      something, small enough to keep in memory on a Pi. */
@@ -41,6 +42,14 @@
     coverage={rev >= 0 ? depthBuffer.coverage(Date.now()) : 0}
   />
   <PowerCard
+    ahTonight={rev >= 0 ? ampHoursUntilSunrise(
+      n('electrical.batteries.house.current'),
+      (() => {
+        const lat = n('navigation.position.latitude');
+        const lon = n('navigation.position.longitude');
+        return lat === null || lon === null ? null : hoursUntilSunrise(lat, lon, new Date());
+      })()
+    ) : null}
     soc={n('electrical.batteries.house.capacity.stateOfCharge')}
     volts={n('electrical.batteries.house.voltage')}
     amps={n('electrical.batteries.house.current')}

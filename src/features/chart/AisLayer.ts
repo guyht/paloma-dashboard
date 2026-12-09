@@ -92,7 +92,7 @@ export function clearTargets(map: MapLibreMap) {
 
 /** Fetch the vessel list once and hand back drawable contacts. */
 export async function loadTargets(base = ''): Promise<Target[]> {
-  const res = await fetch(`${base}/signalk/v1/api/vessels`.replace(/^\//, ''), { credentials: 'same-origin' });
+  const res = await fetch('/signalk/v1/api/vessels', { credentials: 'same-origin' });
   if (!res.ok) throw new Error(String(res.status));
   return parseVessels(await res.json());
 }

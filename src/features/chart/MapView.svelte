@@ -12,6 +12,7 @@
   import { drawRoutes, parseRoutes, parseWaypoints, clearRoutes } from './RouteLayer';
   import { loadTrack, drawTrack, clearTrack } from './TrackLayer';
   import { drawVessel, clearVessel } from './VesselLayer';
+  import { overlaysFrom, addOverlay, removeOverlay, type Overlay } from './Overlays';
   import { distance } from '../../lib/geo/distance';
   import { signalk } from '../../lib/signalk/client';
   import { loadGrid, loadManifest, frameAt, defaultLayerFor, type Manifest, type Layer } from '../weather/manifest';
@@ -37,6 +38,23 @@
   let charts = $state<Chart[]>([]);
   let selectedChart = $state<string | null>(null);
   let chartPickerOpen = $state(false);
+  let overlays = $state<Overlay[]>([]);
+  let activeOverlays = $state<string[]>([]);
+  let overlayPickerOpen = $state(false);
+
+  /* Lightning and radar are chart sources the server already serves; they are
+     toggled like layers rather than chosen like charts, because a helm wants
+     radar over the chart, not instead of it. */
+  function toggleOverlay(id: string) {
+    const chart = charts.find((c) => c.id === id);
+    if (!map || !chart) return;
+    if (activeOverlays.includes(id)) {
+      removeOverlay(map, id);
+      activeOverlays = activeOverlays.filter((o) => o !== id);
+    } else if (addOverlay(map, chart)) {
+      activeOverlays = [...activeOverlays, id];
+    }
+  }
 
   function removeCharts() {
     if (!map) return;
@@ -129,6 +147,7 @@
       if (!res.ok) throw new Error(String(res.status));
       const rows = catalogue(await res.json(), server || location.origin);
       charts = rows.filter((c) => c.available);
+      overlays = overlaysFrom(rows);
       const pair = resolvePair(rows, null);
       // The legacy helm paints C-MAP here; a generic first-available choice
       // picked a source that renders empty water at this zoom, which looked
@@ -196,8 +215,8 @@
       if (!map) return;
       try {
         const [routesRes, wptsRes] = await Promise.all([
-          fetch('signalk/v2/api/resources/routes', { credentials: 'same-origin' }),
-          fetch('signalk/v2/api/resources/waypoints', { credentials: 'same-origin' })
+          fetch('/signalk/v2/api/resources/routes', { credentials: 'same-origin' }),
+          fetch('/signalk/v2/api/resources/waypoints', { credentials: 'same-origin' })
         ]);
         const routes = routesRes.ok ? parseRoutes(await routesRes.json()) : [];
         const wpts = wptsRes.ok ? parseWaypoints(await wptsRes.json()) : [];
@@ -303,6 +322,37 @@
   >
     History
   </button>
+
+  {#if overlays.length}
+    <button
+      type="button"
+      onclick={() => (overlayPickerOpen = !overlayPickerOpen)}
+      aria-expanded={overlayPickerOpen}
+      class="absolute left-[330px] top-2 z-10 inline-flex h-9 items-center rounded-lg border border-rule bg-panel/95 px-3 text-[12px] font-medium text-ink shadow-sm aria-[expanded=true]:bg-ink aria-[expanded=true]:text-panel"
+    >
+      Overlays{activeOverlays.length ? ` · ${activeOverlays.length}` : ''}
+    </button>
+
+    {#if overlayPickerOpen}
+      <div
+        role="group"
+        aria-label="Weather overlays"
+        class="absolute left-[330px] top-[52px] z-20 flex w-56 flex-col gap-1 rounded-xl border border-rule bg-panel/98 p-2 shadow-lg"
+      >
+        {#each overlays as overlay (overlay.id)}
+          <button
+            type="button"
+            onclick={() => toggleOverlay(overlay.id)}
+            aria-pressed={activeOverlays.includes(overlay.id)}
+            class="flex min-h-11 items-center justify-between rounded-lg px-2 text-left text-[13px] text-ink-dim hover:bg-rule/40 aria-[pressed=true]:bg-ink aria-[pressed=true]:font-medium aria-[pressed=true]:text-panel"
+          >
+            <span class="truncate">{overlay.name}</span>
+            <span class="shrink-0 text-[10px] uppercase">{overlay.kind}</span>
+          </button>
+        {/each}
+      </div>
+    {/if}
+  {/if}
 
   {#if charts.length > 1}
     <button

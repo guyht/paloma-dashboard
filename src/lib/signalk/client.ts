@@ -56,6 +56,13 @@ export class SignalKClient {
     return typeof n === 'number' && Number.isFinite(n) ? n : null;
   }
 
+  /** String accessor for enumerated paths - controller mode, AC source, names. */
+  text(path: string): string | null {
+    const raw = this.snapshot[path];
+    const v = typeof raw === 'object' && raw ? (raw as { value?: unknown }).value : raw;
+    return typeof v === 'string' ? v : null;
+  }
+
   subscribe(fn: Listener): () => void {
     this.listeners.add(fn);
     fn(this.snapshot);

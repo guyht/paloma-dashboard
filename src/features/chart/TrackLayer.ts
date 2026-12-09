@@ -115,7 +115,9 @@ export function clearTrack(map: MapLibreMap) {
 }
 
 export async function loadTrack(from: number, to: number, base = ''): Promise<TrackSegment[]> {
-  const url = `${base}/signalk/v1/api/vessels/self/track?${trackQuery(from, to)}`.replace(/^\//, '');
+  // Absolute, never relative: a relative path resolves against the app's own
+  // directory and the request 404s on /paloma-dashboard/signalk/...
+  const url = `/signalk/v1/api/vessels/self/track?${trackQuery(from, to)}`;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);
   try {

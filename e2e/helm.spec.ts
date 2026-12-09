@@ -235,3 +235,27 @@ test('the status bar carries the next leg and the view controls', async ({ page 
   await page.getByRole('button', { name: 'Full chart' }).click();
   await expect(rail).toBeVisible();
 });
+
+test('lightning and radar appear as overlays over the chart', async ({ page }) => {
+  await page.route('**/signalk/v2/api/resources/charts', (route) =>
+    route.fulfill({
+      json: {
+        'c-map-metres': { name: 'C-MAP (metres)', type: 'tilelayer', format: 'image/png', projection: 'EPSG:3857', scheme: 'xyz', minzoom: 4, maxzoom: 16, url: '/signalk/chart-tiles/c-map-metres/{z}/{x}/{y}.png' },
+        'eumetsat-lightning': { name: 'Lightning', type: 'tilelayer', format: 'image/png', projection: 'EPSG:3857', scheme: 'xyz', minzoom: 2, maxzoom: 12, url: '/signalk/chart-tiles/eumetsat-lightning/{z}/{x}/{y}.png' },
+        'rainviewer-radar': { name: 'Radar', type: 'tilelayer', format: 'image/png', projection: 'EPSG:3857', scheme: 'xyz', minzoom: 2, maxzoom: 12, url: '/signalk/chart-tiles/rainviewer-radar/{z}/{x}/{y}.png' }
+      }
+    })
+  );
+  await page.goto('./');
+
+  const overlays = page.getByRole('button', { name: /^Overlays/ });
+  await expect(overlays).toBeVisible();
+  await overlays.click();
+
+  const sheet = page.getByRole('group', { name: 'Weather overlays' });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole('button')).toHaveCount(2);
+
+  await sheet.getByRole('button', { name: /Lightning/i }).click();
+  await expect(page.getByRole('button', { name: /Overlays · 1/ })).toBeVisible();
+});

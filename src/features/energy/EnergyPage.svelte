@@ -1,72 +1,183 @@
 <script lang="ts">
   /**
-   * Energy: what the bank is doing right now.
+   * Energy: the bank, the sun, and how long either lasts.
    *
-   * Every field is a real Signal K path and renders an honest dash when the
-   * vessel does not publish it — a made-up zero would read as a healthy battery.
+   * Every number is a real Signal K path on this vessel - a Victron shunt, the
+   * house BMS and three MPPT controllers. Anything the boat does not publish
+   * renders a dash rather than a zero, because a zero reads as a healthy
+   * reading while a missing value should look missing.
    */
   import { signalk } from '../../lib/signalk/client';
   import { fmt } from '../../lib/units/format';
+  import { ampHoursUntilSunrise, hoursUntilSunrise } from '../../lib/solar/sun';
+  import {
+    HOUSE,
+    SHUNT,
+    VENUS,
+    SOLAR,
+    asPercent,
+    formatDuration,
+    secondsRemaining,
+    shuntRemaining,
+    solarTodayKwh,
+    toCelsius,
+    joulesToWh,
+    coulombsToAh,
+    joulesToKwh,
+    sum
+  } from './model';
 
   let rev = $state(0);
   signalk.subscribe(() => { rev = signalk.revision; });
 
   const n = (path: string) => { rev; return signalk.num(path); };
-  const watts = (path: string) => { rev; return signalk.num(path); };
+  const txt = (path: string) => { rev; return signalk.text(path); };
 
-  const batteries = [
-    { id: 'house', label: 'House', soc: 'electrical.batteries.house.capacity.stateOfCharge', v: 'electrical.batteries.house.voltage', a: 'electrical.batteries.house.current' },
-    { id: 'start', label: 'Start', soc: 'electrical.batteries.start.capacity.stateOfCharge', v: 'electrical.batteries.start.voltage', a: 'electrical.batteries.start.current' }
-  ];
+  const soc = $derived(asPercent(n(`${HOUSE}.capacity.stateOfCharge`) ?? n(`${SHUNT}.capacity.stateOfCharge`)));
+  const voltage = $derived(n(`${HOUSE}.voltage`) ?? n(`${SHUNT}.voltage`));
+  const current = $derived(n(`${HOUSE}.current`) ?? n(`${SHUNT}.current`));
+  const power = $derived(n(`${HOUSE}.power`) ?? n(`${SHUNT}.power`));
+  const temperature = $derived(toCelsius(n(`${HOUSE}.temperature`)));
 
-  const sources = [
-    { label: 'Solar', path: 'electrical.solar.power', unit: 'W' },
-    { label: 'Alternator', path: 'electrical.alternators.main.power', unit: 'W' },
-    { label: 'Consumption', path: 'electrical.consumption.power', unit: 'W' }
-  ];
+  /* The bank is 600 Ah; Signal K exposes capacity here only as state of charge,
+     so the nominal figure is a constant until the BMS publishes it. */
+  const CAPACITY_AH = 600;
+
+  const solarNow = $derived(sum(SOLAR.map((c) => n(c.power))));
+  const solarToday = $derived(solarTodayKwh(SOLAR.map((c) => n(c.today))));
+  const solarYesterday = $derived(solarTodayKwh(SOLAR.map((c) => n(c.yesterday))));
+
+  /** Positive means filling; this boat signs discharge negative. */
+  const charging = $derived(current !== null && current > 0);
+
+  const remaining = $derived(
+    formatDuration(secondsRemaining(current, CAPACITY_AH, soc)) ??
+      shuntRemaining(n(`${SHUNT}.capacity.timeRemaining`))
+  );
+
+  const overnight = $derived.by(() => {
+    rev;
+    const lat = signalk.num('navigation.position.latitude');
+    const lon = signalk.num('navigation.position.longitude');
+    if (lat === null || lon === null || current === null) return null;
+    return ampHoursUntilSunrise(-current, hoursUntilSunrise(lat, lon, new Date()));
+  });
+
+  const venusSource = $derived.by(() => {
+    rev;
+    return signalk.text(`${VENUS}.acSource`);
+  });
+
+  const consumed = $derived(n(`${SHUNT}.capacity.consumedCharge`));
+  const discharged = $derived(n(`${SHUNT}.capacity.dischargedEnergy`));
+  const sinceFull = $derived(n(`${SHUNT}.capacity.dischargeSinceFull`));
+  const lifetime = $derived(n(`${SHUNT}.lifetimeDischarge`));
+
+  const bar = (value: number | null, of: number | null) => {
+    if (value === null || of === null || of <= 0) return 0;
+    return Math.max(0, Math.min(100, (value / of) * 100));
+  };
 </script>
 
 <section class="flex h-full flex-col gap-2 overflow-y-auto" aria-label="Energy">
-  <div class="grid grid-cols-2 gap-2">
-    {#each batteries as battery (battery.id)}
-      {@const soc = n(battery.soc)}
-      {@const pct = soc === null ? 0 : Math.max(0, Math.min(100, soc <= 1 ? soc * 100 : soc))}
-      <article class="rounded-xl border border-rule bg-panel p-3">
-        <header class="flex items-baseline justify-between">
-          <span class="text-[10px] font-semibold uppercase tracking-[.14em] text-ink-dim">{battery.label} bank</span>
-          <span class="font-mono text-[10px] text-ink-dim">state of charge</span>
-        </header>
-        <div class="mt-1 flex items-baseline gap-1">
-          <span class={soc === null ? 'font-mono text-[26px] text-ink-dim/70' : 'font-mono text-[44px] font-medium'}>{soc === null ? '—' : fmt(soc <= 1 ? soc * 100 : soc, 0)}</span>
-          <span class="font-mono text-[13px] text-ink-dim">%</span>
-        </div>
-        <div class="mt-2 h-2 w-full overflow-hidden rounded-full bg-rule">
-          <div class="h-full rounded-full bg-accent" style="width:{pct}%"></div>
-        </div>
-        <div class="mt-2 flex justify-between font-mono text-[12px] tabular-nums text-ink-dim">
-          <span>{n(battery.v) === null ? '—' : fmt(n(battery.v), 2)} V</span>
-          <span>{n(battery.a) === null ? '—' : fmt(n(battery.a), 1)} A</span>
-        </div>
-      </article>
-    {/each}
+  <div class="grid grid-cols-[1.6fr_1fr] gap-2">
+    <article class="rounded-xl border border-rule bg-panel p-3">
+      <header class="flex items-baseline justify-between">
+        <span class="text-[10px] font-semibold uppercase tracking-[.14em] text-ink-dim">House bank</span>
+        <span class="font-mono text-[10px] text-ink-dim">
+          {#if charging}<span class="text-accent">charging</span>{:else if current !== null}discharging{:else}—{/if}
+        </span>
+      </header>
+
+      <div class="mt-1 flex items-end gap-2">
+        <span class={soc === null ? 'font-mono text-[30px] text-ink-dim/70' : 'font-mono text-[52px] leading-none font-medium'}>
+          {soc === null ? '—' : fmt(soc, 0)}
+        </span>
+        <span class="mb-1 font-mono text-[15px] text-ink-dim">%</span>
+        {#if remaining}
+          <span class="mb-1 ml-auto font-mono text-[13px] text-ink-dim">{remaining} left</span>
+        {/if}
+      </div>
+
+      <div class="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-rule">
+        <div class="h-full rounded-full bg-accent transition-[width]" style="width:{soc ?? 0}%"></div>
+      </div>
+
+      <dl class="mt-3 grid grid-cols-4 gap-2 font-mono text-[12px] tabular-nums">
+        <div><dt class="text-[9px] uppercase tracking-[.12em] text-ink-dim">Volts</dt><dd>{voltage === null ? '—' : fmt(voltage, 2)}</dd></div>
+        <div><dt class="text-[9px] uppercase tracking-[.12em] text-ink-dim">Amps</dt><dd>{current === null ? '—' : fmt(current, 1)}</dd></div>
+        <div><dt class="text-[9px] uppercase tracking-[.12em] text-ink-dim">Watts</dt><dd>{power === null ? '—' : fmt(power, 0)}</dd></div>
+        <div><dt class="text-[9px] uppercase tracking-[.12em] text-ink-dim">Temp</dt><dd>{temperature === null ? '—' : `${fmt(temperature, 0)}°`}</dd></div>
+      </dl>
+    </article>
+
+    <article class="flex flex-col rounded-xl border border-rule bg-panel p-3">
+      <span class="text-[10px] font-semibold uppercase tracking-[.14em] text-ink-dim">Solar now</span>
+      <div class="mt-1 flex items-baseline gap-1">
+        <span class={solarNow === null ? 'font-mono text-[30px] text-ink-dim/70' : 'font-mono text-[38px] leading-none font-medium'}>
+          {solarNow === null ? '—' : fmt(solarNow, 0)}
+        </span>
+        <span class="font-mono text-[13px] text-ink-dim">W</span>
+      </div>
+      <div class="mt-auto space-y-1 font-mono text-[11px] tabular-nums text-ink-dim">
+        <div class="flex justify-between"><span>today</span><span>{solarToday === null ? '—' : `${fmt(solarToday, 1)} kWh`}</span></div>
+        <div class="flex justify-between"><span>yesterday</span><span>{solarYesterday === null ? '—' : `${fmt(solarYesterday, 1)} kWh`}</span></div>
+        <div class="flex justify-between"><span>overnight</span><span>{overnight === null ? '—' : `${fmt(Math.abs(overnight), 0)} Ah`}</span></div>
+        <div class="flex justify-between"><span>shore</span><span>{venusSource ?? '—'}</span></div>
+      </div>
+    </article>
   </div>
 
   <div class="grid grid-cols-3 gap-2">
-    {#each sources as source (source.label)}
+    {#each SOLAR as charger (charger.id)}
+      {@const now = n(charger.power)}
+      {@const today = n(charger.today)}
+      {@const yesterday = n(charger.yesterday)}
+      {@const mode = txt(charger.mode)}
       <article class="rounded-xl border border-rule bg-panel p-3">
-        <div class="text-[10px] font-semibold uppercase tracking-[.14em] text-ink-dim">{source.label}</div>
+        <header class="flex items-baseline justify-between">
+          <span class="text-[10px] font-semibold uppercase tracking-[.14em] text-ink-dim">{charger.label}</span>
+          <span class="font-mono text-[10px] text-ink-dim">{typeof mode === 'string' ? mode.toLowerCase() : '—'}</span>
+        </header>
         <div class="mt-1 flex items-baseline gap-1">
-          <span class={watts(source.path) === null ? 'font-mono text-[22px] text-ink-dim/70' : 'font-mono text-[28px] font-medium'}>
-            {watts(source.path) === null ? '—' : fmt(watts(source.path), 0)}
+          <span class={now === null ? 'font-mono text-[20px] text-ink-dim/70' : 'font-mono text-[26px] font-medium'}>
+            {now === null ? '—' : fmt(now, 0)}
           </span>
-          <span class="font-mono text-[11px] text-ink-dim">{source.unit}</span>
+          <span class="font-mono text-[11px] text-ink-dim">W</span>
+        </div>
+        <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-rule" title="today against yesterday">
+          <div class="h-full rounded-full bg-ink-dim/60" style="width:{bar(today, yesterday)}%"></div>
+        </div>
+        <div class="mt-1.5 flex justify-between font-mono text-[10px] tabular-nums text-ink-dim">
+          <span>{joulesToWh(today) === null ? '—' : `${fmt(joulesToWh(today), 0)} Wh`}</span>
+          <span>{n(charger.current) === null ? '—' : `${fmt(n(charger.current), 1)} A`}</span>
         </div>
       </article>
     {/each}
   </div>
 
-  <article class="flex-1 rounded-xl border border-rule bg-panel p-3">
-    <header class="mb-1 text-[10px] font-semibold uppercase tracking-[.14em] text-ink-dim">Recorded draw · last 24 h</header>
-    <p class="text-[12px] text-ink-dim">History arrives with the history panel — the provider decides what exists.</p>
+  <article class="rounded-xl border border-rule bg-panel p-3">
+    <header class="flex items-baseline justify-between">
+      <span class="text-[10px] font-semibold uppercase tracking-[.14em] text-ink-dim">Shunt</span>
+      <span class="font-mono text-[10px] text-ink-dim">{txt(`${SHUNT}.name`) ?? 'victron'}</span>
+    </header>
+    <dl class="mt-2 grid grid-cols-4 gap-2 font-mono text-[12px] tabular-nums">
+      <div>
+        <dt class="text-[9px] uppercase tracking-[.12em] text-ink-dim">Consumed</dt>
+        <dd>{coulombsToAh(consumed) === null ? '—' : `${fmt(coulombsToAh(consumed), 0)} Ah`}</dd>
+      </div>
+      <div>
+        <dt class="text-[9px] uppercase tracking-[.12em] text-ink-dim">Discharged</dt>
+        <dd>{joulesToKwh(discharged) === null ? '—' : `${fmt(joulesToKwh(discharged), 2)} kWh`}</dd>
+      </div>
+      <div>
+        <dt class="text-[9px] uppercase tracking-[.12em] text-ink-dim">Since full</dt>
+        <dd>{coulombsToAh(sinceFull) === null ? '—' : `${fmt(coulombsToAh(sinceFull), 0)} Ah`}</dd>
+      </div>
+      <div>
+        <dt class="text-[9px] uppercase tracking-[.12em] text-ink-dim">Lifetime</dt>
+        <dd>{joulesToKwh(lifetime) === null ? '—' : `${fmt(Math.abs(joulesToKwh(lifetime) ?? 0), 0)} kWh`}</dd>
+      </div>
+    </dl>
   </article>
 </section>

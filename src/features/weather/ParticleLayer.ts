@@ -29,26 +29,24 @@ export class WindParticles {
   private last = 0;
   private resize: () => void;
 
+  /**
+   * The canvas is owned by Svelte and passed in. Creating it here and appending
+   * it to MapLibre's container looked right and produced no canvas at all once
+   * the component re-rendered.
+   */
   constructor(
     private readonly map: MapLibreMap,
-    private readonly container: HTMLElement
+    canvas: HTMLCanvasElement
   ) {
-    this.canvas = document.createElement('canvas');
-    Object.assign(this.canvas.style, {
-      position: 'absolute',
-      inset: '0',
-      width: '100%',
-      height: '100%',
-      pointerEvents: 'none',
-      zIndex: '2'
-    } satisfies Partial<CSSStyleDeclaration>);
-    container.appendChild(this.canvas);
-    this.ctx = this.canvas.getContext('2d')!;
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d')!;
 
     this.resize = () => {
       const ratio = window.devicePixelRatio || 1;
-      this.canvas.width = container.clientWidth * ratio;
-      this.canvas.height = container.clientHeight * ratio;
+      const width = canvas.clientWidth || canvas.parentElement?.clientWidth || 1;
+      const height = canvas.clientHeight || canvas.parentElement?.clientHeight || 1;
+      canvas.width = width * ratio;
+      canvas.height = height * ratio;
       this.ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     };
     this.resize();
@@ -82,7 +80,7 @@ export class WindParticles {
   destroy() {
     this.stop();
     window.removeEventListener('resize', this.resize);
-    this.canvas.remove();
+    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
   }
 
   private step(now: number) {

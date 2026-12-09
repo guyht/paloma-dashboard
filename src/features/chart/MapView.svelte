@@ -14,6 +14,7 @@
   import { drawVessel, clearVessel } from './VesselLayer';
   import { overlaysFrom, addOverlay, removeOverlay, type Overlay } from './Overlays';
   import { measure, label as measureLabel_, lineFeature } from './Measure';
+  import { tick } from 'svelte';
   import { WindParticles } from '../weather/ParticleLayer';
   import {
     addPoint,
@@ -73,6 +74,7 @@
   /* Animated wind streamlines. The field is baked beside the app, so this needs
      no Signal K and no network beyond the app's own files. */
   let windLayer: WindParticles | null = null;
+  let windCanvas: HTMLCanvasElement | null = $state(null);
   let windOn = $state(false);
 
   async function toggleWind() {
@@ -99,7 +101,9 @@
       const frame = wind.frames[Math.floor(wind.frames.length / 3)];
       const grid = await (await fetch(`${base}next/${frame.url}`, { cache: 'no-store' })).json();
       stage('grid');
-      const layer = new WindParticles(map, map.getContainer());
+      await tick();
+      if (!windCanvas) throw new Error('no wind canvas');
+      const layer = new WindParticles(map, windCanvas);
       layer.setField(grid, manifest.bounds);
       layer.start();
       windLayer = layer;
@@ -503,6 +507,11 @@
 
 <div class="relative h-full w-full overflow-hidden rounded-xl border border-rule bg-[#dfe9ea]">
   <div bind:this={host} class="h-full w-full"></div>
+  <canvas
+    bind:this={windCanvas}
+    class="pointer-events-none absolute inset-0 z-[2] h-full w-full"
+    aria-hidden="true"
+  ></canvas>
 
   <button
     type="button"

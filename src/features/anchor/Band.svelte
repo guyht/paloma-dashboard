@@ -61,6 +61,7 @@
       { label: 'Bearing', value: fmtDeg(w.bearing) },
       { label: 'Drift · 10 min', value: w.drift === null ? '—' : `${fmt(w.drift, 1)} m` },
       { label: 'Depth', value: w.depth === null ? '—' : `${fmt(w.depth, 1)} m` },
+      { label: 'Swing', value: w.swing === null ? '—' : `${fmt(w.swing, 0)}°` },
       { label: 'Tide', value: tideText },
       { label: 'Next', value: nextText },
       { label: 'Max', value: w.maxFromAnchor === null ? '—' : `${fmt(w.maxFromAnchor, 0)} m` }

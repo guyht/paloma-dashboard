@@ -12,6 +12,8 @@ export interface Watch {
   drift: number | null;
   depth: number | null;
   maxFromAnchor: number | null;
+  /** Angular span the boat has swung through, in degrees. */
+  swing: number | null;
 }
 
 interface Sample {
@@ -34,6 +36,7 @@ export class AnchorWatch {
     const last = this.history.at(-1)?.pos ?? null;
     const fromAnchor = this.anchor && last ? distance(this.anchor, last) : null;
     const drift = this.computeDrift();
+    const swing = this.computeSwing();
     return {
       state: this.state,
       anchor: this.anchor,
@@ -43,7 +46,8 @@ export class AnchorWatch {
       bearing: this.anchor && last ? bearing(this.anchor, last) : null,
       drift,
       depth: this.depth,
-      maxFromAnchor: this.maxFromAnchor
+      maxFromAnchor: this.maxFromAnchor,
+      swing
     };
   }
 
@@ -83,6 +87,28 @@ export class AnchorWatch {
     this.maxFromAnchor = this.maxFromAnchor === null ? d : Math.max(this.maxFromAnchor, d);
     this.state = d > this.radius ? 'alarm' : 'armed';
     return before !== this.state;
+  }
+
+  /**
+   * How far the boat has swung around the anchor, in degrees.
+   *
+   * The widest angular separation between any two bearings in the window, not
+   * the difference between the first and last: a boat that swings out and back
+   * has still used the whole arc, and that is what the rode and the depth
+   * allowance have to cover.
+   */
+  private computeSwing(): number | null {
+    if (!this.anchor || this.history.length < 2) return null;
+    const bearings = this.history.map((s) => bearing(this.anchor!, s.pos));
+    let widest = 0;
+    for (let i = 0; i < bearings.length; i++) {
+      for (let j = i + 1; j < bearings.length; j++) {
+        let d = Math.abs(bearings[i] - bearings[j]) * (180 / Math.PI);
+        if (d > 180) d = 360 - d;
+        if (d > widest) widest = d;
+      }
+    }
+    return widest;
   }
 
   /** Distance travelled in the last ten minutes, or null without enough history. */

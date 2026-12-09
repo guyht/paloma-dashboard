@@ -115,3 +115,26 @@ describe('AnchorWatch', () => {
     expect(w.state).toBe('idle');
   });
 });
+
+describe('AnchorWatch swing', () => {
+  const at = (latitude: number, longitude: number) => ({ latitude, longitude });
+
+  it('is null until there is a track', () => {
+    const w = new AnchorWatch();
+    w.arm(PANAMA, 40);
+    expect(w.snapshot.swing).toBeNull();
+  });
+
+  it('reports the arc the boat has covered, not just start to end', () => {
+    const w = new AnchorWatch();
+    w.arm(PANAMA, 60);
+    // swing north, then back through east to south-east
+    w.update(at(PANAMA.latitude + 30 / 111_195, PANAMA.longitude));
+    w.update(at(PANAMA.latitude, PANAMA.longitude + 30 / 111_195));
+    w.update(at(PANAMA.latitude - 30 / 111_195, PANAMA.longitude - 30 / 111_195));
+    const swing = w.snapshot.swing;
+    expect(swing).not.toBeNull();
+    expect(swing!).toBeGreaterThan(90);
+    expect(swing!).toBeLessThanOrEqual(180);
+  });
+});

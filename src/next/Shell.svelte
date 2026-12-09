@@ -5,6 +5,7 @@
   import MapView from '../features/chart/MapView.svelte';
   import Band from '../features/anchor/Band.svelte';
   import Settings from './Settings.svelte';
+  import EnergyPage from '../features/energy/EnergyPage.svelte';
 
   // Theme belongs on <html>, not on this div: dialogs and tooltips render in a
   // portal outside it and would otherwise keep the day palette.
@@ -64,8 +65,12 @@
         <div class="min-h-0" data-region="chart"><MapView server="" /></div>
         <div class="flex min-h-0 flex-col" data-region="instruments"><InstrumentsRail /></div>
       </section>
+    {:else if helm.page === 'energy'}
+      <EnergyPage />
     {:else}
-      <section class="h-full rounded-xl border border-rule bg-panel" data-region={helm.page}></section>
+      <section class="h-full rounded-xl border border-rule bg-panel p-3" data-region="vessel">
+        <p class="text-[12px] text-ink-dim">Vessel details are still to come.</p>
+      </section>
     {/if}
   </main>
 

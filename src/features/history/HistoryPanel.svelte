@@ -18,7 +18,7 @@
   let host: HTMLDivElement;
   let chart: uPlot | null = null;
   let state = $state<'loading' | 'ready' | 'empty' | 'failed'>('loading');
-  let series: Series[] = [];
+  let series = $state<Series[]>([]);
 
   function draw() {
     if (!host || series.length < 1) return;

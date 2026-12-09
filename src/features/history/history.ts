@@ -63,9 +63,41 @@ export function parseSeries(path: string, payload: unknown): Series | null {
   return { path, points };
 }
 
-/** Parse a whole response, keeping only the paths that made sense. */
+/**
+ * Parse a whole response, keeping only the paths that made sense.
+ *
+ * Two shapes exist. A single path returns `{ values: [...], data: [[t, v], ...] }`.
+ * Several paths return one table for all of them: `data: [[t, v1, v2], ...]` with
+ * `values` naming each column. Reading the table as if it were a map of paths is
+ * why a two-path chart drew an empty frame.
+ */
 export function parseHistory(body: unknown): Series[] {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return [];
+
+  const envelope = body as { values?: unknown; data?: unknown };
+  if (Array.isArray(envelope.data) && Array.isArray(envelope.values)) {
+    const paths = (envelope.values as Array<{ path?: unknown }>).map((v) =>
+      typeof v?.path === 'string' ? v.path : null
+    );
+    const rows = envelope.data as unknown[][];
+    return paths
+      .map((path, column) => {
+        if (!path) return null;
+        const points = rows
+          .map((row) => {
+            if (!Array.isArray(row)) return null;
+            const t = typeof row[0] === 'string' ? Date.parse(row[0]) : Number(row[0]);
+            const v = row[column + 1];
+            if (!Number.isFinite(t) || typeof v !== 'number' || !Number.isFinite(v)) return null;
+            return { t, v };
+          })
+          .filter((p): p is { t: number; v: number } => p !== null)
+          .sort((a, b) => a.t - b.t);
+        return points.length ? { path, points } : null;
+      })
+      .filter((s): s is Series => s !== null);
+  }
+
   return Object.entries(body as HistoryResponse)
     .map(([path, payload]) => parseSeries(path, payload))
     .filter((s): s is Series => s !== null);

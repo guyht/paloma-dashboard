@@ -86,3 +86,28 @@ describe('align', () => {
     ]);
   });
 });
+
+describe('multi-path tables', () => {
+  it('splits one table into a series per column', async () => {
+    const { parseHistory } = await import('./history');
+    const body = {
+      values: [{ path: 'a.power' }, { path: 'a.soc' }],
+      data: [
+        ['2026-12-08T00:00:00Z', 10, 0.9],
+        ['2026-12-08T00:01:00Z', 20, 0.89],
+        ['2026-12-08T00:02:00Z', null, 0.88]
+      ]
+    };
+    const series = parseHistory(body);
+    expect(series.map((s) => s.path)).toEqual(['a.power', 'a.soc']);
+    expect(series[0].points).toHaveLength(2);
+    expect(series[1].points).toHaveLength(3);
+    expect(series[1].points[0].v).toBeCloseTo(0.9);
+  });
+
+  it('drops columns that contain nothing', async () => {
+    const { parseHistory } = await import('./history');
+    const body = { values: [{ path: 'a' }, { path: 'b' }], data: [['2026-12-08T00:00:00Z', 5, null]] };
+    expect(parseHistory(body).map((s) => s.path)).toEqual(['a']);
+  });
+});

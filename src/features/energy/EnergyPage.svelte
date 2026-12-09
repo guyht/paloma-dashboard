@@ -7,6 +7,7 @@
    * renders a dash rather than a zero, because a zero reads as a healthy
    * reading while a missing value should look missing.
    */
+  import HistoryPanel from '../history/HistoryPanel.svelte';
   import { signalk } from '../../lib/signalk/client';
   import { fmt } from '../../lib/units/format';
   import { ampHoursUntilSunrise, hoursUntilSunrise } from '../../lib/solar/sun';
@@ -179,5 +180,13 @@
         <dd>{joulesToKwh(lifetime) === null ? '—' : `${fmt(Math.abs(joulesToKwh(lifetime) ?? 0), 0)} kWh`}</dd>
       </div>
     </dl>
+  </article>
+  <article class="min-h-[180px] rounded-xl border border-rule bg-panel p-3">
+    <header class="mb-1 text-[10px] font-semibold uppercase tracking-[.14em] text-ink-dim">
+      Bank power · last 24 h
+    </header>
+    <!-- Watts only: wattage and state of charge share no scale, and forcing them
+         onto one axis flattened both into a line along the bottom. -->
+    <HistoryPanel paths={['electrical.batteries.house.power']} hours={24} />
   </article>
 </section>

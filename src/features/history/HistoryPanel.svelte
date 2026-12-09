@@ -12,12 +12,23 @@
   let {
     paths = ['environment.wind.speedTrue', 'navigation.speedOverGround'] as string[],
     labels = [] as string[],
+    title = 'History',
+    transform,
     hours = 24,
     server = ''
-  }: { paths?: string[]; labels?: string[]; hours?: number; server?: string } = $props();
+  }: {
+    paths?: string[];
+    labels?: string[];
+    title?: string;
+    /** Convert raw Signal K units before drawing - kelvin to celsius, ratio to percent. */
+    transform?: (value: number) => number | null;
+    hours?: number;
+    server?: string;
+  } = $props();
 
   let host: HTMLDivElement;
   let chart: uPlot | null = null;
+  const queue: number[] = [];
   let state = $state<'loading' | 'ready' | 'empty' | 'failed'>('loading');
   let series = $state<Series[]>([]);
 
@@ -25,11 +36,17 @@
     if (!host || series.length < 1) return;
     const [a, b] = series;
     const rows = b ? align(a, b) : a.points.map((p) => ({ t: p.t, a: p.v, b: null }));
+    const tx = (v: number | null) => {
+      if (v === null) return NaN as number;
+      if (!transform) return v;
+      const converted = transform(v);
+      return converted === null ? (NaN as number) : converted;
+    };
 
     const data = [
       rows.map((r) => r.t / 1000),
-      rows.map((r) => r.a ?? (NaN as number)),
-      rows.map((r) => r.b ?? (NaN as number))
+      rows.map((r) => tx(r.a)),
+      rows.map((r) => tx(r.b))
     ] as uPlot.AlignedData;
 
     const opts: uPlot.Options = {
@@ -86,11 +103,22 @@
   async function load() {
     state = 'loading';
     try {
+      // Several panels share one page, and the history provider answers them one
+      // at a time - three at once left every chart on 'loading' forever. Stagger
+      // the starts, and fail visibly rather than hanging indefinitely.
+      const slot = (queue.length % 4) * 350;
+      queue.push(1);
+      if (slot) await new Promise((resolve) => setTimeout(resolve, slot));
       const to = Date.now();
       const from = to - hours * 3_600_000;
-      const res = await fetch(`${server}${historyUrl(paths, from, to, 300)}`.replace(/^\/signalk/, '/signalk'), {
-        credentials: 'same-origin'
-      });
+      const controller = new AbortController();
+      // The provider can take half a minute on a busy Pi; 15 s aborted requests
+      // that would have succeeded.
+      const timer = setTimeout(() => controller.abort(), 45_000);
+      const res = await fetch(`${server}${historyUrl(paths, from, to, 600)}`, {
+        credentials: 'same-origin',
+        signal: controller.signal
+      }).finally(() => clearTimeout(timer));
       if (!res.ok) throw new Error(String(res.status));
       series = parseHistory(await res.json());
       state = series.length ? 'ready' : 'empty';
@@ -104,7 +132,7 @@
 
 <section class="flex flex-col gap-2 rounded-xl border border-rule bg-panel p-3" aria-label="Recorded history">
   <header class="flex items-baseline justify-between">
-    <h3 class="text-[10px] font-semibold uppercase tracking-[.14em] text-ink-dim">History · last {hours} h</h3>
+    <h3 class="text-[10px] font-semibold uppercase tracking-[.14em] text-ink-dim">{title} · last {hours} h</h3>
     <span class="font-mono text-[10px] text-ink-dim">
       {series.map((s, i) => labels[i] ?? s.path.split('.').at(-1)).join(' · ') || '—'}
     </span>

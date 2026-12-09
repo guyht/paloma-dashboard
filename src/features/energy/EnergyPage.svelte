@@ -129,10 +129,10 @@
       </div>
 
       <dl class="mt-3 grid grid-cols-4 gap-2 font-mono text-[12px] tabular-nums">
-        <div><dt class="text-[9px] uppercase tracking-[.12em] text-ink-dim">Volts</dt><dd>{voltage === null ? '—' : fmt(voltage, 2)}</dd></div>
-        <div><dt class="text-[9px] uppercase tracking-[.12em] text-ink-dim">Amps</dt><dd>{current === null ? '—' : fmt(current, 1)}</dd></div>
-        <div><dt class="text-[9px] uppercase tracking-[.12em] text-ink-dim">Watts</dt><dd>{power === null ? '—' : fmt(power, 0)}</dd></div>
-        <div><dt class="text-[9px] uppercase tracking-[.12em] text-ink-dim">Temp</dt><dd>{temperature === null ? '—' : `${fmt(temperature, 0)}°`}</dd></div>
+        <div><dt class="text-[9px] uppercase tracking-[.12em] text-ink-dim">Volts</dt><dd class="text-right">{voltage === null ? '—' : fmt(voltage, 2)}</dd></div>
+        <div><dt class="text-[9px] uppercase tracking-[.12em] text-ink-dim">Amps</dt><dd class="text-right">{current === null ? '—' : fmt(current, 1)}</dd></div>
+        <div><dt class="text-[9px] uppercase tracking-[.12em] text-ink-dim">Watts</dt><dd class="text-right">{power === null ? '—' : fmt(power, 0)}</dd></div>
+        <div><dt class="text-[9px] uppercase tracking-[.12em] text-ink-dim">Temp</dt><dd class="text-right">{temperature === null ? '—' : `${fmt(temperature, 0)}°`}</dd></div>
       </dl>
     </article>
 
@@ -213,10 +213,10 @@
           {watermakerState ?? '—'}
         </span>
       </header>
-      <dl class="mt-2 space-y-1 font-mono text-[12px] tabular-nums">
-        <div class="flex justify-between"><dt class="text-ink-dim">Hours</dt><dd>{watermakerHours === null ? '—' : `${fmt(watermakerHours, 1)} h`}</dd></div>
-        <div class="flex justify-between"><dt class="text-ink-dim">Total made</dt><dd>{watermakerTotal === null ? '—' : `${fmt(watermakerTotal, 0)} L`}</dd></div>
-        <div class="flex justify-between"><dt class="text-ink-dim">This session</dt><dd>{watermakerSession === null ? '—' : `${fmt(watermakerSession, 1)} L`}</dd></div>
+      <dl class="mt-2.5 space-y-1.5 font-mono text-[12px] tabular-nums">
+        <div class="flex items-baseline justify-between gap-3"><dt class="text-[9px] uppercase tracking-[.12em] text-ink-dim">Hours</dt><dd class="text-right">{watermakerHours === null ? '—' : `${fmt(watermakerHours, 1)} h`}</dd></div>
+        <div class="flex items-baseline justify-between gap-3"><dt class="text-[9px] uppercase tracking-[.12em] text-ink-dim">Total made</dt><dd class="text-right">{watermakerTotal === null ? '—' : `${fmt(watermakerTotal, 0)} L`}</dd></div>
+        <div class="flex items-baseline justify-between gap-3"><dt class="text-[9px] uppercase tracking-[.12em] text-ink-dim">This session</dt><dd class="text-right">{watermakerSession === null ? '—' : `${fmt(watermakerSession, 1)} L`}</dd></div>
       </dl>
     </article>
 
@@ -227,10 +227,10 @@
           {generatorState ?? '—'}
         </span>
       </header>
-      <dl class="mt-2 space-y-1 font-mono text-[12px] tabular-nums">
-        <div class="flex justify-between"><dt class="text-ink-dim">Hours</dt><dd>{generatorHours === null ? '—' : `${fmt(generatorHours, 1)} h`}</dd></div>
-        <div class="flex justify-between"><dt class="text-ink-dim">Fuel used</dt><dd>{generatorFuel === null ? '—' : `${fmt(generatorFuel, 1)} L`}</dd></div>
-        <div class="flex justify-between"><dt class="text-ink-dim">Logged</dt><dd>{generatorFuel === null ? '—' : `${fmt(generatorFuel / Math.max(1, generatorHours ?? 1), 2)} L/h`}</dd></div>
+      <dl class="mt-2.5 space-y-1.5 font-mono text-[12px] tabular-nums">
+        <div class="flex items-baseline justify-between gap-3"><dt class="text-[9px] uppercase tracking-[.12em] text-ink-dim">Hours</dt><dd class="text-right">{generatorHours === null ? '—' : `${fmt(generatorHours, 1)} h`}</dd></div>
+        <div class="flex items-baseline justify-between gap-3"><dt class="text-[9px] uppercase tracking-[.12em] text-ink-dim">Fuel used</dt><dd class="text-right">{generatorFuel === null ? '—' : `${fmt(generatorFuel, 1)} L`}</dd></div>
+        <div class="flex items-baseline justify-between gap-3"><dt class="text-[9px] uppercase tracking-[.12em] text-ink-dim">Logged</dt><dd class="text-right">{generatorFuel === null ? '—' : `${fmt(generatorFuel / Math.max(1, generatorHours ?? 1), 2)} L/h`}</dd></div>
       </dl>
     </article>
 
@@ -253,15 +253,19 @@
     </article>
   </div>
 
-  <div class="grid grid-cols-2 gap-2">
+  <div class="grid grid-cols-2 items-start gap-2">
     <HistoryPanel
       paths={['environment.inside.temperature', 'environment.outside.temperature']}
-      labels={['Inside °C', 'Outside °C']}
+      labels={['Inside', 'Outside']}
+      title="Temperatures °C"
+      transform={(v) => (v > 200 ? v - 273.15 : v)}
       hours={24}
     />
     <HistoryPanel
       paths={['environment.inside.humidity', 'environment.outside.humidity']}
-      labels={['Inside %', 'Outside %']}
+      labels={['Inside', 'Outside']}
+      title="Humidity %"
+      transform={(v) => (v <= 1 ? v * 100 : v)}
       hours={24}
     />
   </div>
@@ -272,7 +276,8 @@
        own card chrome, so it is not wrapped in a second one. -->
   <HistoryPanel
     paths={['electrical.batteries.house.power', 'electrical.venus.totalPanelPower']}
-    labels={['Bank W', 'Solar W']}
+    labels={['Bank', 'Solar']}
+    title="Bank and solar power W"
     hours={24}
   />
 </section>

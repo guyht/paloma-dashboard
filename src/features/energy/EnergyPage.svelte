@@ -30,14 +30,14 @@
   <div class="grid grid-cols-2 gap-2">
     {#each batteries as battery (battery.id)}
       {@const soc = n(battery.soc)}
-      {@const pct = soc === null ? 0 : Math.max(0, Math.min(100, soc))}
+      {@const pct = soc === null ? 0 : Math.max(0, Math.min(100, soc <= 1 ? soc * 100 : soc))}
       <article class="rounded-xl border border-rule bg-panel p-3">
         <header class="flex items-baseline justify-between">
           <span class="text-[10px] font-semibold uppercase tracking-[.14em] text-ink-dim">{battery.label} bank</span>
           <span class="font-mono text-[10px] text-ink-dim">state of charge</span>
         </header>
         <div class="mt-1 flex items-baseline gap-1">
-          <span class={soc === null ? 'font-mono text-[26px] text-ink-dim/70' : 'font-mono text-[44px] font-medium'}>{soc === null ? '—' : fmt(soc, 0)}</span>
+          <span class={soc === null ? 'font-mono text-[26px] text-ink-dim/70' : 'font-mono text-[44px] font-medium'}>{soc === null ? '—' : fmt(soc <= 1 ? soc * 100 : soc, 0)}</span>
           <span class="font-mono text-[13px] text-ink-dim">%</span>
         </div>
         <div class="mt-2 h-2 w-full overflow-hidden rounded-full bg-rule">

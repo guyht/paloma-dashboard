@@ -6,10 +6,12 @@
     soc?: number | null; solar?: number | null; volts?: number | null; amps?: number | null;
   } = $props();
 
-  const pct = $derived(soc === null ? 0 : Math.max(0, Math.min(100, soc)));
+  /* Signal K publishes state of charge as a ratio (0..1), not a percentage;
+     showing it raw put '1 %' on a full battery. */
+  const pct = $derived(soc === null ? 0 : Math.max(0, Math.min(100, soc <= 1 ? soc * 100 : soc)));
 </script>
 
-<RailCard label="Power" value={soc === null ? '—' : fmt(soc, 0)} unit="%" sub="battery">
+<RailCard label="Power" value={soc === null ? '—' : fmt(soc <= 1 ? soc * 100 : soc, 0)} unit="%" sub="battery">
   <div class="h-1.5 w-full overflow-hidden rounded-full bg-rule">
     <div class="h-full rounded-full bg-accent transition-[width]" style="width:{pct}%"></div>
   </div>

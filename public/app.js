@@ -4666,7 +4666,7 @@ $('watchSummary').addEventListener('click', function () {
    no mode at all. The app has two chart states (cfg.mapMode anchor|underway);
    the design has three modes, so plan and sail both mean under way. */
 (function () {
-  var opts = document.querySelectorAll('.mode-opt[data-set-mode]');
+  var opts = document.querySelectorAll('[data-set-mode]');
   if (!opts.length) return;
   var VALID = { plan: 1, sail: 1, anchor: 1 };
   function applyMode(mode) {
@@ -4676,7 +4676,8 @@ $('watchSummary').addEventListener('click', function () {
     document.documentElement.dataset.mapMode = mode === 'anchor' ? 'anchor' : 'underway';
     Array.prototype.forEach.call(opts, function (b) {
       var on = b.dataset.setMode === mode;
-      if (b.classList.contains('on') !== on) b.classList.toggle('on', on);
+      /* State is aria-pressed now: Tailwind's aria-[pressed=true] variants
+         draw the active pill, so there is one source of truth, not two. */
       if (b.getAttribute('aria-pressed') !== String(on)) b.setAttribute('aria-pressed', String(on));
     });
     saveCfg();
@@ -5055,8 +5056,25 @@ function pageGap() {
 function pageX(dx) {
   pagesEl.style.transform = 'translateX(' + (-(curPage * (mainEl.clientWidth + pageGap())) + dx) + 'px)';
 }
+/* The page tabs are a bits-ui component; it only announces intent. */
+window.addEventListener('paloma-page', function (e) {
+  var want = e.detail, kids = pagesEl.children;
+  for (var i = 0; i < kids.length; i++) {
+    if (kids[i].id.replace(/Page$/, '') === want) { setPage(i); break; }
+  }
+});
+/* Page tabs (bits-ui): click anywhere on a tab and the pager follows. */
+document.addEventListener('click', function (e) {
+  var t = e.target && e.target.closest ? e.target.closest('#pageTabs [role=tab]') : null;
+  if (!t) return;
+  var name = (t.textContent || '').trim().toLowerCase();
+  var want = name.indexOf('energy') === 0 ? 1 : name.indexOf('vessel') === 0 ? 2 : 0;
+  setPage(want);
+  window.dispatchEvent(new CustomEvent('paloma-page-set', { detail: ['chart','energy','vessel'][want] }));
+});
 function setPage(i, initializing) {
   var next = clamp(i, 0, PAGE_N - 1);
+  window.dispatchEvent(new CustomEvent('paloma-page-set', { detail: pagesEl.children[next] ? pagesEl.children[next].id.replace(/Page$/, '') : 'chart' }));
   if (next !== curPage) {
     if (chart3D) stopChart3D();
     stopAnchorPreview(false);

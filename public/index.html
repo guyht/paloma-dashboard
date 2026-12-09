@@ -20,31 +20,27 @@
 <body>
 <div id="app" class="app night">
 
-<header class="helm-hdr fx ac jb noshrink posrel">
-  <div class="fx ac gap12 hdrid">
-    <div class="wordmark" id="appTitle">PALOMA<span class="wm-slash">//</span>HELM</div>
+<!-- helm-hdr carries only the chrome skin (background + token overrides);
+     all geometry and type below is Tailwind. -->
+<header class="helm-hdr relative flex shrink-0 items-center gap-4 min-h-[52px]">
+  <div id="appTitle" class="inline-flex items-baseline gap-2 whitespace-nowrap font-[family-name:var(--font-label)] text-[12px] font-semibold uppercase leading-none tracking-[.14em] text-[color:var(--chrome-ink)]">PALOMA<span class="tracking-normal text-[color:var(--sub)]">//</span>HELM</div>
+  <div id="modeSwitch" role="group" aria-label="Helm mode" class="flex items-center gap-1 p-1 rounded-xl border border-white/20 bg-white/5">
+    <button type="button" data-set-mode="plan" aria-pressed="false" class="min-h-11 min-w-11 px-3 rounded-lg text-[13.5px] font-medium text-white/55 transition-colors hover:text-white aria-[pressed=true]:bg-white aria-[pressed=true]:text-[#102236] aria-[pressed=true]:font-semibold">Plan</button>
+    <button type="button" data-set-mode="sail" aria-pressed="false" class="min-h-11 min-w-11 px-3 rounded-lg text-[13.5px] font-medium text-white/55 transition-colors hover:text-white aria-[pressed=true]:bg-white aria-[pressed=true]:text-[#102236] aria-[pressed=true]:font-semibold">Sail</button>
+    <button type="button" data-set-mode="anchor" aria-pressed="true" class="min-h-11 min-w-11 px-3 rounded-lg text-[13.5px] font-medium text-white/55 transition-colors hover:text-white aria-[pressed=true]:bg-white aria-[pressed=true]:text-[#102236] aria-[pressed=true]:font-semibold">Anchor</button>
   </div>
-  <div class="mode-switch" id="modeSwitch" role="group" aria-label="Helm mode">
-    <button type="button" class="mode-opt" data-set-mode="plan" aria-pressed="false">Plan</button>
-    <button type="button" class="mode-opt" data-set-mode="sail" aria-pressed="false">Sail</button>
-    <button type="button" class="mode-opt" data-set-mode="anchor" aria-pressed="true">Anchor</button>
-  </div>
-  <div class="fx ac hdr-right hdrctl">
-    <div class="chip conn" id="connChip"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="6.6" fill="currentColor" stroke="none"/></svg><span class="ic-t">SIGNAL K</span></div>
-    <div class="mono hdr-clock" id="clock">--:--</div>
-    <button class="hdr-menu" id="helmMenuBtn" type="button" aria-label="Menu" aria-haspopup="true" aria-expanded="false" aria-controls="helmMenu"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M4 7.4h16M4 12h16M4 16.6h10"/></svg></button>
+  <div class="ml-auto flex shrink-0 items-center gap-3">
+    <div id="connChip" class="inline-flex h-11 items-center gap-2 rounded-lg border border-white/15 px-3 text-[11px] font-medium uppercase tracking-[.08em] text-white/85"><svg class="size-5" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="6.6" fill="currentColor" stroke="none"/></svg><span>SIGNAL K</span></div>
+    <div id="clock" class="font-[family-name:var(--font-mono)] text-[15px] font-medium tabular-nums text-[color:var(--chrome-ink)]">--:--</div>
+    <button id="helmMenuBtn" type="button" aria-label="Menu" aria-haspopup="true" aria-expanded="false" aria-controls="helmMenu" class="inline-flex size-11 items-center justify-center rounded-lg border border-white/15 text-white/85 transition-colors hover:bg-white/10"><svg class="size-5" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M4 7.4h16M4 12h16M4 16.6h10"/></svg></button>
   </div>
   <div class="helm-menu" id="helmMenu" role="dialog" aria-label="Helm menu" hidden>
     <div class="hm-head"><span class="lbl" id="boatName">VESSEL</span></div>
-    <div class="pgdots" role="group" aria-label="Pages">
-      <button class="pdot on" aria-label="chart page"><span class="pdot-t">Chart</span></button>
-      <button class="pdot" aria-label="energy page"><span class="pdot-t">Energy</span></button>
-      <button class="pdot" aria-label="boat info page"><span class="pdot-t">Vessel</span></button>
-    </div>
+    <div id="pageTabs"></div>
     <button class="chip" id="gpsChip" type="button" title="Switch boat and device GPS source"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/><path d="M7.6 7.6a6.2 6.2 0 0 0 0 8.8M16.4 16.4a6.2 6.2 0 0 0 0-8.8"/><path d="M4.6 4.6a10.5 10.5 0 0 0 0 14.8M19.4 19.4a10.5 10.5 0 0 0 0-14.8" stroke-dasharray="2.6 2.6"/></svg><span class="ic-t">GPS …</span></button>
     <button class="tbtn hm-row" id="themeBtn"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4.2"/><path d="M12 1.9v2.2M12 19.9v2.2M22.1 12h-2.2M4.1 12H1.9M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6M19.1 19.1l-1.6-1.6M6.5 6.5 4.9 4.9"/></svg><span class="ic-t">AUTO</span></button>
     <button class="tbtn hm-row" id="setBtn"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.6v2.6M12 18.8v2.6M21.4 12h-2.6M5.2 12H2.6M18.6 5.4l-1.9 1.9M7.3 16.7l-1.9 1.9M18.6 18.6l-1.9-1.9M7.3 7.3 5.4 5.4"/></svg><span class="ic-t">SETUP</span></button>
-  </div>
+  
 </header>
 <!-- Anchor state lives at app level, outside the transformed #pages stack, so a
      modal scrim can never cover a live alarm. The band carries the numbers a

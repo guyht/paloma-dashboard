@@ -43,7 +43,10 @@
   />
   <PowerCard
     ahTonight={rev >= 0 ? ampHoursUntilSunrise(
-      n('electrical.batteries.house.current'),
+      // Signal K signs battery current positive when charging, so consumption
+      // is the negation. Showing 347 Ah with 38.7 A coming in read as a
+      // catastrophic overnight drain on a battery that was being charged.
+      (() => { const a = n('electrical.batteries.house.current'); return a === null ? null : -a; })(),
       (() => {
         const lat = n('navigation.position.latitude');
         const lon = n('navigation.position.longitude');

@@ -42,5 +42,6 @@
     name={rev >= 0 ? (signalk.get<string>('navigation.courseGreatCircle.activeRoute.name') ?? null) : null}
     distance={n('navigation.courseGreatCircle.nextPoint.distance')}
     bearingTrue={n('navigation.courseGreatCircle.nextPoint.bearingTrue')}
+    sog={n('navigation.speedOverGround')}
   />
 </div>

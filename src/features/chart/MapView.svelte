@@ -76,6 +76,9 @@
   let windOn = $state(false);
 
   async function toggleWind() {
+    const w = window as unknown as { __windCalls?: number; __windMap?: boolean };
+    w.__windCalls = (w.__windCalls ?? 0) + 1;
+    w.__windMap = !!map;
     if (!map) return;
     if (windLayer) {
       windLayer.destroy();
@@ -83,20 +86,25 @@
       windOn = false;
       return;
     }
+    const stage = (v: string) => ((window as unknown as { __windStage?: string }).__windStage = v);
     try {
+      stage('start');
       const base = new URL('.', location.href).pathname;
       const manifest = await (await fetch(`${base}next/weather/manifest.json`, { cache: 'no-store' })).json();
       const wind = (manifest.layers as Array<{ kind: string; frames: Array<{ url: string }> }>).find(
         (l) => l.kind === 'wind'
       );
+      stage('manifest');
       if (!wind?.frames.length) throw new Error('no wind layer');
       const frame = wind.frames[Math.floor(wind.frames.length / 3)];
       const grid = await (await fetch(`${base}next/${frame.url}`, { cache: 'no-store' })).json();
+      stage('grid');
       const layer = new WindParticles(map, map.getContainer());
       layer.setField(grid, manifest.bounds);
       layer.start();
       windLayer = layer;
       windOn = true;
+      stage('started');
     } catch (error) {
       (window as unknown as { __windErr?: string }).__windErr = String(error);
       windOn = false;

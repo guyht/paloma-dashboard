@@ -5,10 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#102236">
 <title>Paloma — Helm</title>
-<link rel="stylesheet" href="next/build/app.css?v=9d20f2c7cd">
+<link rel="stylesheet" href="next/build/app.css?v=0bf89d6b93">
+  <script>
+    /* The legacy helm registered a service worker that cached its own bundle and
+       intercepted fetches — including the rewrite's weather grids, which simply
+       never resolved. Nothing in this app wants a service worker, so retire it. */
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations().then((registrations) => {
+        for (const registration of registrations) registration.unregister();
+      }).catch(() => {});
+      if (window.caches) caches.keys().then((keys) => keys.forEach((key) => caches.delete(key))).catch(() => {});
+    }
+  </script>
 </head>
 <body>
 <div id="app"></div>
-<script type="module" src="next/build/app.js?v=9d20f2c7cd"></script>
+<script type="module" src="next/build/app.js?v=0bf89d6b93"></script>
 </body>
 </html>

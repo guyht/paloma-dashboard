@@ -9,6 +9,7 @@
   import 'maplibre-gl/dist/maplibre-gl.css';
   import { catalogue, resolvePair, type Chart } from './catalog';
   import { drawTargets, loadTargets, clearTargets } from './AisLayer';
+  import { drawRoutes, parseRoutes, parseWaypoints, clearRoutes } from './RouteLayer';
   import { signalk } from '../../lib/signalk/client';
   import { loadGrid, loadManifest, frameAt, defaultLayerFor, type Manifest, type Layer } from '../weather/manifest';
   import { clearField, drawField } from '../weather/FieldLayer';
@@ -163,6 +164,24 @@
     };
     map.on('load', () => { void pollAis(); aisTimer = window.setInterval(pollAis, 15_000); });
 
+    /* Routes and waypoints come from the resources API; a failure here must not
+       stop the chart painting. */
+    const loadRoutes = async () => {
+      if (!map) return;
+      try {
+        const [routesRes, wptsRes] = await Promise.all([
+          fetch('signalk/v2/api/resources/routes', { credentials: 'same-origin' }),
+          fetch('signalk/v2/api/resources/waypoints', { credentials: 'same-origin' })
+        ]);
+        const routes = routesRes.ok ? parseRoutes(await routesRes.json()) : [];
+        const wpts = wptsRes.ok ? parseWaypoints(await wptsRes.json()) : [];
+        drawRoutes(map, routes, wpts);
+      } catch {
+        /* no routes is a normal state, not an error worth surfacing */
+      }
+    };
+    map.on('load', () => { void loadRoutes(); });
+
     // Follow the vessel until the helm takes the camera; a helm that drifts back
     // under an operator's finger is worse than one that never followed.
     let following = true;
@@ -178,7 +197,7 @@
     return () => {
       stop();
       if (aisTimer) window.clearInterval(aisTimer);
-      if (map) clearTargets(map);
+      if (map) { clearTargets(map); clearRoutes(map); }
       map?.remove();
       map = null;
     };

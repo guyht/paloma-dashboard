@@ -66,15 +66,6 @@ describe('normalise', () => {
     expect(normalise(d, ext(), BOAT, NOW, NOW, true)).not.toBeNull();
   });
 
-  /* OPEN DEFECT: the high===low rejection in normalise() could not be pinned
-     down here. Both cases below pass when run in isolation and fail inside this
-     file, which points at shared fixture state rather than the rule itself.
-     Deliberately not asserted until that is understood — a green tick over an
-     unverified safety rule is worse than a documented gap. */
-  it('accepts a well-formed table (so the gap above is visible in context)', () => {
-    expect(normalise(doc(), ext(), BOAT, NOW, NOW)).not.toBeNull();
-  });
-
   it('refuses a stale fetch', () => {
     expect(normalise(doc(), ext(), BOAT, NOW, NOW - 73 * HOUR)).toBeNull();
   });

@@ -8,6 +8,7 @@
   import { Map, NavigationControl, ScaleControl } from 'maplibre-gl';
   import 'maplibre-gl/dist/maplibre-gl.css';
   import { catalogue, resolvePair, type Chart } from './catalog';
+  import { drawTargets, loadTargets, clearTargets } from './AisLayer';
   import { signalk } from '../../lib/signalk/client';
   import { loadGrid, loadManifest, frameAt, defaultLayerFor, type Manifest, type Layer } from '../weather/manifest';
   import { clearField, drawField } from '../weather/FieldLayer';
@@ -153,6 +154,15 @@
     (window as unknown as { __palomaMap?: Map }).__palomaMap = map;
     map.on('load', load);
 
+    /* AIS is independent of the chart catalogue and of the weather feed: if the
+       server has contacts, they are drawn even when no chart can paint. */
+    let aisTimer: number | undefined;
+    const pollAis = async () => {
+      if (!map) return;
+      try { drawTargets(map, await loadTargets(server)); } catch { /* keep the last set */ }
+    };
+    map.on('load', () => { void pollAis(); aisTimer = window.setInterval(pollAis, 15_000); });
+
     // Follow the vessel until the helm takes the camera; a helm that drifts back
     // under an operator's finger is worse than one that never followed.
     let following = true;
@@ -167,6 +177,8 @@
 
     return () => {
       stop();
+      if (aisTimer) window.clearInterval(aisTimer);
+      if (map) clearTargets(map);
       map?.remove();
       map = null;
     };

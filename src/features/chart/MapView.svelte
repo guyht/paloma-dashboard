@@ -29,6 +29,27 @@
   let layers = $state<Layer[]>([]);
   let sheetOpen = $state(false);
   let historyOpen = $state(false);
+  let charts = $state<Chart[]>([]);
+  let selectedChart = $state<string | null>(null);
+  let chartPickerOpen = $state(false);
+
+  function removeCharts() {
+    if (!map) return;
+    for (const layer of map.getStyle().layers.filter((l) => l.id.startsWith('chart-'))) {
+      if (map.getLayer(layer.id)) map.removeLayer(layer.id);
+      const source = (layer as { source?: string }).source;
+      if (source && map.getSource(source)) map.removeSource(source);
+    }
+  }
+
+  function switchChart(id: string) {
+    const chart = charts.find((c) => c.id === id);
+    if (!map || !chart) return;
+    removeCharts();
+    addChart(chart);
+    selectedChart = id;
+    chartPickerOpen = false;
+  }
 
   /** Choose a layer and repaint; the sheet is a view of the same state. */
   async function chooseLayer(layer: Layer) {
@@ -94,8 +115,10 @@
       const res = await fetch(`${server}/signalk/v2/api/resources/charts`, { cache: 'no-store' });
       if (!res.ok) throw new Error(String(res.status));
       const rows = catalogue(await res.json(), server || location.origin);
+      charts = rows.filter((c) => c.available);
       const pair = resolvePair(rows, null);
       const chosen = rows.find((c) => c.id === pair[0]);
+      selectedChart = chosen?.id ?? null;
       if (!chosen) {
         status = 'empty';
         return;
@@ -161,6 +184,37 @@
   >
     History
   </button>
+
+  {#if charts.length > 1}
+    <button
+      type="button"
+      onclick={() => (chartPickerOpen = !chartPickerOpen)}
+      aria-expanded={chartPickerOpen}
+      class="absolute left-[180px] top-2 z-10 inline-flex h-9 max-w-[190px] items-center truncate rounded-lg border border-rule bg-panel/95 px-3 text-[12px] font-medium text-ink shadow-sm aria-[expanded=true]:bg-ink aria-[expanded=true]:text-panel"
+    >
+      {charts.find((c) => c.id === selectedChart)?.name ?? 'Chart'}
+    </button>
+
+    {#if chartPickerOpen}
+      <div
+        role="group"
+        aria-label="Chart source"
+        class="absolute left-[180px] top-[52px] z-20 flex w-56 flex-col gap-1 rounded-xl border border-rule bg-panel/98 p-2 shadow-lg"
+      >
+        {#each charts as chart (chart.id)}
+          <button
+            type="button"
+            onclick={() => switchChart(chart.id)}
+            aria-pressed={selectedChart === chart.id}
+            class="flex min-h-11 items-center justify-between gap-2 rounded-lg px-2 text-left text-[13px] text-ink-dim hover:bg-rule/40 aria-[pressed=true]:bg-ink aria-[pressed=true]:font-medium aria-[pressed=true]:text-panel"
+          >
+            <span class="truncate">{chart.name}</span>
+            <span class="shrink-0 font-mono text-[10px]">{chart.serverCached ? 'PI' : 'NET'}</span>
+          </button>
+        {/each}
+      </div>
+    {/if}
+  {/if}
 
   {#if historyOpen}
     <div class="absolute bottom-2 left-2 z-20 w-[340px] max-w-[calc(100%-1rem)]">

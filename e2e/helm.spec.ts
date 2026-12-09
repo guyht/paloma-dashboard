@@ -144,3 +144,31 @@ test('the history panel opens and explains itself when there is no provider', as
   // Either a chart or a reason — never a blank panel.
   await expect(panel).toContainText(/last 24 h|recorded history|history provider/i);
 });
+
+test('the chart source picker lists what the server offers and switches', async ({ page }) => {
+  // The dev server has no charts plugin; the catalogue is served here so the
+  // picker can be tested without a boat.
+  await page.route('**/signalk/v2/api/resources/charts', (route) =>
+    route.fulfill({
+      json: {
+        cmap: { name: 'C-MAP', type: 'tilelayer', format: 'image/png', projection: 'EPSG:3857', scheme: 'xyz', minzoom: 4, maxzoom: 16, url: '/signalk/chart-tiles/cmap/{z}/{x}/{y}.png' },
+        nav: { name: 'Navionics', type: 'tilelayer', format: 'image/png', projection: 'EPSG:3857', scheme: 'xyz', minzoom: 4, maxzoom: 18, url: '/signalk/chart-tiles/navionics/{z}/{x}/{y}.png' }
+      }
+    })
+  );
+  await page.goto('./');
+
+  // scoped: an unscoped /Chart/ also matches the Chart page tab
+  const chartArea = page.locator('[data-region="chart"]');
+  const picker = chartArea.getByRole('button', { name: /C-MAP|Navionics/ }).first();
+  await expect(picker).toBeVisible();
+  await picker.click();
+
+  const sheet = page.getByRole('group', { name: 'Chart source' });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole('button')).toHaveCount(2);
+
+  await sheet.getByRole('button', { name: /Navionics/ }).click();
+  await expect(sheet).toBeHidden();
+  await expect(chartArea.getByRole('button', { name: /Navionics/ })).toBeVisible();
+});

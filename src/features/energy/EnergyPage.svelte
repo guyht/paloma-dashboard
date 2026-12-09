@@ -183,10 +183,14 @@
   </article>
   <article class="min-h-[180px] rounded-xl border border-rule bg-panel p-3">
     <header class="mb-1 text-[10px] font-semibold uppercase tracking-[.14em] text-ink-dim">
-      Bank power · last 24 h
+      Bank and solar power · last 24 h
     </header>
-    <!-- Watts only: wattage and state of charge share no scale, and forcing them
-         onto one axis flattened both into a line along the bottom. -->
-    <HistoryPanel paths={['electrical.batteries.house.power']} hours={24} />
+    <!-- Two watt curves: what the bank is taking, and what the panels are
+         giving. Both are watts, so they share an axis honestly. State of charge
+         lives on the gauge above instead of fighting them for scale. -->
+    <HistoryPanel
+      paths={['electrical.batteries.house.power', 'electrical.venus.totalPanelPower']}
+      hours={24}
+    />
   </article>
 </section>

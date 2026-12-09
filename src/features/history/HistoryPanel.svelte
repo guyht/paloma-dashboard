@@ -36,10 +36,22 @@
       height: 84,
       legend: { show: false },
       cursor: { show: false },
-      scales: { x: { time: true } },
+      scales: {
+        x: { time: true },
+        // Anchor the vertical range at zero and give it a little headroom; a
+        // single spike otherwise compresses a day's trace into the baseline.
+        y: { range: (_u, _min, max) => (max > 0 ? [0, max * 1.15] : [-1, 1]) }
+      },
       axes: [
         { stroke: '#69738a', grid: { stroke: 'rgba(0,0,0,.06)' }, ticks: { show: false } },
-        { stroke: '#69738a', grid: { stroke: 'rgba(0,0,0,.06)' }, ticks: { show: false } }
+        {
+          stroke: '#69738a',
+          grid: { stroke: 'rgba(0,0,0,.06)' },
+          ticks: { show: false },
+          size: 46,
+          values: (_u, vals) =>
+            vals.map((v) => (Math.abs(v) >= 1000 ? `${Math.round(v / 100) / 10}k` : String(Math.round(v))))
+        }
       ],
       series: [
         {},

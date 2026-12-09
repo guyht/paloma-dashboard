@@ -208,3 +208,15 @@ test('the vessel page shows tanks and engine from the vessel document', async ({
   await expect(vessel).toContainText('30 %');
   await expect(vessel).toContainText(/running/i);
 });
+
+test('units in settings change what the instruments show', async ({ page }) => {
+  await page.goto('./');
+  const wind = page.getByRole('article').filter({ hasText: /true wind/i });
+  await expect(wind).toContainText(/kn|km\/h|m\/s/);
+
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'km/h' }).click();
+  await page.getByRole('button', { name: 'Close settings' }).click();
+
+  await expect(wind).toContainText('km/h');
+});

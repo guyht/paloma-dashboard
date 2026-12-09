@@ -6,6 +6,10 @@
    */
   import { Dialog } from 'bits-ui';
   import { helm } from './state.svelte';
+  import { units, setUnits } from '../lib/units/units.svelte';
+
+  const speeds = [{ id: 'kn', label: 'Knots' }, { id: 'kmh', label: 'km/h' }, { id: 'mps', label: 'm/s' }] as const;
+  const depths = [{ id: 'm', label: 'Metres' }, { id: 'ft', label: 'Feet' }] as const;
 
   let open = $state(false);
 
@@ -49,6 +53,32 @@
               class="min-h-11 flex-1 rounded-lg text-[13px] font-medium text-ink-dim transition-colors aria-[pressed=true]:bg-ink aria-[pressed=true]:text-panel"
             >
               {theme.label}
+            </button>
+          {/each}
+        </div>
+      </section>
+
+      <section class="mb-5">
+        <h3 class="mb-2 text-[10px] font-semibold uppercase tracking-[.14em] text-ink-dim">Speed</h3>
+        <div class="flex gap-1 rounded-xl border border-rule p-1">
+          {#each speeds as option (option.id)}
+            <button type="button" onclick={() => setUnits({ speed: option.id })}
+              aria-pressed={units.speed === option.id}
+              class="min-h-11 flex-1 rounded-lg text-[13px] text-ink-dim aria-[pressed=true]:bg-ink aria-[pressed=true]:font-medium aria-[pressed=true]:text-panel">
+              {option.label}
+            </button>
+          {/each}
+        </div>
+      </section>
+
+      <section class="mb-5">
+        <h3 class="mb-2 text-[10px] font-semibold uppercase tracking-[.14em] text-ink-dim">Depth</h3>
+        <div class="flex gap-1 rounded-xl border border-rule p-1">
+          {#each depths as option (option.id)}
+            <button type="button" onclick={() => setUnits({ depth: option.id })}
+              aria-pressed={units.depth === option.id}
+              class="min-h-11 flex-1 rounded-lg text-[13px] text-ink-dim aria-[pressed=true]:bg-ink aria-[pressed=true]:font-medium aria-[pressed=true]:text-panel">
+              {option.label}
             </button>
           {/each}
         </div>

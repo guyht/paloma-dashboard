@@ -12,6 +12,7 @@
   import { drawRoutes, parseRoutes, parseWaypoints, clearRoutes } from './RouteLayer';
   import { loadTrack, drawTrack, clearTrack } from './TrackLayer';
   import { drawVessel, clearVessel } from './VesselLayer';
+  import { distance } from '../../lib/geo/distance';
   import { signalk } from '../../lib/signalk/client';
   import { loadGrid, loadManifest, frameAt, defaultLayerFor, type Manifest, type Layer } from '../weather/manifest';
   import { clearField, drawField } from '../weather/FieldLayer';
@@ -228,8 +229,23 @@
       centred = true;
     });
 
+    /* Two position sources disagree on this boat: the fix can jump tens of
+       kilometres between one delta and the next, and following that drags the
+       chart across the isthmus. A jump no vessel could make is treated as a
+       source glitch and ignored; the next coherent fix recentres normally. */
+    let lastGood: { lat: number; lon: number; at: number } | null = null;
+    const plausible = (lat: number, lon: number, now: number) => {
+      if (!lastGood) return true;
+      const metres = distance({ latitude: lastGood.lat, longitude: lastGood.lon }, { latitude: lat, longitude: lon });
+      const seconds = (now - lastGood.at) / 1000;
+      return metres < 5_000 || seconds > 60;
+    };
+
     const place = (lat: number, lon: number) => {
       if (!map) return;
+      const now = Date.now();
+      if (!plausible(lat, lon, now)) return;
+      lastGood = { lat, lon, at: now };
       lastFix = [lon, lat];
       (window as unknown as { __palomaFix?: [number, number] }).__palomaFix = [lon, lat];
       drawVessel(map, lat, lon, signalk.num('navigation.courseOverGroundTrue'));

@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { defineConfig } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
+import tailwindcss from '@tailwindcss/vite';
 
 // Vite sees the upstream MapLibre release as one module. Its two source maps
 // identify the libraries already compiled into the renderer and the worker.
@@ -31,6 +32,7 @@ export default defineConfig({
   base: './',
   publicDir: false,
   plugins: [
+    tailwindcss(),
     svelte(),
     {
       name: 'offline-build-assets',

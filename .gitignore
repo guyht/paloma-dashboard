@@ -6,3 +6,5 @@ node_modules/
 *.key
 public/build/
 public/boat.json
+test-results/
+playwright-report/

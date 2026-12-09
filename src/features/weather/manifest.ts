@@ -38,7 +38,12 @@ export const GridSchema = z.object({
   width: z.number().int().positive(),
   height: z.number().int().positive(),
   /** Row-major values; null means no reading. */
-  values: z.array(z.number().nullable())
+  values: z.array(z.number().nullable()),
+  /**
+   * Row-major wind direction in degrees *from*, aligned with `values`. Present
+   * on wind grids only: speed alone gives a particle nothing to travel along.
+   */
+  directions: z.array(z.number().nullable()).optional()
 });
 
 export type Manifest = z.infer<typeof ManifestSchema>;

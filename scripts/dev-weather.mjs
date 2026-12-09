@@ -88,8 +88,26 @@ const now = Date.UTC(
   Math.floor(new Date().getUTCHours() / STEP_HOURS) * STEP_HOURS
 );
 
+/*
+ * Wind direction, in degrees the wind comes *from*, as a smooth field that
+ * curves across the basin the way a trade-wind pattern would. Speed alone
+ * cannot animate: a particle needs a heading to be blown along.
+ */
+function windDirectionGrid(t) {
+  const values = [];
+  for (let j = 0; j < HEIGHT; j++) {
+    for (let i = 0; i < WIDTH; i++) {
+      const u = i / (WIDTH - 1);
+      const v = j / (HEIGHT - 1);
+      const degrees = 45 + 55 * u - 25 * v + 12 * Math.sin(t * 0.35 + u * 3);
+      values.push(Math.round(((degrees % 360) + 360) % 360));
+    }
+  }
+  return values;
+}
+
 const layers = [
-  { id: 'wind', name: 'Wind', unit: 'kn', kind: 'wind', field: windGrid },
+  { id: 'wind', name: 'Wind', unit: 'kn', kind: 'wind', field: windGrid, direction: windDirectionGrid },
   { id: 'swell', name: 'Swell', unit: 'm', kind: 'swell', field: swellGrid },
   { id: 'rain', name: 'Rain', unit: 'mm/h', kind: 'rain', field: rainGrid },
   { id: 'pressure', name: 'Pressure', unit: 'hPa', kind: 'pressure', field: pressureGrid }
@@ -105,7 +123,9 @@ for (const layer of layers) {
     const name = `${layer.id}-${String(i).padStart(2, '0')}.json`;
     const path = join(OUT, name);
     mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(path, JSON.stringify({ width: WIDTH, height: HEIGHT, values: layer.field(step) }));
+    const grid = { width: WIDTH, height: HEIGHT, values: layer.field(step) };
+    if (layer.direction) grid.directions = layer.direction(step);
+    writeFileSync(path, JSON.stringify(grid));
     frames.push({ time: new Date(time).toISOString(), url: `weather/${name}` });
   }
   manifest.layers.push({ id: layer.id, name: layer.name, unit: layer.unit, kind: layer.kind, frames });

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-08T18:00:00.000Z",
+  "generatedAt": "2026-12-09T00:00:00.000Z",
   "bounds": [
     -85,
     4,
@@ -16,51 +16,51 @@
       "kind": "wind",
       "frames": [
         {
-          "time": "2026-12-07T18:00:00.000Z",
+          "time": "2026-12-08T00:00:00.000Z",
           "url": "weather/wind-00.json"
         },
         {
-          "time": "2026-12-08T00:00:00.000Z",
+          "time": "2026-12-08T06:00:00.000Z",
           "url": "weather/wind-01.json"
         },
         {
-          "time": "2026-12-08T06:00:00.000Z",
+          "time": "2026-12-08T12:00:00.000Z",
           "url": "weather/wind-02.json"
         },
         {
-          "time": "2026-12-08T12:00:00.000Z",
+          "time": "2026-12-08T18:00:00.000Z",
           "url": "weather/wind-03.json"
         },
         {
-          "time": "2026-12-08T18:00:00.000Z",
+          "time": "2026-12-09T00:00:00.000Z",
           "url": "weather/wind-04.json"
         },
         {
-          "time": "2026-12-09T00:00:00.000Z",
+          "time": "2026-12-09T06:00:00.000Z",
           "url": "weather/wind-05.json"
         },
         {
-          "time": "2026-12-09T06:00:00.000Z",
+          "time": "2026-12-09T12:00:00.000Z",
           "url": "weather/wind-06.json"
         },
         {
-          "time": "2026-12-09T12:00:00.000Z",
+          "time": "2026-12-09T18:00:00.000Z",
           "url": "weather/wind-07.json"
         },
         {
-          "time": "2026-12-09T18:00:00.000Z",
+          "time": "2026-12-10T00:00:00.000Z",
           "url": "weather/wind-08.json"
         },
         {
-          "time": "2026-12-10T00:00:00.000Z",
+          "time": "2026-12-10T06:00:00.000Z",
           "url": "weather/wind-09.json"
         },
         {
-          "time": "2026-12-10T06:00:00.000Z",
+          "time": "2026-12-10T12:00:00.000Z",
           "url": "weather/wind-10.json"
         },
         {
-          "time": "2026-12-10T12:00:00.000Z",
+          "time": "2026-12-10T18:00:00.000Z",
           "url": "weather/wind-11.json"
         }
       ]
@@ -72,51 +72,51 @@
       "kind": "swell",
       "frames": [
         {
-          "time": "2026-12-07T18:00:00.000Z",
+          "time": "2026-12-08T00:00:00.000Z",
           "url": "weather/swell-00.json"
         },
         {
-          "time": "2026-12-08T00:00:00.000Z",
+          "time": "2026-12-08T06:00:00.000Z",
           "url": "weather/swell-01.json"
         },
         {
-          "time": "2026-12-08T06:00:00.000Z",
+          "time": "2026-12-08T12:00:00.000Z",
           "url": "weather/swell-02.json"
         },
         {
-          "time": "2026-12-08T12:00:00.000Z",
+          "time": "2026-12-08T18:00:00.000Z",
           "url": "weather/swell-03.json"
         },
         {
-          "time": "2026-12-08T18:00:00.000Z",
+          "time": "2026-12-09T00:00:00.000Z",
           "url": "weather/swell-04.json"
         },
         {
-          "time": "2026-12-09T00:00:00.000Z",
+          "time": "2026-12-09T06:00:00.000Z",
           "url": "weather/swell-05.json"
         },
         {
-          "time": "2026-12-09T06:00:00.000Z",
+          "time": "2026-12-09T12:00:00.000Z",
           "url": "weather/swell-06.json"
         },
         {
-          "time": "2026-12-09T12:00:00.000Z",
+          "time": "2026-12-09T18:00:00.000Z",
           "url": "weather/swell-07.json"
         },
         {
-          "time": "2026-12-09T18:00:00.000Z",
+          "time": "2026-12-10T00:00:00.000Z",
           "url": "weather/swell-08.json"
         },
         {
-          "time": "2026-12-10T00:00:00.000Z",
+          "time": "2026-12-10T06:00:00.000Z",
           "url": "weather/swell-09.json"
         },
         {
-          "time": "2026-12-10T06:00:00.000Z",
+          "time": "2026-12-10T12:00:00.000Z",
           "url": "weather/swell-10.json"
         },
         {
-          "time": "2026-12-10T12:00:00.000Z",
+          "time": "2026-12-10T18:00:00.000Z",
           "url": "weather/swell-11.json"
         }
       ]
@@ -128,51 +128,51 @@
       "kind": "rain",
       "frames": [
         {
-          "time": "2026-12-07T18:00:00.000Z",
+          "time": "2026-12-08T00:00:00.000Z",
           "url": "weather/rain-00.json"
         },
         {
-          "time": "2026-12-08T00:00:00.000Z",
+          "time": "2026-12-08T06:00:00.000Z",
           "url": "weather/rain-01.json"
         },
         {
-          "time": "2026-12-08T06:00:00.000Z",
+          "time": "2026-12-08T12:00:00.000Z",
           "url": "weather/rain-02.json"
         },
         {
-          "time": "2026-12-08T12:00:00.000Z",
+          "time": "2026-12-08T18:00:00.000Z",
           "url": "weather/rain-03.json"
         },
         {
-          "time": "2026-12-08T18:00:00.000Z",
+          "time": "2026-12-09T00:00:00.000Z",
           "url": "weather/rain-04.json"
         },
         {
-          "time": "2026-12-09T00:00:00.000Z",
+          "time": "2026-12-09T06:00:00.000Z",
           "url": "weather/rain-05.json"
         },
         {
-          "time": "2026-12-09T06:00:00.000Z",
+          "time": "2026-12-09T12:00:00.000Z",
           "url": "weather/rain-06.json"
         },
         {
-          "time": "2026-12-09T12:00:00.000Z",
+          "time": "2026-12-09T18:00:00.000Z",
           "url": "weather/rain-07.json"
         },
         {
-          "time": "2026-12-09T18:00:00.000Z",
+          "time": "2026-12-10T00:00:00.000Z",
           "url": "weather/rain-08.json"
         },
         {
-          "time": "2026-12-10T00:00:00.000Z",
+          "time": "2026-12-10T06:00:00.000Z",
           "url": "weather/rain-09.json"
         },
         {
-          "time": "2026-12-10T06:00:00.000Z",
+          "time": "2026-12-10T12:00:00.000Z",
           "url": "weather/rain-10.json"
         },
         {
-          "time": "2026-12-10T12:00:00.000Z",
+          "time": "2026-12-10T18:00:00.000Z",
           "url": "weather/rain-11.json"
         }
       ]
@@ -184,51 +184,51 @@
       "kind": "pressure",
       "frames": [
         {
-          "time": "2026-12-07T18:00:00.000Z",
+          "time": "2026-12-08T00:00:00.000Z",
           "url": "weather/pressure-00.json"
         },
         {
-          "time": "2026-12-08T00:00:00.000Z",
+          "time": "2026-12-08T06:00:00.000Z",
           "url": "weather/pressure-01.json"
         },
         {
-          "time": "2026-12-08T06:00:00.000Z",
+          "time": "2026-12-08T12:00:00.000Z",
           "url": "weather/pressure-02.json"
         },
         {
-          "time": "2026-12-08T12:00:00.000Z",
+          "time": "2026-12-08T18:00:00.000Z",
           "url": "weather/pressure-03.json"
         },
         {
-          "time": "2026-12-08T18:00:00.000Z",
+          "time": "2026-12-09T00:00:00.000Z",
           "url": "weather/pressure-04.json"
         },
         {
-          "time": "2026-12-09T00:00:00.000Z",
+          "time": "2026-12-09T06:00:00.000Z",
           "url": "weather/pressure-05.json"
         },
         {
-          "time": "2026-12-09T06:00:00.000Z",
+          "time": "2026-12-09T12:00:00.000Z",
           "url": "weather/pressure-06.json"
         },
         {
-          "time": "2026-12-09T12:00:00.000Z",
+          "time": "2026-12-09T18:00:00.000Z",
           "url": "weather/pressure-07.json"
         },
         {
-          "time": "2026-12-09T18:00:00.000Z",
+          "time": "2026-12-10T00:00:00.000Z",
           "url": "weather/pressure-08.json"
         },
         {
-          "time": "2026-12-10T00:00:00.000Z",
+          "time": "2026-12-10T06:00:00.000Z",
           "url": "weather/pressure-09.json"
         },
         {
-          "time": "2026-12-10T06:00:00.000Z",
+          "time": "2026-12-10T12:00:00.000Z",
           "url": "weather/pressure-10.json"
         },
         {
-          "time": "2026-12-10T12:00:00.000Z",
+          "time": "2026-12-10T18:00:00.000Z",
           "url": "weather/pressure-11.json"
         }
       ]

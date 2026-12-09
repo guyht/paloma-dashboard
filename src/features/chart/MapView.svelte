@@ -14,6 +14,7 @@
   import { drawVessel, clearVessel } from './VesselLayer';
   import { overlaysFrom, addOverlay, removeOverlay, type Overlay } from './Overlays';
   import { measure, label as measureLabel_, lineFeature } from './Measure';
+  import { WindParticles } from '../weather/ParticleLayer';
   import {
     addPoint,
     emptyDraft,
@@ -68,6 +69,39 @@
   let draft = $state<Draft>(emptyDraft('Paloma route'));
   let planMessage = $state<string | null>(null);
   let reloadRoutes: (() => Promise<void>) | null = null;
+
+  /* Animated wind streamlines. The field is baked beside the app, so this needs
+     no Signal K and no network beyond the app's own files. */
+  let windLayer: WindParticles | null = null;
+  let windOn = $state(false);
+
+  async function toggleWind() {
+    if (!map) return;
+    if (windLayer) {
+      windLayer.destroy();
+      windLayer = null;
+      windOn = false;
+      return;
+    }
+    try {
+      const base = new URL('.', location.href).pathname;
+      const manifest = await (await fetch(`${base}next/weather/manifest.json`, { cache: 'no-store' })).json();
+      const wind = (manifest.layers as Array<{ kind: string; frames: Array<{ url: string }> }>).find(
+        (l) => l.kind === 'wind'
+      );
+      if (!wind?.frames.length) throw new Error('no wind layer');
+      const frame = wind.frames[Math.floor(wind.frames.length / 3)];
+      const grid = await (await fetch(`${base}next/${frame.url}`, { cache: 'no-store' })).json();
+      const layer = new WindParticles(map, map.getContainer());
+      layer.setField(grid, manifest.bounds);
+      layer.start();
+      windLayer = layer;
+      windOn = true;
+    } catch (error) {
+      (window as unknown as { __windErr?: string }).__windErr = String(error);
+      windOn = false;
+    }
+  }
 
   function draftData() {
     return {
@@ -519,6 +553,17 @@
       {planMessage}
     </div>
   {/if}
+
+  <button
+    type="button"
+    onclick={toggleWind}
+    aria-label="Wind streamlines"
+    title="Animated wind streamlines"
+    aria-pressed={windOn}
+    class="absolute left-[610px] top-2 z-10 inline-flex h-9 items-center rounded-lg border border-rule bg-panel/95 px-3 text-[12px] font-medium text-ink shadow-sm aria-[pressed=true]:bg-ink aria-[pressed=true]:text-panel"
+  >
+    Streamlines
+  </button>
 
   {#if overlays.length}
     <button

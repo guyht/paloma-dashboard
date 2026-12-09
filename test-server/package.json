@@ -1,0 +1,12 @@
+{
+  "name": "paloma-dev-signalk",
+  "private": true,
+  "description": "Local Signal K instance for developing the Paloma dashboard without the boat.",
+  "scripts": {
+    "start": "node start.mjs"
+  },
+  "dependencies": {
+    "signalk-server": "^2.38.0",
+    "signalk-voyage-simulator": "^0.4.1"
+  }
+}

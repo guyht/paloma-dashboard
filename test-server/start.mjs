@@ -11,6 +11,15 @@ try {
   await cp(join(root, 'scenario'), data, { recursive: true });
   await mkdir(join(data, 'node_modules'));
   await symlink(
+    join(root, 'sensors'),
+    join(data, 'node_modules/paloma-test-sensors'),
+  );
+  await mkdir(join(data, 'node_modules/@signalk'));
+  await symlink(
+    join(root, 'node_modules/@signalk/charts-plugin'),
+    join(data, 'node_modules/@signalk/charts-plugin'),
+  );
+  await symlink(
     join(root, 'node_modules/signalk-voyage-simulator'),
     join(data, 'node_modules/signalk-voyage-simulator'),
   );
@@ -21,9 +30,9 @@ try {
       stdio: 'inherit',
       env: {
         ...process.env,
-        PORT: '3001',
-        TCPSTREAMPORT: '8376',
-        NMEA0183PORT: '10111',
+        PORT: process.env.PORT || '3001',
+        TCPSTREAMPORT: process.env.TCPSTREAMPORT || '8376',
+        NMEA0183PORT: process.env.NMEA0183PORT || '10111',
       },
     },
   );

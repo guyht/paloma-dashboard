@@ -11,7 +11,7 @@ export default defineConfig({
   workers: 1,
   timeout: 60000,
   use: {
-    baseURL: 'http://127.0.0.1:5174',
+    baseURL: 'http://127.0.0.1:5176',
     trace: 'retain-on-failure',
     launchOptions: {
       executablePath: existsSync('/usr/bin/chromium')
@@ -31,13 +31,16 @@ export default defineConfig({
   webServer: [
     {
       command: 'npm --prefix test-server start',
-      url: 'http://127.0.0.1:3001/signalk/v1/api/vessels/self/navigation/position',
-      reuseExistingServer: true,
+      env: { PORT: '3003', TCPSTREAMPORT: '8378', NMEA0183PORT: '10113' },
+      url: 'http://127.0.0.1:3003/signalk/v1/api/vessels/self/navigation/position',
+      reuseExistingServer: false,
     },
     {
-      command: 'npx --no-install vite preview --host 127.0.0.1 --port 5174 --strictPort',
-      url: 'http://127.0.0.1:5174',
-      reuseExistingServer: true,
+      env: { SIGNALK_ORIGIN: 'http://127.0.0.1:3003' },
+      command:
+        'node node_modules/vite/bin/vite.js preview --outDir dist-test --host 127.0.0.1 --port 5176 --strictPort --bypass-lock',
+      url: 'http://127.0.0.1:5176',
+      reuseExistingServer: false,
     },
   ],
 });

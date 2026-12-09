@@ -15,16 +15,34 @@ test('navigates the connected helm and recovers the live feed', async ({
 }, info) => {
   const failures: string[] = [];
   page.on('pageerror', (error) => failures.push(error.message));
+  const received = new Map<string, unknown>();
+  let paused = false;
+  let tiles = 0;
+  page.on('response', (response) => {
+    if (response.ok() && response.url().includes('/signalk/chart-tiles/colon/'))
+      tiles++;
+  });
   let drop: (() => void) | undefined;
   await page.routeWebSocket('**/signalk/v1/stream*', (route) => {
     const server = route.connectToServer();
+    server.onMessage((message) => {
+      if (paused) return;
+      if (typeof message === 'string') {
+        const delta = JSON.parse(message);
+        for (const update of delta.updates ?? []) {
+          for (const field of update.values ?? [])
+            received.set(field.path, field.value);
+        }
+      }
+      route.send(message);
+    });
     drop = () => {
       route.close({ code: 1000 });
       server.close();
     };
   });
   const response = await request.get(
-    'http://127.0.0.1:3001/signalk/v1/api/vessels/self/navigation/position',
+    'http://127.0.0.1:3003/signalk/v1/api/vessels/self/navigation/position',
   );
   expect((await response.json()).$source).toBe('signalk-voyage-simulator');
   await page.goto('/');
@@ -46,14 +64,69 @@ test('navigates the connected helm and recovers the live feed', async ({
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
+  await expect(
+    page.getByRole('button', { name: 'Chart sources' }),
+  ).toContainText('Colón');
+  await expect.poll(() => tiles).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Chart sources' }).click();
+  await page
+    .getByRole('button', { name: 'General coastline', exact: true })
+    .click();
+  await expect(
+    page.getByRole('button', { name: 'Chart sources' }),
+  ).toContainText('Position plot');
+  await page.getByRole('button', { name: 'Chart sources' }).click();
+  await page
+    .getByRole('button', { name: 'Colón · Coastal overview', exact: true })
+    .click();
+  const depth = page.locator(
+    '[data-path="environment.depth.belowKeel"] .reading b',
+  );
+  await expect(depth).toHaveText('8.2');
+  await expect(
+    page.locator('[data-path="electrical.batteries.house.current"] .source'),
+  ).toHaveText('Awaiting source');
+  paused = true;
+  for (const [path, unit] of [
+    ['environment.depth.belowKeel', 'm'],
+    ['navigation.speedOverGround', 'kn'],
+    ['environment.wind.speedTrue', 'kn'],
+  ]) {
+    await expect(
+      page.locator('[data-path="' + path + '"] .reading b'),
+    ).toHaveText(formatReading(received.get(path), unit));
+  }
+  if (info.project.name === 'desktop') {
+    await expect(depth).toHaveText('—', { timeout: 15000 });
+    await expect(
+      page.locator('[data-path="environment.depth.belowKeel"] .source'),
+    ).toHaveText('Stale');
+  }
+  paused = false;
+  await expect(depth).toHaveText('8.2');
+  const vessel = page.locator('.ownship');
+  const center = await vessel.boundingBox();
+  await page.mouse.move(center!.x + 20, center!.y + 16);
+  await page.mouse.down();
+  await page.mouse.move(center!.x + 130, center!.y + 50, { steps: 12 });
+  await page.mouse.up();
+  await expect
+    .poll(async () => Math.abs((await vessel.boundingBox())!.x - center!.x))
+    .toBeGreaterThan(55);
+  await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
+  await page.getByRole('button', { name: 'Zoom out', exact: true }).click();
+  await page.getByRole('button', { name: 'Center on vessel' }).click();
+  await expect
+    .poll(async () => Math.abs((await vessel.boundingBox())!.x - center!.x))
+    .toBeLessThan(8);
   await page.getByRole('button', { name: 'Full chart' }).click();
   await expect(page.getByRole('complementary')).toHaveCount(0);
   await page.getByRole('button', { name: 'Center on vessel' }).click();
   await page.getByRole('button', { name: 'Instruments' }).click();
   await expect(source).toHaveText(/^\d+\.\d$/);
-  await mkdir('evidence/iteration-1', { recursive: true });
+  await mkdir('evidence/iteration-2', { recursive: true });
   await page.screenshot({
-    path: 'evidence/iteration-1/' + info.project.name + '.png',
+    path: 'evidence/iteration-2/' + info.project.name + '.png',
   });
   expect(drop).toBeDefined();
   drop!();
@@ -61,4 +134,22 @@ test('navigates the connected helm and recovers the live feed', async ({
   await expect(source).toHaveText('—');
   await expect(source).toHaveText(/^\d+\.\d$/, { timeout: 10000 });
   expect(failures).toEqual([]);
+});
+
+test('keeps the coastline available when the chart catalogue is offline', async ({
+  page,
+}) => {
+  await page.route('**/signalk/v2/api/resources/charts', (route) =>
+    route.fulfill({ status: 503, body: '' }),
+  );
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Chart sources' }).click();
+  await expect(page.getByText('Chart catalogue unavailable')).toBeVisible();
+  await page
+    .getByRole('button', { name: 'General coastline', exact: true })
+    .click();
+  await expect(page.locator('.chart')).toHaveAttribute('data-ready', 'true');
+  await expect(
+    page.getByRole('button', { name: 'Center on vessel' }),
+  ).toBeEnabled();
 });

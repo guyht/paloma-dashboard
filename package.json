@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Responsive Signal K helm",
   "scripts": {
-    "test": "npm run build && playwright test",
+    "test": "vite build --outDir dist-test && playwright test",
     "dev": "vite",
     "build": "vite build",
     "check": "svelte-check --tsconfig ./tsconfig.json",

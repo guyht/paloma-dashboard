@@ -7,3 +7,4 @@ test-server/data/unitpreferences/
 test-server/data/baseDeltas.json
 test-server/data/plugin-config-data/**/voyage-simulator-state.json
 test-server/data/
+dist-test/

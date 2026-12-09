@@ -8,7 +8,7 @@ Fresh application directory in /workspace/paloma-helm. The reference dashboard i
 |---|---|---|---|
 | 0 | Source archive, scenario inventory and project decisions | Inventory original files and identify the canonical view for each scenario | Complete for the first slice. Originals verified and references 17 and 19 selected |
 | 1 | Fresh app and connected helm shell | Start the actual Signal K server and voyage simulator. Discover self over REST, observe moving position over WebSocket, navigate to instruments and back, disconnect and reconnect. Capture helm and phone | Verified in Chromium across four viewports |
-| 2 | Chart and instruments | Load a licensed local chart through the chart catalogue, pan, zoom, recenter, toggle rail. Compare depth, SOG and wind with server samples, including stale and missing sources | Planned |
+| 2 | Chart and instruments | Load a licensed local chart through the chart catalogue, pan, zoom, recenter, toggle rail. Compare depth, SOG and wind with server samples, including stale and missing sources | Verified with a general coastal overview and simulated instruments |
 | 3 | Anchor watch | Replay armed, boundary exceeded, acknowledged and GPS lost. Switch screens while the alarm persists. Test command success, refusal and loss of connection against the matching plugin | Planned |
 | 4 | AIS traffic | Select a target, inspect range, CPA and TCPA, replay a crossing and a stale target | Planned |
 | 5 | Routes and waypoints | Create a draft, move and undo a point, save and reload from Signal K. Compare leg geometry and totals | Planned |
@@ -45,3 +45,21 @@ The production build passed, Svelte reported zero errors and warnings, and all e
 | Phone 390×844 | [Phone](evidence/iteration-1/phone.png) | 19 | Four columns fit in each row with units visible. Full chart opens and restores the strip. Feature navigation follows as each destination ships. |
 
 The plot uses bundled Natural Earth land outlines. Chart-provider tiles, soundings, anchor and traffic overlays, and instrument histories are subsequent work. Production bundling reports a large map asset warning. Physical device and Safari rendering remain unverified.
+
+
+### Iteration 2 · chart sources and grouped instruments
+
+Signal K 2.38.0 serves the checked-in Colón MBTiles fixture through @signalk/charts-plugin 3.9.0. Playwright checks that raster tiles are requested successfully, switches to the bundled coastline and back, pans away from the vessel, operates both zoom controls, recenters and restores the instrument rail. A separate case returns HTTP 503 for the catalogue and verifies the coastline and position controls still work.
+
+The voyage simulator (0.4.1) provides moving readings. The bench fixture adds deterministic depth and voltage. The browser suite compares displayed depth, wind and SOG with captured Signal K frames, leaves charge current missing, withholds updates until the desktop readings expire and disconnects/reconnects the stream on each viewport. Verification uses dedicated process ports and build output.
+
+| Chromium viewport | Capture | Comparison |
+|---|---|---|
+| Desktop 1440×900 | [Desktop](evidence/iteration-2/desktop.png) | Chart alongside grouped instrument rail, following reference 17. |
+| iPad landscape 1024×768 | [Landscape](evidence/iteration-2/ipad-landscape.png) | Narrower rail wraps navigation readings and scrolls vertically. |
+| iPad portrait 768×1024 | [Portrait](evidence/iteration-2/ipad-portrait.png) | Full-width chart above the compact strip adapted from reference 19. |
+| Phone 390×844 | [Phone](evidence/iteration-2/phone.png) | Eight readings in two rows with units and source status visible. |
+
+The regional overview uses generalized coastline. Depth in the rail comes from the bench sounder. Cartographic soundings, commercial chart compatibility and physical Safari checks remain open.
+
+Verification on 9 December 2026 passed all 12 Playwright cases. Svelte reported zero errors and warnings. A separate browser session on the existing preview port 5174 verified the regional chart and sounder reading after the simulator restart.

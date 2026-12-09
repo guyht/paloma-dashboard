@@ -1,15 +1,45 @@
-export const instruments = [
-  ['True wind', 'environment.wind.speedTrue', 'kn'],
-  ['Apparent wind', 'environment.wind.speedApparent', 'kn'],
-  ['Speed over ground', 'navigation.speedOverGround', 'kn'],
-  ['Course over ground', 'navigation.courseOverGroundTrue', '°T'],
-  ['Depth below keel', 'environment.depth.belowKeel', 'm'],
-  ['Heading', 'navigation.headingTrue', '°T'],
-  ['Wave height', 'environment.water.waves.significantHeight', 'm'],
-  ['Satellites', 'navigation.gnss.satellites', ''],
+export const instrumentGroups = [
+  {
+    title: 'Wind',
+    channels: [
+      ['True wind', 'environment.wind.speedTrue', 'kn'],
+      ['Apparent wind', 'environment.wind.speedApparent', 'kn'],
+    ],
+  },
+  {
+    title: 'Navigation',
+    channels: [
+      ['Speed over ground', 'navigation.speedOverGround', 'kn'],
+      ['Course over ground', 'navigation.courseOverGroundTrue', '°T'],
+      ['Heading', 'navigation.headingTrue', '°T'],
+    ],
+  },
+  {
+    title: 'Water',
+    channels: [
+      ['Depth below keel', 'environment.depth.belowKeel', 'm'],
+      ['Wave height', 'environment.water.waves.significantHeight', 'm'],
+    ],
+  },
+  {
+    title: 'House power',
+    channels: [
+      ['House voltage', 'electrical.batteries.house.voltage', 'V'],
+      ['Charge current', 'electrical.batteries.house.current', 'A'],
+    ],
+  },
+  {
+    title: 'Position fix',
+    channels: [['Satellites', 'navigation.gnss.satellites', '']],
+  },
 ] as const;
 export const positionPath = 'navigation.position';
-const paths = [positionPath, ...instruments.map(([, path]) => path)];
+const paths = [
+  positionPath,
+  ...instrumentGroups.flatMap((group) =>
+    group.channels.map(([, path]) => path),
+  ),
+];
 export interface Sample {
   value: unknown;
   time: number;

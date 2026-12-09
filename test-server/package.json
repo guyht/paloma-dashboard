@@ -6,6 +6,7 @@
     "start": "node start.mjs"
   },
   "dependencies": {
+    "@signalk/charts-plugin": "3.9.0",
     "signalk-server": "^2.38.0",
     "signalk-voyage-simulator": "^0.4.1"
   }

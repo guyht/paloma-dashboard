@@ -1,20 +1,11 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import {
-    PanelRightClose,
-    PanelRightOpen,
-    Wind,
-    Activity,
-    Waves,
-    Compass,
-    Satellite,
-  } from '@lucide/svelte';
+  import { PanelRightClose, PanelRightOpen } from '@lucide/svelte';
+  import InstrumentRail from './InstrumentRail.svelte';
   import SeaMap from './SeaMap.svelte';
   import {
     connect,
     coordinates,
-    formatReading,
-    instruments,
     positionPath,
     type Samples,
   } from './telemetry';
@@ -25,16 +16,6 @@
   const fresh = (path: string) =>
     status === 'Connected' && now - (samples[path]?.time ?? 0) < 10000;
   const position = $derived(coordinates(samples[positionPath]?.value));
-  const icons = [
-    Wind,
-    Wind,
-    Activity,
-    Compass,
-    Waves,
-    Compass,
-    Waves,
-    Satellite,
-  ];
   onMount(() => {
     const stop = connect(
       (values) => (samples = values),
@@ -66,48 +47,23 @@
   <div class="workspace" class:expanded>
     <SeaMap
       {position}
-      fresh={fresh(positionPath)}
+      fresh={!!position && fresh(positionPath)}
       heading={fresh('navigation.headingTrue')
         ? (Number(samples['navigation.headingTrue'].value) * 180) / Math.PI
         : undefined}
     />
     {#if !expanded}
-      <aside aria-label="Instruments">
-        <div class="rail-title">
-          <h1>Instruments</h1>
-        </div>
-        <div class="readings">
-          {#each instruments as [name, path, unit], i}
-            {@const Icon = icons[i]}
-            <article data-path={path}>
-              <div class="label">
-                <Icon size={17} />
-                <h2>{name}</h2>
-              </div>
-              <div class="reading">
-                <b>
-                  {fresh(path)
-                    ? formatReading(samples[path]?.value, unit)
-                    : '—'}
-                </b><small>{unit}</small>
-              </div>
-              <span class="source">
-                {fresh(path)
-                  ? 'Signal K'
-                  : samples[path]
-                    ? 'Last reading stale'
-                    : 'Awaiting source'}
-              </span>
-            </article>
-          {/each}
-        </div>
-      </aside>
+      <InstrumentRail {samples} {fresh} />
     {/if}
   </div>
   <footer>
     <div>
       <small>GPS FIX</small><b>
-        {fresh(positionPath) ? 'Current' : position ? 'Stale' : 'Waiting'}
+        {position && fresh(positionPath)
+          ? 'Current'
+          : position
+            ? 'Stale'
+            : 'Waiting'}
       </b>
     </div>
     <div class="coords">

@@ -211,10 +211,27 @@
     /* The camera settles once. Before this it re-centred on every delta, and a
        boat at anchor with GPS jitter made the chart jump continuously. */
     let centred = false;
-    const DRIFT_DEG = 0.002; // ~200 m: stay put inside this, recentre outside it
+    let lastFix: [number, number] | null = null;
+    /* Follow continuously rather than in jumps. Sailing at a few knots, a 200 m
+       threshold made the camera hop every few seconds and left the boat off
+       centre in between; setCenter keeps it under the crosshair without the
+       animation a jump would draw attention to. Small GPS noise is below the
+       threshold, so a moored boat still sits still. */
+    const DRIFT_DEG = 0.0005; // ~55 m
+
+    /* The first fix usually arrives before the style has loaded, and a jump at
+       that point is discarded - which left the chart on whatever centre the
+       style started with and the boat off screen. Apply it on load too. */
+    map.on('load', () => {
+      if (!lastFix || !map) return;
+      map.jumpTo({ center: lastFix, zoom: map.getZoom() < 6 ? 13 : map.getZoom() });
+      centred = true;
+    });
 
     const place = (lat: number, lon: number) => {
       if (!map) return;
+      lastFix = [lon, lat];
+      (window as unknown as { __palomaFix?: [number, number] }).__palomaFix = [lon, lat];
       drawVessel(map, lat, lon, signalk.num('navigation.courseOverGroundTrue'));
       if (!centred) {
         map.jumpTo({ center: [lon, lat], zoom: map.getZoom() < 6 ? 13 : map.getZoom() });
@@ -223,7 +240,7 @@
       }
       const c = map.getCenter();
       if (Math.abs(c.lat - lat) > DRIFT_DEG || Math.abs(c.lng - lon) > DRIFT_DEG) {
-        map.jumpTo({ center: [lon, lat] });
+        map.setCenter([lon, lat]);
       }
     };
 

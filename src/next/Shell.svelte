@@ -6,6 +6,7 @@
   import Band from '../features/anchor/Band.svelte';
   import Settings from './Settings.svelte';
   import EnergyPage from '../features/energy/EnergyPage.svelte';
+  import VesselPage from '../features/vessel/VesselPage.svelte';
 
   // Theme belongs on <html>, not on this div: dialogs and tooltips render in a
   // portal outside it and would otherwise keep the day palette.
@@ -68,9 +69,7 @@
     {:else if helm.page === 'energy'}
       <EnergyPage />
     {:else}
-      <section class="h-full rounded-xl border border-rule bg-panel p-3" data-region="vessel">
-        <p class="text-[12px] text-ink-dim">Vessel details are still to come.</p>
-      </section>
+      <VesselPage />
     {/if}
   </main>
 

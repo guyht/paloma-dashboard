@@ -172,3 +172,19 @@ test('the chart source picker lists what the server offers and switches', async 
   await expect(sheet).toBeHidden();
   await expect(chartArea.getByRole('button', { name: /Navionics/ })).toBeVisible();
 });
+
+test('the vessel and energy pages render real fields', async ({ page }) => {
+  await page.goto('./');
+
+  await page.getByRole('button', { name: 'Energy' }).click();
+  const energy = page.getByRole('region', { name: 'Energy' });
+  await expect(energy).toBeVisible();
+  await expect(energy).toContainText(/house bank/i);
+  await expect(energy).toContainText(/solar/i);
+
+  await page.getByRole('button', { name: 'Vessel' }).click();
+  const vessel = page.getByRole('region', { name: 'Vessel' });
+  await expect(vessel).toBeVisible();
+  await expect(vessel).toContainText(/identity/i);
+  await expect(vessel).toContainText(/design/i);
+});

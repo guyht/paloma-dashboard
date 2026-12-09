@@ -78,39 +78,37 @@
   let windOn = $state(false);
 
   async function toggleWind() {
-    const w = window as unknown as { __windCalls?: number; __windMap?: boolean };
-    w.__windCalls = (w.__windCalls ?? 0) + 1;
-    w.__windMap = !!map;
-    if (!map) return;
+    const w = window as unknown as { __windErr?: string; __windStage?: string };
     if (windLayer) {
       windLayer.destroy();
       windLayer = null;
       windOn = false;
       return;
     }
-    const stage = (v: string) => ((window as unknown as { __windStage?: string }).__windStage = v);
+    if (!map || !windCanvas) {
+      w.__windErr = `no ${!map ? 'map' : 'canvas'}`;
+      return;
+    }
+    const base = new URL('.', location.href).pathname;
     try {
-      stage('start');
-      const base = new URL('.', location.href).pathname;
+      w.__windStage = 'manifest';
       const manifest = await (await fetch(`${base}next/weather/manifest.json`, { cache: 'no-store' })).json();
       const wind = (manifest.layers as Array<{ kind: string; frames: Array<{ url: string }> }>).find(
         (l) => l.kind === 'wind'
       );
-      stage('manifest');
       if (!wind?.frames.length) throw new Error('no wind layer');
       const frame = wind.frames[Math.floor(wind.frames.length / 3)];
+      w.__windStage = 'grid';
       const grid = await (await fetch(`${base}next/${frame.url}`, { cache: 'no-store' })).json();
-      stage('grid');
-      await tick();
-      if (!windCanvas) throw new Error('no wind canvas');
+      w.__windStage = 'layer';
       const layer = new WindParticles(map, windCanvas);
       layer.setField(grid, manifest.bounds);
       layer.start();
       windLayer = layer;
       windOn = true;
-      stage('started');
+      w.__windStage = 'started';
     } catch (error) {
-      (window as unknown as { __windErr?: string }).__windErr = String(error);
+      w.__windErr = `${String(error)} @ ${(error as Error)?.stack?.split('\n')[1] ?? ''}`;
       windOn = false;
     }
   }

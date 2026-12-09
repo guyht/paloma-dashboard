@@ -64,6 +64,9 @@ export class WindParticles {
 
   start() {
     if (this.raf) return;
+    // Size on the first frame: at construction the canvas has not been laid out
+    // yet, so clientWidth is zero and it keeps its default 300 by 150.
+    this.resize();
     this.last = performance.now();
     const frame = (now: number) => {
       this.step(now);
@@ -84,6 +87,8 @@ export class WindParticles {
   }
 
   private step(now: number) {
+    const w = window as unknown as { __windFrames?: number };
+    w.__windFrames = (w.__windFrames ?? 0) + 1;
     const dt = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
     if (!this.grid || !this.bounds) return;

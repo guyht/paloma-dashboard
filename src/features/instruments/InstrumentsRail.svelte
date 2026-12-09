@@ -18,11 +18,15 @@
   <WindCard
     speed={n('environment.wind.speedTrue')}
     angle={n('environment.wind.angleTrueWater')}
+    gust={n('environment.wind.gust')}
+    apparent={n('environment.wind.speedApparent')}
+    apparentAngle={n('environment.wind.angleApparent')}
   />
   <DepthCourseCard
     depth={n('environment.depth.belowKeel') ?? n('environment.depth.belowTransducer')}
     course={n('navigation.courseOverGroundTrue')}
     sog={n('navigation.speedOverGround')}
+    bearingToWaypoint={n('navigation.courseGreatCircle.nextPoint.bearingTrue')}
   />
   <PowerCard
     soc={n('electrical.batteries.house.capacity.stateOfCharge')}

@@ -5,11 +5,20 @@
   import PowerCard from './cards/PowerCard.svelte';
   import ClimateCard from './cards/ClimateCard.svelte';
   import WaypointCard from './cards/WaypointCard.svelte';
+  import { SampleBuffer } from '../../lib/util/buffer';
+
+  /* One hour of depth at 30 s resolution: enough for a minimum that means
+     something, small enough to keep in memory on a Pi. */
+  const depthBuffer = new SampleBuffer(60 * 60_000, 30_000);
 
   /** The client owns the snapshot; a revision rune makes its changes visible
    *  to Svelte, which cannot observe a mutated object. */
   let rev = $state(0);
-  signalk.subscribe(() => { rev = signalk.revision; });
+  signalk.subscribe(() => {
+    rev = signalk.revision;
+    const d = signalk.num('environment.depth.belowKeel') ?? signalk.num('environment.depth.belowTransducer');
+    if (d !== null) depthBuffer.push(Date.now(), d);
+  });
 
   const n = (path: string) => { rev; return signalk.num(path); };
 </script>
@@ -27,6 +36,9 @@
     course={n('navigation.courseOverGroundTrue')}
     sog={n('navigation.speedOverGround')}
     bearingToWaypoint={n('navigation.courseGreatCircle.nextPoint.bearingTrue')}
+    history={rev >= 0 ? depthBuffer.values() : []}
+    minDepth={rev >= 0 ? depthBuffer.min() : null}
+    coverage={rev >= 0 ? depthBuffer.coverage(Date.now()) : 0}
   />
   <PowerCard
     soc={n('electrical.batteries.house.capacity.stateOfCharge')}

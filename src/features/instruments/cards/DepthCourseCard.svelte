@@ -4,9 +4,11 @@
   import { depthValue, depthUnit, speedValue, speedUnit } from '../../../lib/units/units.svelte';
 
   import { fmt } from '../../../lib/units/format';
+  import Spark from '../Spark.svelte';
 
-  let { depth = null, course = null, sog = null, bearingToWaypoint = null }: {
+  let { depth = null, course = null, sog = null, bearingToWaypoint = null, history = [], minDepth = null, coverage = 0 }: {
     depth?: number | null; course?: number | null; sog?: number | null; bearingToWaypoint?: number | null;
+    history?: number[]; minDepth?: number | null; coverage?: number;
   } = $props();
 
   /* Velocity made good towards the next waypoint: speed over ground projected
@@ -22,7 +24,14 @@
 </script>
 
 <div class="grid grid-cols-2 gap-1">
-  <RailCard label="Depth" value={depthValue(depth) === null ? '—' : depthValue(depth)!.toFixed(1)} unit={depthUnit()} />
+  <RailCard
+    label="Depth"
+    value={depthValue(depth) === null ? '—' : depthValue(depth)!.toFixed(1)}
+    unit={depthUnit()}
+    sub={minDepth === null ? undefined : `${coverage >= 0.9 ? 'min 1 h' : 'min'} ${fmt(depthValue(minDepth), 1)}`}
+  >
+    {#if history.length > 1}<Spark values={history} height={14} />{/if}
+  </RailCard>
   <RailCard
     label="Course"
     value={fmtDeg(course)}

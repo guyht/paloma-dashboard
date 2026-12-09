@@ -1,3 +1,4 @@
+import { copyFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import tailwindcss from '@tailwindcss/vite';
@@ -7,7 +8,19 @@ import tailwindcss from '@tailwindcss/vite';
 export default defineConfig({
   base: './',
   publicDir: false,
-  plugins: [tailwindcss(), svelte()],
+  plugins: [
+    tailwindcss(),
+    svelte(),
+    {
+      // MapLibre renders every source through its worker. Vite does not emit it
+      // as an asset, so it has to be copied or the map paints nothing at all -
+      // which is exactly what the blank chart was.
+      name: 'maplibre-worker',
+      closeBundle() {
+        copyFileSync('node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs', 'public/next/build/maplibre-gl-worker.mjs');
+      }
+    }
+  ],
   build: {
     target: 'es2022',
     emptyOutDir: true,

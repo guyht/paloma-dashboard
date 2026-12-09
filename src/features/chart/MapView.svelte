@@ -11,6 +11,7 @@
   import { drawTargets, loadTargets, clearTargets } from './AisLayer';
   import { drawRoutes, parseRoutes, parseWaypoints, clearRoutes } from './RouteLayer';
   import { loadTrack, drawTrack, clearTrack } from './TrackLayer';
+  import { drawVessel, clearVessel } from './VesselLayer';
   import { signalk } from '../../lib/signalk/client';
   import { loadGrid, loadManifest, frameAt, defaultLayerFor, type Manifest, type Layer } from '../weather/manifest';
   import { clearField, drawField } from '../weather/FieldLayer';
@@ -110,16 +111,14 @@
       maxzoom: chart.paintMax ?? chart.maxzoom,
       scheme: chart.scheme
     });
-    map.addLayer({ id, type: 'raster', source: id, paint: { 'raster-fade-duration': 0 } });
+    // Insert below the overlays: a chart added last would paint straight over
+    // the boat, the routes and the AIS contacts.
+    const overlays = ['own-vessel-heading', 'own-vessel-dot', 'routes-line', 'waypoints-dot', 'ais-targets', 'weather-field'];
+    const beneath = overlays.find((overlay) => map!.getLayer(overlay));
+    map.addLayer({ id, type: 'raster', source: id, paint: { 'raster-fade-duration': 0 } }, beneath);
   }
 
   async function load() {
-    /* Jump to the boat before anything else: the map starts at 0,0, and a chart
-       centred on the Gulf of Guinea is indistinguishable from a broken chart. */
-    const lat0 = signalk.num('navigation.position.latitude');
-    const lon0 = signalk.num('navigation.position.longitude');
-    if (map && lat0 !== null && lon0 !== null) map.jumpTo({ center: [lon0, lat0], zoom: 10 });
-
     try {
       const res = await fetch(`${server}/signalk/v2/api/resources/charts`, { cache: 'no-store' });
       if (!res.ok) throw new Error(String(res.status));
@@ -129,7 +128,12 @@
       // The legacy helm paints C-MAP here; a generic first-available choice
       // picked a source that renders empty water at this zoom, which looked
       // exactly like a broken chart.
-      const preferred = rows.find((c) => c.available && c.kind === 'raster' && /c-?map/i.test(`${c.id} ${c.name}`));
+      // Navionics sonar is the helm's preferred chart; C-MAP is the fallback.
+      // The z16 paint ceiling for Navionics is already enforced in catalog.ts,
+      // so the deeper preview tile can never be painted as charted water.
+      const preferred =
+        rows.find((c) => c.available && c.kind === 'raster' && c.id === 'navionics-sonar') ??
+        rows.find((c) => c.available && c.kind === 'raster' && /c-?map/i.test(`${c.id} ${c.name}`));
       const chosen = preferred ?? rows.find((c) => c.id === pair[0]);
       selectedChart = chosen?.id ?? null;
       if (!chosen) {
@@ -204,20 +208,36 @@
 
     // Follow the vessel until the helm takes the camera; a helm that drifts back
     // under an operator's finger is worse than one that never followed.
-    let following = true;
+    /* The camera settles once. Before this it re-centred on every delta, and a
+       boat at anchor with GPS jitter made the chart jump continuously. */
+    let centred = false;
+    const DRIFT_DEG = 0.002; // ~200 m: stay put inside this, recentre outside it
+
+    const place = (lat: number, lon: number) => {
+      if (!map) return;
+      drawVessel(map, lat, lon, signalk.num('navigation.courseOverGroundTrue'));
+      if (!centred) {
+        map.jumpTo({ center: [lon, lat], zoom: map.getZoom() < 6 ? 13 : map.getZoom() });
+        centred = true;
+        return;
+      }
+      const c = map.getCenter();
+      if (Math.abs(c.lat - lat) > DRIFT_DEG || Math.abs(c.lng - lon) > DRIFT_DEG) {
+        map.jumpTo({ center: [lon, lat] });
+      }
+    };
+
     const stop = signalk.subscribe(() => {
-      if (!following || !map) return;
       const lat = signalk.num('navigation.position.latitude');
       const lon = signalk.num('navigation.position.longitude');
       if (lat === null || lon === null) return;
-      map.easeTo({ center: [lon, lat], duration: 600 });
+      place(lat, lon);
     });
-    map.on('dragstart', () => { following = false; });
 
     return () => {
       stop();
       if (aisTimer) window.clearInterval(aisTimer);
-      if (map) { clearTargets(map); clearRoutes(map); clearTrack(map); }
+      if (map) { clearTargets(map); clearRoutes(map); clearTrack(map); clearVessel(map); }
       map?.remove();
       map = null;
     };

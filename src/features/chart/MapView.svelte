@@ -517,7 +517,7 @@
     type="button"
     onclick={() => (historyOpen = !historyOpen)}
     aria-pressed={historyOpen}
-    class="absolute left-[104px] top-2 z-10 inline-flex h-9 items-center rounded-lg border border-rule bg-panel/95 px-3 text-[12px] font-medium text-ink shadow-sm aria-[pressed=true]:bg-ink aria-[pressed=true]:text-panel"
+    class="absolute left-[92px] top-2 z-10 inline-flex h-9 items-center rounded-lg border border-rule bg-panel/95 px-2.5 text-[12px] font-medium text-ink shadow-sm aria-[pressed=true]:bg-ink aria-[pressed=true]:text-panel"
   >
     History
   </button>
@@ -526,7 +526,7 @@
     type="button"
     onclick={toggleMeasure}
     aria-pressed={measuring}
-    class="absolute left-[430px] top-2 z-10 inline-flex h-9 items-center rounded-lg border border-rule bg-panel/95 px-3 text-[12px] font-medium text-ink shadow-sm aria-[pressed=true]:bg-ink aria-[pressed=true]:text-panel"
+    class="absolute left-[368px] top-2 z-10 inline-flex h-9 items-center rounded-lg border border-rule bg-panel/95 px-2.5 text-[12px] font-medium text-ink shadow-sm aria-[pressed=true]:bg-ink aria-[pressed=true]:text-panel"
   >
     Measure
   </button>
@@ -536,13 +536,13 @@
     onclick={togglePlan}
     aria-label="Plan a route"
     aria-pressed={planning}
-    class="absolute left-[520px] top-2 z-10 inline-flex h-9 items-center rounded-lg border border-rule bg-panel/95 px-3 text-[12px] font-medium text-ink shadow-sm aria-[pressed=true]:bg-ink aria-[pressed=true]:text-panel"
+    class="absolute left-[444px] top-2 z-10 inline-flex h-9 items-center rounded-lg border border-rule bg-panel/95 px-2.5 text-[12px] font-medium text-ink shadow-sm aria-[pressed=true]:bg-ink aria-[pressed=true]:text-panel"
   >
     Route
   </button>
 
   {#if planning}
-    <div class="absolute left-[430px] top-[52px] z-20 flex items-center gap-1 rounded-xl border border-rule bg-panel/98 p-1.5 shadow-lg">
+    <div class="absolute left-[368px] top-[52px] z-20 flex items-center gap-1 rounded-xl border border-rule bg-panel/98 p-1.5 shadow-lg">
       <span class="px-1.5 font-mono text-[11px] text-ink-dim">
         {draft.points.length} pts · {totalNm(draft).toFixed(1)} nm
       </span>
@@ -566,7 +566,7 @@
   {/if}
 
   {#if planMessage}
-    <div class="pointer-events-none absolute left-[430px] top-[96px] z-20 rounded-lg bg-ink px-2 py-1 font-mono text-[11px] text-panel shadow">
+    <div class="pointer-events-none absolute left-[368px] top-[96px] z-20 rounded-lg bg-ink px-2 py-1 font-mono text-[11px] text-panel shadow">
       {planMessage}
     </div>
   {/if}
@@ -577,9 +577,9 @@
     aria-label="Wind streamlines"
     title="Animated wind streamlines"
     aria-pressed={windOn}
-    class="absolute left-[610px] top-2 z-10 inline-flex h-9 items-center rounded-lg border border-rule bg-panel/95 px-3 text-[12px] font-medium text-ink shadow-sm aria-[pressed=true]:bg-ink aria-[pressed=true]:text-panel"
+    class="absolute left-[506px] top-2 z-10 inline-flex h-9 items-center rounded-lg border border-rule bg-panel/95 px-2.5 text-[12px] font-medium text-ink shadow-sm aria-[pressed=true]:bg-ink aria-[pressed=true]:text-panel"
   >
-    Streamlines
+    Streams
   </button>
 
   {#if overlays.length}
@@ -587,7 +587,7 @@
       type="button"
       onclick={() => (overlayPickerOpen = !overlayPickerOpen)}
       aria-expanded={overlayPickerOpen}
-      class="absolute left-[330px] top-2 z-10 inline-flex h-9 items-center rounded-lg border border-rule bg-panel/95 px-3 text-[12px] font-medium text-ink shadow-sm aria-[expanded=true]:bg-ink aria-[expanded=true]:text-panel"
+      class="absolute left-[292px] top-2 z-10 inline-flex h-9 items-center rounded-lg border border-rule bg-panel/95 px-2.5 text-[12px] font-medium text-ink shadow-sm aria-[expanded=true]:bg-ink aria-[expanded=true]:text-panel"
     >
       Overlays{activeOverlays.length ? ` · ${activeOverlays.length}` : ''}
     </button>
@@ -596,7 +596,7 @@
       <div
         role="group"
         aria-label="Weather overlays"
-        class="absolute left-[330px] top-[52px] z-20 flex w-56 flex-col gap-1 rounded-xl border border-rule bg-panel/98 p-2 shadow-lg"
+        class="absolute left-[292px] top-[52px] z-20 flex w-56 flex-col gap-1 rounded-xl border border-rule bg-panel/98 p-2 shadow-lg"
       >
         {#each overlays as overlay (overlay.id)}
           <button
@@ -618,7 +618,7 @@
       type="button"
       onclick={() => (chartPickerOpen = !chartPickerOpen)}
       aria-expanded={chartPickerOpen}
-      class="absolute left-[180px] top-2 z-10 inline-flex h-9 max-w-[190px] items-center truncate rounded-lg border border-rule bg-panel/95 px-3 text-[12px] font-medium text-ink shadow-sm aria-[expanded=true]:bg-ink aria-[expanded=true]:text-panel"
+      class="absolute left-[166px] top-2 z-10 inline-flex h-9 max-w-[120px] items-center truncate rounded-lg border border-rule bg-panel/95 px-3 text-[12px] font-medium text-ink shadow-sm aria-[expanded=true]:bg-ink aria-[expanded=true]:text-panel"
     >
       {charts.find((c) => c.id === selectedChart)?.name ?? 'Chart'}
     </button>
@@ -627,7 +627,7 @@
       <div
         role="group"
         aria-label="Chart source"
-        class="absolute left-[180px] top-[52px] z-20 flex w-56 flex-col gap-1 rounded-xl border border-rule bg-panel/98 p-2 shadow-lg"
+        class="absolute left-[166px] top-[52px] z-20 flex w-56 flex-col gap-1 rounded-xl border border-rule bg-panel/98 p-2 shadow-lg"
       >
         {#each charts as chart (chart.id)}
           <button

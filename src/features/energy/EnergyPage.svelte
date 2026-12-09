@@ -33,6 +33,15 @@
 
   const n = (path: string) => { rev; return signalk.num(path); };
   const txt = (path: string) => { rev; return signalk.text(path); };
+  /** Enumerated objects - a fuel estimate or a watermaker session - unwrapped. */
+  const data = <T,>(path: string): T | null => {
+    rev;
+    const raw = signalk.get(path) as unknown;
+    if (raw && typeof raw === 'object' && 'value' in (raw as Record<string, unknown>)) {
+      return ((raw as { value: unknown }).value ?? null) as T | null;
+    }
+    return (raw ?? null) as T | null;
+  };
 
   const soc = $derived(asPercent(n(`${HOUSE}.capacity.stateOfCharge`) ?? n(`${SHUNT}.capacity.stateOfCharge`)));
   const voltage = $derived(n(`${HOUSE}.voltage`) ?? n(`${SHUNT}.voltage`));
@@ -68,6 +77,21 @@
     rev;
     return signalk.text(`${VENUS}.acSource`);
   });
+
+  const fuel = $derived(data<{ capacity?: number; remaining?: number }>('tanks.fuel.main.estimate'));
+  const fuelRemaining = $derived(fuel?.remaining ?? null);
+  const fuelCapacity = $derived(fuel?.capacity ?? 650);
+
+  const watermakerState = $derived(txt('tanks.freshWater.watermaker.state'));
+  const watermakerHours = $derived(n('tanks.freshWater.watermaker.runTimeHours'));
+  const watermakerTotal = $derived(n('tanks.freshWater.watermaker.totalProduced'));
+  const watermakerSession = $derived(
+    data<{ amountLitres?: number | null }>('tanks.freshWater.watermaker.session')?.amountLitres ?? null
+  );
+
+  const generatorState = $derived(txt('propulsion.generator.state'));
+  const generatorHours = $derived(n('propulsion.generator.runTimeHours') ?? n('propulsion.generator.runTime') as number | null);
+  const generatorFuel = $derived(n('propulsion.generator.fuelUsed'));
 
   const consumed = $derived(n(`${SHUNT}.capacity.consumedCharge`));
   const discharged = $derived(n(`${SHUNT}.capacity.dischargedEnergy`));
@@ -181,12 +205,74 @@
       </div>
     </dl>
   </article>
+  <div class="grid grid-cols-3 gap-2">
+    <article class="rounded-xl border border-rule bg-panel p-3">
+      <header class="flex items-baseline justify-between">
+        <span class="text-[10px] font-semibold uppercase tracking-[.14em] text-ink-dim">Watermaker</span>
+        <span class="font-mono text-[10px] uppercase {watermakerState === 'running' ? 'text-accent' : 'text-ink-dim'}">
+          {watermakerState ?? '—'}
+        </span>
+      </header>
+      <dl class="mt-2 space-y-1 font-mono text-[12px] tabular-nums">
+        <div class="flex justify-between"><dt class="text-ink-dim">Hours</dt><dd>{watermakerHours === null ? '—' : `${fmt(watermakerHours, 1)} h`}</dd></div>
+        <div class="flex justify-between"><dt class="text-ink-dim">Total made</dt><dd>{watermakerTotal === null ? '—' : `${fmt(watermakerTotal, 0)} L`}</dd></div>
+        <div class="flex justify-between"><dt class="text-ink-dim">This session</dt><dd>{watermakerSession === null ? '—' : `${fmt(watermakerSession, 1)} L`}</dd></div>
+      </dl>
+    </article>
+
+    <article class="rounded-xl border border-rule bg-panel p-3">
+      <header class="flex items-baseline justify-between">
+        <span class="text-[10px] font-semibold uppercase tracking-[.14em] text-ink-dim">Generator</span>
+        <span class="font-mono text-[10px] uppercase {generatorState === 'running' ? 'text-accent' : 'text-ink-dim'}">
+          {generatorState ?? '—'}
+        </span>
+      </header>
+      <dl class="mt-2 space-y-1 font-mono text-[12px] tabular-nums">
+        <div class="flex justify-between"><dt class="text-ink-dim">Hours</dt><dd>{generatorHours === null ? '—' : `${fmt(generatorHours, 1)} h`}</dd></div>
+        <div class="flex justify-between"><dt class="text-ink-dim">Fuel used</dt><dd>{generatorFuel === null ? '—' : `${fmt(generatorFuel, 1)} L`}</dd></div>
+        <div class="flex justify-between"><dt class="text-ink-dim">Logged</dt><dd>{generatorFuel === null ? '—' : `${fmt(generatorFuel / Math.max(1, generatorHours ?? 1), 2)} L/h`}</dd></div>
+      </dl>
+    </article>
+
+    <article class="rounded-xl border border-rule bg-panel p-3">
+      <header class="flex items-baseline justify-between">
+        <span class="text-[10px] font-semibold uppercase tracking-[.14em] text-ink-dim">Fuel</span>
+        <span class="font-mono text-[10px] text-ink-dim">
+          {fuelRemaining === null ? '—' : `${fmt((fuelRemaining / fuelCapacity) * 100, 1)} %`}
+        </span>
+      </header>
+      <div class="mt-1 flex items-baseline gap-1">
+        <span class={fuelRemaining === null ? 'font-mono text-[26px] text-ink-dim/70' : 'font-mono text-[32px] leading-none font-medium'}>
+          {fuelRemaining === null ? '—' : fmt(fuelRemaining, 1)}
+        </span>
+        <span class="font-mono text-[12px] text-ink-dim">L of {fmt(fuelCapacity, 0)}</span>
+      </div>
+      <div class="mt-2 h-2 w-full overflow-hidden rounded-full bg-rule">
+        <div class="h-full rounded-full bg-accent" style="width:{fuelRemaining === null ? 0 : Math.max(0, Math.min(100, (fuelRemaining / fuelCapacity) * 100))}%"></div>
+      </div>
+    </article>
+  </div>
+
+  <div class="grid grid-cols-2 gap-2">
+    <HistoryPanel
+      paths={['environment.inside.temperature', 'environment.outside.temperature']}
+      labels={['Inside °C', 'Outside °C']}
+      hours={24}
+    />
+    <HistoryPanel
+      paths={['environment.inside.humidity', 'environment.outside.humidity']}
+      labels={['Inside %', 'Outside %']}
+      hours={24}
+    />
+  </div>
+
   <!-- Two watt curves: what the bank is taking, and what the panels are giving.
        Both are watts, so they share an axis honestly. State of charge lives on
        the gauge above rather than fighting them for scale. The panel brings its
        own card chrome, so it is not wrapped in a second one. -->
   <HistoryPanel
     paths={['electrical.batteries.house.power', 'electrical.venus.totalPanelPower']}
+    labels={['Bank W', 'Solar W']}
     hours={24}
   />
 </section>

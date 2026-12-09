@@ -11,9 +11,10 @@
 
   let {
     paths = ['environment.wind.speedTrue', 'navigation.speedOverGround'] as string[],
+    labels = [] as string[],
     hours = 24,
     server = ''
-  }: { paths?: string[]; hours?: number; server?: string } = $props();
+  }: { paths?: string[]; labels?: string[]; hours?: number; server?: string } = $props();
 
   let host: HTMLDivElement;
   let chart: uPlot | null = null;
@@ -105,7 +106,7 @@
   <header class="flex items-baseline justify-between">
     <h3 class="text-[10px] font-semibold uppercase tracking-[.14em] text-ink-dim">History · last {hours} h</h3>
     <span class="font-mono text-[10px] text-ink-dim">
-      {series.map((s) => s.path.split('.').at(-1)).join(' · ') || '—'}
+      {series.map((s, i) => labels[i] ?? s.path.split('.').at(-1)).join(' · ') || '—'}
     </span>
   </header>
 

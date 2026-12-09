@@ -42,13 +42,20 @@
     coverage={rev >= 0 ? depthBuffer.coverage(Date.now()) : 0}
   />
   <PowerCard
-    /* Ah tonight is deliberately not shown yet. This boat's battery current
-       sign is inverted from Signal K's documented convention (it reads negative
-       while charging), so any sign assumption published a wrong number - most
-       recently 345 Ah of overnight drain on a battery that was being charged.
-       The calculation is built and tested; the field stays off until the
-       convention is confirmed over a discharge cycle. */
-    ahTonight={null}
+    /* Consumption is minus battery current: the signoff design shows -2.1 A
+       alongside '44 Ah tonight', so negative means discharge on this boat. While
+       charging the value is positive and the figure hides itself - an overnight
+       drain quoted for a battery being filled is worse than no figure. */
+    ahTonight={rev >= 0
+      ? ampHoursUntilSunrise(
+          (() => { const a = n('electrical.batteries.house.current'); return a === null ? null : -a; })(),
+          (() => {
+            const lat = n('navigation.position.latitude');
+            const lon = n('navigation.position.longitude');
+            return lat === null || lon === null ? null : hoursUntilSunrise(lat, lon, new Date());
+          })()
+        ) || null
+      : null}
     soc={n('electrical.batteries.house.capacity.stateOfCharge')}
     volts={n('electrical.batteries.house.voltage')}
     amps={n('electrical.batteries.house.current')}

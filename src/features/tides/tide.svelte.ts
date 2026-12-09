@@ -55,11 +55,24 @@ export async function loadTide(force = false) {
 /** Refresh on the minute so the height walks rather than jumps. */
 export function startTide() {
   void loadTide();
+
+  /* At mount there is no position yet: the client connects asynchronously, so
+     the first attempt always returns early. Load as soon as a fix arrives. */
+  let attempted = false;
+  const unsubscribe = signalk.subscribe(() => {
+    // Once only: deltas arrive many times a second and a retry per delta
+    // hammered the tide API with 168 requests in one test.
+    if (attempted || predictions) return;
+    if (signalk.num('navigation.position.latitude') === null) return;
+    attempted = true;
+    void loadTide();
+  });
   const tick = window.setInterval(() => {
     if (predictions) apply(Date.now());
   }, 60_000);
   const reload = window.setInterval(() => void loadTide(), 30 * 60_000);
   return () => {
+    unsubscribe();
     window.clearInterval(tick);
     window.clearInterval(reload);
   };

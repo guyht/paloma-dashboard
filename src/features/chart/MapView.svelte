@@ -10,6 +10,7 @@
   import { catalogue, resolvePair, type Chart } from './catalog';
   import { drawTargets, loadTargets, clearTargets } from './AisLayer';
   import { drawRoutes, parseRoutes, parseWaypoints, clearRoutes } from './RouteLayer';
+  import { loadTrack, drawTrack, clearTrack } from './TrackLayer';
   import { signalk } from '../../lib/signalk/client';
   import { loadGrid, loadManifest, frameAt, defaultLayerFor, type Manifest, type Layer } from '../weather/manifest';
   import { clearField, drawField } from '../weather/FieldLayer';
@@ -182,6 +183,15 @@
     };
     map.on('load', () => { void loadRoutes(); });
 
+    /* Own track for the last twelve hours: a helm wants where it has been, not
+       the whole log. */
+    const loadOwnTrack = async () => {
+      if (!map) return;
+      const to = Date.now();
+      try { drawTrack(map, await loadTrack(to - 12 * 3_600_000, to, server)); } catch { /* no track is normal */ }
+    };
+    map.on('load', () => { void loadOwnTrack(); });
+
     // Follow the vessel until the helm takes the camera; a helm that drifts back
     // under an operator's finger is worse than one that never followed.
     let following = true;
@@ -197,7 +207,7 @@
     return () => {
       stop();
       if (aisTimer) window.clearInterval(aisTimer);
-      if (map) { clearTargets(map); clearRoutes(map); }
+      if (map) { clearTargets(map); clearRoutes(map); clearTrack(map); }
       map?.remove();
       map = null;
     };

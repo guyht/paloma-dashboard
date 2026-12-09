@@ -4,6 +4,7 @@ export const helm = $state({
   page: 'chart' as 'chart' | 'energy' | 'vessel',
   connected: false,
   theme: 'day' as 'day' | 'night',
+  fullChart: false,
   clock: '--:--'
 });
 

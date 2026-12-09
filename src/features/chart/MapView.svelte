@@ -152,6 +152,12 @@
     }
   }
 
+  /* The rail can be hidden; MapLibre needs telling the canvas changed size. */
+  $effect(() => {
+    helm.fullChart;
+    map?.resize();
+  });
+
   onMount(() => {
     try {
       map = new Map({
@@ -245,6 +251,10 @@
       return metres < 5_000 || seconds > 60;
     };
 
+    const recentre = () => {
+      if (map && lastFix) map.jumpTo({ center: lastFix });
+    };
+
     const place = (lat: number, lon: number) => {
       if (!map) return;
       const now = Date.now();
@@ -273,6 +283,7 @@
 
     return () => {
       stop();
+      window.removeEventListener('paloma-centre', recentre);
       if (aisTimer) window.clearInterval(aisTimer);
       if (map) { clearTargets(map); clearRoutes(map); clearTrack(map); clearVessel(map); }
       map?.remove();

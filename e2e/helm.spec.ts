@@ -220,3 +220,17 @@ test('units in settings change what the instruments show', async ({ page }) => {
 
   await expect(wind).toContainText('km/h');
 });
+
+test('the status bar carries the next leg and the view controls', async ({ page }) => {
+  await page.goto('./');
+  const footer = page.locator('footer');
+  await expect(footer).toContainText(/mode/i);
+  await expect(footer).toContainText(/next leg/i);
+
+  const rail = page.locator('[data-region="instruments"]');
+  await expect(rail).toBeVisible();
+  await page.getByRole('button', { name: 'Full chart' }).click();
+  await expect(rail).toBeHidden();
+  await page.getByRole('button', { name: 'Full chart' }).click();
+  await expect(rail).toBeVisible();
+});

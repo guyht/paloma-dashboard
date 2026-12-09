@@ -5,7 +5,7 @@
    * camera on the vessel until the helm drags it.
    */
   import { onMount } from 'svelte';
-  import { Map, NavigationControl, ScaleControl } from 'maplibre-gl';
+  import { Map, Marker, NavigationControl, ScaleControl } from 'maplibre-gl';
   import 'maplibre-gl/dist/maplibre-gl.css';
   import { catalogue, resolvePair, type Chart } from './catalog';
   import { drawTargets, loadTargets, clearTargets } from './AisLayer';
@@ -13,6 +13,7 @@
   import { loadTrack, drawTrack, clearTrack } from './TrackLayer';
   import { drawVessel, clearVessel } from './VesselLayer';
   import { overlaysFrom, addOverlay, removeOverlay, type Overlay } from './Overlays';
+  import { measure, label as measureLabel_, lineFeature } from './Measure';
   import { distance } from '../../lib/geo/distance';
   import { signalk } from '../../lib/signalk/client';
   import { loadGrid, loadManifest, frameAt, defaultLayerFor, type Manifest, type Layer } from '../weather/manifest';
@@ -41,6 +42,57 @@
   let overlays = $state<Overlay[]>([]);
   let activeOverlays = $state<string[]>([]);
   let overlayPickerOpen = $state(false);
+
+  /* Measure: tap two points, read the range and bearing between them. A third
+     tap starts a fresh measurement rather than growing a chain nobody asked for. */
+  let measuring = $state(false);
+  let measurePoints = $state<Array<[number, number]>>([]);
+  let measureText = $state<string | null>(null);
+  let measureMarkers: Marker[] = [];
+
+  function clearMeasure() {
+    for (const marker of measureMarkers) marker.remove();
+    measureMarkers = [];
+    if (map?.getLayer('measure-line')) map.removeLayer('measure-line');
+    if (map?.getSource('measure-line')) map.removeSource('measure-line');
+    measurePoints = [];
+    measureText = null;
+  }
+
+  function drawMeasure(a: [number, number], b: [number, number]) {
+    if (!map) return;
+    const m = measure(a, b);
+    measureText = measureLabel_(m);
+    const data = lineFeature(m);
+    const source = map.getSource('measure-line');
+    if (source) {
+      (source as { setData: (d: unknown) => void }).setData(data);
+    } else {
+      map.addSource('measure-line', { type: 'geojson', data });
+      map.addLayer({
+        id: 'measure-line',
+        type: 'line',
+        source: 'measure-line',
+        paint: { 'line-color': '#d97e0b', 'line-width': 2, 'line-dasharray': [2, 1.5] }
+      });
+    }
+
+    const chip = (text: string, strong = false) => {
+      const el = document.createElement('div');
+      el.textContent = text;
+      el.style.cssText =
+        `font:${strong ? 600 : 500} 11px ui-monospace,SFMono-Regular,monospace;background:#12161f;` +
+        'color:#f2f4f8;padding:2px 6px;border-radius:6px;white-space:nowrap;pointer-events:none';
+      return el;
+    };
+    measureMarkers.push(new Marker({ element: chip('A') }).setLngLat(a).addTo(map));
+    measureMarkers.push(new Marker({ element: chip(measureText, true) }).setLngLat(b).addTo(map));
+  }
+
+  function toggleMeasure() {
+    measuring = !measuring;
+    if (!measuring) clearMeasure();
+  }
 
   /* Lightning and radar are chart sources the server already serves; they are
      toggled like layers rather than chosen like charts, because a helm wants
@@ -199,6 +251,13 @@
     // and querying the canvas tells us nothing about what MapLibre drew.
     (window as unknown as { __palomaMap?: Map }).__palomaMap = map;
     map.on('load', load);
+    map.on('click', (event) => {
+      if (!measuring) return;
+      const point: [number, number] = [event.lngLat.lng, event.lngLat.lat];
+      if (measurePoints.length >= 2) clearMeasure();
+      measurePoints = measurePoints.length === 0 ? [point] : [measurePoints[0], point];
+      if (measurePoints.length === 2) drawMeasure(measurePoints[0], measurePoints[1]);
+    });
 
     /* AIS is independent of the chart catalogue and of the weather feed: if the
        server has contacts, they are drawn even when no chart can paint. */
@@ -322,6 +381,21 @@
   >
     History
   </button>
+
+  <button
+    type="button"
+    onclick={toggleMeasure}
+    aria-pressed={measuring}
+    class="absolute left-[430px] top-2 z-10 inline-flex h-9 items-center rounded-lg border border-rule bg-panel/95 px-3 text-[12px] font-medium text-ink shadow-sm aria-[pressed=true]:bg-ink aria-[pressed=true]:text-panel"
+  >
+    Measure
+  </button>
+
+  {#if measureText}
+    <div class="pointer-events-none absolute left-[430px] top-[52px] z-10 rounded-lg bg-ink px-2 py-1 font-mono text-[12px] text-panel shadow">
+      {measureText}
+    </div>
+  {/if}
 
   {#if overlays.length}
     <button

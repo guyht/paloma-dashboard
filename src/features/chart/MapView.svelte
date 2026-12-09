@@ -112,11 +112,15 @@
       maxzoom: chart.paintMax ?? chart.maxzoom,
       scheme: chart.scheme
     });
-    // Insert below the overlays: a chart added last would paint straight over
-    // the boat, the routes and the AIS contacts.
-    const overlays = ['own-vessel-heading', 'own-vessel-dot', 'routes-line', 'waypoints-dot', 'ais-targets', 'weather-field'];
-    const beneath = overlays.find((overlay) => map!.getLayer(overlay));
-    map.addLayer({ id, type: 'raster', source: id, paint: { 'raster-fade-duration': 0 } }, beneath);
+    map.addLayer({ id, type: 'raster', source: id, paint: { 'raster-fade-duration': 0 } });
+
+    /* The chart belongs at the bottom of the stack, directly above the sea
+       colour. Inserting before a named overlay was not enough: on a boat with no
+       routes or waypoints there are no overlays yet, so the raster landed on top
+       and hid the vessel marker. Moving it under whatever comes second (after
+       'sea') keeps it beneath every layer regardless of creation order. */
+    const above = map.getStyle().layers.filter((l) => l.id !== id && l.id !== 'sea');
+    if (above.length) map.moveLayer(id, above[0].id);
   }
 
   async function load() {

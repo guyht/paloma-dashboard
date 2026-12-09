@@ -49,7 +49,7 @@ export function drawVessel(map: MapLibreMap, lat: number, lon: number, cog: numb
     type: 'line',
     source: SOURCE,
     filter: ['==', ['get', 'kind'], 'heading'],
-    paint: { 'line-color': '#151b26', 'line-width': 2 }
+    paint: { 'line-color': '#151b26', 'line-width': 2.5 }
   });
   map.addLayer({
     id: DOT,
@@ -57,10 +57,11 @@ export function drawVessel(map: MapLibreMap, lat: number, lon: number, cog: numb
     source: SOURCE,
     filter: ['==', ['get', 'kind'], 'dot'],
     paint: {
-      'circle-radius': 6,
-      'circle-color': '#0a9e96',
-      'circle-stroke-color': '#ffffff',
-      'circle-stroke-width': 2
+      // White core with a dark ring: a teal dot on a teal chart disappears.
+      'circle-radius': 7,
+      'circle-color': '#ffffff',
+      'circle-stroke-color': '#151b26',
+      'circle-stroke-width': 3
     }
   });
 }

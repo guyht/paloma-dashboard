@@ -38,8 +38,9 @@ test('the mode switch shows exactly one active mode and follows clicks', async (
 
 test('the page tabs say where you are and switch pages', async ({ page }) => {
   await page.goto('./'); // relative to baseURL's path, not the origin
-  const chart = page.getByRole('button', { name: 'Chart' });
-  const energy = page.getByRole('button', { name: 'Energy' });
+  const nav = page.getByRole('navigation', { name: 'Pages' });
+  const chart = nav.getByRole('button', { name: 'Chart', exact: true });
+  const energy = nav.getByRole('button', { name: 'Energy', exact: true });
 
   await expect(chart).toHaveAttribute('aria-current', 'page');
   await energy.click();

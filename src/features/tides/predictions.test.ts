@@ -66,6 +66,21 @@ describe('normalise', () => {
     expect(normalise(d, ext(), BOAT, NOW, NOW, true)).not.toBeNull();
   });
 
+  it('rejects a table that ends exactly at the 72 h boundary', () => {
+    // The API serves 78 h ahead; a table ending precisely 72 h out is a
+    // fraction short by the time it is measured, and is refused. Found with a
+    // boundary-perfect mock that made the band say 'no data'.
+    const d = doc();
+    const keep = 4 * (24 + 72) + 1; // -24h .. +72h exactly
+    d.timeline = d.timeline.slice(0, keep);
+
+    // At the same instant it just passes; a millisecond later the same table is
+    // short of 72 h ahead and is refused. That is why a boundary-perfect mock
+    // made the live band say 'no data'.
+    expect(normalise(d, ext(), BOAT, NOW, NOW)).not.toBeNull();
+    expect(normalise(d, ext(), BOAT, NOW + 1, NOW)).toBeNull();
+  });
+
   it('refuses a stale fetch', () => {
     expect(normalise(doc(), ext(), BOAT, NOW, NOW - 73 * HOUR)).toBeNull();
   });

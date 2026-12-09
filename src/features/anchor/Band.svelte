@@ -1,6 +1,19 @@
 <script lang="ts">
   import { anchor, armHere, disarm, setRadius, currentRadius } from './anchor.svelte';
   import { fmt, fmtDeg } from '../../lib/units/format';
+  import { onMount } from 'svelte';
+  import { tide, startTide } from '../tides/tide.svelte';
+
+  onMount(() => startTide());
+
+  /* A tide of zero and no tide at all are different facts, so the cell says
+     which one it is rather than showing a bare dash. */
+  const tideText = $derived(tide.status === 'ready' ? `${fmt(tide.height, 1)} m` : tide.status === 'loading' ? '…' : 'no data');
+  const nextText = $derived(
+    tide.next
+      ? `${tide.next.kind === 'high' ? 'HW' : 'LW'} ${new Date(tide.next.t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`
+      : '—'
+  );
   
   const w = $derived(anchor.current);
   const visible = $derived(w.state !== 'idle');
@@ -48,6 +61,8 @@
       { label: 'Bearing', value: fmtDeg(w.bearing) },
       { label: 'Drift · 10 min', value: w.drift === null ? '—' : `${fmt(w.drift, 1)} m` },
       { label: 'Depth', value: w.depth === null ? '—' : `${fmt(w.depth, 1)} m` },
+      { label: 'Tide', value: tideText },
+      { label: 'Next', value: nextText },
       { label: 'Max', value: w.maxFromAnchor === null ? '—' : `${fmt(w.maxFromAnchor, 0)} m` }
     ] as cell (cell.label)}
       <div class="flex flex-col leading-tight">

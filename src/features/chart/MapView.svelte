@@ -114,13 +114,23 @@
   }
 
   async function load() {
+    /* Jump to the boat before anything else: the map starts at 0,0, and a chart
+       centred on the Gulf of Guinea is indistinguishable from a broken chart. */
+    const lat0 = signalk.num('navigation.position.latitude');
+    const lon0 = signalk.num('navigation.position.longitude');
+    if (map && lat0 !== null && lon0 !== null) map.jumpTo({ center: [lon0, lat0], zoom: 10 });
+
     try {
       const res = await fetch(`${server}/signalk/v2/api/resources/charts`, { cache: 'no-store' });
       if (!res.ok) throw new Error(String(res.status));
       const rows = catalogue(await res.json(), server || location.origin);
       charts = rows.filter((c) => c.available);
       const pair = resolvePair(rows, null);
-      const chosen = rows.find((c) => c.id === pair[0]);
+      // The legacy helm paints C-MAP here; a generic first-available choice
+      // picked a source that renders empty water at this zoom, which looked
+      // exactly like a broken chart.
+      const preferred = rows.find((c) => c.available && c.kind === 'raster' && /c-?map/i.test(`${c.id} ${c.name}`));
+      const chosen = preferred ?? rows.find((c) => c.id === pair[0]);
       selectedChart = chosen?.id ?? null;
       if (!chosen) {
         status = 'empty';

@@ -477,9 +477,9 @@ var PalomaHistory = (function () {
     }
 
     /* ---------- rail ---------- */
-    function badge(card) {
+    function badge(card, on) {
       if (!card) return;
-      card.classList.add('history-recorded-card');
+      card.classList.toggle('history-recorded-card', !!on);
     }
     function setText(el, value) { if (el && el.textContent !== value) el.textContent = value; }
 
@@ -556,13 +556,12 @@ var PalomaHistory = (function () {
         [['soc', 'volt', 'amps', 'power'], ['powerCard']]
       ];
       sources.forEach(function (pair) {
-        if (!pair[0].some(has)) return;
         var card = null;
         pair[1].some(function (id) { card = document.getElementById(id); return !!card; });
-        if (card) badge(card);
+        badge(card, pair[0].some(has));
       });
       var s = document.querySelector('#gaugesCol .card');
-      if (s && (has('windSpd') || has('windAng') || has('trueWind') || has('trueWindDirection'))) badge(s);
+      if (s) badge(s, has('windSpd') || has('windAng') || has('trueWind') || has('trueWindDirection'));
     }
 
     /* ---------- lifecycle ---------- */

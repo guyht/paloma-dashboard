@@ -188,3 +188,23 @@ test('the vessel and energy pages render real fields', async ({ page }) => {
   await expect(vessel).toContainText(/identity/i);
   await expect(vessel).toContainText(/design/i);
 });
+
+test('the vessel page shows tanks and engine from the vessel document', async ({ page }) => {
+  await page.route('**/signalk/v1/api/vessels/self', (route) =>
+    route.fulfill({
+      json: {
+        name: 'PALOMA',
+        tanks: { fuel: { '0': { currentLevel: { value: 120 }, capacityVolume: { value: 400 } } } },
+        propulsion: { '0': { state: { value: 'running' } } }
+      }
+    })
+  );
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Vessel' }).click();
+
+  const vessel = page.getByRole('region', { name: 'Vessel' });
+  await expect(vessel).toContainText('PALOMA');
+  await expect(vessel).toContainText(/fuel/i);
+  await expect(vessel).toContainText('30 %');
+  await expect(vessel).toContainText(/running/i);
+});

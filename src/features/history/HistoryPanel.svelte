@@ -33,7 +33,7 @@
 
     const opts: uPlot.Options = {
       width: host.clientWidth || 320,
-      height: 84,
+      height: 108,
       legend: { show: false },
       cursor: { show: false },
       scales: {
@@ -49,6 +49,14 @@
           grid: { stroke: 'rgba(0,0,0,.06)' },
           ticks: { show: false },
           size: 46,
+          font: '10px ui-monospace, SFMono-Regular, monospace',
+          // Three fixed splits: a chart 108 px tall has no room for more, and the
+          // default spacing left only the zero label visible.
+          splits: (_u, _i, min, max) => {
+            if (!(max > min)) return [min];
+            const mid = min + (max - min) / 2;
+            return [min, mid, max];
+          },
           values: (_u, vals) =>
             vals.map((v) => (Math.abs(v) >= 1000 ? `${Math.round(v / 100) / 10}k` : String(Math.round(v))))
         }
@@ -63,7 +71,7 @@
     if (!chart) chart = new uPlot(opts, data, host);
     else chart.setData(data);
 
-    const ro = new ResizeObserver(() => chart?.setSize({ width: host.clientWidth, height: 84 }));
+    const ro = new ResizeObserver(() => chart?.setSize({ width: host.clientWidth, height: 108 }));
     ro.observe(host);
     return () => ro.disconnect();
   }
@@ -102,7 +110,7 @@
   </header>
 
   {#if state === 'ready'}
-    <div bind:this={host} class="w-full" style="height:84px"></div>
+    <div bind:this={host} class="w-full" style="height:108px"></div>
   {:else}
     <p class="py-4 text-center text-[12px] text-ink-dim">
       {state === 'loading' ? 'Loading recorded history…' : state === 'empty' ? 'No recorded history for this window' : 'History provider unavailable'}

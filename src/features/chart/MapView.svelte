@@ -14,6 +14,18 @@
   import { drawVessel, clearVessel } from './VesselLayer';
   import { overlaysFrom, addOverlay, removeOverlay, type Overlay } from './Overlays';
   import { measure, label as measureLabel_, lineFeature } from './Measure';
+  import {
+    addPoint,
+    emptyDraft,
+    isRoutable,
+    legs,
+    removeLast,
+    routeId,
+    routeUrl,
+    toRouteResource,
+    totalNm,
+    type Draft
+  } from '../routes/draft';
   import { distance } from '../../lib/geo/distance';
   import { signalk } from '../../lib/signalk/client';
   import { loadGrid, loadManifest, frameAt, defaultLayerFor, type Manifest, type Layer } from '../weather/manifest';
@@ -49,6 +61,70 @@
   let measurePoints = $state<Array<[number, number]>>([]);
   let measureText = $state<string | null>(null);
   let measureMarkers: Marker[] = [];
+
+  /* Route planning: taps build a draft line that is only a resource once saved,
+     so an abandoned plan never appears on the chart as if it were committed. */
+  let planning = $state(false);
+  let draft = $state<Draft>(emptyDraft('Paloma route'));
+  let planMessage = $state<string | null>(null);
+  let reloadRoutes: (() => Promise<void>) | null = null;
+
+  function draftData() {
+    return {
+      type: 'Feature' as const,
+      properties: {},
+      geometry: { type: 'LineString' as const, coordinates: draft.points }
+    };
+  }
+
+  function drawDraft() {
+    if (!map) return;
+    const data = draftData();
+    const source = map.getSource('draft-route');
+    if (source) {
+      (source as { setData: (d: unknown) => void }).setData(data);
+      return;
+    }
+    map.addSource('draft-route', { type: 'geojson', data });
+    map.addLayer({
+      id: 'draft-route-line',
+      type: 'line',
+      source: 'draft-route',
+      paint: { 'line-color': '#00b8b0', 'line-width': 2.5, 'line-dasharray': [1, 1] }
+    });
+  }
+
+  function clearPlan() {
+    draft = emptyDraft(draft.name);
+    if (map?.getLayer('draft-route-line')) map.removeLayer('draft-route-line');
+    if (map?.getSource('draft-route')) map.removeSource('draft-route');
+    drawDraft();
+  }
+
+  function togglePlan() {
+    planning = !planning;
+    planMessage = null;
+    if (planning) measuring = false;
+  }
+
+  async function savePlan() {
+    if (!isRoutable(draft)) return;
+    const id = routeId();
+    try {
+      const res = await fetch(routeUrl(id), {
+        method: 'PUT',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(toRouteResource(draft))
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      planMessage = `Saved · ${totalNm(draft).toFixed(1)} nm`;
+      await reloadRoutes?.();
+      clearPlan();
+    } catch {
+      planMessage = 'Save failed';
+    }
+  }
 
   function clearMeasure() {
     for (const marker of measureMarkers) marker.remove();
@@ -259,6 +335,11 @@
     (window as unknown as { __palomaMap?: Map }).__palomaMap = map;
     map.on('load', load);
     map.on('click', (event) => {
+      if (planning) {
+        draft = addPoint(draft, [event.lngLat.lng, event.lngLat.lat]);
+        drawDraft();
+        return;
+      }
       if (!measuring) return;
       const point: [number, number] = [event.lngLat.lng, event.lngLat.lat];
       if (measurePoints.length >= 2) clearMeasure();
@@ -291,6 +372,7 @@
         /* no routes is a normal state, not an error worth surfacing */
       }
     };
+    reloadRoutes = loadRoutes;
     map.on('load', () => { void loadRoutes(); });
 
     /* Own track for the last twelve hours: a helm wants where it has been, not
@@ -397,6 +479,46 @@
   >
     Measure
   </button>
+
+  <button
+    type="button"
+    onclick={togglePlan}
+    aria-label="Plan a route"
+    aria-pressed={planning}
+    class="absolute left-[520px] top-2 z-10 inline-flex h-9 items-center rounded-lg border border-rule bg-panel/95 px-3 text-[12px] font-medium text-ink shadow-sm aria-[pressed=true]:bg-ink aria-[pressed=true]:text-panel"
+  >
+    Route
+  </button>
+
+  {#if planning}
+    <div class="absolute left-[430px] top-[52px] z-20 flex items-center gap-1 rounded-xl border border-rule bg-panel/98 p-1.5 shadow-lg">
+      <span class="px-1.5 font-mono text-[11px] text-ink-dim">
+        {draft.points.length} pts · {totalNm(draft).toFixed(1)} nm
+      </span>
+      <button
+        type="button"
+        onclick={() => { draft = removeLast(draft); drawDraft(); }}
+        class="h-8 rounded-lg px-2 text-[11px] font-medium text-ink-dim hover:bg-rule/40"
+      >Undo</button>
+      <button
+        type="button"
+        onclick={clearPlan}
+        class="h-8 rounded-lg px-2 text-[11px] font-medium text-ink-dim hover:bg-rule/40"
+      >Clear</button>
+      <button
+        type="button"
+        onclick={savePlan}
+        disabled={!isRoutable(draft)}
+        class="h-8 rounded-lg bg-ink px-2.5 text-[11px] font-semibold text-panel disabled:opacity-40"
+      >Save</button>
+    </div>
+  {/if}
+
+  {#if planMessage}
+    <div class="pointer-events-none absolute left-[430px] top-[96px] z-20 rounded-lg bg-ink px-2 py-1 font-mono text-[11px] text-panel shadow">
+      {planMessage}
+    </div>
+  {/if}
 
   {#if overlays.length}
     <button

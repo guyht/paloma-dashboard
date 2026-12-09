@@ -53,6 +53,7 @@
   function clearMeasure() {
     for (const marker of measureMarkers) marker.remove();
     measureMarkers = [];
+    if (map?.getLayer('measure-dash')) map.removeLayer('measure-dash');
     if (map?.getLayer('measure-line')) map.removeLayer('measure-line');
     if (map?.getSource('measure-line')) map.removeSource('measure-line');
     measurePoints = [];
@@ -73,7 +74,13 @@
         id: 'measure-line',
         type: 'line',
         source: 'measure-line',
-        paint: { 'line-color': '#d97e0b', 'line-width': 2, 'line-dasharray': [2, 1.5] }
+        paint: { 'line-color': '#ffffff', 'line-width': 6, 'line-opacity': 0.65 }
+      });
+      map.addLayer({
+        id: 'measure-dash',
+        type: 'line',
+        source: 'measure-line',
+        paint: { 'line-color': '#d97e0b', 'line-width': 2.5, 'line-dasharray': [2, 1.5] }
       });
     }
 
@@ -390,12 +397,6 @@
   >
     Measure
   </button>
-
-  {#if measureText}
-    <div class="pointer-events-none absolute left-[430px] top-[52px] z-10 rounded-lg bg-ink px-2 py-1 font-mono text-[12px] text-panel shadow">
-      {measureText}
-    </div>
-  {/if}
 
   {#if overlays.length}
     <button

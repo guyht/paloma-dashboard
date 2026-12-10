@@ -539,3 +539,7 @@ Plan opens the saved route in Passage with the selected planning speed. If the u
 ### Iteration 51 · charting the passage under review
 
 Passage draws and frames the selected saved geometry independently of the active course. A catalogue gap clears the route overlay. Switching routes fits the new bounds and returning to Sail restores the previous camera and follow setting. Twelve Chromium checks passed across four layouts, and the installed Signal K package rendered live vessel speed and chart tiles. [Screenshots](evidence/iteration-51/)
+
+### Iteration 52 · route geometry and activation
+
+Passage enables activation for saved lines containing at least two valid positions. Short lines can be repaired in Plan. Invalid coordinates or unsupported geometry display a message and disable activation and editing in Passage. Plan and Passage share the coordinate validation. All 16 targeted Chromium checks passed across four layouts, including opening a short route in Plan and saving and reloading a valid route through Signal K. [Screenshots](evidence/iteration-52/)

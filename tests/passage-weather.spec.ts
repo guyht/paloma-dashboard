@@ -525,3 +525,61 @@ test('fit the selected passage geometry independently of the active course', asy
   await page.getByRole('button', { name: 'Sail', exact: true }).click();
   await expect(boat).toBeInViewport();
 });
+
+test('disable activation of malformed routes and allow repairing short routes', async ({
+  page,
+}, info) => {
+  const saved = (type: string, coordinates: number[][]) => ({
+    name: type,
+    feature: {
+      type: 'Feature',
+      properties: {},
+      geometry: { type, coordinates },
+    },
+  });
+  await page.route('**/signalk/v2/api/resources/routes', (req) =>
+    req.fulfill({
+      json: {
+        valid: saved('LineString', [
+          [-79.9, 9.3],
+          [-79.8, 9.4],
+        ]),
+        short: saved('LineString', [[-79.9, 9.3]]),
+        invalid: saved('LineString', [
+          [-79.9, 9.3],
+          [185, 9.4],
+        ]),
+        polygon: saved('MultiPoint', [
+          [-79.9, 9.3],
+          [-79.8, 9.4],
+        ]),
+      },
+    }),
+  );
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Pages' }).click();
+  await page.getByRole('button', { name: 'Passage', exact: true }).click();
+  const selector = page.getByLabel('Passage route');
+  const activate = page.getByRole('button', { name: 'Activate route' });
+  const edit = page.getByRole('button', { name: 'Edit route' });
+  for (const id of ['polygon', 'invalid', 'short']) {
+    await selector.selectOption(id);
+    await expect(activate).toBeDisabled();
+    await expect(page.locator('.chart')).toHaveAttribute(
+      'data-visible-route-points',
+      '0',
+    );
+    if (id !== 'short') await expect(edit).toBeDisabled();
+  }
+  await expect(
+    page.getByText(/A passage needs two route points/),
+  ).toBeVisible();
+  await expect(edit).toBeEnabled();
+  await captureChart(page, 'short-passage-' + info.project.name);
+  await selector.selectOption('valid');
+  await expect(activate).toBeEnabled();
+  await selector.selectOption('short');
+  await edit.click();
+  await expect(page.getByLabel('Saved routes')).toHaveValue('short');
+  await expect(page.getByRole('button', { name: /^WP 1/ })).toBeVisible();
+});

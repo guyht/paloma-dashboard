@@ -7,7 +7,7 @@
   import {
     leg,
     listResources,
-    validPoint,
+    routeCoordinates,
     waypointLocations,
     type Resource,
   } from './routes.svelte';
@@ -35,6 +35,7 @@
   let activating = $state(false),
     activation = $state('');
   async function activate() {
+    if (!points.length || activating) return;
     const requestedId = id;
     activating = true;
     activation = '';
@@ -55,16 +56,17 @@
     error = $state(''),
     forecastError = $state('');
   let marks = $state.raw<ReturnType<typeof waypointLocations>>(new Map());
-  const points = $derived.by((): Point[] => {
-    const geometry = routes[id]?.feature?.geometry;
-    const coords = geometry?.coordinates;
-    return geometry?.type === 'LineString' &&
-      Array.isArray(coords) &&
-      coords.length >= 2 &&
-      coords.every(validPoint)
-      ? coords
-      : [];
-  });
+  const editablePoints = $derived(routeCoordinates(routes[id]));
+  const points = $derived(
+    editablePoints && editablePoints.length >= 2 ? editablePoints : [],
+  );
+  const geometryIssue = $derived(
+    !editablePoints
+      ? 'This saved route has invalid geometry. Select another route.'
+      : editablePoints.length < 2
+        ? 'A passage needs two route points. Add points in Plan and save the route.'
+        : '',
+  );
   $effect(() => {
     onroute(points);
     return () => onroute([]);
@@ -234,13 +236,14 @@
     >
       {#if !id}<option value="" disabled>Select a saved route</option>{/if}
       {#each Object.entries(routes) as [key, r]}<option value={key}>
-          {r.name}
+          {r?.name || key}
         </option>{/each}
     </select>
   </label>
   {#if !Object.keys(routes).length && !error}<p>
       Save a route in Plan to compare departures.
     </p>{/if}
+  {#if id && geometryIssue}<p role="status">{geometryIssue}</p>{/if}
   {#if id && id === preferredRoute && draftChanged}<p>
       Comparing the saved route. Plan has unsaved edits.
     </p>{/if}
@@ -354,12 +357,12 @@
     {[error, forecastError].filter(Boolean).join(' · ')}
   </span>
   {#if id}<button
-      disabled={activating || editorBusy}
+      disabled={activating || editorBusy || !editablePoints}
       onclick={() => onedit(id, routes[id])}
     >
       Edit route
     </button>
-    <button disabled={activating} onclick={activate}>
+    <button disabled={activating || !points.length} onclick={activate}>
       Activate route
     </button><span role="status">{activation}</span>{/if}
 </aside>

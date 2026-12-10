@@ -71,6 +71,16 @@ export function validPoint(p: unknown): p is Point {
     Math.abs(p[1]) <= 90
   );
 }
+export function routeCoordinates(resource?: Resource): Point[] | undefined {
+  const geometry = resource?.feature?.geometry;
+  const coords = geometry?.coordinates;
+  if (
+    geometry?.type === 'LineString' &&
+    Array.isArray(coords) &&
+    coords.every(validPoint)
+  )
+    return coords;
+}
 export function waypointLocations(waypoints: Record<string, Resource>) {
   const locations = new Map<string, RouteSnapMark>();
   for (const waypoint of Object.values(waypoints)) {
@@ -167,9 +177,8 @@ export class RouteEditor {
     );
   }
   load(id = '', resource?: Resource) {
-    const coords = resource?.feature.geometry.coordinates;
-    if (resource && (!Array.isArray(coords) || !coords.every(validPoint)))
-      throw Error('Unsupported route geometry');
+    const coords = routeCoordinates(resource);
+    if (resource && !coords) throw Error('Unsupported route geometry');
     this.draftNotice = '';
     this.original = resource;
     this.id = id;

@@ -1,6 +1,7 @@
 <script lang="ts">
   import {
     frameAt,
+    forecastRunsDiffer,
     loadFrame,
     sample,
     weatherNumber,
@@ -30,7 +31,7 @@
   $effect(() => {
     grid = undefined;
     loading = false;
-    if (run && layer.run && Date.parse(run) !== Date.parse(layer.run)) return;
+    if (forecastRunsDiffer(run, layer.run)) return;
     const index = frameAt(layer, valid);
     if (index < 0) return;
     const cancel = new AbortController();

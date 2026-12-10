@@ -755,3 +755,7 @@ Satellite imagery, lightning observation windows and strike replay use the same 
 ### Iteration 105 · dates in the point outlook
 
 Each row in the 12-hour point forecast shows the UTC date and time. The regression spans 31 December and 1 January and checks the valid time on an unavailable frame as well as the surrounding readings. Four Chromium viewport checks passed, along with type checking, production build and preview verification. [Screenshots](evidence/iteration-105/)
+
+### Iteration 106 · match pressure contours to the forecast run
+
+Weather clears pressure contours when both feeds specify different issue times, even if their frames have the same valid time. Switching back to a matching forecast restores the overlay. The point inspector and contour overlay share the run comparison. Four Chromium viewport checks passed along with type checking, production build and preview verification. [Screenshots](evidence/iteration-106/)

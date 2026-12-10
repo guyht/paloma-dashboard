@@ -410,6 +410,18 @@ test('pair point readings only at matching forecast times and runs', async ({
   await expect(panel.getByText('Precipitation · Unavailable', { exact: true })).toBeVisible();
   await pressure.scrollIntoViewIfNeeded();
   await captureChart(page, 'point-weather-' + info.project.name);
+  await panel.getByLabel('Pressure isobars').check();
+  const contours = panel.getByText('Pressure contours · 4 hPa interval');
+  await expect(contours).toBeVisible();
+  const field = panel.getByLabel('Weather field');
+  await field.selectOption('precip');
+  const mismatch = panel.getByText('Pressure contours unavailable for this model run');
+  await expect(mismatch).toBeVisible();
+  await expect(contours).toHaveCount(0);
+  await mismatch.scrollIntoViewIfNeeded();
+  await captureChart(page, 'pressure-run-' + info.project.name);
+  await field.selectOption('wind');
+  await expect(contours).toBeVisible();
   await panel.getByLabel('Viewing time').fill('3');
   await expect(
     panel.getByText('Gust · Unavailable', { exact: true }),

@@ -19,6 +19,7 @@
     pointDirection,
     nearestFrame,
     frameAt,
+    forecastRunsDiffer,
     radarFrameIndex,
     type Field,
     type WeatherDisplay,
@@ -209,6 +210,10 @@
     pressure = undefined;
     pressureError = '';
     if (!display.isobars || !source || beyond || !valid) return;
+    if (field !== 'radar' && forecastRunsDiffer(layer?.run, source.run)) {
+      pressureError = 'Pressure contours unavailable for this model run';
+      return;
+    }
     const frame = frameAt(source, valid);
     if (frame < 0) {
       pressureError = 'No pressure frame for this time';

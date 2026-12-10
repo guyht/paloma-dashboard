@@ -364,6 +364,10 @@ export function radarFrameIndex(layer: Layer, now: number) {
   return -1;
 }
 
+export function forecastRunsDiffer(first?: string, second?: string): boolean {
+  return !!first && !!second && Date.parse(first) !== Date.parse(second);
+}
+
 export function frameAt(layer: Layer, valid: string) {
   const time = Date.parse(valid);
   return layer.frames.findIndex((frame) => Date.parse(frame.valid) === time);

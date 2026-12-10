@@ -316,6 +316,7 @@ test('snap a route stop to a charted saved waypoint, cancel and undo placement',
   else await pin.click();
   await expect(pin).toHaveCount(0);
   await expect(second.locator('span')).not.toHaveText(leg);
+  await expect(page.getByLabel('Selected route point')).toContainText('Pilot station');
   await button('Undo').click();
   await expect(second.locator('span')).toHaveText(leg);
   await button('Redo').click();
@@ -358,6 +359,8 @@ test('select the nearest plotted waypoint before moving it', async ({
   await pick(x + (touch ? 14 : 0), firstY + (touch ? 9 : 0));
   await expect(first).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: /^WP 3/ })).toHaveCount(0);
+  const label = page.getByLabel('Selected route point', { exact: true });
+  await expect(label).toHaveText('WP 1 · Start');
   const previousLeg = await second.textContent();
   await page.getByRole('button', { name: 'Move', exact: true }).click();
   await pick(x, y + 45);
@@ -366,6 +369,15 @@ test('select the nearest plotted waypoint before moving it', async ({
   await captureChart(page, 'move-waypoint-' + info.project.name);
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(second).toHaveText(previousLeg!);
+  await expect(label).toHaveCount(0);
+  await second.click();
+  const length = (await second.locator('span').innerText()).split(' · ')[0];
+  await expect(label).toContainText('WP 2 · ' + length);
+  await expect(label).toHaveText(/ · [0-9]{3}° T$/);
+  await expect(label).toBeInViewport();
+  await captureChart(page, 'selected-route-point-' + info.project.name);
+  await page.getByRole('button', { name: 'Sail', exact: true }).click();
+  await expect(label).toHaveCount(0);
 });
 
 test('insert on the closest leg of a crossing route', async ({

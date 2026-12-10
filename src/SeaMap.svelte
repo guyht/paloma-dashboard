@@ -1,6 +1,6 @@
 <script lang="ts">
   import { installChartLayers } from './chart-layers';
-  import { nearLongitude, formatPosition, projectCourse, upwindLaylines } from './navigation';
+  import { nearLongitude, formatPosition, formatTrueBearing, projectCourse, upwindLaylines } from './navigation';
   import { onMount } from 'svelte';
   import {
     Map,
@@ -820,6 +820,31 @@
     map
       .getSource<GeoJSONSource>('prediction')
       ?.setData({ type: 'FeatureCollection', features });
+  });
+  $effect(() => {
+    if (!map || !coastReady || !planning || !showWaypoints) return;
+    const index = editor.selected;
+    const point = editor.points[index];
+    if (!point) return;
+
+    const label = document.createElement('span');
+    label.className = 'active-waypoint-flag';
+    label.setAttribute('aria-label', 'Selected route point');
+    const name = snapMarks.find(mark =>
+      mark.position[0] === point[0] && mark.position[1] === point[1]
+    )?.name;
+    const parts = ['WP ' + (index + 1)];
+    if (name) parts.push(name);
+    if (index === 0) parts.push('Start');
+    else {
+      const incoming = leg(editor.points[index - 1], point);
+      parts.push(incoming.nm.toFixed(2) + ' nm');
+      if (incoming.nm > 0) parts.push(formatTrueBearing(incoming.bearing));
+    }
+    label.textContent = parts.join(' · ');
+    const pin = new Marker({ element: label, anchor: 'bottom', offset: [0, -10] })
+      .setLngLat(point).addTo(map);
+    return () => pin.remove();
   });
   $effect(() => {
     const chart = map;

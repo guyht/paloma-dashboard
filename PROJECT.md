@@ -915,3 +915,7 @@ The passage wind chart accepts an optional reefing wind speed in knots. Its dott
 ### Iteration 145 · first passage sample reaching the reefing reference
 
 The passage wind chart identifies the first available departure or leg-arrival sample where forecast wind or gust reaches the selected threshold. It names the waypoint and reports each qualifying reading. Missing samples are taken into account when reporting coverage. A controlled forecast verified a gust reaching the threshold exactly on leg one, both readings reaching a lower reference at departure, a complete below-reference passage and an unavailable gust field. The scenario passed on all four Chromium layouts. Type checking, production build and preview verification passed. [Screenshots](evidence/iteration-145/)
+
+### Iteration 146 · selected route point on the chart
+
+Selecting a point in Plan shows its ordinal and any matching saved waypoint name above the chart symbol. The label shows Start for the first point and incoming distance and true bearing for subsequent points. A zero-length leg omits the bearing. Twelve Chromium checks passed across desktop, both iPad orientations and phone, covering chart and list selection, named waypoint placement, undo, switching workspaces and selecting a crossing leg. Type checking, the production build and preview verification passed. [Screenshots](evidence/iteration-146/)

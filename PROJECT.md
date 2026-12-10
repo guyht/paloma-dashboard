@@ -707,3 +707,7 @@ Saved track lines, distance summaries and GPX track segments use the same 30-sec
 ### Iteration 93 · select isolated recorded fixes
 
 History draws a standalone dot for each single-fix segment and includes those dots in chart hit testing. The dot uses the recorded speed band. Clicking or tapping it moves the replay cursor to that fix and displays its timestamp and speed. Four Chromium checks passed across desktop, both iPad orientations and phone, including selection across a 70-second recording gap. Type checking, production build and preview index verification passed. [Screenshots](evidence/iteration-93/)
+
+### Iteration 94 · consistent UTC in track replay
+
+The selected fix label and History panel display recorded time in 24-hour UTC. The history heading uses the same dated UTC format as the recorded readings. A regression ran the browser in the Panama time zone and checked the map and panel against the stored fix timestamp. All four Chromium viewport checks passed, alongside type checking, production build and preview index verification. [Screenshots](evidence/iteration-94/)

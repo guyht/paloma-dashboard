@@ -591,11 +591,7 @@
     const label = document.createElement('span');
     label.className = 'track-fix-label';
     label.setAttribute('aria-label', 'Selected recorded fix');
-    const time = new Date(fix.time).toLocaleTimeString(undefined, {
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-    });
+    const time = new Date(fix.time).toISOString().slice(11, 19) + ' UTC';
     const speed = fix.readings['navigation.speedOverGround'];
     const phase =
       cursor === 0

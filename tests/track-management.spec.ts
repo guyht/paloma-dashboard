@@ -3,6 +3,8 @@ import type { RecordPoint } from '../src/records';
 import { readFile } from 'node:fs/promises';
 import { captureChart } from './capture';
 
+test.use({ timezoneId: 'America/Panama' });
+
 test('rename a local trip, export its name and confirm deletion of that trip alone', async ({
   page,
 }, info) => {
@@ -16,7 +18,7 @@ test('rename a local trip, export its name and confirm deletion of that trip alo
     );
   }
   await open();
-  await page.evaluate(async () => {
+  const startTime = await page.evaluate(async () => {
     const vessel = await (await fetch('/signalk/v1/api/self')).json();
     const start = Math.floor((Date.now() - 3600000) / 10000) * 10000;
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -38,6 +40,7 @@ test('rename a local trip, export its name and confirm deletion of that trip alo
       tx.onabort = () => reject(tx.error);
     });
     db.close();
+    return start;
   });
   await page.reload();
   await open();
@@ -67,7 +70,9 @@ test('rename a local trip, export its name and confirm deletion of that trip alo
   await expect(summary).toContainText('7.8 kn');
   await expect(page.getByLabel('Track speed legend')).toBeVisible();
   const cursorLabel = page.getByLabel('Selected recorded fix');
-  await expect(cursorLabel).toContainText('Start');
+  const startClock = new Date(startTime).toISOString().slice(11, 19);
+  await expect(cursorLabel).toContainText('Start · ' + startClock + ' UTC');
+  await expect(panel.getByText(/^Recorded ·/)).toContainText(startClock);
   await panel.getByLabel('Recorded time').fill('2');
   await expect(cursorLabel).toContainText('Last fix');
   await expect(cursorLabel).toContainText('7.8 kn');

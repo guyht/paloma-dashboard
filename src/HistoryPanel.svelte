@@ -115,7 +115,7 @@
   }
   const summary = $derived(trackSummary(rows));
   const trackTime = (time: number) =>
-    new Date(time).toLocaleString(undefined, {
+    new Date(time).toLocaleString('en-GB', {
       month: 'short',
       day: 'numeric',
       hour: '2-digit',
@@ -141,7 +141,7 @@
   });
 </script>
 
-{#if instant}<p>Viewing history · {new Date(instant).toLocaleString()}</p>
+{#if instant}<p>Viewing history · {trackTime(instant)}</p>
   {#if field !== 'radar'}
     <ArchivedForecast
       {instant}

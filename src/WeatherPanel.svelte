@@ -111,6 +111,9 @@
       ? (Object.keys(manifest.layers)[0] as Field)
       : display.field,
   );
+  export function activeField() {
+    return field;
+  }
   const layer = $derived(manifest?.layers[field]),
     index = $derived(
       !layer

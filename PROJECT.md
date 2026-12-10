@@ -787,3 +787,7 @@ When a saved forecast covers the selected hour but has no value at the recorded 
 ### Iteration 113 · recover a missing history connection
 
 Replay distinguishes a successful search with no recorded fix from an unavailable Signal K history service. Retry repeats the search at the selected time. A matching local recording still works during an outage. With no matching fix, the chart can display the archived field while the point reading stays empty. The regression restores the provider and verifies that the reading returns without another weather request. Twelve Chromium checks passed across four viewport sizes, along with type checking, the production build and the preview check. [Screenshots](evidence/iteration-113/)
+
+### Iteration 114 · archived wind and current bearings
+
+Replay shows wind origin and current set in degrees true when a saved forecast has vector data at the recorded position. Entering history retains the field displayed by Weather, including a field automatically selected when the preferred field is unavailable. Eight offline replay checks passed across the desktop, iPad landscape, iPad portrait and phone Chromium layouts. The checks cover both bearing conventions, loss of position coverage and recovery after a failed history request. Type checking, production build and preview verification passed. [Screenshots](evidence/iteration-114/)

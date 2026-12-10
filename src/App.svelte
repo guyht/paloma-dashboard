@@ -12,7 +12,7 @@
   import type { TideStation } from './tides';
   import TidePanel from './TidePanel.svelte';
   import PassagePanel from './PassagePanel.svelte';
-  import { weatherDisplay, type Overlay } from './weather';
+  import { weatherDisplay, type Field, type Overlay } from './weather';
   import { Menu } from '@lucide/svelte';
   import SystemsPanel from './SystemsPanel.svelte';
   import HistoryPanel from './HistoryPanel.svelte';
@@ -60,6 +60,8 @@
     overlay = $state.raw<Overlay | null>(null),
     picked = $state<Point>();
   let seaMap: ReturnType<typeof SeaMap>;
+  let weatherPanel = $state<ReturnType<typeof WeatherPanel>>();
+  let historyField = $state<Field>();
   let historyPanel = $state<ReturnType<typeof HistoryPanel>>();
   const notes = new ChartNotes();
   let selectedNote = $state(''),
@@ -73,6 +75,9 @@
   let offset = $state(0),
     selectedInstant = $state<number>();
   function scrub(hours: number) {
+    if (hours < 0 && (page === 'Weather' || selectedInstant === undefined)) {
+      historyField = weatherPanel?.activeField() ?? weatherViews[mode].field;
+    }
     offset = hours;
     selectedInstant = hours === 0 ? undefined : Date.now() + hours * 3600000;
     page = hours < 0 ? 'History' : 'Weather';
@@ -337,7 +342,7 @@
           <TimeAxis {offset} instant={selectedInstant} onchange={scrub} />
           {#if page === 'History'}<HistoryPanel
               bind:this={historyPanel}
-              field={weatherViews[mode].field}
+              field={historyField ?? weatherViews[mode].field}
               onoverlay={(o) => (overlay = o)}
               instant={selectedInstant}
               onbrowse={() => {
@@ -352,6 +357,7 @@
               }}
             />
           {:else}<WeatherPanel
+              bind:this={weatherPanel}
               onsatellite={(image) => (satellite = image)}
               onpoints={(points) => (strikes = points)}
               display={weatherViews[mode]}

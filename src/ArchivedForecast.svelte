@@ -6,6 +6,7 @@
     weatherNumber,
     fieldImage,
     sample,
+    pointDirection,
     type Field,
     type Overlay,
   } from './weather';
@@ -54,6 +55,9 @@
   const reading = $derived(
     frame && layer && position ? sample(layer, frame.grid, position) : null,
   );
+  const bearing = $derived(
+    frame && layer && position ? pointDirection(layer, frame.grid, position, field) : null,
+  );
   $effect(() => {
     if (frame && layer && show) {
       onoverlay({
@@ -85,6 +89,9 @@
         Forecast at recorded position · {weatherNumber(reading, fields[field])}
         {fields[field]}
       </p>
+      {#if bearing !== null}
+        <p>{field === 'wind' ? 'Wind from' : 'Current toward'} {bearing}° true</p>
+      {/if}
     {:else if position}
       <p>No forecast value at the recorded position.</p>
     {/if}

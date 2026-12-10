@@ -1075,3 +1075,9 @@ Eight local and server-history checks passed across the four Chromium viewports,
 Energy reads the Signal K schema’s measured and nominal battery energy capacities in joules. The sunrise calculation converts energy to charge using fresh measured voltage and shows the voltage and net current used. Shunts that explicitly report charge capacity in coulombs can supply it directly. Standard battery paths also retain their schema units when inline metadata is absent.
 
 All eight sunrise checks passed across four Chromium profiles, including equivalent joule and coulomb inputs, stale voltage, percentage bounds and the displayed standard capacity in kWh. Strict checking and the production build passed. [Screenshots](evidence/iteration-180/)
+
+### Iteration 181 · house-bank charging state and endurance
+
+Energy shows charging, discharging or idle from the fresh signed shunt measurement. During discharge it shows the provider’s reported time to the discharge limit in hours and minutes. Missing or stale current clears both readings. Shunt readings and the sunrise estimate share the same unit and freshness validation.
+
+All twelve Energy checks passed across the four Chromium profiles. The integration test cycles the shunt through discharge, charge, zero and stale input. The production package reopened offline and reconnected on the isolated Signal K server. [Screenshots](evidence/iteration-181/)

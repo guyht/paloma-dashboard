@@ -2,7 +2,12 @@
   import { sunriseCharge } from './sunrise-charge';
   import type { Point } from './traffic';
   import { onMount } from 'svelte';
-  import { sensorList, type Sensor } from './systems';
+  import {
+    houseReading,
+    prettyValue,
+    sensorList,
+    type Sensor,
+  } from './systems';
   import SensorReading from './SensorReading.svelte';
   import VesselAlerts from './VesselAlerts.svelte';
   import EnergyHistory from './EnergyHistory.svelte';
@@ -22,6 +27,19 @@
   let history = $state.raw<RecordPoint[]>([]);
   let received = $state<number | null>(null);
   let historyError = $state(false);
+  const amps = $derived(
+    energy && !error ? houseReading(sensors, now, 'current', 'A') : undefined,
+  );
+  const dischargeTime = $derived.by(() => {
+    if (amps === undefined || amps >= 0) return;
+    const seconds = houseReading(sensors, now, 'capacity.timeRemaining', 's');
+    if (seconds === undefined || seconds < 0) return;
+    if (seconds > 0 && seconds < 60) return '<1 min';
+    const minutes = Math.floor(seconds / 60);
+    return minutes < 60
+      ? minutes + ' min'
+      : Math.floor(minutes / 60) + ' h ' + (minutes % 60) + ' min';
+  });
   const overnight = $derived(
     energy && !error ? sunriseCharge(sensors, position, now) : undefined,
   );
@@ -100,6 +118,19 @@
         />
       </label>{/if}
   {:else}
+    <article class="instrument-group">
+      <h3>House bank</h3>
+      {#if amps === undefined}<p>Awaiting live shunt current</p>
+      {:else}<b>
+          {amps > 0 ? 'Charging' : amps < 0 ? 'Discharging' : 'Idle'} · {prettyValue(
+            amps,
+            'A',
+          )}
+        </b>{/if}
+      {#if dischargeTime}<small>
+          To discharge limit · {dischargeTime}
+        </small>{/if}
+    </article>
     <article class="instrument-group">
       <h3>House charge at sunrise</h3>
       {#if overnight?.percent !== undefined}

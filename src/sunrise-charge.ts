@@ -1,5 +1,5 @@
 import { nightSpans } from './night-spans';
-import type { Sensor } from './systems';
+import { houseReading, type Sensor } from './systems';
 import type { Point } from './traffic';
 
 export function sunriseCharge(
@@ -14,22 +14,8 @@ export function sunriseCharge(
     return { message: 'Estimate available after sunset' };
   if (night.end === horizon) return { message: 'No sunrise within 24 hours' };
 
-  function reading(field: string, unit: string, live = true) {
-    const sensor = sensors.find(
-      (s) => s.path === 'electrical.batteries.house.' + field,
-    );
-    if (
-      !sensor ||
-      sensor.unit !== unit ||
-      !Number.isFinite(sensor.time) ||
-      sensor.time > now ||
-      (live && now - sensor.time >= 10000) ||
-      typeof sensor.value !== 'number' ||
-      !Number.isFinite(sensor.value)
-    )
-      return;
-    return sensor.value;
-  }
+  const reading = (field: string, unit: string, live = true) =>
+    houseReading(sensors, now, field, unit, live);
   const charge = reading('capacity.stateOfCharge', 'ratio');
   const amps = reading('current', 'A');
   // Convert standard energy capacity (J) to charge (C) using measured voltage.

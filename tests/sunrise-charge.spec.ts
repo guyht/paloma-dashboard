@@ -101,3 +101,45 @@ test('read the estimated house charge and net current on Energy', async ({
   await expect(panel.getByText('80 %', { exact: true })).toBeVisible();
   await captureChart(page, 'sunrise-charge-' + info.project.name);
 });
+
+test('show provider discharge time only with a fresh discharging shunt', async ({
+  page,
+}, info) => {
+  let current = -2.5,
+    age = 0;
+  await page.route('**/signalk/v1/api/vessels/self', (route) => {
+    const timestamp = new Date(Date.now() - age).toISOString();
+    return route.fulfill({
+      json: {
+        electrical: {
+          batteries: {
+            house: {
+              current: { value: current, timestamp },
+              capacity: { timeRemaining: { value: 5700, timestamp } },
+            },
+          },
+        },
+      },
+    });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Pages' }).click();
+  await page.getByRole('button', { name: 'Energy', exact: true }).click();
+  const card = page
+    .getByRole('article')
+    .filter({
+      has: page.getByRole('heading', { name: 'House bank', exact: true }),
+    });
+  await expect(card).toContainText('Discharging · -2.5 A');
+  await expect(card).toContainText('To discharge limit · 1 h 35 min');
+  await captureChart(page, 'house-bank-' + info.project.name);
+  current = 4;
+  await expect(card).toContainText('Charging · 4 A', { timeout: 12000 });
+  await expect(card).not.toContainText('discharge limit');
+  current = 0;
+  await expect(card).toContainText('Idle · 0 A', { timeout: 12000 });
+  age = 60000;
+  await expect(card).toContainText('Awaiting live shunt current', {
+    timeout: 12000,
+  });
+});

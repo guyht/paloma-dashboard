@@ -51,6 +51,29 @@ export function sensorList(tree: Record<string, unknown>): Sensor[] {
   walk(tree, '');
   return list.sort((a, b) => a.path.localeCompare(b.path));
 }
+export function houseReading(
+  sensors: Sensor[],
+  now: number,
+  field: string,
+  unit: string,
+  live = true,
+) {
+  const sensor = sensors.find(
+    (s) => s.path === 'electrical.batteries.house.' + field,
+  );
+  if (
+    !sensor ||
+    sensor.unit !== unit ||
+    !Number.isFinite(sensor.time) ||
+    sensor.time > now ||
+    (live && now - sensor.time >= 10000) ||
+    typeof sensor.value !== 'number' ||
+    !Number.isFinite(sensor.value)
+  )
+    return;
+  return sensor.value;
+}
+
 export function prettyValue(value: unknown, unit: string) {
   if (typeof value === 'string') return value;
   if (typeof value === 'boolean') return value ? 'On' : 'Off';

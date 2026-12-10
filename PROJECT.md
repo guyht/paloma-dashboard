@@ -783,3 +783,7 @@ The chart legend labels a replayed forecast as archived and includes the source 
 ### Iteration 112 · archived forecast coverage at the recorded position
 
 When a saved forecast covers the selected hour but has no value at the recorded fix, replay explains the missing reading and keeps the available grid on the chart. The offline test moved the fix outside the grid, checked that the previous point reading cleared and verified that replay made no additional weather requests. Four Chromium viewport checks passed, along with type checking, the production build and the preview check. [Screenshots](evidence/iteration-112/)
+
+### Iteration 113 · recover a missing history connection
+
+Replay distinguishes a successful search with no recorded fix from an unavailable Signal K history service. Retry repeats the search at the selected time. A matching local recording still works during an outage. With no matching fix, the chart can display the archived field while the point reading stays empty. The regression restores the provider and verifies that the reading returns without another weather request. Twelve Chromium checks passed across four viewport sizes, along with type checking, the production build and the preview check. [Screenshots](evidence/iteration-113/)

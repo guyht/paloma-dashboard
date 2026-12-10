@@ -4,6 +4,9 @@ import { captureChart } from './capture';
 test('scrub across recorded and forecast time while keeping the live vessel', async ({
   page,
 }, info) => {
+  await page.route('**/signalk/v2/api/history/values?**', route =>
+    route.fulfill({ json: { context: 'vessels.self', values: [], data: [] } }),
+  );
   await page.goto('/');
   const boat = page.getByLabel('Vessel position', { exact: true });
   await expect(boat).toBeVisible();

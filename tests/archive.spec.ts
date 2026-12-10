@@ -13,8 +13,10 @@ test('replay a visited forecast issued before the cursor when the feed is offlin
   let newer = false;
   let offline = false;
   let requests = 0;
-  let recordedPosition = [-79.92, 9.36];
+  let historyUnavailable = false;
+  let recordedPosition: number[] | null = [-79.92, 9.36];
   await page.route('**/signalk/v2/api/history/values?**', (route) => {
+    if (historyUnavailable) return route.fulfill({ status: 503 });
     const query = new URL(route.request().url()).searchParams;
     const time = new Date(
       Date.parse(query.get('from')!) + 7200000,
@@ -23,7 +25,7 @@ test('replay a visited forecast issued before the cursor when the feed is offlin
       json: {
         context: query.get('context'),
         values: [{ path: 'navigation.position' }],
-        data: [[time, recordedPosition]],
+        data: recordedPosition ? [[time, recordedPosition]] : [],
       },
     });
   });
@@ -93,5 +95,27 @@ test('replay a visited forecast issued before the cursor when the feed is offlin
   ).toHaveCount(0);
   await expect(legend).toContainText('Archived forecast · Earlier model');
   await captureChart(page, 'archive-coverage-' + info.project.name);
+  recordedPosition = null;
+  await page.getByLabel('Viewing time').fill('-9');
+  await expect(page.getByText('No archived forecast for this hour')).toBeVisible();
+  await page.getByLabel('Viewing time').fill('-2');
+  await expect(page.getByText('No recorded fix for this time')).toBeVisible();
+  await expect(page.getByText('On this device · 10 s samples · 7 days')).toHaveCount(0);
+  await expect(page.getByText('No forecast value at the recorded position.')).toHaveCount(0);
+  await expect(page.getByText('Forecast at recorded position · 16.0 kn')).toHaveCount(0);
+  await expect(legend).toContainText('Archived forecast · Earlier model');
+  await captureChart(page, 'archive-no-fix-' + info.project.name);
+  historyUnavailable = true;
+  await page.getByLabel('Viewing time').fill('-9');
+  await expect(page.getByRole('button', { name: 'Retry history' })).toBeVisible();
+  await page.getByLabel('Viewing time').fill('-2');
+  await expect(page.getByText('Signal K history unavailable. No local fix for this time.')).toBeVisible();
+  await expect(legend).toContainText('Archived forecast · Earlier model');
+  await captureChart(page, 'archive-retry-' + info.project.name);
+  historyUnavailable = false;
+  recordedPosition = [-79.92, 9.36];
+  await page.getByRole('button', { name: 'Retry history' }).click();
+  await expect(page.getByText('Forecast at recorded position · 16.0 kn')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Retry history' })).toHaveCount(0);
   expect(requests).toBe(before);
 });

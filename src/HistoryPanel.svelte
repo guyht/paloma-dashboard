@@ -68,9 +68,13 @@
   });
   let serverRows = $state.raw<RecordPoint[]>([]);
   let fetching = $state(false);
+  let historyUnavailable = $state(false);
+  let historyAttempt = $state(0);
   $effect(() => {
     const id = vessel,
       time = instant;
+    void historyAttempt;
+    historyUnavailable = false;
     serverRows = [];
     fetching = !!id && time !== undefined;
     if (!id || time === undefined) return;
@@ -84,7 +88,7 @@
         );
         if (!abort.signal.aborted) serverRows = result;
       } catch {
-        /* Local history remains available. */
+        if (!abort.signal.aborted) historyUnavailable = true;
       } finally {
         if (!abort.signal.aborted) fetching = false;
       }
@@ -154,11 +158,11 @@
       position={record?.position}
     />{/if}
   <button onclick={onbrowse}>Browse saved tracks</button>{/if}
-<p>
-  {serverMatch
-    ? 'Signal K history · 10 s samples'
-    : 'On this device · 10 s samples · 7 days'}
-</p>
+{#if serverMatch}
+  <p>Signal K history · 10 s samples</p>
+{:else if instant === undefined || matched}
+  <p>On this device · 10 s samples · 7 days</p>
+{/if}
 {#if storageError || error}<p role="status">Local recording unavailable</p>{/if}
 {#if rows.length}
   {#if instant === undefined}
@@ -262,6 +266,9 @@
             <dd>{formatReading(record.readings[path], unit)} {unit}</dd>
           </div>{/each}{/each}
     </dl>{/if}
+{:else if historyUnavailable}
+  <p role="status">Signal K history unavailable. No local fix for this time.</p>
+  <button onclick={() => historyAttempt++}>Retry history</button>
 {:else}<p>
     {fetching
       ? 'Loading recorded fixes'

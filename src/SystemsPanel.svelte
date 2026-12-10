@@ -4,6 +4,7 @@
   import { onMount } from 'svelte';
   import {
     houseReading,
+    numericReading,
     prettyValue,
     sensorList,
     type Sensor,
@@ -29,6 +30,12 @@
   let historyError = $state(false);
   const amps = $derived(
     energy && !error ? houseReading(sensors, now, 'current', 'A') : undefined,
+  );
+  const arrayWatts = $derived(
+    numericReading(sensors, now, 'electrical.venus.totalPanelPower', 'W'),
+  );
+  const arrayAmps = $derived(
+    numericReading(sensors, now, 'electrical.venus.totalPanelCurrent', 'A'),
   );
   const dischargeTime = $derived.by(() => {
     if (amps === undefined || amps >= 0) return;
@@ -145,6 +152,16 @@
         </small>
       {:else}<p>{overnight?.message ?? 'Awaiting live readings'}</p>{/if}
     </article>
+    {#if !error && (arrayWatts !== undefined || arrayAmps !== undefined)}
+      <article class="instrument-group">
+        <h3>Solar array</h3>
+        <b>
+          {[prettyValue(arrayWatts, 'W'), prettyValue(arrayAmps, 'A')]
+            .filter((value) => value !== '—')
+            .join(' · ')}
+        </b>
+      </article>
+    {/if}
     <EnergyHistory {history} {now} {vessel} />
     {#if historyError}<p role="status">Local recording unavailable</p>{/if}
   {/if}

@@ -2,7 +2,7 @@ export const depthPath = 'environment.depth.belowKeel';
 export const houseChargePath = 'electrical.batteries.house.capacity.stateOfCharge';
 export const apparentAnglePath = 'environment.wind.angleApparent';
 export const windDirectionPath = 'environment.wind.directionTrue';
-export const solarOutput = /^electrical\.solar\.([^.]+)\.power$/;
+export const solarOutput = /^electrical\.solar\.([^.]+)\.(power|panelPower)$/;
 type InstrumentGroup = { title: string; channels: readonly (readonly [string, string, string])[] };
 
 export const previousHumidityPath = 'environment.outside.humidity';
@@ -61,7 +61,7 @@ export function visibleInstrumentGroups(readings: Record<string, unknown>) {
     : instrumentGroups;
   const solar = Object.keys(readings).sort().flatMap(path => {
     const match = solarOutput.exec(path);
-    return match ? [[`Solar · ${match[1]}`, path, 'W'] as const] : [];
+    return match ? [[`${match[2] === 'panelPower' ? 'Panel' : 'Solar'} · ${match[1]}`, path, 'W'] as const] : [];
   });
   const visible = groups.filter(group =>
     group.title !== 'Climate' || group.channels.some(([, path]) => path in readings),

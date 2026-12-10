@@ -23,6 +23,25 @@ const batteryUnits = new Map(
   }),
 );
 
+const solarUnits = new Map(
+  Object.entries({
+    power: 'W',
+    panelPower: 'W',
+    current: 'A',
+    yieldToday: 'J',
+    yieldYesterday: 'J',
+  }),
+);
+
+function electricalUnit(path: string) {
+  if (path === 'electrical.venus.totalPanelPower') return 'W';
+  if (path === 'electrical.venus.totalPanelCurrent') return 'A';
+  const match = /^electrical\.(batteries|solar)\.[^.]+\.(.+)$/.exec(path);
+  if (!match) return '';
+  const units = match[1] === 'solar' ? solarUnits : batteryUnits;
+  return units.get(match[2]) ?? '';
+}
+
 export function sensorList(tree: Record<string, unknown>): Sensor[] {
   const list: Sensor[] = [];
   function walk(node: unknown, path: string) {
@@ -33,12 +52,7 @@ export function sensorList(tree: Record<string, unknown>): Sensor[] {
       list.push({
         path,
         value: item.value,
-        unit:
-          meta?.units ||
-          batteryUnits.get(
-            /^electrical\.batteries\.[^.]+\.(.+)$/.exec(path)?.[1] ?? '',
-          ) ||
-          '',
+        unit: meta?.units || electricalUnit(path),
         time: Date.parse(item.timestamp),
         source: String(item.$source ?? ''),
       });
@@ -58,9 +72,23 @@ export function houseReading(
   unit: string,
   live = true,
 ) {
-  const sensor = sensors.find(
-    (s) => s.path === 'electrical.batteries.house.' + field,
+  return numericReading(
+    sensors,
+    now,
+    'electrical.batteries.house.' + field,
+    unit,
+    live,
   );
+}
+
+export function numericReading(
+  sensors: Sensor[],
+  now: number,
+  path: string,
+  unit: string,
+  live = true,
+) {
+  const sensor = sensors.find((item) => item.path === path);
   if (
     !sensor ||
     sensor.unit !== unit ||

@@ -96,6 +96,7 @@ test('show house charge and each reporting solar controller', async ({ page, req
         { path: 'electrical.batteries.house.capacity.stateOfCharge', value: charge },
         { path: 'electrical.solar.deck.power', value: watts },
         { path: 'electrical.solar.arch.power', value: 0 },
+        { path: 'electrical.solar.deck.panelPower', value: 120 },
       ] }],
     }));
   });
@@ -109,6 +110,8 @@ test('show house charge and each reporting solar controller', async ({ page, req
   await expect(charge).toHaveText('89');
   await expect(deck.locator('.reading')).toHaveText('108.0W');
   await expect(page.locator('[data-path="electrical.solar.arch.power"] b')).toHaveText('0.0');
+  await expect(page.locator('[data-path="electrical.solar.deck.panelPower"]')).toContainText('Panel · deck');
+  await expect(page.locator('[data-path="electrical.solar.deck.panelPower"] b')).toHaveText('120.0');
   await deck.scrollIntoViewIfNeeded();
   await captureChart(page, 'solar-' + info.project.name);
   send!(1.1, 0);
@@ -147,4 +150,25 @@ test('show signed apparent wind angle relative to the bow', async ({ page, reque
   await expect(windFrom.getByRole('img', { name: /degrees true$/ })).toHaveAccessibleName('Wind from 0 degrees true');
   await windFrom.scrollIntoViewIfNeeded();
   await captureChart(page, 'wind-compass-' + info.project.name);
+});
+
+test('read reported solar array totals and controller yields on Energy', async ({ page }, info) => {
+  await page.route('**/signalk/v1/api/vessels/self', route => {
+    const timestamp = new Date(Date.now() - 1000).toISOString();
+    const leaf = (value: number) => ({ value, timestamp });
+    return route.fulfill({ json: { electrical: {
+      venus: { totalPanelPower: leaf(108), totalPanelCurrent: leaf(4.5) },
+      solar: { deck: { panelPower: leaf(40), yieldToday: leaf(4320000), yieldYesterday: leaf(0) } },
+    } } });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Pages' }).click();
+  await page.getByRole('button', { name: 'Energy', exact: true }).click();
+  const panel = page.getByRole('complementary', { name: 'Energy' });
+  const array = panel.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Solar array' }) });
+  await expect(array).toContainText('108 W · 4.5 A');
+  await expect(panel.getByText('1.2 kWh', { exact: true })).toBeVisible();
+  await expect(panel.getByText('0 kWh', { exact: true })).toBeVisible();
+  await array.scrollIntoViewIfNeeded();
+  await captureChart(page, 'solar-array-' + info.project.name);
 });

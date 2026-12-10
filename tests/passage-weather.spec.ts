@@ -1,5 +1,26 @@
 import { expect, test } from '@playwright/test';
+import { arrivalDaylight } from '../src/arrival-daylight';
 import { captureChart } from './capture';
+
+test('calculate light at the destination across the date line and through polar seasons', () => {
+  const time = Date.parse('2026-03-20T02:00:00Z');
+  const day = arrivalDaylight(time, [179, 0]);
+  expect(day.summary).toMatch(/^4 h/);
+  expect(day.sunrise!.toISOString().slice(0, 10)).toBe('2026-03-19');
+  expect(day.sunset!.getUTCHours()).toBe(6);
+  expect(arrivalDaylight(day.sunset!.getTime() + 60000, [179, 0]).summary).toBe(
+    'After sunset',
+  );
+  expect(
+    arrivalDaylight(day.sunrise!.getTime() - 60000, [179, 0]).summary,
+  ).toBe('Before sunrise');
+  expect(
+    arrivalDaylight(Date.parse('2026-06-21T12:00Z'), [15, 78]).summary,
+  ).toBe('Polar day');
+  expect(
+    arrivalDaylight(Date.parse('2026-12-21T12:00Z'), [15, 78]).summary,
+  ).toBe('Polar night');
+});
 
 test('show passage conditions independently at each leg arrival', async ({
   page,
@@ -42,6 +63,14 @@ test('show passage conditions independently at each leg arrival', async ({
     .getByRole('combobox', { name: 'Departure', exact: true })
     .selectOption({ label: 'In 2 hours' });
   await expect(leg.locator('p').first()).not.toHaveText(eta);
+  await expect(
+    comparison.getByRole('columnheader', { name: 'Daylight left' }),
+  ).toBeVisible();
+  await expect(panel.getByLabel('Destination daylight')).toContainText(
+    /sunset .* UTC/,
+  );
+  await panel.getByLabel('Destination daylight').scrollIntoViewIfNeeded();
+  await captureChart(page, 'arrival-daylight-' + info.project.name);
   await comparison.scrollIntoViewIfNeeded();
   await captureChart(page, 'passage-' + info.project.name);
   const profile = panel.getByRole('img', { name: /Forecast wind and gusts/ });
@@ -203,4 +232,48 @@ test('advance the departure clock and load the next forecast only when an arriva
   await expect(row).toContainText('14.0 kn');
   await expect(panel).toContainText('Stale run (wind)');
   expect(requested).toEqual([0, 6, 15]);
+});
+
+test('compare daylight without a forecast and recalculate when planned speed changes', async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date('2026-03-20T16:00:00Z'));
+  await page.route('**/signalk/v2/api/resources/routes', (route) =>
+    route.fulfill({
+      json: {
+        harbour: {
+          name: 'Equatorial harbour',
+          feature: {
+            type: 'Feature',
+            properties: {},
+            geometry: {
+              type: 'LineString',
+              coordinates: [
+                [-0.1, 0],
+                [0, 0],
+              ],
+            },
+          },
+        },
+      },
+    }),
+  );
+  await page.route('**/weather/manifest.json', (route) =>
+    route.fulfill({ status: 503 }),
+  );
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Pages' }).click();
+  await page.getByRole('button', { name: 'Passage', exact: true }).click();
+  const table = page.getByRole('table', { name: 'Departure comparison' });
+  const now = table.getByRole('row', { name: /^Now/ });
+  await expect(now).toContainText(/1 h \d+ min/);
+  await expect(table.getByRole('row', { name: /^In 2 hours/ })).toContainText(
+    'After sunset',
+  );
+  await expect(table.getByRole('row', { name: /^In 12 hours/ })).toContainText(
+    'Before sunrise',
+  );
+  await page.getByLabel('Boat speed (kn)').fill('2');
+  await expect(now).toContainText('After sunset');
+  await expect(page.getByText('Forecast unavailable')).toBeVisible();
 });

@@ -389,3 +389,15 @@ The regression seeds a three-stop route and two names for one saved position. It
 | [Snap to waypoint](evidence/iteration-33/snap-desktop.png) | [Snap to waypoint](evidence/iteration-33/snap-ipad-landscape.png) | [Snap to waypoint](evidence/iteration-33/snap-ipad-portrait.png) | [Snap to waypoint](evidence/iteration-33/snap-phone.png) |
 
 All 28 route editing and recovery checks passed against the preview build in Chromium across the four screen profiles. Type checking reported zero errors and warnings. The installed package rendered the coastline and live speed in Signal K.
+
+### Iteration 34 · daylight at passage arrival
+
+Pages → Passage compares the daylight remaining at the final waypoint for each departure and planning speed. Each arrival uses its destination’s local solar day. The selected departure shows the available sunrise and sunset times in UTC. Before sunrise, after sunset, polar day and polar night have explicit labels. The calculation uses SunCalc 2.1.4 with a sea-level horizon and runs locally, independently of the weather provider. Reference 21 shows the daylight margin in the departure comparison.
+
+Regression cases cover equatorial arrivals crossing sunset as boat speed changes, weather feed loss, sunrise on the previous UTC date near the international date line, and both polar seasons.
+
+| Desktop | iPad landscape | iPad portrait | Phone |
+|---|---|---|---|
+| [Daylight](evidence/iteration-34/arrival-daylight-desktop.png) | [Daylight](evidence/iteration-34/arrival-daylight-ipad-landscape.png) | [Daylight](evidence/iteration-34/arrival-daylight-ipad-portrait.png) | [Daylight](evidence/iteration-34/arrival-daylight-phone.png) |
+
+All 20 passage checks passed against the preview build across the four Chromium profiles, including the weather outage scenario. The broader passage and forecast run passed 32 checks. The strict checker found zero errors and warnings, and the installed Signal K package displayed the chart and live speed.

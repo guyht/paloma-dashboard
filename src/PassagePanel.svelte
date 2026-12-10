@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { arrivalDaylight } from './arrival-daylight';
   import PassageWind from './PassageWind.svelte';
   import { activateRoute } from './course';
   import { onMount } from 'svelte';
@@ -86,6 +87,13 @@
     departureOptions.findIndex((option) => option.hours === offset),
   );
   const legs = $derived(schedules[selection]);
+  const daylight = $derived(
+    schedules.map((schedule) => {
+      const arrival = schedule.at(-1);
+      return arrival && arrivalDaylight(arrival.eta, arrival.point);
+    }),
+  );
+  const selectedLight = $derived(daylight[selection]);
   type Forecast = Awaited<ReturnType<typeof passageWeather>>;
   const previousSamples = new Map<string, number>();
   let forecasts = $state.raw<Forecast[]>([]);
@@ -180,7 +188,7 @@
             scope="col"
           >
             Max leg wind
-          </th>
+          </th><th scope="col">Daylight left</th>
         </tr>
       </thead>
       <tbody>
@@ -189,10 +197,29 @@
             <th scope="row">{option.label}</th>
             <td>{arrivalClock.format(schedules[i].at(-1)!.eta)}</td>
             <td>{maxWind(forecasts[i])} kn</td>
+            <td>{daylight[i]?.summary}</td>
           </tr>
         {/each}
       </tbody>
     </table>
+    {#if selectedLight}
+      <p aria-label="Destination daylight">
+        {#if selectedLight.sunrise || selectedLight.sunset}
+          At destination ·
+          {#if selectedLight.sunrise}sunrise {arrivalClock.format(
+              selectedLight.sunrise,
+            )} UTC{/if}
+          {#if selectedLight.sunrise && selectedLight.sunset}
+            ·
+          {/if}
+          {#if selectedLight.sunset}sunset {arrivalClock.format(
+              selectedLight.sunset,
+            )} UTC{/if}
+        {:else}
+          At destination · {selectedLight.summary}
+        {/if}
+      </p>
+    {/if}
   {/if}
   <PassageWind {legs} {forecast} />
   {#each legs as row, i}

@@ -591,3 +591,7 @@ Weather displays true bearings from the eastward and northward forecast componen
 ### Iteration 64 · gusts and sea state at a picked point
 
 Wind includes gust speed when the feed supplies a matching frame. Wave and swell heights include their corresponding period and direction. Each reading samples its own grid at the selected position and uses the displayed frame’s valid time. Conflicting run timestamps and missing samples yield an unavailable reading. The preview supplies simulated wave and swell period and direction. Twelve Chromium checks passed across four layouts. Type checking and the production build passed, and the preview served the updated build. [Screenshots](evidence/iteration-64/)
+
+### Iteration 65 · forecast issue and valid times
+
+The chart legend and weather panel identify the forecast valid time and model issue time in UTC. The panel reports the run age. A stale run also carries a text label on the chart. Radar uses its observation time, and archived forecasts retain their original issue time. Twelve Chromium checks passed across four layouts, including a non-UTC browser timezone, scrubbing, unknown issue times and offline replay. Type checks and the production build passed, and the preview served the build. [Screenshots](evidence/iteration-65/)

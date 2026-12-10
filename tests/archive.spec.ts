@@ -8,6 +8,8 @@ test('replay a visited forecast issued before the cursor when the feed is offlin
   const ago = (hours: number) =>
     new Date(start - hours * 3600000).toISOString();
   const valid = ago(1.75);
+  // Visit each run while its single frame is valid, then replay it later.
+  await page.clock.setFixedTime(new Date(valid));
   let newer = false;
   let offline = false;
   let requests = 0;
@@ -59,6 +61,7 @@ test('replay a visited forecast issued before the cursor when the feed is offlin
   await menu('Weather');
   await expect(page.getByLabel('Weather field legend')).toContainText('wind');
   offline = true;
+  await page.clock.setFixedTime(new Date(start));
   const before = requests;
   await page.getByLabel('Viewing time').fill('-2');
   await page.getByLabel('Show archived forecast').check();
@@ -69,6 +72,9 @@ test('replay a visited forecast issued before the cursor when the feed is offlin
   await expect(
     page.getByText('Forecast at recorded position · 16.0 kn'),
   ).toBeVisible();
+  const legend = page.getByLabel('Weather field legend');
+  await expect(legend).toContainText('Issued ·');
+  await expect(legend).toContainText('UTC');
   await captureChart(page, 'archive-' + info.project.name);
   await page.getByLabel('Viewing time').fill('-9');
   await expect(

@@ -2,6 +2,7 @@
   import { archivedFrame } from './forecast-cache';
   import {
     fields,
+    weatherTime,
     fieldImage,
     sample,
     type Field,
@@ -59,6 +60,7 @@
         opacity: 0.55,
         field: frame.info.field,
         valid: frame.info.valid,
+        run: frame.info.run,
       });
     }
     return () => onoverlay(null);
@@ -72,9 +74,9 @@
   {#if frame}
     <p>
       <strong>Archived forecast · {frame.info.source}</strong><br />
-      Run {new Date(frame.info.run).toLocaleString()} · Valid {new Date(
+      Issued {weatherTime(frame.info.run)} · Valid {weatherTime(
         frame.info.valid,
-      ).toLocaleString()}
+      )}
     </p>
     {#if reading !== null}<p>
         Forecast at recorded position · {reading.toFixed(1)}

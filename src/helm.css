@@ -773,6 +773,7 @@ main.night {
   justify-content: space-between;
 }
 .field-legend small {
+  display: block;
   color: #b8cece;
 }
 .history-banner {

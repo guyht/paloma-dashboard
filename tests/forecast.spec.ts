@@ -387,3 +387,41 @@ test('pair point readings only at matching forecast times and runs', async ({
     panel.getByText('Wave direction · Unavailable', { exact: true }),
   ).toBeVisible();
 });
+
+test.describe('forecast clock labels', () => {
+  test.use({ timezoneId: 'America/New_York' });
+  test('keep model issue and frame valid time in UTC when scrubbing', async ({
+    page,
+  }, info) => {
+    const start = Date.parse('2026-12-10T02:00Z');
+    await page.clock.setFixedTime(new Date(start));
+    await page.route('**/weather/manifest.json', async (route) => {
+      const manifest = await (await route.fetch()).json();
+      const wind = manifest.layers.wind;
+      wind.run = '2026-12-09T12:00Z';
+      wind.frames = [0, 3].map((h, i) => ({
+        ...wind.frames[i],
+        valid: new Date(start + h * 3600000).toISOString(),
+      }));
+      manifest.layers.gust = { ...wind, run: 'unknown' };
+      await route.fulfill({ json: manifest });
+    });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Pages' }).click();
+    await page.getByRole('button', { name: 'Weather', exact: true }).click();
+    const panel = page.getByRole('complementary', { name: 'Weather forecast' });
+    const legend = page.getByLabel('Weather field legend');
+    await expect(panel).toContainText(
+      'Model issued · 9 Dec, 12:00 UTC · 14 h old',
+    );
+    await expect(legend).toContainText('Valid · 10 Dec, 02:00 UTC');
+    await panel.getByLabel('Viewing time').fill('3');
+    await expect(legend).toContainText('Valid · 10 Dec, 05:00 UTC');
+    await expect(legend).toContainText('Issued · 9 Dec, 12:00 UTC · Stale run');
+    await panel.getByText(/Model issued/).scrollIntoViewIfNeeded();
+    await captureChart(page, 'forecast-times-' + info.project.name);
+    await panel.getByLabel('Weather field').selectOption('gust');
+    await expect(legend).toContainText('Issue time unknown');
+    await expect(panel).toContainText('Model issue time unknown');
+  });
+});

@@ -16,7 +16,7 @@
   import { savedTrackFeatures, speedBands } from './track-display';
   import type { TideStation } from './tides';
   import type { RecordPoint } from './records';
-  import { fields, limits, fieldGradient, type Overlay } from './weather';
+  import { fields, limits, fieldGradient, weatherTime, type Overlay } from './weather';
   import type { Point } from './traffic';
   import type { SatelliteImage } from './satellite';
   import type { ChartNote } from './chart-notes.svelte';
@@ -1030,12 +1030,14 @@
         </span>
       </div>
       <small>
-        {new Date(overlay.valid).toLocaleString([], {
-          weekday: 'short',
-          hour: '2-digit',
-          minute: '2-digit',
-        })}
+        {overlay.field === 'radar' ? 'Observed' : 'Valid'} · {weatherTime(overlay.valid)}
       </small>
+      {#if overlay.field !== 'radar'}
+        {@const issueTime = weatherTime(overlay.run)}
+        <small>
+          {issueTime ? 'Issued · ' + issueTime : 'Issue time unknown'}{overlay.stale ? ' · Stale run' : ''}
+        </small>
+      {/if}
     </div>
   {/if}
   {#if satelliteError}<p class="map-error" role="alert">

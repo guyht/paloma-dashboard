@@ -6,6 +6,17 @@ import {
 import { satelliteLayer, type SatelliteLayer } from './satellite';
 import { forecastResponse } from './forecast-cache';
 import type { Point } from './traffic';
+const weatherClock = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+  timeZone: 'UTC',
+});
+export function weatherTime(timestamp?: string) {
+  const time = Date.parse(timestamp ?? '');
+  return Number.isFinite(time) ? weatherClock.format(time) + ' UTC' : undefined;
+}
 export const fields = {
   wind: 'kn',
   gust: 'kn',
@@ -75,6 +86,8 @@ export interface ChartImage {
   corners: [Point, Point, Point, Point];
 }
 export interface Overlay extends ChartImage {
+  run?: string;
+  stale?: boolean;
   field: Field;
   valid: string;
   pressure?: ChartImage;

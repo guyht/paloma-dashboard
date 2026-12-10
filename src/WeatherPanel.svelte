@@ -8,6 +8,7 @@
   import { onMount } from 'svelte';
   import {
     coversForecastTime,
+    weatherTime,
     fields,
     loadManifest,
     loadFrame,
@@ -114,18 +115,17 @@
           : !coversForecastTime(layer, instant ?? now)),
     ),
     valid = $derived(layer?.frames[index]?.valid);
-  const utc = new Intl.DateTimeFormat('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'UTC',
-  });
+  const issueTime = $derived(weatherTime(layer?.run));
+  const ageMinutes = $derived(
+    layer?.run ? Math.floor((now - Date.parse(layer.run)) / 60000) : NaN,
+  );
   const stale = $derived(
-    field !== 'radar' &&
+    !!(
+      field !== 'radar' &&
       layer?.run &&
       manifest &&
-      now - Date.parse(layer.run) > manifest.maxAgeMinutes * 60000,
+      now - Date.parse(layer.run) > manifest.maxAgeMinutes * 60000
+    ),
   );
   const picked = $derived(
     point && grid && layer ? sample(layer, grid, point) : null,
@@ -235,8 +235,10 @@
             ...image,
             field,
             valid: valid!,
+            run: layer?.run,
+            stale,
             pressure,
-            opacity: opacity * (stale?.valueOf() ? 0.55 : 1),
+            opacity: opacity * (stale ? 0.55 : 1),
           }
         : null,
     );
@@ -244,13 +246,18 @@
 </script>
 
 {#if manifest && layer}<p>{manifest.source}{stale ? ' · Stale run' : ''}</p>
+  {#if field !== 'radar'}
+    <p>
+      {issueTime
+        ? 'Model issued · ' + issueTime
+        : 'Model issue time unknown'}{#if ageMinutes >= 0}
+        {' · '}{ageMinutes < 60
+          ? ageMinutes + ' min'
+          : Math.floor(ageMinutes / 60) + ' h'} old{/if}
+    </p>
+  {/if}
   {#if manifest.cached || grid?.cached}<p role="status">
-      {field === 'radar'
-        ? 'Cached radar feed'
-        : 'Cached forecast'}{#if field !== 'radar'}
-        · {layer.run
-          ? new Date(layer.run).toLocaleString()
-          : 'Run time unknown'}{/if}
+      {field === 'radar' ? 'Cached radar feed' : 'Cached forecast'}
     </p>{/if}
   <label>
     Weather field<select
@@ -280,13 +287,13 @@
         : 'No forecast for this time'}
     </p>
     {#if field !== 'radar'}<p>
-        Forecast window · {utc.format(Date.parse(layer.frames[0].valid))} – {utc.format(
-          Date.parse(layer.frames.at(-1)!.valid),
-        )} UTC
+        Forecast window · {weatherTime(layer.frames[0].valid)} – {weatherTime(
+          layer.frames.at(-1)!.valid,
+        )}
       </p>{/if}{:else}<p>
-      {field === 'radar' ? 'Radar observed' : 'Forecast valid'} · {utc.format(
-        Date.parse(valid!),
-      )} UTC
+      {field === 'radar' ? 'Radar observed' : 'Forecast valid'} · {weatherTime(
+        valid,
+      )}
     </p>{/if}
   <label>
     Overlay opacity<input

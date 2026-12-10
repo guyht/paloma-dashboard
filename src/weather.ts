@@ -312,6 +312,11 @@ export function radarFrameIndex(layer: Layer, now: number) {
   return -1;
 }
 
+export function frameAt(layer: Layer, valid: string) {
+  const time = Date.parse(valid);
+  return layer.frames.findIndex((frame) => Date.parse(frame.valid) === time);
+}
+
 export function nearestFrame(layer: Layer, time: number) {
   return layer.frames.reduce(
     (best, f, i) =>

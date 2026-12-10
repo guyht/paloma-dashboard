@@ -587,3 +587,7 @@ The Weather inspector shows upcoming model values at the selected point. Opening
 ### Iteration 63 · wind and current direction at a picked point
 
 Weather displays true bearings from the eastward and northward forecast components. Wind reports the bearing it comes from and current reports the bearing it flows toward. Calm, speed-only and incomplete vector samples omit the bearing. The field selector groups wind and air, sea, and sky fields and labels unavailable feeds. Eight final Chromium checks passed across all four layouts. Type checks and the production build passed, and the live preview served the updated build. [Screenshots](evidence/iteration-63/)
+
+### Iteration 64 · gusts and sea state at a picked point
+
+Wind includes gust speed when the feed supplies a matching frame. Wave and swell heights include their corresponding period and direction. Each reading samples its own grid at the selected position and uses the displayed frame’s valid time. Conflicting run timestamps and missing samples yield an unavailable reading. The preview supplies simulated wave and swell period and direction. Twelve Chromium checks passed across four layouts. Type checking and the production build passed, and the preview served the updated build. [Screenshots](evidence/iteration-64/)

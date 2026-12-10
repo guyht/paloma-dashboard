@@ -1,6 +1,7 @@
 <script lang="ts">
   import { recentFrame } from './observations';
   import type { SatelliteImage } from './satellite';
+  import PointReading from './PointReading.svelte';
   import PointForecast from './PointForecast.svelte';
   import LightningOverlay from './LightningOverlay.svelte';
   import { drawIsobars } from './isobars';
@@ -14,6 +15,7 @@
     sample,
     pointDirection,
     nearestFrame,
+    frameAt,
     radarFrameIndex,
     type Field,
     type WeatherDisplay,
@@ -79,6 +81,17 @@
       ],
     },
   ] as const;
+  const companions = {
+    wind: [['gust', 'Gust']],
+    wave: [
+      ['wavePeriod', 'Wave period'],
+      ['waveDirection', 'Wave direction'],
+    ],
+    swell: [
+      ['swellPeriod', 'Swell period'],
+      ['swellDirection', 'Swell direction'],
+    ],
+  } as const;
   const field = $derived(
     manifest && !manifest.layers[display.field]
       ? (Object.keys(manifest.layers)[0] as Field)
@@ -182,9 +195,7 @@
     pressure = undefined;
     pressureError = '';
     if (!display.isobars || !source || beyond || !valid) return;
-    const frame = source.frames.findIndex(
-      (f) => Date.parse(f.valid) === Date.parse(valid),
-    );
+    const frame = frameAt(source, valid);
     if (frame < 0) {
       pressureError = 'No pressure frame for this time';
       return;
@@ -332,6 +343,21 @@
     <p>{field === 'wind' ? 'Wind from' : 'Current toward'} {bearing}° true</p>
   {/if}
   {#if field !== 'radar' && !beyond && point}
+    {#if valid && (field === 'wind' || field === 'wave' || field === 'swell')}
+      {#each companions[field] as [key, label] (key)}
+        {@const source = manifest.layers[key]}
+        {#if source}
+          <PointReading
+            layer={source}
+            {valid}
+            run={layer.run}
+            {label}
+            unit={fields[key]}
+            {point}
+          />
+        {/if}
+      {/each}
+    {/if}
     <PointForecast {layer} {index} {point} unit={fields[field]} />
   {/if}
 {/if}

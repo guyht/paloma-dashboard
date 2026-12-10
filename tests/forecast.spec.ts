@@ -12,6 +12,11 @@ test('inspect a forecast field, scrub time and return to now', async ({
   await panel.getByLabel('Direction arrows').uncheck();
   await panel.getByLabel('Weather field').selectOption('swell');
   await expect(panel.getByLabel('Direction arrows')).toHaveCount(0);
+  await expect(panel.getByText(/^Swell period · [0-9.]+ s$/)).toBeVisible();
+  const swellDirection = panel.getByText(/^Swell direction · [0-9]+°$/);
+  await expect(swellDirection).toBeVisible();
+  await swellDirection.scrollIntoViewIfNeeded();
+  await captureChart(page, 'point-swell-' + info.project.name);
   await panel.getByLabel('Viewing time').fill('5');
   await page.locator('.canvas').click({ position: { x: 170, y: 180 } });
   await expect(panel.locator('strong')).toHaveText(/^\d+\.\d m$/);
@@ -308,10 +313,8 @@ test('read wind origin and current direction at a point', async ({
   const field = panel.getByLabel('Weather field');
   const time = panel.getByLabel('Viewing time');
   await expect(field.locator('optgroup')).toHaveCount(3);
-  await expect(field.locator('option[value="wavePeriod"]')).toBeDisabled();
-  await expect(field.locator('option[value="wavePeriod"]')).toContainText(
-    'No feed',
-  );
+  await expect(field.locator('option[value="temp"]')).toBeDisabled();
+  await expect(field.locator('option[value="temp"]')).toContainText('No feed');
   const direction = panel.getByText(/^(Wind from|Current toward)/);
   await expect(panel.locator('strong')).toHaveText('5.0 kn');
   await expect(direction).toHaveText('Wind from 217° true');
@@ -328,4 +331,59 @@ test('read wind origin and current direction at a point', async ({
     await expect(panel.locator('strong')).toHaveText(value);
     await expect(direction).toHaveCount(0);
   }
+});
+
+test('pair point readings only at matching forecast times and runs', async ({
+  page,
+}, info) => {
+  const start = Date.now();
+  await page.clock.setFixedTime(new Date(start));
+  await page.route('**/weather/manifest.json', async (route) => {
+    const manifest = await (await route.fetch()).json();
+    const model = manifest.layers.wind;
+    for (const key of ['wind', 'gust', 'wave', 'waveDirection', 'wavePeriod']) {
+      const hours = key === 'gust' ? [0, 4] : [0, 3];
+      manifest.layers[key] = {
+        ...model,
+        width: 2,
+        height: 2,
+        run:
+          key === 'waveDirection'
+            ? new Date(start - 86400000).toISOString()
+            : model.run,
+        frames: hours.map((h) => ({
+          valid: new Date(start + h * 3600000).toISOString(),
+          url: 'paired-' + key + '-' + h + '.json',
+        })),
+      };
+    }
+    await route.fulfill({ json: manifest });
+  });
+  await page.route('**/weather/paired-*.json', (route) => {
+    const value = route.request().url().includes('gust')
+      ? 24
+      : route.request().url().includes('Period')
+        ? 7
+        : 16;
+    return route.fulfill({ json: { values: Array(4).fill(value) } });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Pages' }).click();
+  await page.getByRole('button', { name: 'Weather', exact: true }).click();
+  const panel = page.getByRole('complementary', { name: 'Weather forecast' });
+  const gust = panel.getByText('Gust · 24.0 kn', { exact: true });
+  await expect(gust).toBeVisible();
+  await gust.scrollIntoViewIfNeeded();
+  await captureChart(page, 'point-gust-' + info.project.name);
+  await panel.getByLabel('Viewing time').fill('3');
+  await expect(
+    panel.getByText('Gust · Unavailable', { exact: true }),
+  ).toBeVisible();
+  await panel.getByLabel('Weather field').selectOption('wave');
+  await expect(
+    panel.getByText('Wave period · 7.0 s', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    panel.getByText('Wave direction · Unavailable', { exact: true }),
+  ).toBeVisible();
 });

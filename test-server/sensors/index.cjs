@@ -14,6 +14,7 @@ module.exports = (app) => {
           timestamp: new Date().toISOString(),
           values: [
             { path: 'name', value: 'Crossing simulator' },
+            { path: 'sensors.ais.class', value: 'A' },
             { path: 'design.length', value: { overall: 38.5 } },
             { path: 'design.beam', value: 9.4 },
             { path: 'navigation.state', value: 'motoring' },
@@ -48,6 +49,7 @@ module.exports = (app) => {
             timestamp: new Date(now).toISOString(),
             values: [
               { path: 'name', value: 'Harbour launch simulator' },
+              { path: 'sensors.ais.class', value: 'B' },
               { path: 'navigation.state', value: 'moored' },
               {
                 path: 'navigation.position',

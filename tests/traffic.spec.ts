@@ -137,6 +137,10 @@ test('inspect a crossing vessel on the live chart', async ({ page }, info) => {
     panel.getByText('Range', { exact: true }).locator('..').locator('dd'),
   ).toContainText('nm');
   await expect(panel).toContainText('MMSI 999000001');
+  const aisClass = panel.getByText('AIS class', { exact: true }).locator('..');
+  await expect(aisClass.locator('dd')).toHaveText('A');
+  await aisClass.scrollIntoViewIfNeeded();
+  await captureChart(page, 'ais-class-' + info.project.name);
   await expect(
     panel.getByRole('group', { name: 'Browse contacts' }),
   ).toHaveCount(0);
@@ -215,6 +219,46 @@ test('withhold invalid or unspecified AIS dimensions', () => {
   expect(contact.currentDraft).toBeUndefined();
 });
 
+test('accept true north and withhold out-of-range AIS motion fields independently', () => {
+  const node = (value: unknown) => ({ value, time: 1000 });
+  function report(
+    speed: number,
+    course: number,
+    heading: number,
+    aisClass?: string,
+  ) {
+    return targetsFrom(
+      {
+        tug: {
+          'navigation.position': node({ longitude: 0, latitude: 0 }),
+          'navigation.speedOverGround': node(speed),
+          'navigation.courseOverGroundTrue': node(course),
+          'navigation.headingTrue': node(heading),
+          'sensors.ais.class': node(aisClass),
+        },
+      },
+      1000,
+    )[0];
+  }
+  expect(report(0, 0, 0, 'a').aisClass).toBe('A');
+  expect(report(0, 0, 0, 'unavailable').aisClass).toBeUndefined();
+  expect(report(-1, 0, 0)).toMatchObject({
+    speed: undefined,
+    course: 0,
+    heading: 0,
+  });
+  expect(report(4, 2 * Math.PI, 0)).toMatchObject({
+    speed: 4,
+    course: undefined,
+    heading: 0,
+  });
+  expect(report(4, 0, (511 * Math.PI) / 180)).toMatchObject({
+    speed: 4,
+    course: 0,
+    heading: undefined,
+  });
+});
+
 test('retain AIS identity and distinguish a stop, missing course and stale position', () => {
   const id = 'vessels.urn:mrn:imo:mmsi:123456789';
   const node = (value: unknown) => ({ value, time: 1000 });
@@ -268,6 +312,7 @@ test('update a chart contact from stationary to moving and withhold stale approa
               timestamp: new Date(Date.now() + offset).toISOString(),
               values: [
                 { path: 'name', value: 'Harbour tug' },
+                { path: 'sensors.ais.class', value: 'B' },
                 { path: 'navigation.state', value: state ?? null },
                 { path: 'navigation.rateOfTurn', value: turnRate ?? null },
                 {
@@ -306,6 +351,9 @@ test('update a chart contact from stationary to moving and withhold stale approa
   const panel = page.getByRole('complementary', { name: 'AIS traffic' });
   await panel.getByRole('button', { name: /Harbour tug/ }).click();
   await expect(panel).toContainText('Tug · TUG1 · MMSI 111222333');
+  await expect(
+    panel.getByText('AIS class', { exact: true }).locator('..').locator('dd'),
+  ).toHaveText('B');
   const browse = panel.getByRole('group', { name: 'Browse contacts' });
   const previous = browse.getByRole('button', { name: 'Previous contact' });
   const next = browse.getByRole('button', { name: 'Next contact' });
@@ -378,6 +426,16 @@ test('update a chart contact from stationary to moving and withhold stale approa
     .getByText('Course over ground', { exact: true })
     .locator('..')
     .locator('dd');
+  // Some gateways forward the AIS unavailable codes in Signal K radians.
+  publish!(-750, -1, 2 * Math.PI, (511 * Math.PI) / 180);
+  await expect(heading).toHaveText('—');
+  await expect(course).toHaveText('—');
+  await expect(
+    panel.getByText('CPA', { exact: true }).locator('..').locator('dd'),
+  ).toHaveText('—');
+  await expect(marker).toHaveAttribute('data-motion', 'Motion unknown');
+  await heading.scrollIntoViewIfNeeded();
+  await captureChart(page, 'ais-unknown-motion-' + info.project.name);
   publish!(
     -500,
     3,
@@ -400,6 +458,7 @@ test('update a chart contact from stationary to moving and withhold stale approa
   await captureChart(page, 'ais-destination-' + info.project.name);
   await expect(heading).toHaveText('180°T');
   await expect(course).toHaveText('90°T');
+  await expect(marker).toHaveAttribute('data-ais-class', 'B');
   await expect(marker).toHaveAttribute('style', /rotateZ?\(180deg\)/);
   const sort = panel.getByLabel('Sort contacts');
   await sort.selectOption('range');

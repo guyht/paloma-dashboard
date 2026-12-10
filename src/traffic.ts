@@ -7,6 +7,7 @@ export interface Target {
   mmsi?: string;
   callsign?: string;
   shipType?: string;
+  aisClass?: 'A' | 'B';
   lengthOverall?: number;
   beam?: number;
   currentDraft?: number;
@@ -81,11 +82,19 @@ export function targetsFrom(
         ? node.value
         : undefined;
     }
+    function direction(path: string) {
+      const angle = motion(path);
+      return angle !== undefined && angle >= 0 && angle < 2 * Math.PI
+        ? angle
+        : undefined;
+    }
+    const speed = motion('navigation.speedOverGround');
     const text = (value: unknown) =>
       typeof value === 'string' ? value.trim() || undefined : undefined;
     const type = fields['design.aisShipType']?.value as {
       name?: unknown;
     } | null;
+    const aisClass = text(fields['sensors.ais.class']?.value)?.toUpperCase();
     const ident = String(fields.mmsi?.value ?? '');
     const length = fields['design.length']?.value as {
       overall?: unknown;
@@ -110,13 +119,14 @@ export function targetsFrom(
       beam: positiveMetres(fields['design.beam']?.value),
       currentDraft: positiveMetres(draft?.current),
       callsign: text(fields['communication.callsignVhf']?.value),
+      aisClass: aisClass === 'A' || aisClass === 'B' ? aisClass : undefined,
       shipType:
         text(fields['design.aisShipType.name']?.value) ?? text(type?.name),
       position,
       time: fix.time,
-      speed: motion('navigation.speedOverGround'),
-      course: motion('navigation.courseOverGroundTrue'),
-      heading: motion('navigation.headingTrue'),
+      speed: speed !== undefined && speed >= 0 ? speed : undefined,
+      course: direction('navigation.courseOverGroundTrue'),
+      heading: direction('navigation.headingTrue'),
     });
   }
   return result;

@@ -185,6 +185,7 @@ export function connect(
                   'mmsi',
                   'design.length',
                   'design.beam',
+                  'sensors.ais.class',
                   'design.draft',
                   'design.aisShipType',
                   'design.aisShipType.name',

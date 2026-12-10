@@ -67,6 +67,7 @@
   const readings = $derived(
     target
       ? [
+          ...(target.aisClass ? [['AIS class', target.aisClass]] : []),
           ['Reported navigation status', target.navigationState ?? '—'],
           ['Rate of turn', formatTurn(target.turnRate)],
           ['Reported destination', target.destination ?? '—'],

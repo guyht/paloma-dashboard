@@ -983,6 +983,13 @@ main.night {
   white-space: nowrap;
 }
 
+.traffic-marker[data-motion='Moving'][data-ais-class='A']::after {
+  inset: 2.5px 5.5px;
+}
+.traffic-marker[data-motion='Moving'][data-ais-class='B']::after {
+  inset: 5.5px 7.5px;
+  clip-path: polygon(40% 0, 60% 0, 100% 100%, 50% 75%, 0 100%);
+}
 .traffic-marker[data-motion='Stationary']::after {
   inset: 7px;
   clip-path: polygon(50% 0,100% 50%,50% 100%,0 50%);

@@ -1011,3 +1011,9 @@ The depth card shows the minimum depth below keel observed in the past 30 minute
 ### Iteration 169 · uninterrupted chart panning
 
 A phone drag reproduced the displacement failure when an incoming sounding temporarily hid the depth minimum between display clock ticks. Keeping accepted soundings visible stopped the chart height from oscillating. MapLibre handles changes to its container dimensions through its own observer. The Chromium harness pans the exposed map canvas with mouse or single-finger input and checks the vessel against the current chart centre. The final suite passed 15 checks with one desktop-only skip for the touch rotation test. Type checking and the production build passed. The live simulator passed five successive phone drags and recenter actions plus checks on both iPad layouts and desktop. [Screenshots](evidence/iteration-169/)
+
+### Iteration 170 · AIS transponder class and unavailable motion
+
+The AIS inspector shows the class reported by Signal K. The chart gives moving Class A and B contacts distinct bow shapes while preserving the same selection target. Negative speeds and directions outside the AIS true-bearing range are discarded independently. A valid northbound course remains usable if only the heading is unavailable.
+
+All 44 Chromium traffic checks passed across desktop, iPad landscape, iPad portrait and phone. Four additional checks exercised the simulator’s Class A report through the real Signal K subscription. The WebSocket regression covers a Class B report, unavailable course and heading codes, and recovery when valid motion returns. Class and missing-motion screenshots are in evidence/iteration-170. Physical-device Safari remains unverified.

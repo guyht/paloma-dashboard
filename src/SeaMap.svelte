@@ -955,6 +955,7 @@
       const motion = targetState(target, now);
       element.setAttribute('aria-pressed', String(target.id === selectedContactId));
       element.dataset.motion = motion;
+      element.dataset.aisClass = target.aisClass ?? '';
       element.title = target.name + ' · ' + motion;
       element.classList.toggle('stale', motion === 'Stale fix');
       marker

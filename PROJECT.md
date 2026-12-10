@@ -899,3 +899,7 @@ The coastal simulator serves three additional forecast fields at three-hour inte
 ### Iteration 141 · plot a course to a saved waypoint
 
 Waypoints can open a two-point route draft from the vessel's current fix to a saved mark. The action requires a fresh position and a nonzero leg. The existing draft confirmation and route editor are shared with recorded-track planning. Eight simulator-backed Chromium checks passed across the four layouts, covering draft replacement, keeping edits and saving the coordinates. Type checking, production build and preview verification passed. [Screenshots](evidence/iteration-141/)
+
+### Iteration 142 · waypoint arrival settings
+
+The waypoint panel labels a proposed arrival radius and retains it when a new-mark form is canceled. Changing the selected resource, including automatic selection after deletion, clears the proposal and its chart circle. A regression test reproduced the cancellation defect before the fix. All 12 focused Chromium waypoint checks passed across desktop, both iPad orientations and phone. Type checking and the production build passed, and the preview served the updated build. The WebKit browser download returned HTTP 403. [Screenshots](evidence/iteration-142/)

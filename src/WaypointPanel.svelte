@@ -60,9 +60,15 @@
     onpickrequest(editing && picking ? pickPosition : undefined);
     return () => onpickrequest(undefined);
   });
+  function selectMark(key: string) {
+    if (key === id) return;
+    id = key;
+    requestedRadius = undefined;
+    confirming = undefined;
+    message = '';
+  }
   function newMark() {
     newWaypointId = resourceId();
-    requestedRadius = undefined;
     editing = true;
     name = '';
     notes = '';
@@ -102,7 +108,7 @@
     try {
       const data = await listResources('waypoints');
       catalogue = data;
-      if (!Object.hasOwn(data, id)) id = Object.keys(data)[0] ?? '';
+      if (!Object.hasOwn(data, id)) selectMark(Object.keys(data)[0] ?? '');
     } catch {
       catalogueFailed = true;
     } finally {
@@ -148,7 +154,7 @@
     try {
       const key = newWaypointId || id;
       await putResource('waypoints', key, updated);
-      id = key;
+      selectMark(key);
       catalogue = { ...catalogue, [id]: updated };
       editing = false;
       message = newWaypointId ? 'Waypoint created' : 'Waypoint updated';
@@ -198,8 +204,7 @@
       const next = { ...catalogue };
       delete next[id];
       catalogue = next;
-      id = Object.keys(next)[0] ?? '';
-      confirming = undefined;
+      selectMark(Object.keys(next)[0] ?? '');
       message = 'Waypoint deleted';
     } catch (e) {
       message = e instanceof Error ? e.message : 'Delete unconfirmed';
@@ -212,20 +217,16 @@
 <aside class="plan-panel waypoint-panel" aria-label="Waypoint details">
   <div class="panel-heading">
     <h1>Waypoints</h1>
-    {#if !editing && !loading}<button onclick={newMark}>
+    {#if !editing && !loading}<button onclick={newMark} disabled={busy}>
         New waypoint
       </button>{/if}
   </div>
   {#if Object.keys(catalogue).length}
     <label>
       Saved waypoint<select
-        bind:value={id}
+        value={id}
         disabled={busy || editing}
-        onchange={() => {
-          confirming = undefined;
-          requestedRadius = undefined;
-          message = '';
-        }}
+        onchange={(event) => selectMark(event.currentTarget.value)}
       >
         {#each Object.entries(catalogue) as [key, mark]}<option value={key}>
             {mark.name}
@@ -304,6 +305,9 @@
     {#if course?.nextHref === '/resources/waypoints/' + id && course.arrivalRadius}
       <p>Active arrival radius · <b>{course.arrivalRadius} m</b></p>
     {/if}
+    {#if requestedRadius !== undefined && validRadius}
+      <p>Proposed arrival radius · <b>{requestedRadius} m</b></p>
+    {/if}
     <h3>Notes</h3>
     <p class="waypoint-notes">{description || 'No notes'}</p>
     <details>
@@ -342,7 +346,7 @@
           Confirm delete
         </button><button disabled={busy} onclick={() => (confirming = undefined)}>
           Cancel
-        </button>{:else}<button onclick={() => (confirming = 'delete')}>
+        </button>{:else}<button disabled={busy} onclick={() => (confirming = 'delete')}>
           Delete waypoint
         </button>{/if}
     </div>

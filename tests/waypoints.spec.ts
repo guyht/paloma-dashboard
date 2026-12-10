@@ -383,3 +383,54 @@ test('plot a course from the current fix to a saved waypoint', async ({ page, re
     await request.delete(url);
   }
 });
+
+test('keep proposed arrival settings scoped to the selected waypoint', async ({ page, request }, info) => {
+  const collection = '/signalk/v2/api/resources/waypoints/';
+  const ids = [randomUUID(), randomUUID()];
+  try {
+    for (const [index, id] of ids.entries()) {
+      const response = await request.put(collection + id, {
+        data: {
+          name: ['Channel entrance', 'Harbour approach'][index],
+          feature: {
+            type: 'Feature',
+            properties: {},
+            geometry: { type: 'Point', coordinates: [-79.92 + index / 100, 9.36] },
+          },
+        },
+      });
+      expect(response.ok()).toBe(true);
+    }
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Pages', exact: true }).click();
+    await page.getByRole('button', { name: 'Waypoints', exact: true }).click();
+    const panel = page.getByRole('complementary', { name: 'Waypoint details' });
+    const select = panel.getByRole('combobox', { name: 'Saved waypoint' });
+    const radius = panel.getByLabel('Arrival radius (m)');
+    const chart = page.getByRole('region', { name: 'Vessel position map' });
+    await select.selectOption(ids[0]);
+    await panel.getByText('Arrival settings', { exact: true }).click();
+    await radius.fill('180');
+    await select.selectOption(ids[1]);
+    await expect(radius).toHaveValue('');
+    await radius.fill('240');
+    await panel.getByRole('button', { name: 'New waypoint' }).click();
+    await panel.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await panel.getByText('Arrival settings', { exact: true }).click();
+    await expect(radius).toHaveValue('240');
+    const proposal = panel.getByText(/Proposed arrival radius/);
+    await expect(proposal).toContainText('240 m');
+    await proposal.scrollIntoViewIfNeeded();
+    await captureChart(page, 'proposed-arrival-' + info.project.name);
+    await expect(chart).toHaveAttribute('data-arrival-boundary', 'true');
+    await panel.getByRole('button', { name: 'Delete waypoint' }).click();
+    await panel.getByRole('button', { name: 'Confirm delete' }).click();
+    await expect(panel.getByText('Waypoint deleted')).toBeVisible();
+    await expect(select).not.toHaveValue(ids[1]);
+    await expect(radius).toHaveValue('');
+    await expect(chart).toHaveAttribute('data-arrival-boundary', 'false');
+    await expect(proposal).toHaveCount(0);
+  } finally {
+    for (const id of ids) await request.delete(collection + id);
+  }
+});

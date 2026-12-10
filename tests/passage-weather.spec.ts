@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { arrivalDaylight } from '../src/arrival-daylight';
-import { captureChart } from './capture';
+import { captureChart, waitForChart } from './capture';
 
 test('calculate light at the destination across the date line and through polar seasons', () => {
   const time = Date.parse('2026-03-20T02:00:00Z');
@@ -325,7 +325,7 @@ test('advance the departure clock and load the next forecast only when an arriva
     });
   });
   await page.goto('/');
-  await expect(page.locator('.chart')).toHaveAttribute('data-ready', 'true');
+  await waitForChart(page);
   await page.clock.pauseAt(new Date(start.getTime() + 45000));
   await page.getByRole('button', { name: 'Pages' }).click();
   await page.getByRole('button', { name: 'Passage', exact: true }).click();
@@ -582,7 +582,7 @@ test('fit the selected passage geometry independently of the active course', asy
   );
   await page.goto('/');
   const chart = page.locator('.chart');
-  await expect(chart).toHaveAttribute('data-ready', 'true');
+  await waitForChart(page);
   await page.getByRole('button', { name: 'Pages' }).click();
   await page.getByRole('button', { name: 'Passage', exact: true }).click();
   await expect(chart).toHaveAttribute('data-visible-route-points', '2');

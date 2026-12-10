@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
-import { captureChart } from './capture';
+import { captureChart, waitForChart } from './capture';
 
 test('persist waypoint details, export GPX, append and delete the selected mark', async ({
   page,
@@ -130,7 +130,7 @@ test('place and move a new waypoint on the chart', async ({
   request,
 }, info) => {
   await page.goto('/');
-  await expect(page.locator('.chart')).toHaveAttribute('data-ready', 'true');
+  await waitForChart(page);
   await page.getByRole('button', { name: 'Pages' }).click();
   await page.getByRole('button', { name: 'Waypoints', exact: true }).click();
   await page.getByRole('button', { name: 'New waypoint' }).click();

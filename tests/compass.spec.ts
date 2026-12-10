@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test';
-import { captureChart } from './capture';
+import { captureChart, waitForChart } from './capture';
 
 test('rotate the chart and restore north-up with the compass', async ({
   page,
 }, info) => {
   await page.goto('/');
-  await expect(page.locator('.chart')).toHaveAttribute('data-ready', 'true');
+  await waitForChart(page);
   const compass = page.getByRole('button', { name: /reset north/i });
   const needle = compass.locator('.maplibregl-ctrl-icon');
   const angle = () =>
@@ -34,7 +34,7 @@ test('fit a draft route after zooming away from its endpoints', async ({
   await page.goto('/');
   await page.getByRole('button', { name: 'Plan', exact: true }).click();
   const chart = page.locator('.chart');
-  await expect(chart).toHaveAttribute('data-ready', 'true');
+  await waitForChart(page);
   const fit = page.getByRole('button', { name: 'Fit route', exact: true });
   await expect(fit).toBeDisabled();
   const canvas = page.locator('canvas.maplibregl-canvas');

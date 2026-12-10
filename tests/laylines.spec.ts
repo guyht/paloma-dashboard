@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { upwindLaylines } from '../src/navigation';
-import { captureChart } from './capture';
+import { captureChart, waitForChart } from './capture';
 
 test('project opposite tack approaches from a windward waypoint', () => {
   const [port, starboard] = upwindLaylines([0, 0], 0, 45, 1852);
@@ -29,7 +29,7 @@ test('draw and clear adjustable laylines on the sail chart', async ({
   );
   await page.goto('/');
   const chart = page.locator('.chart');
-  await expect(chart).toHaveAttribute('data-ready', 'true');
+  await waitForChart(page);
   await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
   const chooser = page.getByRole('button', { name: 'Chart sources' });
   await chooser.click();
@@ -73,7 +73,7 @@ test('withhold laylines when the wind instrument loses direction', async ({
   );
   await page.goto('/');
   const chart = page.locator('.chart');
-  await expect(chart).toHaveAttribute('data-ready', 'true');
+  await waitForChart(page);
   await page.getByRole('button', { name: 'Chart sources' }).click();
   await page.getByLabel('Upwind laylines').check();
   await expect(chart).toHaveAttribute('data-visible-laylines', '2');

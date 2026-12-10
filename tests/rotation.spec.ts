@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { captureChart } from './capture';
+import { captureChart, waitForChart } from './capture';
 
 test('keep a plotted route visible through touch-device rotation', async ({
   page,
@@ -7,7 +7,7 @@ test('keep a plotted route visible through touch-device rotation', async ({
   test.skip(!info.project.use.hasTouch, 'Requires a touchscreen profile');
   await page.goto('/');
   await page.getByRole('button', { name: 'Plan', exact: true }).tap();
-  await expect(page.locator('.chart')).toHaveAttribute('data-ready', 'true');
+  await waitForChart(page);
   const name = page.getByLabel('Route name', { exact: true });
   await name.fill('Coastal approach');
   const canvas = page.locator('.canvas');

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { captureChart } from './capture';
+import { captureChart, waitForChart } from './capture';
 async function openWeather(page: Page) {
   await page.goto('/');
   await page.getByRole('button', { name: 'Pages', exact: true }).click();
@@ -11,7 +11,7 @@ test('load dated satellite tiles with precipitation and clear them when forecast
 }, info) => {
   await openWeather(page);
   const chart = page.locator('.chart');
-  await expect(chart).toHaveAttribute('data-ready', 'true');
+  await waitForChart(page);
   await page
     .getByRole('combobox', { name: /Weather field/ })
     .selectOption('precip');

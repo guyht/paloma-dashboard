@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { captureChart } from './capture';
+import { captureChart, waitForChart } from './capture';
 
 async function openWeather(page: Page) {
   await page.goto('/');
@@ -12,7 +12,7 @@ test('reported strikes draw at Now and clear when forecasting', async ({
 }, info) => {
   await openWeather(page);
   const chart = page.locator('.chart');
-  await expect(chart).toHaveAttribute('data-ready', 'true');
+  await waitForChart(page);
   const toggle = page.getByLabel('Observed lightning');
   await toggle.check();
   await expect(page.getByText('2 reported strikes')).toBeVisible();

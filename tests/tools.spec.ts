@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { captureChart } from './capture';
+import { captureChart, waitForChart } from './capture';
 import { prettyValue } from '../src/systems';
 test('marine energy units', () => {
   expect(prettyValue(3600000, 'J')).toBe('1 kWh');
@@ -11,7 +11,7 @@ test('measure the chart, inspect house voltage and persist night display', async
   page,
 }) => {
   await page.goto('/');
-  await expect(page.locator('.chart')).toHaveAttribute('data-ready', 'true', { timeout: 15000 });
+  await waitForChart(page);
   await page
     .getByRole('button', { name: 'Measure distance and bearing' })
     .click();
@@ -33,7 +33,7 @@ test('adjust either end of a chart measurement and reset it', async ({
   page,
 }, info) => {
   await page.goto('/');
-  await expect(page.locator('.chart')).toHaveAttribute('data-ready', 'true', { timeout: 15000 });
+  await waitForChart(page);
   const toggle = page.getByRole('button', {
     name: 'Measure distance and bearing',
   });
@@ -227,7 +227,7 @@ test('read signed house power, bank temperature and consumed charge with their u
 
 test('read a short chart measurement in metres', async ({ page }, info) => {
   await page.goto('/');
-  await expect(page.locator('.chart')).toHaveAttribute('data-ready', 'true', { timeout: 15000 });
+  await waitForChart(page);
   const zoom = page.getByRole('button', { name: 'Zoom in', exact: true });
   for (let i = 0; i < 9; i++) await zoom.click({ delay: 300 });
   await page.getByRole('button', { name: 'Measure distance and bearing' }).click();

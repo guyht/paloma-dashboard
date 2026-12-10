@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { captureChart } from './capture';
+import { captureChart, waitForChart } from './capture';
 
 test('save a recovered edit independently of its source route', async ({
   page,
@@ -101,7 +101,7 @@ for (const recovery of ['in the open editor', 'after reload']) {
     await page.getByRole('button', { name: 'Plan', exact: true }).click();
     await page.getByLabel('Route name', { exact: true }).fill(name);
     const chart = page.locator('.canvas');
-    await expect(page.locator('.chart')).toHaveAttribute('data-ready', 'true');
+    await waitForChart(page);
     await chart.click({ position: { x: 60, y: 140 } });
     await chart.click({ position: { x: 180, y: 200 } });
     const writes: string[] = [];

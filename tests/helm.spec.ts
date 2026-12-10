@@ -1,6 +1,6 @@
 import { drag } from './drag';
 import { test, expect } from '@playwright/test';
-import { captureChart } from './capture';
+import { captureChart, waitForChart } from './capture';
 import { formatReading, coordinates, visibleInstrumentGroups, previousHumidityPath } from '../src/telemetry';
 
 test('marine units and position validation', () => {
@@ -62,9 +62,7 @@ test('navigates the connected helm and recovers the live feed', async ({
     '[data-path="navigation.speedOverGround"] .reading b',
   );
   await expect(source).toHaveText(/^\d+\.\d$/);
-  await expect(page.locator('.chart')).toHaveAttribute('data-ready', 'true', {
-    timeout: 25000,
-  });
+  await waitForChart(page);
   const chart = await page.locator('.chart').boundingBox(),
     rail = await page.getByRole('complementary').boundingBox();
   expect(chart && rail).toBeTruthy();
@@ -166,7 +164,7 @@ test('keeps the coastline available when the chart catalogue is offline', async 
   await page
     .getByRole('button', { name: 'General coastline', exact: true })
     .click();
-  await expect(page.locator('.chart')).toHaveAttribute('data-ready', 'true');
+  await waitForChart(page);
   await expect(
     page.getByRole('button', { name: 'Center on vessel' }),
   ).toBeEnabled();

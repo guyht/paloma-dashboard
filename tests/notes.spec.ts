@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { captureChart } from './capture';
+import { captureChart, waitForChart } from './capture';
 
 test('place, reopen, move and delete a chart annotation', async ({
   page,
@@ -9,7 +9,7 @@ test('place, reopen, move and delete a chart annotation', async ({
   });
   await page.goto('/');
   const chart = page.locator('.chart');
-  await expect(chart).toHaveAttribute('data-ready', 'true');
+  await waitForChart(page);
   await page.getByRole('button', { name: 'Pages', exact: true }).click();
   await page.getByRole('button', { name: 'Chart notes', exact: true }).click();
   await page.getByRole('button', { name: 'New note' }).click();
@@ -48,7 +48,7 @@ test('place, reopen, move and delete a chart annotation', async ({
   await panel.getByRole('button', { name: 'Confirm delete' }).click();
   await expect(panel.getByText('No saved chart notes.')).toBeVisible();
   await page.reload();
-  await expect(chart).toHaveAttribute('data-ready', 'true');
+  await waitForChart(page);
   await expect(pin).toHaveCount(0);
 });
 
@@ -61,7 +61,7 @@ test('keep the saved revision when two tabs edit a chart note', async ({
   await page.getByRole('button', { name: 'Chart notes', exact: true }).click();
   await page.getByRole('button', { name: 'New note' }).click();
   await page.getByLabel('Title', { exact: true }).fill('Mooring');
-  await expect(page.locator('.chart')).toHaveAttribute('data-ready', 'true');
+  await waitForChart(page);
   await page.locator('.canvas').click({ position: { x: 160, y: 200 } });
   await page.getByRole('button', { name: 'Save note' }).click();
   await expect(page.getByText('Note saved')).toBeVisible();

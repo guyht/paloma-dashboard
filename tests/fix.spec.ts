@@ -1,4 +1,4 @@
-import { captureChart } from './capture';
+import { captureChart, waitForChart } from './capture';
 import { test, expect } from '@playwright/test';
 test('withhold current distance and keep the watch armed during GPS loss', async ({
   request,
@@ -124,7 +124,7 @@ test('keep sounder depth independent of GPS while watching the anchor', async ({
   await page.goto('/');
   const watch = page.getByRole('region', { name: 'Anchor watch' });
   const keel = watch.getByText('DEPTH BELOW KEEL', { exact: true }).locator('..');
-  await expect(page.locator('.chart')).toHaveAttribute('data-ready', 'true', {timeout: 15000});
+  await waitForChart(page);
   fix = null;
   sound(8.2);
   await expect(watch).toContainText('No position');

@@ -2,13 +2,13 @@ import { drag } from './drag';
 import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { test, expect } from '@playwright/test';
-import { captureChart } from './capture';
+import { captureChart, waitForChart } from './capture';
 test('plot, edit and reload a route and waypoint via Signal K', async ({
   page,
   request,
 }, info) => {
   await page.goto('/');
-  await expect(page.locator('.chart')).toHaveAttribute('data-ready', 'true');
+  await waitForChart(page);
   await page.getByRole('button', { name: 'Plan', exact: true }).click();
   const name = 'Passage ' + info.project.name;
   await page.getByLabel('Route name', { exact: true }).fill(name);
@@ -119,7 +119,7 @@ test('tap a plotted leg to insert a point and clear redo after a different edit'
 }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Plan', exact: true }).click();
-  await expect(page.locator('.chart')).toHaveAttribute('data-ready', 'true');
+  await waitForChart(page);
   const chart = page.locator('.canvas'),
     bounds = (await chart.boundingBox())!;
   const tap = (x: number, y: number) =>
@@ -152,7 +152,7 @@ test('recover a draft after refresh and clear it on discard', async ({
   const plan = page.getByRole('button', { name: 'Plan', exact: true });
   const name = page.getByLabel('Route name', { exact: true });
   await plan.click();
-  await expect(page.locator('.chart')).toHaveAttribute('data-ready', 'true');
+  await waitForChart(page);
   await name.fill('Harbour approach');
   const chart = page.locator('.canvas');
   const bounds = (await chart.boundingBox())!;
@@ -336,7 +336,7 @@ test('select the nearest plotted waypoint before moving it', async ({
 }, info) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Plan', exact: true }).click();
-  await expect(page.locator('.chart')).toHaveAttribute('data-ready', 'true');
+  await waitForChart(page);
   const chart = page.locator('.canvas');
   const box = (await chart.boundingBox())!;
   const touch = !!info.project.use.hasTouch;
@@ -387,7 +387,7 @@ test('insert on the closest leg of a crossing route', async ({
   await page.goto('/');
   await page.getByRole('button', { name: 'Plan', exact: true }).click();
   const chart = page.locator('.chart');
-  await expect(chart).toHaveAttribute('data-ready', 'true');
+  await waitForChart(page);
   const canvas = page.locator('.canvas');
   async function tap(dx: number, dy: number) {
     const box = (await canvas.boundingBox())!;
@@ -435,7 +435,7 @@ test('confirmed saves stay available when catalogue reads fail', async ({
   await page.route(catalogue, (route) => route.fulfill({ status: 503 }));
   await page.goto('/');
   await page.getByRole('button', { name: 'Plan', exact: true }).click();
-  await expect(page.locator('.chart')).toHaveAttribute('data-ready', 'true');
+  await waitForChart(page);
   const chart = page.locator('.canvas');
   const bounds = (await chart.boundingBox())!;
   for (const fraction of [0.3, 0.6])

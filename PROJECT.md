@@ -535,3 +535,7 @@ Edit route opens the selected saved passage in Plan. Reopening the current dirty
 ### Iteration 50 · reviewing the saved route
 
 Plan opens the saved route in Passage with the selected planning speed. If the user opens Passage from the menu while editing a saved route, the comparison identifies the saved version. If the selected route has disappeared, activation waits for an explicit replacement selection. Twelve targeted Chromium checks passed across four layouts. [Screenshots](evidence/iteration-50/)
+
+### Iteration 51 · charting the passage under review
+
+Passage draws and frames the selected saved geometry independently of the active course. A catalogue gap clears the route overlay. Switching routes fits the new bounds and returning to Sail restores the previous camera and follow setting. Twelve Chromium checks passed across four layouts, and the installed Signal K package rendered live vessel speed and chart tiles. [Screenshots](evidence/iteration-51/)

@@ -65,6 +65,7 @@
   let selectedNote = $state(''),
     noteFocus = $state<Point>(),
     noteEditorOpen = $state(false);
+  let passagePoints = $state.raw<Point[]>([]);
   let inspectedMark = $state<Point>();
   let pickWaypoint = $state<(p: Point) => void>();
   let course = $state.raw<Course | null>(null);
@@ -269,6 +270,7 @@
         expanded = false;
       }}
       mark={page === 'Waypoints' ? inspectedMark : undefined}
+      reviewPoints={page === 'Passage' ? passagePoints : undefined}
       {snapMarks}
       planning={page === 'Chart' && mode === 'Plan'}
       browseTracks={page === 'History' && selectedInstant === undefined}
@@ -388,6 +390,7 @@
           depth={currentNumber('environment.depth.belowKeel')}
         />
       {:else if page === 'Passage'}<PassagePanel {now} bind:speed={planningSpeed}
+          onroute={(points) => (passagePoints = points)}
           preferredRoute={mode === 'Plan' ? editor.id : ''}
           draftChanged={editor.dirty}
           editorBusy={editor.busy}

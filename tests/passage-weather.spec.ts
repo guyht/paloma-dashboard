@@ -464,6 +464,10 @@ test('require a new selection when the route under review was removed', async ({
   await expect(
     page.getByRole('button', { name: 'Activate route' }),
   ).toHaveCount(0);
+  await expect(page.locator('.chart')).toHaveAttribute(
+    'data-visible-route-points',
+    '0',
+  );
   await selector.selectOption('first');
   await expect(
     page.getByRole('button', { name: 'Activate route' }),
@@ -471,4 +475,53 @@ test('require a new selection when the route under review was removed', async ({
   await expect(
     page.getByText('The selected route is no longer in the catalogue.'),
   ).toHaveCount(0);
+});
+
+test('fit the selected passage geometry independently of the active course', async ({
+  page,
+}, info) => {
+  const saved = (name: string, coordinates: number[][]) => ({
+    name,
+    feature: {
+      type: 'Feature',
+      properties: {},
+      geometry: { type: 'LineString', coordinates },
+    },
+  });
+  await page.route('**/signalk/v2/api/resources/routes', (req) =>
+    req.fulfill({
+      json: {
+        harbour: saved('Harbour exit', [
+          [-79.9, 9.36],
+          [-79.86, 9.4],
+        ]),
+        distant: saved('Distant passage', [
+          [10, 45],
+          [10.1, 45.1],
+          [10.2, 45.15],
+          [10.3, 45.2],
+        ]),
+      },
+    }),
+  );
+  await page.goto('/');
+  const chart = page.locator('.chart');
+  await expect(chart).toHaveAttribute('data-ready', 'true');
+  await page.getByRole('button', { name: 'Pages' }).click();
+  await page.getByRole('button', { name: 'Passage', exact: true }).click();
+  await expect(chart).toHaveAttribute('data-visible-route-points', '2');
+  await page.getByLabel('Passage route').selectOption('distant');
+  await expect(chart).toHaveAttribute('data-visible-route-points', '4');
+  await page.getByLabel('Boat speed (kn)').fill('');
+  await expect(chart).toHaveAttribute('data-visible-route-points', '4');
+  await page.getByLabel('Boat speed (kn)').fill('6');
+  await page.getByLabel('Passage route').selectOption('harbour');
+  await expect(chart).toHaveAttribute('data-visible-route-points', '2');
+  await captureChart(page, 'review-chart-' + info.project.name);
+  await page.getByLabel('Passage route').selectOption('distant');
+  await expect(chart).toHaveAttribute('data-visible-route-points', '4');
+  const boat = page.getByLabel('Vessel position', { exact: true });
+  await expect(boat).not.toBeInViewport();
+  await page.getByRole('button', { name: 'Sail', exact: true }).click();
+  await expect(boat).toBeInViewport();
 });

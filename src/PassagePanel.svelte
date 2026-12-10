@@ -1,5 +1,6 @@
 <script lang="ts">
   import { arrivalDaylight } from './arrival-daylight';
+  import type { Point } from './traffic';
   import PassageWind from './PassageWind.svelte';
   import { activateRoute } from './course';
   import { onMount } from 'svelte';
@@ -20,12 +21,14 @@
     draftChanged,
     editorBusy,
     onedit,
+    onroute,
   }: {
     now: number;
     speed: number;
     preferredRoute: string;
     draftChanged: boolean;
     editorBusy: boolean;
+    onroute: (points: Point[]) => void;
     onedit: (id: string, route: Resource) => void;
   } = $props();
   const start = $derived(Math.floor(now / 60000) * 60000);
@@ -52,16 +55,26 @@
     error = $state(''),
     forecastError = $state('');
   let marks = $state.raw<ReturnType<typeof waypointLocations>>(new Map());
-  const endpointNames = $derived.by(() => {
-    const points = routes[id]?.feature?.geometry?.coordinates;
-    if (!Array.isArray(points)) return [];
-    return points.map(
-      (point, index) =>
-        (validPoint(point) &&
-          marks.get([point[0], point[1]].toString())?.name) ||
-        'WP' + (index + 1),
-    );
+  const points = $derived.by((): Point[] => {
+    const geometry = routes[id]?.feature?.geometry;
+    const coords = geometry?.coordinates;
+    return geometry?.type === 'LineString' &&
+      Array.isArray(coords) &&
+      coords.length >= 2 &&
+      coords.every(validPoint)
+      ? coords
+      : [];
   });
+  $effect(() => {
+    onroute(points);
+    return () => onroute([]);
+  });
+  const endpointNames = $derived(
+    points.map(
+      (point, index) =>
+        marks.get([point[0], point[1]].toString())?.name || 'WP' + (index + 1),
+    ),
+  );
   const staleFields = $derived(
     (['wind', 'gust', 'wave', 'current'] as const).filter((field) => {
       const run = manifest?.layers[field]?.run;
@@ -84,14 +97,7 @@
     timeZone: 'UTC',
   });
   const baseLegs = $derived.by((): PassageLeg[] => {
-    const points = routes[id]?.feature.geometry.coordinates;
-    if (
-      !Array.isArray(points) ||
-      !points.every(validPoint) ||
-      !(speed > 0) ||
-      !Number.isFinite(speed)
-    )
-      return [];
+    if (!(speed > 0) || !Number.isFinite(speed)) return [];
     let eta = start;
     const result = points.slice(1).map((point, i) => {
       const geometry = leg(points[i], point);

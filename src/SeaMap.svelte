@@ -48,6 +48,7 @@
     watch,
     anchorMode,
     planning,
+    reviewPoints,
     snapMarks,
     browseTracks,
     onrecordpick,
@@ -77,6 +78,7 @@
     watch: Watch | null;
     anchorMode: boolean;
     planning: boolean;
+    reviewPoints?: Point[];
     snapMarks: RouteSnapMark[];
     browseTracks: boolean;
     onrecordpick: (index: number) => void;
@@ -454,6 +456,25 @@
       error = 'Map renderer unavailable';
     }
   });
+  const reviewing = $derived(reviewPoints !== undefined);
+  $effect(() => {
+    if (!map || !coastReady || !reviewing) return;
+    const chart = map;
+    const previous = {
+      center: chart.getCenter(),
+      zoom: chart.getZoom(),
+      bearing: chart.getBearing(),
+      pitch: chart.getPitch(),
+    };
+    const followedBoat = following;
+    return () => {
+      following = followedBoat;
+      chart.jumpTo(previous);
+    };
+  });
+  $effect(() => {
+    if (map && coastReady && reviewPoints?.length) frameTrack(map, reviewPoints);
+  });
   $effect(() => {
     if (!map || !coastReady) return;
     if (!planning || !editor.loadedPoints.length) return;
@@ -576,13 +597,13 @@
       'visibility',
       showWaypoints ? 'visible' : 'none',
     );
-    const points = planning
+    const points = reviewPoints ?? (planning
       ? editor.points
       : course?.points.length
         ? course.points
         : course?.next && position
           ? [position, course.next]
-          : [];
+          : []);
     const features: GeoJSON.Feature[] = points.map((p, index) => ({
       type: 'Feature',
       properties: { index, selected: planning && editor.selected === index },

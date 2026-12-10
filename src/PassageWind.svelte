@@ -26,10 +26,16 @@
     return [{ distance: 0, wind: departure?.wind?.value, gust: departure?.gust?.value }, ...arrivals];
   });
   const total = $derived(samples.at(-1)?.distance ?? 0);
+  let reefingWind = $state<number | null>(null);
+  const reference = $derived(
+    reefingWind !== null && Number.isFinite(reefingWind) && reefingWind > 0
+      ? reefingWind
+      : undefined,
+  );
   const ceiling = $derived.by(() => {
-    let peak = 0;
+    let peak = reference ?? 0;
     for (const s of samples) peak = Math.max(peak, s.wind ?? 0, s.gust ?? 0);
-    return Math.max(5, Math.ceil(peak / 5) * 5);
+    return Math.max(5, Math.min(Number.MAX_VALUE, Math.ceil(peak / 5) * 5));
   });
   function x(distance: number) {
     return 27 + (distance / total) * 218;
@@ -42,7 +48,17 @@
 {#if total > 0 && samples.some((s) => s.wind != null || s.gust != null)}
   <figure>
     <figcaption>Wind along the passage</figcaption>
-    <div class="legend"><span>Wind</span><span>Gust</span></div>
+    <label>
+      Reefing reference (kn)
+      <input type="number" min="0" step="any" placeholder="Optional" bind:value={reefingWind} />
+    </label>
+    {#if reefingWind !== null && reference === undefined}
+      <p>Enter a wind speed greater than zero.</p>
+    {/if}
+    <div class="legend">
+      <span>Wind</span><span>Gust</span>
+      {#if reference !== undefined}<span class="reef">Reef at {reference} kn</span>{/if}
+    </div>
     <p>
       At departure · Wind {departure?.wind?.value.toFixed(1) ?? '—'} kn · Gust {departure?.gust?.value.toFixed(1) ?? '—'} kn{#if departure?.wind?.windFrom !== undefined} · Wind from {formatTrueBearing(departure.wind.windFrom)}{/if}{#if departure?.wind?.cached || departure?.gust?.cached} · Cached forecast{/if}
     </p>
@@ -58,6 +74,11 @@
       <text x="0" y="8">kn</text>
       <text x="27" y="109">0 nm</text>
       <text x="245" y="109" text-anchor="end">{total.toFixed(2)} nm</text>
+      {#if reference !== undefined}
+        <line class="reef-line" x1="27" x2="245" y1={y(reference)} y2={y(reference)}>
+          <title>Reefing reference · {reference} kn</title>
+        </line>
+      {/if}
       {#each ['wind', 'gust'] as channel}
         <g class:gust={channel === 'gust'} class:wind={channel === 'wind'}>
           {#each samples as s, i}
@@ -107,9 +128,12 @@
     content: '';
     border-top: 2px solid #368b80;
   }
-  .legend span + span::before {
+  .legend span:nth-child(2)::before {
     border-top: 2px dashed #b27525;
   }
+  .legend { flex-wrap: wrap; }
+  .legend .reef::before { border-top: 2px dotted #bc5875; }
+  .reef-line { stroke: #bc5875; stroke-dasharray: 1 3; stroke-width: 1.5; }
   svg {
     display: block;
     width: 100%;

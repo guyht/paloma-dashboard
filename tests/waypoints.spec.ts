@@ -73,6 +73,7 @@ test('persist waypoint details, export GPX, append and delete the selected mark'
     await panel.getByRole('button', {name: 'Fit arrival circle'}).click();
     await captureChart(page, 'proposed-radius-' + info.project.name);
     await radius.fill('');
+    await expect(go).toBeEnabled();
     await expect(chart).toHaveAttribute('data-arrival-boundary', 'false');
     await radius.fill('200');
     await go.click();

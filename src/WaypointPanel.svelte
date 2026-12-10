@@ -313,7 +313,7 @@
     <details>
       <summary>Arrival settings</summary>
       <label>Arrival radius (m)<input type="number" min="0" step="any"
-        placeholder="Use course setting" bind:value={requestedRadius} disabled={busy} /></label>
+        placeholder="Use course setting" bind:value={() => requestedRadius, (value) => requestedRadius = value ?? undefined} disabled={busy} /></label>
     </details>
     <div class="plan-actions">
       {#if validRadius}<button onclick={onfitradius}>Fit arrival circle</button>{/if}

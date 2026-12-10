@@ -149,6 +149,23 @@ test('show passage conditions independently at each leg arrival', async ({
   await expect(profile.locator('g line')).toHaveCount(4);
   await profile.scrollIntoViewIfNeeded();
   await captureChart(page, 'passage-wind-' + info.project.name);
+  const reefingWind = panel.getByLabel('Reefing reference (kn)');
+  const referenceLine = profile.locator('.reef-line');
+  await expect(referenceLine).toHaveCount(0);
+  await reefingWind.fill('25');
+  await expect(panel.getByText('Reef at 25 kn', { exact: true })).toBeVisible();
+  const y = Number(await referenceLine.getAttribute('y1'));
+  expect(y).toBeGreaterThanOrEqual(16);
+  expect(y).toBeLessThan(91);
+  await profile.scrollIntoViewIfNeeded();
+  await captureChart(page, 'reefing-reference-' + info.project.name);
+  await reefingWind.fill('75');
+  await expect(referenceLine).toHaveAttribute('y1', '16');
+  await reefingWind.fill('0');
+  await expect(referenceLine).toHaveCount(0);
+  await expect(panel.getByText('Enter a wind speed greater than zero.')).toBeVisible();
+  await reefingWind.fill('');
+  await expect(panel.getByText('Enter a wind speed greater than zero.')).toHaveCount(0);
   await page.route('**/weather/manifest.json', async (interception) => {
     const manifest = await (await interception.fetch()).json();
     delete manifest.layers.gust;

@@ -288,3 +288,42 @@ test('snap a route stop to a charted saved waypoint, cancel and undo placement',
   for (const key of [markId, aliasId])
     expect((await request.delete(base + 'waypoints/' + key)).ok()).toBeTruthy();
 });
+
+test('select the nearest plotted waypoint before moving it', async ({
+  page,
+}, info) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  await expect(page.locator('.chart')).toHaveAttribute('data-ready', 'true');
+  const chart = page.locator('.canvas');
+  const box = (await chart.boundingBox())!;
+  const touch = !!info.project.use.hasTouch;
+  const pick = (x: number, y: number) =>
+    touch
+      ? chart.tap({ position: { x, y } })
+      : chart.click({ position: { x, y } });
+  const x = Math.round(box.width * 0.38),
+    y = Math.round(box.height * 0.52);
+  await pick(x, y);
+  await pick(x + 34, y);
+  await expect(page.locator('.chart')).toHaveAttribute(
+    'data-visible-route-points',
+    '2',
+  );
+  const first = page.getByRole('button', { name: /^WP 1/ });
+  const second = page.getByRole('button', { name: /^WP 2/ });
+  // The first waypoint opens editing controls, resizing the portrait chart.
+  const resized = (await chart.boundingBox())!;
+  const firstY = Math.round(y + (resized.height - box.height) / 2);
+  await pick(x + (touch ? 14 : 0), firstY + (touch ? 9 : 0));
+  await expect(first).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: /^WP 3/ })).toHaveCount(0);
+  const previousLeg = await second.textContent();
+  await page.getByRole('button', { name: 'Move', exact: true }).click();
+  await pick(x, y + 45);
+  await expect(second).not.toHaveText(previousLeg!);
+  await first.scrollIntoViewIfNeeded();
+  await captureChart(page, 'move-waypoint-' + info.project.name);
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(second).toHaveText(previousLeg!);
+});

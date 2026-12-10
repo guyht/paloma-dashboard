@@ -359,14 +359,29 @@
         }
         if (!planning || editor.busy) return;
         if (editor.operation === 'append' && chart.getLayer('route-points')) {
-          const hit = chart.queryRenderedFeatures(event.point, {
-            layers: ['route-points'],
-          })[0];
-          if (hit) {
-            editor.selected = Number(hit.properties.index);
+          const { x, y } = event.point;
+          const radius = matchMedia('(pointer: coarse)').matches ? 22 : 0;
+          const candidates = chart.queryRenderedFeatures(
+            radius ? [[x - radius, y - radius], [x + radius, y + radius]] : event.point,
+            { layers: ['route-points'] },
+          );
+          let nearest = -1;
+          let bestDistance = radius || Infinity;
+          for (const candidate of candidates) {
+            const index = Number(candidate.properties.index);
+            const point = editor.points[index];
+            if (!point) continue;
+            const centre = chart.project([nearLongitude(point[0], event.lngLat.lng), point[1]]);
+            const distance = Math.hypot(centre.x - x, centre.y - y);
+            if (distance < bestDistance) {
+              nearest = index;
+              bestDistance = distance;
+            }
+          }
+          if (nearest >= 0) {
+            editor.selected = nearest;
             return;
           }
-          const { x, y } = event.point;
           const segment = chart.queryRenderedFeatures(
             [
               [x - 5, y - 5],
@@ -611,6 +626,12 @@
       );
     }
     framedTrip = start;
+  });
+  // Consecutive taps in the route editor place or select points on a fixed chart.
+  $effect(() => {
+    if (!map) return;
+    if (planning) map.doubleClickZoom.disable();
+    else map.doubleClickZoom.enable();
   });
   $effect(() => {
     if (!map || !coastReady) return;

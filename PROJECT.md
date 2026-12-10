@@ -599,3 +599,7 @@ The chart legend and weather panel identify the forecast valid time and model is
 ### Iteration 66 · weather chart scales
 
 Wave and swell bearings use a cyclic colour scale with matching north endpoints and compass labels. Angular readings wrap into compass degrees in the point inspector, outlook and archive. Scalar field legends include the midpoint and both limits. Twelve Chromium checks covered chart inspection, the outlook and legend switching. Four additional layout checks verified the final chart legend across desktop, iPad and phone. Type checking and the production build passed, and the preview served the updated build. [Screenshots](evidence/iteration-66/)
+
+### Iteration 67 · touch selection in Plan
+
+Touch selection uses the closest visible route point within 22 CSS pixels. Rapid planning taps keep the chart at the same zoom. The route editor still supports pinch zoom, zoom controls and insertion on a plotted leg. Eight Chromium checks passed across all four layouts, exercising touch taps on the iPad and phone profiles, moving a point, undoing the move and inserting a leg point. Type checks and the production build passed, and the preview served the build. [Screenshots](evidence/iteration-67/)

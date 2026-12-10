@@ -1047,3 +1047,9 @@ Eleven keyboard, pointer and touch timeline checks passed across the four Chromi
 The production build includes a scoped web app manifest, home-screen icons and a service worker. After one connected visit, the dashboard can reopen offline. The worker caches the public application shell. Telemetry and command requests continue to use the network.
 
 The installed Signal K webapp passed offline reload and reconnection checks at its package URL. Four Chromium viewport checks passed on the production preview. [Screenshots](evidence/iteration-175/)
+
+### Iteration 176 · estimated house charge at sunrise
+
+Energy shows the overnight estimate, its sunrise time in UTC and the signed current used. It requires a fresh position, fresh charge and current readings, and a positive reported capacity. It handles daylight, polar night and discharge beyond the remaining capacity.
+
+All eight projection and interface checks passed across the four Chromium profiles. The screenshots use a controlled 100 Ah bank at 80% charge drawing 5 A at midnight. [Screenshots](evidence/iteration-176/)

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { sunriseCharge } from './sunrise-charge';
+  import type { Point } from './traffic';
   import { onMount } from 'svelte';
   import { sensorList, type Sensor } from './systems';
   import SensorReading from './SensorReading.svelte';
@@ -8,8 +10,10 @@
   let {
     energy,
     vessel,
+    position,
     now,
-  }: { energy: boolean; vessel: string; now: number } = $props();
+  }: { energy: boolean; vessel: string; position?: Point; now: number } =
+    $props();
   let sensors = $state.raw<Sensor[]>([]),
     name = $state(''),
     error = $state(''),
@@ -18,6 +22,14 @@
   let history = $state.raw<RecordPoint[]>([]);
   let received = $state<number | null>(null);
   let historyError = $state(false);
+  const overnight = $derived(
+    energy && !error ? sunriseCharge(sensors, position, now) : undefined,
+  );
+  const utcTime = new Intl.DateTimeFormat('en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'UTC',
+  });
   const query = $derived(search.trim().toLowerCase());
   const relevant = $derived(
     sensors.filter((s) =>
@@ -88,6 +100,19 @@
         />
       </label>{/if}
   {:else}
+    <article class="instrument-group">
+      <h3>House charge at sunrise</h3>
+      {#if overnight?.percent !== undefined}
+        <b>
+          {Math.round(overnight.percent)}% estimated at {utcTime.format(
+            overnight.sunrise,
+          )} UTC
+        </b>
+        <small>
+          Assumes net house current holds at {overnight.amps.toFixed(1)} A
+        </small>
+      {:else}<p>{overnight?.message ?? 'Awaiting live readings'}</p>{/if}
+    </article>
     <EnergyHistory {history} {now} />
     {#if historyError}<p role="status">Local recording unavailable</p>{/if}
   {/if}

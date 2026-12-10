@@ -368,6 +368,7 @@
     <div class="panel-slot" hidden={expanded}>
       {#if page === 'Energy' || page === 'Vessel'}{#key page}<SystemsPanel
             energy={page === 'Energy'}
+            position={fresh(positionPath) ? position : undefined}
             {vessel}
             {now}
           />{/key}

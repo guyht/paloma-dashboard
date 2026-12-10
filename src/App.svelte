@@ -232,7 +232,9 @@
       planning={page === 'Chart' && mode === 'Plan'}
       {replay}
       {cursor}
-      {overlay}
+      overlay={page === 'Weather' || (page === 'History' && selectedInstant)
+        ? overlay
+        : null}
       weather={page === 'Weather'}
       onpick={(p) => (picked = p)}
       {course}
@@ -247,6 +249,8 @@
       {position}
       fresh={!!position && fresh(positionPath)}
       {speed}
+      sailChart={mode === 'Sail' && page === 'Chart'}
+      windFrom={currentNumber('environment.wind.directionTrue')}
       {courseRadians}
       heading={fresh('navigation.headingTrue')
         ? (Number(samples['navigation.headingTrue'].value) * 180) / Math.PI
@@ -273,6 +277,8 @@
           </div>
           <TimeAxis {offset} onchange={scrub} />
           {#if page === 'History'}<HistoryPanel
+              field={weatherViews[mode].field}
+              onoverlay={(o) => (overlay = o)}
               instant={selectedInstant}
               onbrowse={() => {
                 selectedInstant = undefined;

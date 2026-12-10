@@ -15,7 +15,11 @@ export function projectCourse(
     speed <= 0
   )
     return;
-  const distance = (speed * seconds) / 6371008.8;
+  return projectDistance(start, bearing, speed * seconds);
+}
+
+function projectDistance(start: Point, bearing: number, metres: number): Point {
+  const distance = metres / 6371008.8;
   const rad = Math.PI / 180;
   const lat = start[1] * rad;
   const sine =
@@ -27,4 +31,33 @@ export function projectCourse(
     Math.cos(distance) - Math.sin(lat) * Math.sin(endLat),
   );
   return [start[0] + deltaLon / rad, endLat / rad];
+}
+
+export function upwindLaylines(
+  mark: Point,
+  windFrom: number,
+  angleDegrees: number,
+  lengthMetres: number,
+) {
+  if (
+    !Number.isFinite(angleDegrees) ||
+    angleDegrees < 1 ||
+    angleDegrees > 89 ||
+    !Number.isFinite(windFrom) ||
+    !Number.isFinite(lengthMetres) ||
+    lengthMetres <= 0
+  )
+    return [];
+  const angle = (angleDegrees * Math.PI) / 180;
+  // Work backwards from the mark along each close-hauled course.
+  return [
+    {
+      tack: 'port',
+      end: projectDistance(mark, windFrom + angle + Math.PI, lengthMetres),
+    },
+    {
+      tack: 'starboard',
+      end: projectDistance(mark, windFrom - angle + Math.PI, lengthMetres),
+    },
+  ];
 }

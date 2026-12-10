@@ -1,0 +1,79 @@
+import { expect, test } from '@playwright/test';
+import { captureChart } from './capture';
+
+test('replay a visited forecast issued before the cursor when the feed is offline', async ({
+  page,
+}, info) => {
+  const start = Date.now();
+  const ago = (hours: number) =>
+    new Date(start - hours * 3600000).toISOString();
+  const valid = ago(1.75);
+  let newer = false;
+  let offline = false;
+  let requests = 0;
+  await page.route('**/signalk/v2/api/history/values?**', (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    const time = new Date(
+      Date.parse(query.get('from')!) + 7200000,
+    ).toISOString();
+    return route.fulfill({
+      json: {
+        context: query.get('context'),
+        values: [{ path: 'navigation.position' }],
+        data: [[time, [-79.92, 9.36]]],
+      },
+    });
+  });
+  await page.route('**/weather/**', (route) => {
+    requests++;
+    if (offline) return route.fulfill({ status: 503 });
+    if (route.request().url().endsWith('manifest.json')) {
+      return route.fulfill({
+        json: {
+          v: 1,
+          source: newer ? 'Later model' : 'Earlier model',
+          maxAgeMinutes: 1440,
+          layers: {
+            wind: {
+              width: 2,
+              height: 2,
+              bounds: [-81, 8, -79, 11],
+              run: ago(newer ? 1.9 : 5),
+              frames: [{ valid, url: 'wind.json' }],
+            },
+          },
+        },
+      });
+    }
+    return route.fulfill({ json: { values: Array(4).fill(newer ? 29 : 16) } });
+  });
+  const menu = async (name: string) => {
+    await page.getByRole('button', { name: 'Pages', exact: true }).click();
+    await page.getByRole('button', { name, exact: true }).click();
+  };
+  await page.goto('/');
+  await menu('Weather');
+  await expect(page.getByLabel('Weather field legend')).toContainText('wind');
+  newer = true;
+  await page.reload();
+  await menu('Weather');
+  await expect(page.getByLabel('Weather field legend')).toContainText('wind');
+  offline = true;
+  const before = requests;
+  await page.getByLabel('Viewing time').fill('-2');
+  await page.getByLabel('Show archived forecast').check();
+  await expect(
+    page.getByText('Archived forecast · Earlier model'),
+  ).toBeVisible();
+  await expect(page.getByLabel('Weather field legend')).toContainText('wind');
+  await expect(
+    page.getByText('Forecast at recorded position · 16.0 kn'),
+  ).toBeVisible();
+  await captureChart(page, 'archive-' + info.project.name);
+  await page.getByLabel('Viewing time').fill('-9');
+  await expect(
+    page.getByText('No archived forecast for this hour'),
+  ).toBeVisible();
+  await expect(page.getByLabel('Weather field legend')).toHaveCount(0);
+  expect(requests).toBe(before);
+});

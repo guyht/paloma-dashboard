@@ -1,4 +1,6 @@
 <script lang="ts">
+  import ArchivedForecast from './ArchivedForecast.svelte';
+  import type { Field, Overlay } from './weather';
   import { readHistoryWindow, atInstant } from './server-history';
   import {
     readTracks,
@@ -8,12 +10,16 @@
   } from './records';
   import { formatReading, instrumentGroups } from './telemetry';
   let {
+    field,
+    onoverlay,
     vessel,
     instant,
     onbrowse,
     ontrack,
     storageError,
   }: {
+    field: Field;
+    onoverlay: (overlay: Overlay | null) => void;
     instant?: number;
     onbrowse: () => void;
     vessel: string;
@@ -106,6 +112,13 @@
 </script>
 
 {#if instant}<p>Viewing history · {new Date(instant).toLocaleString()}</p>
+  {#if field !== 'radar'}
+    <ArchivedForecast
+      {instant}
+      {field}
+      {onoverlay}
+      position={record?.position}
+    />{/if}
   <button onclick={onbrowse}>Browse saved tracks</button>{/if}
 <p>
   {serverMatch

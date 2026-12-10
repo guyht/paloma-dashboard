@@ -100,6 +100,20 @@ export function installChartLayers(chart: Map) {
       'circle-stroke-width': 2,
     },
   });
+  addCollection('laylines');
+  for (const tack of ['port', 'starboard']) {
+    chart.addLayer({
+      id: 'layline-' + tack,
+      source: 'laylines',
+      type: 'line',
+      filter: ['==', 'tack', tack],
+      paint: {
+        'line-color': tack === 'port' ? '#98436c' : '#206d61',
+        'line-width': 2.5,
+        'line-dasharray': tack === 'port' ? [5, 2] : [1, 2],
+      },
+    });
+  }
   addCollection('prediction');
   chart.addLayer({
     id: 'prediction',

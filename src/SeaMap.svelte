@@ -1,6 +1,6 @@
 <script lang="ts">
   import { installChartLayers } from './chart-layers';
-  import { projectCourse } from './navigation';
+  import { projectCourse, upwindLaylines } from './navigation';
   import { onMount } from 'svelte';
   import {
     Map,
@@ -28,6 +28,8 @@
   import { feature } from 'topojson-client';
   let {
     mark,
+    sailChart,
+    windFrom,
     onmarkpick,
     position,
     fresh,
@@ -66,6 +68,8 @@
     editor: RouteEditor;
     course: Course | null;
     mark?: Point;
+    sailChart: boolean;
+    windFrom?: number;
     onmarkpick?: (p: Point) => void;
     position?: [number, number];
     fresh: boolean;
@@ -80,6 +84,45 @@
   let anchorPin: Marker;
   let following = true;
   let error = $state('');
+  let showLaylines = $state(false),
+    tackAngle = $state<number | undefined>(45);
+  const laylineStatus = $derived(
+    !course?.next
+      ? 'Choose a destination'
+      : !fresh || !position
+        ? 'Awaiting a current vessel fix'
+        : windFrom === undefined
+          ? 'Awaiting true wind direction'
+          : !tackAngle || tackAngle < 1 || tackAngle > 89
+            ? 'Set an angle between 1° and 89°'
+            : 'Port dashed · Starboard dotted',
+  );
+  $effect(() => {
+    if (!map || !coastReady) return;
+    const mark = course?.next;
+    const features: GeoJSON.Feature[] = [];
+    if (
+      sailChart &&
+      showLaylines &&
+      mark &&
+      fresh &&
+      position &&
+      windFrom !== undefined &&
+      tackAngle !== undefined
+    ) {
+      const metres = leg(position, mark).nm * 1852;
+      for (const line of upwindLaylines(mark, windFrom, tackAngle, metres)) {
+        features.push({
+          type: 'Feature',
+          properties: { tack: line.tack },
+          geometry: { type: 'LineString', coordinates: [mark, line.end] },
+        });
+      }
+    }
+    map
+      .getSource<GeoJSONSource>('laylines')
+      ?.setData({ type: 'FeatureCollection', features });
+  });
   let prediction = $state(true);
   let measuring = $state(false),
     measurement = $state<Point[]>([]);
@@ -87,7 +130,8 @@
     measurement.length === 2 ? leg(measurement[0], measurement[1]) : null,
   );
   let coastReady = $state(false);
-  let visibleRoutePoints = $state(0);
+  let visibleRoutePoints = $state(0),
+    visibleLaylines = $state(0);
   let charts = $state<RasterChart[]>([]);
   let selected = $state<RasterChart>();
   let chooser = $state(false);
@@ -182,6 +226,15 @@
         else editor.place([event.lngLat.wrap().lng, event.lngLat.lat]);
       });
       chart.on('idle', () => {
+        if (chart.getLayer('layline-port')) {
+          visibleLaylines = new Set(
+            chart
+              .queryRenderedFeatures({
+                layers: ['layline-port', 'layline-starboard'],
+              })
+              .map((feature) => feature.properties.tack),
+          ).size;
+        }
         if (chart.getLayer('route-points')) {
           visibleRoutePoints = new Set(
             chart
@@ -290,7 +343,7 @@
     if (!map || !coastReady) return;
     for (const id of ['weather', 'isobars'] as const) {
       const image = id === 'weather' ? overlay : overlay?.pressure;
-      if (!weather || !image || !overlay) {
+      if (!image || !overlay) {
         if (map.getLayer(id)) map.removeLayer(id);
         if (map.getSource(id)) map.removeSource(id);
         continue;
@@ -476,6 +529,7 @@
 <section
   class="chart"
   data-ready={coastReady}
+  data-visible-laylines={visibleLaylines}
   data-visible-route-points={visibleRoutePoints}
   aria-label="Vessel position map"
 >
@@ -518,6 +572,23 @@
         <label>
           <input type="checkbox" bind:checked={prediction} /> 6-minute course predictor
         </label>
+        {#if sailChart}
+          <label>
+            <input type="checkbox" bind:checked={showLaylines} /> Upwind laylines
+          </label>
+          {#if showLaylines}
+            <label>
+              Target wind angle (°)<input
+                class="tack-angle"
+                type="number"
+                min="1"
+                max="89"
+                bind:value={tackAngle}
+              />
+            </label>
+            <small role="status">{laylineStatus}</small>
+          {/if}
+        {/if}
         {#each charts as chart}
           <button
             aria-pressed={selected?.url === chart.url}
@@ -533,7 +604,7 @@
       </div>
     {/if}
   </div>
-  {#if weather && overlay}
+  {#if overlay}
     <div class="field-legend" aria-label="Weather field legend">
       <strong>{overlay.field} · {fields[overlay.field]}</strong>
       <div class="legend-ramp" style:background={fieldGradient}></div>

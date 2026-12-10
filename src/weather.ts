@@ -37,6 +37,7 @@ export function weatherDisplay(field: Field): WeatherDisplay {
   };
 }
 export interface Layer {
+  origin?: { manifest: string; source: string; field: Field };
   bounds: [number, number, number, number];
   width: number;
   height: number;
@@ -104,7 +105,12 @@ export async function loadManifest(signal: AbortSignal): Promise<Manifest> {
           frame.url.startsWith('https://'),
       )
       .sort((a, b) => Date.parse(a.valid) - Date.parse(b.valid));
-    if (frames.length) layers[key] = { ...layer, frames };
+    if (frames.length)
+      layers[key] = {
+        ...layer,
+        frames,
+        origin: { manifest: endpoint.href, source: raw.source, field: key },
+      };
   }
   if (!Object.keys(layers).length) throw Error('No supported weather fields');
   await save?.(raw);
@@ -134,7 +140,23 @@ export async function loadFrame(
     a.every((n) => n === null || Number.isFinite(n));
   if (!valid(grid.values) || (grid.north !== undefined && !valid(grid.north)))
     throw Error('Invalid forecast grid');
-  await save?.(grid);
+  const time = Date.parse(validTime);
+  const adjacent = (offset: number) =>
+    Math.abs(Date.parse(layer.frames[index + offset]?.valid) - time) / 2 ||
+    1800000;
+  const { width, height, bounds, origin, run } = layer;
+  const info =
+    origin && run && Number.isFinite(Date.parse(run))
+      ? {
+          ...origin,
+          run,
+          valid: validTime,
+          from: time - Math.min(5400000, adjacent(-1)),
+          until: time + Math.min(5400000, adjacent(1)),
+          geometry: { width, height, bounds },
+        }
+      : undefined;
+  await save?.(grid, info);
   return { ...grid, cached };
 }
 function intensity(grid: Grid, i: number) {

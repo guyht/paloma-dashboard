@@ -94,6 +94,8 @@ footer b {
   top: 14px;
   left: 14px;
   max-width: calc(100% - 32px);
+  max-height: calc(100% - 28px);
+  overflow-y: auto;
   z-index: 1;
   box-shadow: 0 2px 12px #28434820;
 }
@@ -773,4 +775,11 @@ main.night {
 }
 .waypoint-panel .plan-actions {
   margin: 8px 0;
+}
+
+.tack-angle {
+  width: 4.5em;
+  min-height: 36px;
+  margin-left: .5em;
+  font: inherit;
 }

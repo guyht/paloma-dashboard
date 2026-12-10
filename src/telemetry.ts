@@ -36,6 +36,7 @@ export const instrumentGroups = [
 export const positionPath = 'navigation.position';
 const paths = [
   positionPath,
+  'environment.wind.directionTrue',
   'electrical.batteries.house.power',
   'electrical.batteries.house.capacity.stateOfCharge',
   ...instrumentGroups.flatMap((group) =>

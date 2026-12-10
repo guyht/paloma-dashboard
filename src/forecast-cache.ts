@@ -1,3 +1,17 @@
+import type { Field, Grid, Layer } from './weather';
+
+interface FrameInfo {
+  manifest: string;
+  source: string;
+  field: Field;
+  run: string;
+  valid: string;
+  from: number;
+  until: number;
+  geometry: Pick<Layer, 'bounds' | 'width' | 'height'>;
+}
+const infoHeader = 'x-paloma-frame-info';
+
 // Key frames by valid time and model run since providers can reuse frame URLs.
 const storeName = 'paloma-forecast-v1';
 const frameLimit = 32;
@@ -26,10 +40,13 @@ export async function forecastResponse(
   return { response, cached: false, save };
 
   // Storage availability and quota must never prevent rendering a live frame.
-  async function save(validated: unknown) {
+  async function save(validated: unknown, info?: FrameInfo) {
     if (!cache || signal.aborted) return;
     try {
-      await cache.put(key.href, Response.json(validated));
+      const headers = info
+        ? { [infoHeader]: encodeURIComponent(JSON.stringify(info)) }
+        : undefined;
+      await cache.put(key.href, Response.json(validated, { headers }));
       if (frameKey) {
         const frames = (await cache.keys()).filter((request) =>
           new URL(request.url).searchParams.has('_paloma_frame'),
@@ -45,4 +62,36 @@ export async function forecastResponse(
       /* Live response remains readable. */
     }
   }
+}
+
+export async function archivedFrame(
+  manifest: string,
+  field: Field,
+  time: number,
+  signal: AbortSignal,
+) {
+  const cache = await globalThis.caches?.open(storeName);
+  if (!cache) return;
+  let match: { info: FrameInfo; response: Response } | undefined;
+  for (const key of await cache.keys()) {
+    signal.throwIfAborted();
+    if (!new URL(key.url).searchParams.has('_paloma_frame')) continue;
+    const response = await cache.match(key);
+    const header = response?.headers.get(infoHeader);
+    if (!response || !header) continue;
+    const info: FrameInfo = JSON.parse(decodeURIComponent(header));
+    if (
+      info.manifest !== manifest ||
+      info.field !== field ||
+      Date.parse(info.run) > time ||
+      time < info.from ||
+      time >= info.until
+    )
+      continue;
+    if (!match || Date.parse(info.run) > Date.parse(match.info.run)) {
+      match = { info, response };
+    }
+  }
+  if (match)
+    return { info: match.info, grid: (await match.response.json()) as Grid };
 }

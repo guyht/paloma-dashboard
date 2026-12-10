@@ -93,7 +93,7 @@ A 60-case Chromium verification passed on the four layouts. The release rehearsa
 
 ### Outstanding coverage
 
-Archived model runs, lightning and satellite overlays remain open. The Signal K History API integration still needs a check against an onboard history database. Chart work includes laylines and annotations. Saved waypoint details are covered in iteration 9. Test coverage on physical iPads and phones, Safari, onboard hardware and non-simulated sensor and weather feeds remains outstanding.
+Lightning and satellite overlays remain open. Local replay of visited model frames is covered in iteration 10. The Signal K History API integration still needs a check against an onboard history database. Chart annotations remain open. Upwind laylines are covered in iteration 11. Saved waypoint details are covered in iteration 9. Test coverage on physical iPads and phones, Safari, onboard hardware and non-simulated sensor and weather feeds remains outstanding.
 
 ### Iteration 8 · shared weather and history timeline
 
@@ -122,3 +122,26 @@ Pages → Waypoints reads the Signal K waypoint catalogue. A mark can be placed 
 The browser checks use an isolated Signal K resource and course service. They verify saved changes after a reload, provider metadata, GPX escaping, chart placement and movement, route insertion and protection of the active destination.
 
 The 80-case regression run passed. After adding chart placement and movement, eight waypoint checks passed against the final package build across the four Chromium layouts. The Signal K installation rehearsal loaded coastline and live speed. The preview on port 5174 opened the catalogue and cancelled a draft without writing a mark.
+
+
+### Iteration 10 · archived forecasts on the history timeline
+
+A visited, validated forecast frame retains its field, source, issue time, validity window and grid geometry alongside its values in the existing 32-frame browser cache. History can replay the newest retained run issued by the selected time that covers that hour. Frame windows meet halfway between successive model times, with at most 90 minutes on either side of a frame and a 30-minute allowance at a single-frame edge. Cached frames from earlier dashboard versions acquire archive metadata when revisited online.
+
+The chart legend shows the field's units and valid time. The panel identifies the archived run separately from recorded instruments and samples the grid at the recorded vessel fix when available. Browsing an uncached hour clears the layer. Playback uses the local archive without fetching model data.
+
+| Desktop | iPad landscape | iPad portrait | Phone |
+|---|---|---|---|
+| [Archive](evidence/iteration-10/archive-desktop.png) | [Archive](evidence/iteration-10/archive-ipad-landscape.png) | [Archive](evidence/iteration-10/archive-ipad-portrait.png) | [Archive](evidence/iteration-10/archive-phone.png) |
+
+The regression fixture reuses a provider URL for two model runs, blocks the feed and checks the earlier run's 16-knot value at a recorded fix. It also checks that selecting an uncovered hour clears the chart legend without requesting weather data.
+
+### Iteration 11 · upwind laylines
+
+Chart sources on the Sail chart has an opt-in layline overlay. Two great-circle segments extend back from the active waypoint by the current boat-to-waypoint distance. They use Signal K true-wind direction and an adjustable fixed angle between 1° and 89°. Port uses a dashed line and starboard uses dots. This implementation assumes a wind-relative course without a current or leeway correction. It clears the geometry if the destination, fresh wind direction or vessel fix becomes unavailable.
+
+| Desktop | iPad landscape | iPad portrait | Phone |
+|---|---|---|---|
+| [Laylines](evidence/iteration-11/laylines-desktop.png) | [Laylines](evidence/iteration-11/laylines-ipad-landscape.png) | [Laylines](evidence/iteration-11/laylines-ipad-portrait.png) | [Laylines](evidence/iteration-11/laylines-phone.png) |
+
+The archive regression run passed all 88 cases across four Chromium viewports. The combined build passed 16 focused archive, navigation and layline checks. Follow-up runs passed all 12 layline checks, including wind loss and recovery, plus four archive checks with overlapping forecast validity. The install rehearsal loaded coastline and live speed through Signal K. A separate check on the running preview verified two rendered laylines and the empty-archive state.

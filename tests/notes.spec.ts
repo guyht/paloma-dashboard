@@ -27,6 +27,13 @@ test('place, reopen, move and delete a chart annotation', async ({
   await expect(page.getByText('Note saved')).toBeVisible();
   await page.reload();
   const pin = page.getByLabel('Chart note: West entrance', { exact: true });
+  const measure = page.getByRole('button', { name: 'Measure distance and bearing' });
+  await measure.click();
+  await expect(pin).toHaveAttribute('inert', '');
+  const bounds = (await pin.boundingBox())!;
+  await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  await expect(page.locator('.measure-result [role=status]')).toHaveText('Tap end point');
+  await measure.click();
   await pin.click();
   const panel = page.getByRole('complementary', { name: 'Chart notes' });
   await expect(panel.getByText('Keep the old pier in sight.')).toBeVisible();

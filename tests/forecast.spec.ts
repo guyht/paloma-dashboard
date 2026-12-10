@@ -622,3 +622,71 @@ test('inspect simulated air temperature, sea temperature and cloud cover', async
   await field.scrollIntoViewIfNeeded();
   await captureChart(page, 'cloud-cover-' + info.project.name);
 });
+
+test('pick a forecast at a visible AIS contact without leaving Weather', async ({
+  page,
+  request,
+}, info) => {
+  const vessel = await (await request.get('/signalk/v1/api/self')).json();
+  await page.routeWebSocket('**/signalk/v1/stream*', (socket) => {
+    const server = socket.connectToServer();
+    server.onMessage((raw) => {
+      socket.send(raw);
+      if (typeof raw !== 'string') return;
+      const frame = JSON.parse(raw);
+      if (frame.context !== vessel) return;
+      for (const update of frame.updates ?? []) {
+        const fix = update.values?.find(
+          (entry: { path: string }) => entry.path === 'navigation.position',
+        )?.value;
+        if (!fix) continue;
+        socket.send(
+          JSON.stringify({
+            context: 'vessels.urn:mrn:imo:mmsi:999000003',
+            updates: [
+              {
+                timestamp: update.timestamp,
+                values: [
+                  { path: 'name', value: 'Weather test contact' },
+                  {
+                    path: 'navigation.position',
+                    value: {
+                      longitude: fix.longitude + 0.004,
+                      latitude: fix.latitude,
+                    },
+                  },
+                ],
+              },
+            ],
+          }),
+        );
+      }
+    });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Pages', exact: true }).click();
+  await page.getByRole('button', { name: 'Weather', exact: true }).click();
+  const panel = page.getByRole('complementary', { name: 'Weather forecast' });
+  const contact = page.locator(
+    'button.traffic-marker[aria-label="Inspect Weather test contact"]',
+  );
+  await expect(contact).toHaveAttribute('inert', '');
+  await expect(panel.locator('strong')).toHaveText(/kn$/);
+  // Place the tap over the displayed target, as a person picking its weather would.
+  const point = await contact.boundingBox();
+  expect(point).toBeTruthy();
+  const x = point!.x + point!.width / 2,
+    y = point!.y + point!.height / 2;
+  if (info.project.use.hasTouch) await page.touchscreen.tap(x, y);
+  else await page.mouse.click(x, y);
+  await expect(
+    panel.getByRole('button', { name: 'Use vessel position' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('img', { name: 'Picked weather point' }),
+  ).toBeVisible();
+  await captureChart(page, 'ais-weather-' + info.project.name);
+  await page.getByRole('button', { name: 'Pages', exact: true }).click();
+  await page.getByRole('button', { name: 'Chart', exact: true }).click();
+  await expect(contact).not.toHaveAttribute('inert', '');
+});

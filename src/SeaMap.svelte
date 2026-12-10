@@ -906,6 +906,7 @@
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'chart-note-pin';
+      button.inert = measuring && !onmarkpick;
       button.textContent = n.title;
       button.setAttribute('aria-label', 'Chart note: ' + n.title);
       button.onclick = (event) => {
@@ -956,7 +957,8 @@
         contacts.set(target.id, marker);
       }
       const element = marker.getElement();
-      element.inert = planning;
+      // Keep the target visible while the current tool owns the chart tap.
+      element.inert = planning || weather || measuring || browseTracks || Boolean(onmarkpick);
       element.setAttribute('aria-label', 'Inspect ' + target.name);
       const motion = targetState(target, now);
       element.setAttribute('aria-pressed', String(target.id === selectedContactId));

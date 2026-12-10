@@ -1087,3 +1087,9 @@ All twelve Energy checks passed across the four Chromium profiles. The integrati
 The Weather chart draws moving trails from the selected wind frame’s east and north components. Trails follow chart bearing, skip missing and calm cells, and resize with the viewport. Their density and refresh rate are capped. Reduced motion and hidden tabs pause the animation, and stale wind or a change of field clears it. The Wind trails and Direction arrows controls are independent.
 
 Four Chromium checks sampled changing canvas pixels and exercised reduced motion, field selection, the operator toggle and stale data. Strict checking and installed-package verification passed. [Screenshots](evidence/iteration-182/)
+
+### Iteration 183 · chart tools keep control of the tap
+
+The 580-case baseline exposed three phone weather checks in which a moving AIS target intercepted a chart tap and opened Traffic. Targets now pass taps through while inspecting weather, measuring, browsing recorded tracks or placing marks. Chart notes also pass measurement taps through. Normal chart inspection returns when the tool closes.
+
+All sixteen targeted forecast, radar, GPS-loss and overlapping-contact scenarios passed across the four Chromium layouts. Eight chart-note checks passed, including placing a measurement over a note and reopening the note after closing the tool. Type checking and installed-package verification passed. [Screenshots](evidence/iteration-183/)

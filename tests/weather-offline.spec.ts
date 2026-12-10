@@ -16,7 +16,7 @@ test('reuse the visited forecast frame during a feed outage', async ({
   await openWeather();
   await expect(panel).toContainText('Cached forecast');
   await expect(panel.getByLabel('Direction arrows')).toBeChecked();
-  await panel.getByLabel('Forecast time').fill('12');
+  await panel.getByLabel('Viewing time').fill('12');
   await expect(panel).toContainText('Weather frame unavailable');
   await expect(panel.getByLabel('Direction arrows')).toHaveCount(0);
 });

@@ -5,10 +5,11 @@
   import AnchorWatch from './AnchorWatch.svelte';
   import type { Watch } from './anchor';
   import { RouteEditor } from './routes.svelte';
+  import TimeAxis from './TimeAxis.svelte';
   import WeatherPanel from './WeatherPanel.svelte';
   import TidePanel from './TidePanel.svelte';
   import PassagePanel from './PassagePanel.svelte';
-  import type { Overlay } from './weather';
+  import { weatherDisplay, type Overlay } from './weather';
   import type { Point } from './traffic';
   import { Menu } from '@lucide/svelte';
   import SystemsPanel from './SystemsPanel.svelte';
@@ -47,8 +48,20 @@
     overlay = $state.raw<Overlay | null>(null),
     picked = $state<Point>();
   let course = $state.raw<Course | null>(null);
+  let offset = $state(0),
+    selectedInstant = $state<number>();
+  function scrub(hours: number) {
+    offset = hours;
+    selectedInstant = hours === 0 ? undefined : Date.now() + hours * 3600000;
+    page = hours < 0 ? 'History' : 'Weather';
+  }
   const editor = new RouteEditor();
   let mode = $state<'Plan' | 'Sail' | 'Anchor'>('Sail');
+  let weatherViews = $state({
+    Plan: weatherDisplay('wind'),
+    Sail: weatherDisplay('wind'),
+    Anchor: weatherDisplay('swell'),
+  });
   let anchorMode = $derived(mode === 'Anchor');
   let watch = $state<Watch | null>(null);
   let traffic = $state<Record<string, Samples>>({}),
@@ -152,6 +165,9 @@
           </button>
         {/each}
       </nav>
+      {#if page === 'History'}<span class="history-banner">
+          Viewing history
+        </span>{/if}
       <span class="connection" class:live={status === 'Connected'}>
         Signal K · {status}
       </span><time>
@@ -173,6 +189,8 @@
           {#each pages as destination}<button
               aria-pressed={page === destination}
               onclick={() => {
+                offset = 0;
+                selectedInstant = undefined;
                 page = destination;
                 menu = false;
                 showTraffic = false;
@@ -213,7 +231,9 @@
       onpick={(p) => (picked = p)}
       {course}
       {editor}
-      {targets}
+      targets={page === 'Weather' && !weatherViews[mode].traffic ? [] : targets}
+      showRoute={page !== 'Weather' || weatherViews[mode].route}
+      showWaypoints={page !== 'Weather' || weatherViews[mode].waypoints}
       {now}
       onselect={selectTarget}
       {watch}
@@ -232,19 +252,45 @@
             {vessel}
             {now}
           />{/key}
-      {:else if page === 'History'}<HistoryPanel
-          {vessel}
-          {storageError}
-          ontrack={(rows, index) => {
-            replay = rows;
-            cursor = index;
-          }}
-          onclose={() => (page = 'Chart')}
-        />
-      {:else if page === 'Weather'}<WeatherPanel
-          point={picked ?? position}
-          onoverlay={(o) => (overlay = o)}
-        />
+      {:else if page === 'History' || page === 'Weather'}
+        <aside
+          class="plan-panel weather-panel"
+          aria-label={page === 'History'
+            ? 'Recorded tracks'
+            : 'Weather forecast'}
+        >
+          <div class="panel-heading">
+            <h1>{page === 'History' ? 'Recorded tracks' : 'Weather'}</h1>
+            {#if page === 'History'}<button onclick={() => (page = 'Chart')}>
+                Back to live
+              </button>{/if}
+          </div>
+          <TimeAxis {offset} onchange={scrub} />
+          {#if page === 'History'}<HistoryPanel
+              instant={selectedInstant}
+              onbrowse={() => {
+                selectedInstant = undefined;
+                offset = 0;
+              }}
+              {vessel}
+              {storageError}
+              ontrack={(rows, index) => {
+                replay = rows;
+                cursor = index;
+              }}
+            />
+          {:else}<WeatherPanel
+              display={weatherViews[mode]}
+              onchange={(patch) => {
+                weatherViews[mode] = { ...weatherViews[mode], ...patch };
+              }}
+              {now}
+              instant={selectedInstant}
+              point={picked ?? position}
+              onoverlay={(o) => (overlay = o)}
+            />
+          {/if}
+        </aside>
       {:else if page === 'Tides'}<TidePanel {position} />
       {:else if page === 'Passage'}<PassagePanel />
       {:else if mode === 'Plan'}<PlanPanel

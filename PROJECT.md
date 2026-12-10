@@ -93,4 +93,19 @@ A 60-case Chromium verification passed on the four layouts. The release rehearsa
 
 ### Outstanding coverage
 
-The shared recorded/forecast timeline, server-backed history, archived model runs, labelled isobars, lightning and satellite overlays remain open. Chart work includes laylines, waypoint details and annotations. Test coverage on physical iPads and phones, Safari, onboard hardware and non-simulated sensor and weather feeds remains outstanding.
+Archived model runs, lightning and satellite overlays remain open. The Signal K History API integration still needs a check against an onboard history database. Chart work includes laylines, waypoint details and annotations. Test coverage on physical iPads and phones, Safari, onboard hardware and non-simulated sensor and weather feeds remains outstanding.
+
+### Iteration 8 · shared weather and history timeline
+
+Weather and History share the same time control across the last 24 hours and the next 48 hours. The live vessel retains its own marker during playback. Scrubbing into the past requests a ten-second Signal K history series around the selected time. The client matches the recorded position and instruments from the same row, leaves gaps visible and falls back to local recordings when needed. The history API checks use a controlled HTTP response. The simulator also exercises the missing-provider path.
+
+Forecast playback selects a valid frame for the cursor time. Wind arrows, 4 hPa pressure contours, route lines, waypoints and AIS can be switched independently. The field legend uses the renderer's colour ramp and units. Plan and Sail start with Wind, Anchor starts with Swell when available, and each workspace retains its selection during the session.
+
+| Chromium viewport | Forecast and pressure | Recorded instruments |
+|---|---|---|
+| Desktop | [Forecast](evidence/iteration-8/timeline-desktop.png) | [Recording](evidence/iteration-8/recorded-desktop.png) |
+| iPad landscape | [Forecast](evidence/iteration-8/timeline-ipad-landscape.png) | [Recording](evidence/iteration-8/recorded-ipad-landscape.png) |
+| iPad portrait | [Forecast](evidence/iteration-8/timeline-ipad-portrait.png) | [Recording](evidence/iteration-8/recorded-ipad-portrait.png) |
+| Phone | [Forecast](evidence/iteration-8/timeline-phone.png) | [Recording](evidence/iteration-8/recorded-phone.png) |
+
+The 72-case Chromium run passed, followed by 32 targeted checks after adding the history provider and pressure overlays. The packaged webapp rendered its chart and live speed from an isolated Signal K installation. A separate session on the live preview exercised pressure contours, AIS visibility and consecutive playback steps. The WebKit download returned HTTP 403. Safari and physical device checks remain open.

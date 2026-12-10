@@ -18,6 +18,24 @@ export const fields = {
   cloud: '%',
 } as const;
 export type Field = keyof typeof fields;
+export interface WeatherDisplay {
+  field: Field;
+  arrows: boolean;
+  isobars: boolean;
+  route: boolean;
+  waypoints: boolean;
+  traffic: boolean;
+}
+export function weatherDisplay(field: Field): WeatherDisplay {
+  return {
+    field,
+    arrows: true,
+    isobars: false,
+    route: true,
+    waypoints: true,
+    traffic: true,
+  };
+}
 export interface Layer {
   bounds: [number, number, number, number];
   width: number;
@@ -36,14 +54,22 @@ export interface Grid {
   values: (number | null)[];
   north?: (number | null)[];
 }
-export interface Overlay {
+export interface ChartImage {
   image: string;
   corners: [Point, Point, Point, Point];
+}
+export interface Overlay extends ChartImage {
+  field: Field;
+  valid: string;
+  pressure?: ChartImage;
   opacity: number;
 }
 export async function loadManifest(signal: AbortSignal): Promise<Manifest> {
   const endpoint = new URL('weather/manifest.json', document.baseURI);
-  const { response, cached, save } = await forecastResponse(endpoint.href, signal);
+  const { response, cached, save } = await forecastResponse(
+    endpoint.href,
+    signal,
+  );
   const raw = await response.json();
   if (raw.v !== 1 || !raw.layers || typeof raw.source !== 'string')
     throw Error('Invalid weather manifest');
@@ -127,7 +153,7 @@ export function sample(layer: Layer, grid: Grid, p: Point) {
     y = Math.round(((n - p[1]) / (n - s)) * (layer.height - 1));
   return intensity(grid, y * layer.width + x);
 }
-const limits: Record<Field, [number, number]> = {
+export const limits: Record<Field, [number, number]> = {
   wind: [0, 45],
   gust: [0, 60],
   current: [0, 5],
@@ -144,25 +170,29 @@ const limits: Record<Field, [number, number]> = {
   temp: [0, 40],
   sst: [0, 35],
 };
+const ramp = [
+  [40, 77, 122],
+  [59, 165, 164],
+  [214, 217, 113],
+  [233, 137, 85],
+  [153, 68, 150],
+];
+export const fieldGradient =
+  'linear-gradient(to right,' +
+  ramp.map((c) => 'rgb(' + c.join(',') + ')').join(',') +
+  ')';
 export function fieldImage(
   layer: Layer,
   grid: Grid,
   field: Field,
   arrows = false,
-): Omit<Overlay, 'opacity'> {
+): ChartImage {
   const canvas = document.createElement('canvas');
   canvas.width = layer.width;
   canvas.height = layer.height;
   const ctx = canvas.getContext('2d')!,
     pixels = ctx.createImageData(layer.width, layer.height);
   const [lo, hi] = limits[field];
-  const ramp = [
-    [40, 77, 122],
-    [59, 165, 164],
-    [214, 217, 113],
-    [233, 137, 85],
-    [153, 68, 150],
-  ];
   for (let i = 0; i < grid.values.length; i++) {
     const v = intensity(grid, i);
     if (v === null) continue;

@@ -32,3 +32,5 @@ Run `HELM_EVIDENCE=evidence/review npm run verify` to collect screenshots from e
 Run `npm run verify:package` to build the release archive, unpack it on an isolated Signal K simulator and launch Chromium against the installed webapp. The rehearsal uses ports 3012, 8392 and 10122. The archive is written to `release/paloma-dashboard-1.0.0.tgz`.
 
 The weather inspector caches the last successfully validated manifest and up to 32 forecast frames in browsers with Cache Storage. It identifies replayed forecasts and reports gaps when a requested frame was never cached. Local track history uses IndexedDB and records fresh position and instrument readings while the helm is open.
+
+Weather and History share a time axis from 24 hours ago to 48 hours ahead. Past selections use the Signal K v2 history values API when available and fall back to a matching on-device sample. A dashed line marks the recorded track after the historical cursor. Forecast selections keep the vessel live and show the selected model frame's valid time, units and colour scale. Pressure contours use a matching pressure frame at 4 hPa intervals.

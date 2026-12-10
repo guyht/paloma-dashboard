@@ -49,8 +49,20 @@ export function installChartLayers(chart: Map) {
     id: 'track-history',
     source: 'recording',
     type: 'line',
-    filter: ['==', '$type', 'LineString'],
+    filter: ['all', ['==', '$type', 'LineString'], ['!has', 'after']],
     paint: { 'line-color': '#338b83', 'line-width': 3 },
+  });
+  chart.addLayer({
+    id: 'track-after-cursor',
+    source: 'recording',
+    type: 'line',
+    filter: ['==', 'after', true],
+    paint: {
+      'line-color': '#338b83',
+      'line-width': 2,
+      'line-opacity': 0.55,
+      'line-dasharray': [3, 3],
+    },
   });
   chart.addLayer({
     id: 'track-cursor',

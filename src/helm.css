@@ -666,4 +666,85 @@ main.night {
   color: #a2b9bc;
 }
 
-.panel-slot:not([hidden]) { display: contents; }
+.panel-slot:not([hidden]) {
+  display: contents;
+}
+
+.time-axis {
+  padding: 0.5rem 0;
+}
+.axis-scale {
+  display: grid;
+  grid-template-columns: 1fr 2fr auto;
+  color: inherit;
+  font:
+    0.75rem ui-monospace,
+    monospace;
+}
+
+.weather-panel label:has(> input[type='checkbox']) {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  gap: 8px;
+  margin: 2px 0;
+}
+.weather-panel input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  min-height: 18px;
+  accent-color: #287e75;
+}
+.time-axis input[type='range'] {
+  width: 100%;
+  padding: 0;
+  min-height: 32px;
+  accent-color: #287e75;
+}
+.axis-scale {
+  margin-bottom: 8px;
+}
+.weather-panel summary {
+  cursor: pointer;
+  padding: 8px 0;
+}
+
+.field-legend {
+  position: absolute;
+  left: 12px;
+  bottom: 36px;
+  width: 146px;
+  padding: 8px 11px;
+  border-radius: 8px;
+  background: #101e23ed;
+  color: #f1f8f8;
+  font:
+    0.72rem ui-monospace,
+    monospace;
+  pointer-events: none;
+}
+.field-legend strong {
+  text-transform: uppercase;
+}
+.legend-ramp {
+  height: 7px;
+  border-radius: 2px;
+  margin: 6px 0 2px;
+}
+.legend-limits {
+  display: flex;
+  justify-content: space-between;
+}
+.field-legend small {
+  color: #b8cece;
+}
+.history-banner {
+  color: #f5c16b;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+@media (max-width: 540px) {
+  header:has(.history-banner) .connection {
+    display: none;
+  }
+}

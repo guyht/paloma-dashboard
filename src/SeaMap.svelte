@@ -13,7 +13,7 @@
   import 'maplibre-gl/dist/maplibre-gl.css';
   import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
   import type { RecordPoint } from './records';
-  import type { Overlay } from './weather';
+  import { fields, limits, fieldGradient, type Overlay } from './weather';
   import type { Point } from './traffic';
   import type { Course } from './course';
   import { leg } from './routes.svelte';
@@ -40,6 +40,8 @@
     editor,
     course,
     targets,
+    showRoute,
+    showWaypoints,
     now,
     onselect,
     speed,
@@ -47,6 +49,8 @@
     heading,
   }: {
     targets: Target[];
+    showRoute: boolean;
+    showWaypoints: boolean;
     now: number;
     onselect: (id: string) => void;
     watch: Watch | null;
@@ -239,6 +243,16 @@
   });
   $effect(() => {
     if (!map || !coastReady) return;
+    map.setLayoutProperty(
+      'route-line',
+      'visibility',
+      showRoute ? 'visible' : 'none',
+    );
+    map.setLayoutProperty(
+      'route-points',
+      'visibility',
+      showWaypoints ? 'visible' : 'none',
+    );
     const points = planning
       ? editor.points
       : course?.points.length
@@ -266,23 +280,38 @@
   });
   $effect(() => {
     if (!map || !coastReady) return;
-    if (map.getLayer('weather')) map.removeLayer('weather');
-    if (map.getSource('weather')) map.removeSource('weather');
-    if (!overlay || !weather) return;
-    map.addSource('weather', {
-      type: 'image',
-      url: overlay.image,
-      coordinates: overlay.corners,
-    });
-    map.addLayer(
-      {
-        id: 'weather',
-        source: 'weather',
-        type: 'raster',
-        paint: { 'raster-opacity': overlay.opacity, 'raster-fade-duration': 0 },
-      },
-      'watch-fill',
-    );
+    for (const id of ['weather', 'isobars'] as const) {
+      const image = id === 'weather' ? overlay : overlay?.pressure;
+      if (!weather || !image || !overlay) {
+        if (map.getLayer(id)) map.removeLayer(id);
+        if (map.getSource(id)) map.removeSource(id);
+        continue;
+      }
+      const source = map.getSource<import('maplibre-gl').ImageSource>(id);
+      if (source)
+        source.updateImage({ url: image.image, coordinates: image.corners });
+      else {
+        map.addSource(id, {
+          type: 'image',
+          url: image.image,
+          coordinates: image.corners,
+        });
+        map.addLayer(
+          {
+            id,
+            source: id,
+            type: 'raster',
+            paint: { 'raster-fade-duration': 0 },
+          },
+          'watch-fill',
+        );
+      }
+      map.setPaintProperty(
+        id,
+        'raster-opacity',
+        id === 'isobars' ? 0.85 : overlay.opacity,
+      );
+    }
   });
   $effect(() => {
     if (!map || !coastReady) return;
@@ -300,6 +329,15 @@
         geometry: {
           type: 'LineString',
           coordinates: replay.slice(0, cursor + 1).map((r) => r.position),
+        },
+      });
+    if (cursor >= 0 && cursor < replay.length - 1)
+      features.push({
+        type: 'Feature',
+        properties: { after: true },
+        geometry: {
+          type: 'LineString',
+          coordinates: replay.slice(cursor).map((r) => r.position),
         },
       });
     map
@@ -476,6 +514,24 @@
       </div>
     {/if}
   </div>
+  {#if weather && overlay}
+    <div class="field-legend" aria-label="Weather field legend">
+      <strong>{overlay.field} · {fields[overlay.field]}</strong>
+      <div class="legend-ramp" style:background={fieldGradient}></div>
+      <div class="legend-limits">
+        <span>{limits[overlay.field][0]}</span><span>
+          {limits[overlay.field][1]}
+        </span>
+      </div>
+      <small>
+        {new Date(overlay.valid).toLocaleString([], {
+          weekday: 'short',
+          hour: '2-digit',
+          minute: '2-digit',
+        })}
+      </small>
+    </div>
+  {/if}
   {#if error}<p class="map-error" role="alert">{error}</p>{/if}
   <button
     class="measure"

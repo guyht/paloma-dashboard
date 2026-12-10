@@ -12,13 +12,13 @@ test('inspect a forecast field, scrub time and return to now', async ({
   await panel.getByLabel('Direction arrows').uncheck();
   await panel.getByLabel('Weather field').selectOption('swell');
   await expect(panel.getByLabel('Direction arrows')).toHaveCount(0);
-  await panel.getByLabel('Forecast time').fill('5');
+  await panel.getByLabel('Viewing time').fill('5');
   await page.locator('.canvas').click({ position: { x: 170, y: 180 } });
   await expect(panel.locator('strong')).toHaveText(/^\d+\.\d m$/);
   await panel.getByRole('button', { name: 'Play', exact: true }).click();
-  await expect(panel.getByLabel('Forecast time')).not.toHaveValue('5');
+  await expect(panel.getByLabel('Viewing time')).not.toHaveValue('5');
   await panel.getByRole('button', { name: 'Back to now' }).click();
-  await expect(panel.getByLabel('Forecast time')).toHaveValue(/^[01]$/);
+  await expect(panel.getByLabel('Viewing time')).toHaveValue(/^[01]$/);
   await captureChart(page, 'weather-' + info.project.name);
 });
 

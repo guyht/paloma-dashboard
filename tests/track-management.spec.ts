@@ -270,3 +270,31 @@ test('summarise valid recorded SOG including stops and retain missing speed', as
     maximum: undefined,
   });
 });
+
+test('replay a return crossing on the short arc without changing the recorded fixes', async () => {
+  const { trackCoordinates } = await import('../src/track-display');
+  for (const direction of [1, -1]) {
+    const fixes = [179, -179, -178, 179].map((longitude, time): RecordPoint => ({
+      vessel: 'test',
+      time,
+      position: [longitude * direction, time],
+      readings: {},
+    }));
+    const recorded = structuredClone(fixes);
+    expect(trackCoordinates(fixes)).toEqual(
+      [179, 181, 182, 179].map((longitude, index) => [longitude * direction, index]),
+    );
+    expect(fixes).toEqual(recorded);
+  }
+});
+
+test('leave gaps in replay before and after the selected fix', async () => {
+  const { replayLines } = await import('../src/track-display');
+  const fixes = [0, 10, 60, 70, 80, 140, 150].map((seconds, index): RecordPoint => ({
+    time: seconds * 1000, vessel: 'test', readings: {}, position: [index, 0],
+  }));
+  const lines = replayLines(fixes, 3);
+  expect(lines.map(line => line.geometry.coordinates.map(point => point[0])))
+    .toEqual([[0, 1], [2, 3], [3, 4], [5, 6]]);
+  expect(lines.map(line => Boolean(line.properties?.after))).toEqual([false, false, true, true]);
+});

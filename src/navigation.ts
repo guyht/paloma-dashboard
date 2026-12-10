@@ -1,5 +1,9 @@
 import type { Point } from './traffic';
 
+export function nearLongitude(longitude: number, reference: number) {
+  return longitude + 360 * Math.round((reference - longitude) / 360);
+}
+
 // Round the whole angle first so 59.9995 minutes carries into the degrees.
 function degreesMinutes(value: number, width: number): string {
   const thousandths = Math.round(Math.abs(value) * 60_000);

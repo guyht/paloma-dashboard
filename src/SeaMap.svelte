@@ -1,6 +1,6 @@
 <script lang="ts">
   import { installChartLayers } from './chart-layers';
-  import { formatPosition, projectCourse, upwindLaylines } from './navigation';
+  import { nearLongitude, formatPosition, projectCourse, upwindLaylines } from './navigation';
   import { onMount } from 'svelte';
   import {
     Map,
@@ -13,7 +13,7 @@
   import 'maplibre-gl/dist/maplibre-gl.css';
   import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
   import { formatReading } from './telemetry';
-  import { savedTrackFeatures, speedBands, trackTime } from './track-display';
+  import { replayLines, savedTrackFeatures, speedBands, trackTime } from './track-display';
   import type { TideStation } from './tides';
   import type { RecordPoint } from './records';
   import { fields, scaleLabels, fieldGradient, weatherTime, type Overlay } from './weather';
@@ -250,9 +250,6 @@
         ),
       );
     }
-  }
-  function nearLongitude(longitude: number, reference: number) {
-    return longitude + 360 * Math.round((reference - longitude) / 360);
   }
   function distanceToLeg(
     tap: { x: number; y: number },
@@ -770,24 +767,9 @@
         properties: {},
         geometry: { type: 'Point', coordinates: replay[cursor].position },
       });
-    if (!browseTracks && cursor > 0)
-      features.push({
-        type: 'Feature',
-        properties: {},
-        geometry: {
-          type: 'LineString',
-          coordinates: replay.slice(0, cursor + 1).map((r) => r.position),
-        },
-      });
-    if (!browseTracks && cursor >= 0 && cursor < replay.length - 1)
-      features.push({
-        type: 'Feature',
-        properties: { after: true },
-        geometry: {
-          type: 'LineString',
-          coordinates: replay.slice(cursor).map((r) => r.position),
-        },
-      });
+    if (!browseTracks) {
+      for (const line of replayLines(replay, cursor)) features.push(line);
+    }
     map
       .getSource<GeoJSONSource>('recording')
       ?.setData({ type: 'FeatureCollection', features });

@@ -1,3 +1,4 @@
+import { nearLongitude } from './navigation';
 import { trackSegments, type RecordPoint } from './records';
 import type { Point } from './traffic';
 
@@ -22,6 +23,34 @@ function speedBand(row: RecordPoint) {
   return Number.isFinite(speed) && speed >= 0 ? Math.min(3, Math.floor(speed / 3)) : 4;
 }
 
+export function trackCoordinates(rows: RecordPoint[]): Point[] {
+  let previous = rows[0]?.position[0];
+  return rows.map(({ position: [lon, lat] }) => {
+    previous = nearLongitude(lon, previous);
+    return [previous, lat];
+  });
+}
+
+export function replayLines(rows: RecordPoint[], cursor: number): GeoJSON.Feature<GeoJSON.LineString>[] {
+  const features: GeoJSON.Feature<GeoJSON.LineString>[] = [];
+  if (!rows[cursor]) return features;
+  let offset = 0;
+  for (const segment of trackSegments(rows)) {
+    const path = trackCoordinates(segment);
+    const split = Math.max(0, Math.min(cursor - offset, path.length - 1));
+    if (split > 0) features.push({
+      type: 'Feature', properties: {},
+      geometry: { type: 'LineString', coordinates: path.slice(0, split + 1) },
+    });
+    if (split < path.length - 1) features.push({
+      type: 'Feature', properties: { after: true },
+      geometry: { type: 'LineString', coordinates: path.slice(split) },
+    });
+    offset += path.length;
+  }
+  return features;
+}
+
 export function savedTrackFeatures(
   rows: RecordPoint[],
 ): GeoJSON.FeatureCollection {
@@ -36,29 +65,21 @@ export function savedTrackFeatures(
       });
       continue;
     }
-    let previous: Point | undefined;
+    const coordinates = trackCoordinates(fixes);
     let previousBand = -1;
     let segment: Point[] = [];
-    for (const row of fixes) {
-      const [lon, lat] = row.position;
-      const point: Point = [
-        previous ? lon + 360 * Math.round((previous[0] - lon) / 360) : lon,
-        lat,
-      ];
-      if (previous) {
-        const band = speedBand(row);
-        if (band !== previousBand) {
-          segment = [previous];
-          features.push({
-            type: 'Feature',
-            properties: { colour: speedBands[band].colour },
-            geometry: { type: 'LineString', coordinates: segment },
-          });
-          previousBand = band;
-        }
-        segment.push(point);
+    for (let i = 1; i < fixes.length; i++) {
+      const band = speedBand(fixes[i]);
+      if (band !== previousBand) {
+        segment = [coordinates[i - 1]];
+        features.push({
+          type: 'Feature',
+          properties: { colour: speedBands[band].colour },
+          geometry: { type: 'LineString', coordinates: segment },
+        });
+        previousBand = band;
       }
-      previous = point;
+      segment.push(coordinates[i]);
     }
   }
   return { type: 'FeatureCollection', features };

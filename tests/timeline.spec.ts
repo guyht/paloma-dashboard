@@ -236,3 +236,43 @@ test('UTC calendar labels stay aligned when scrubbing across a new year', async 
   await expect(page.locator('.time-axis time')).toHaveAttribute('datetime', '2027-01-01T23:00:00.000Z');
   await captureChart(page, 'utc-calendar-' + info.project.name);
 });
+
+test('replay positions on both sides of the date line', async ({ page }, info) => {
+  await page.routeWebSocket('**/signalk/v1/stream*', socket => {
+    let ownVessel: string | undefined;
+    const server = socket.connectToServer();
+    server.onMessage(raw => {
+      if (typeof raw !== 'string') return socket.send(raw);
+      const frame = JSON.parse(raw);
+      if (frame.self) ownVessel = frame.self;
+      if (frame.context === ownVessel || frame.context === 'vessels.self') {
+        for (const update of frame.updates ?? []) {
+          for (const field of update.values ?? []) {
+            if (field.path === 'navigation.position') field.value = { longitude: 179.98, latitude: 0 };
+          }
+        }
+      }
+      socket.send(JSON.stringify(frame));
+    });
+  });
+  await page.route('**/signalk/v2/api/history/values?**', route => {
+    const query = new URL(route.request().url()).searchParams;
+    const time = Date.parse(query.get('from')!) + 7200000;
+    return route.fulfill({ json: {
+      context: query.get('context'),
+      values: [{ path: 'navigation.position' }],
+      data: [
+        [new Date(time - 10000).toISOString(), [179.96, -0.02]],
+        [new Date(time).toISOString(), [-179.99, 0.02]],
+        [new Date(time + 10000).toISOString(), [-179.94, 0.04]],
+      ],
+    } });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Pages' }).click();
+  await page.getByRole('button', { name: 'Weather', exact: true }).click();
+  await page.getByLabel('Viewing time').fill('-2');
+  await expect(page.getByText(/Track to selected fix/)).toContainText('3.84 nm');
+  await expect(page.getByLabel('Selected recorded fix')).toBeInViewport();
+  await captureChart(page, 'dateline-replay-' + info.project.name);
+});

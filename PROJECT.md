@@ -871,3 +871,7 @@ Typed coordinates and chart picks now update the same draft position. A valid pa
 ### Iteration 134 · label the historical fix on the chart
 
 Scrubbing into recorded time displays the matched fix’s UTC date, time and available speed at its chart position. The timestamp formatter is shared with the recorded instrument panel. Returning to live clears the historical label. Eight Chromium scenarios across desktop, iPad landscape and portrait, and phone covered server history selection, return to live and saved-track replay. Production build, type checking and simulator preview verification passed. [Screenshots](evidence/iteration-134/)
+
+### Iteration 135 · recorded tracks across the date line
+
+Historical replay and speed-coloured saved tracks now share longitude wrapping. A replay line follows the short crossing in either direction, keeps its solid and dashed portions joined at the selected fix, and leaves gaps between disconnected samples. The original recorded coordinates remain available for export. Twenty targeted Chromium checks passed across desktop, iPad landscape and portrait, and phone, including a 3.84 nm replay crossing. Type checking, production build and simulator preview verification passed. [Screenshots](evidence/iteration-135/)

@@ -88,11 +88,24 @@ test('persist waypoint details, export GPX, append and delete the selected mark'
       page.getByText(/This waypoint is the active destination/),
     ).toBeVisible();
     expect((await request.get(url)).ok()).toBe(true);
-    expect(
-      (
-        await request.delete('/signalk/v2/api/vessels/self/navigation/course')
-      ).ok(),
-    ).toBe(true);
+    const clear = page.getByRole('button', {
+      name: 'Clear destination',
+      exact: true,
+    });
+    await clear.click();
+    await page.getByRole('button', { name: 'Keep destination' }).click();
+    await clear.click();
+    const confirm = page.getByRole('button', {
+      name: 'Confirm clear destination',
+    });
+    await confirm.scrollIntoViewIfNeeded();
+    await captureChart(page, 'clear-destination-' + info.project.name);
+    await confirm.click();
+    await expect(
+      page.getByText('Destination cleared', { exact: true }),
+    ).toBeVisible();
+    await expect(clear).toHaveCount(0, { timeout: 12000 });
+    expect((await request.get(url)).ok()).toBe(true);
     await page.getByRole('button', { name: 'Delete waypoint' }).click();
     await page.getByRole('button', { name: 'Confirm delete' }).click();
     await expect(page.getByText('Waypoint deleted')).toBeVisible();
@@ -210,3 +223,47 @@ for (const entry of ['Plan', 'Waypoints']) {
     },
   );
 }
+
+test('clearing a waypoint rechecks the live destination before sending the command', async ({
+  page,
+}) => {
+  const id = randomUUID();
+  const position = { latitude: 9.36, longitude: -79.92 };
+  let destination = '/resources/waypoints/' + id;
+  const commands: string[] = [];
+  await page.route('**/resources/waypoints', (route) =>
+    route.fulfill({
+      json: {
+        [id]: {
+          name: 'West approach',
+          feature: {
+            type: 'Feature',
+            properties: {},
+            geometry: {
+              type: 'Point',
+              coordinates: [position.longitude, position.latitude],
+            },
+          },
+        },
+      },
+    }),
+  );
+  await page.route('**/vessels/self/navigation/course', (route) => {
+    if (route.request().method() === 'DELETE') commands.push('clear');
+    return route.fulfill({
+      json: { nextPoint: { position, href: destination } },
+    });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Pages' }).click();
+  await page.getByRole('button', { name: 'Waypoints', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Clear destination', exact: true })
+    .click();
+  destination = '/resources/waypoints/' + randomUUID();
+  await page.getByRole('button', { name: 'Confirm clear destination' }).click();
+  await expect(
+    page.getByText('The active destination has changed.'),
+  ).toBeVisible();
+  expect(commands).toHaveLength(0);
+});

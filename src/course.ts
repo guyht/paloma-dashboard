@@ -94,14 +94,26 @@ export async function goToWaypoint(id: string, arrivalCircle?: number) {
     arrivalCircle,
   );
 }
-export async function isWaypointDestination(id: string) {
+export async function isWaypointDestination(id: string, directOnly = false) {
   const response = await fetch(coursePath, {
     cache: 'no-store',
     signal: AbortSignal.timeout(6000),
   });
   if (!response.ok) throw Error('Unable to verify the active destination');
   const course = await response.json();
-  return course.nextPoint?.href === '/resources/waypoints/' + id;
+  return (
+    (!directOnly || !course.activeRoute) &&
+    course.nextPoint?.href === '/resources/waypoints/' + id
+  );
+}
+export async function clearWaypointDestination(id: string) {
+  if (!(await isWaypointDestination(id, true)))
+    throw Error('The active destination has changed.');
+  const response = await fetch(coursePath, {
+    method: 'DELETE',
+    signal: AbortSignal.timeout(6000),
+  });
+  await confirmCourseChange(response);
 }
 async function setCourseResource(
   operation: string,
@@ -114,6 +126,9 @@ async function setCourseResource(
     body: JSON.stringify({ href, arrivalCircle }),
     signal: AbortSignal.timeout(6000),
   });
+  await confirmCourseChange(res);
+}
+async function confirmCourseChange(res: Response) {
   const result = await res.json();
   if (!res.ok || result.state !== 'COMPLETED')
     throw Error(result.message || 'Course change refused');

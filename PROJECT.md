@@ -631,3 +631,7 @@ Waypoint details and the selected history fix display latitude and longitude in 
 ### Iteration 74 · waypoint arrival radius
 
 Waypoint details show the radius reported for the active destination, matched by resource identifier. Arrival settings can send a positive radius in metres with a destination change. An empty field uses the existing course setting. Four Chromium checks exercised the Signal K course API with a 200 m radius on desktop, iPad in both orientations and phone. Type checking, the production build and the live preview check passed. [Screenshots](evidence/iteration-74/)
+
+### Iteration 75 · clearing a waypoint destination
+
+The active direct waypoint offers a confirmed Clear destination action. The helm checks the current course immediately before issuing the clear command. The provider course API exposes separate read and clear operations. Eight Chromium checks covered cancel, successful clear with the waypoint retained, and a destination change before confirmation across desktop, tablet and phone. Type checking, the production build and the live preview check passed. [Screenshots](evidence/iteration-75/)

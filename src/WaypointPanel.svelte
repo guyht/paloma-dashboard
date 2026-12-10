@@ -12,7 +12,7 @@
     type Resource,
   } from './routes.svelte';
   import type { Point } from './traffic';
-  import { goToWaypoint, isWaypointDestination, type Course } from './course';
+  import { clearWaypointDestination, goToWaypoint, isWaypointDestination, type Course } from './course';
   import { exportWaypoint } from './gpx';
 
   let {
@@ -39,7 +39,7 @@
     latitude = $state<number>(),
     longitude = $state<number>();
   let editing = $state(false),
-    confirming = $state(false),
+    confirming = $state<'delete' | 'clear'>(),
     busy = $state(false),
     loading = $state(true),
     message = $state('');
@@ -65,7 +65,7 @@
     latitude = undefined;
     picked = undefined;
     picking = true;
-    confirming = false;
+    confirming = undefined;
     message = '';
   }
   const resource = $derived(catalogue[id]);
@@ -115,7 +115,7 @@
     notes = description;
     [longitude, latitude] = point;
     editing = true;
-    confirming = false;
+    confirming = undefined;
     message = '';
   }
   async function save() {
@@ -169,12 +169,25 @@
       busy = false;
     }
   }
+  async function clearDestination() {
+    if (confirming !== 'clear' || busy) return;
+    busy = true;
+    try {
+      await clearWaypointDestination(id);
+      message = 'Destination cleared';
+    } catch (error) {
+      message = error instanceof Error ? error.message : 'Course change unconfirmed';
+    } finally {
+      confirming = undefined;
+      busy = false;
+    }
+  }
   async function erase() {
-    if (!confirming || busy) return;
+    if (confirming !== 'delete' || busy) return;
     busy = true;
     try {
       if (await isWaypointDestination(id)) {
-        confirming = false;
+        confirming = undefined;
         message =
           'This waypoint is the active destination. Change or clear the course before deleting it.';
         return;
@@ -184,7 +197,7 @@
       delete next[id];
       catalogue = next;
       id = Object.keys(next)[0] ?? '';
-      confirming = false;
+      confirming = undefined;
       message = 'Waypoint deleted';
     } catch (e) {
       message = e instanceof Error ? e.message : 'Delete unconfirmed';
@@ -207,7 +220,7 @@
         bind:value={id}
         disabled={busy || editing}
         onchange={() => {
-          confirming = false;
+          confirming = undefined;
           requestedRadius = undefined;
           message = '';
         }}
@@ -308,11 +321,19 @@
       </button>
     </div>
     <div class="plan-actions">
-      {#if confirming}<button disabled={busy} onclick={erase}>
+      {#if !course?.id && course?.nextHref === '/resources/waypoints/' + id}
+        {#if confirming === 'clear'}
+          <button disabled={busy} onclick={clearDestination}>Confirm clear destination</button>
+          <button disabled={busy} onclick={() => (confirming = undefined)}>Keep destination</button>
+        {:else}
+          <button disabled={busy} onclick={() => (confirming = 'clear')}>Clear destination</button>
+        {/if}
+      {/if}
+      {#if confirming === 'delete'}<button disabled={busy} onclick={erase}>
           Confirm delete
-        </button><button disabled={busy} onclick={() => (confirming = false)}>
+        </button><button disabled={busy} onclick={() => (confirming = undefined)}>
           Cancel
-        </button>{:else}<button onclick={() => (confirming = true)}>
+        </button>{:else}<button onclick={() => (confirming = 'delete')}>
           Delete waypoint
         </button>{/if}
     </div>

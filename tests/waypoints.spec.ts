@@ -127,7 +127,7 @@ test('persist waypoint details, export GPX, append and delete the selected mark'
 test('place and move a new waypoint on the chart', async ({
   page,
   request,
-}) => {
+}, info) => {
   await page.goto('/');
   await expect(page.locator('.chart')).toHaveAttribute('data-ready', 'true');
   await page.getByRole('button', { name: 'Pages' }).click();
@@ -151,6 +151,20 @@ test('place and move a new waypoint on the chart', async ({
     .inputValue();
   const url = '/signalk/v2/api/resources/waypoints/' + id;
   try {
+    await page.getByRole('button', { name: 'Edit waypoint' }).click();
+    const marker = page.getByRole('img', { name: 'Selected waypoint' });
+    const savedPosition = await marker.getAttribute('title');
+    await lng.fill('181');
+    await expect(marker).toHaveCount(0);
+    await lng.fill('-79.921');
+    const lat = page.getByLabel('Latitude', { exact: true });
+    await lat.fill('9.369');
+    await expect(marker).toHaveAttribute('title', '09° 22.140′ N · 079° 55.260′ W');
+    await lat.scrollIntoViewIfNeeded();
+    await captureChart(page, 'waypoint-draft-' + info.project.name);
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(marker).toHaveAttribute('title', savedPosition!);
+    expect((await (await request.get(url)).json()).feature.geometry.coordinates[0]).toBe(Number(original));
     await page.getByRole('button', { name: 'Edit waypoint' }).click();
     await page.getByRole('button', { name: 'Pick position on chart' }).click();
     await place(0.65);

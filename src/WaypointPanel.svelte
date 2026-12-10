@@ -49,11 +49,9 @@
     loading = $state(true),
     message = $state('');
   let newWaypointId = $state(''),
-    picking = $state(false),
-    picked = $state<Point>();
+    picking = $state(false);
   function pickPosition(p: Point) {
     [longitude, latitude] = p;
-    picked = p;
     picking = false;
   }
   $effect(() => {
@@ -68,13 +66,16 @@
     notes = '';
     longitude = undefined;
     latitude = undefined;
-    picked = undefined;
     picking = true;
     confirming = undefined;
     message = '';
   }
   const resource = $derived(catalogue[id]);
   const point = $derived(waypointPosition(resource));
+  const draftPoint = $derived.by(() => {
+    const coordinates = [longitude, latitude];
+    return validPoint(coordinates) ? coordinates : undefined;
+  });
   const distance = $derived(own && point ? leg(own, point) : null);
   const arrival = $derived.by(() => {
     if (!distance || !Number.isFinite(planningSpeed) || planningSpeed <= 0) return;
@@ -88,7 +89,7 @@
   const validRadius = $derived(shownRadius !== undefined && Number.isFinite(shownRadius) && shownRadius > 0);
   $effect(() => {
     onmark(
-      editing ? (picked ?? (newWaypointId ? undefined : point)) : point,
+      editing ? draftPoint : point,
       !editing && validRadius ? shownRadius : undefined,
     );
     return () => onmark(undefined);
@@ -111,7 +112,6 @@
     if (!point) return;
     newWaypointId = '';
     picking = false;
-    picked = undefined;
     name = resource.name;
     notes = description;
     [longitude, latitude] = point;
@@ -120,8 +120,8 @@
     message = '';
   }
   async function save() {
-    const coordinates = [longitude, latitude];
-    if (!validPoint(coordinates) || !name.trim() || busy) return;
+    const coordinates = draftPoint;
+    if (!coordinates || !name.trim() || busy) return;
     busy = true;
     const original = newWaypointId
       ? waypointResource(name.trim(), coordinates)

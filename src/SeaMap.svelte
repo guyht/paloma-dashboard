@@ -1,6 +1,6 @@
 <script lang="ts">
   import { installChartLayers } from './chart-layers';
-  import { projectCourse, upwindLaylines } from './navigation';
+  import { formatPosition, projectCourse, upwindLaylines } from './navigation';
   import { onMount } from 'svelte';
   import {
     Map,
@@ -875,6 +875,7 @@
     element.className = 'saved-mark';
     element.setAttribute('role', 'img');
     element.setAttribute('aria-label', 'Selected waypoint');
+    element.title = formatPosition(mark);
     const pin = new Marker({ element }).setLngLat(mark).addTo(map);
     map.jumpTo({ center: mark });
     return () => pin.remove();

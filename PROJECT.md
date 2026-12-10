@@ -863,3 +863,7 @@ The wind profile samples the route origin at the selected departure time and eac
 ### Iteration 132 · forecast wind direction along the passage
 
 Departure and leg arrival forecasts use the eastward and northward wind components from the same cell and frame as wind speed. The planner displays the meteorological direction in degrees true when available. Scalar feeds retain their speed reading. Eight Chromium checks across the desktop, both iPad orientations and phone covered a westerly wind, scalar forecasts, missing coverage and reuse of forecast frames. Type checking, production build and preview verification passed. [Screenshots](evidence/iteration-132/)
+
+### Iteration 133 · chart preview of waypoint coordinate edits
+
+Typed coordinates and chart picks now update the same draft position. A valid pair moves the chart marker immediately, an invalid pair clears it, and Cancel restores the selected saved point. Eight Chromium checks across four layouts covered coordinate entry, chart placement, cancellation, saving, GPX export and active-destination protection. Type checking, production build and simulator preview verification passed. [Screenshots](evidence/iteration-133/)

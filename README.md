@@ -42,7 +42,7 @@ The application lives in src, the simulator scenario in test-server/scenario, an
 
 ## Helm workspaces
 
-The Instruments rail displays **Climate** when the vessel reports an outside air temperature, water temperature, or outside humidity. Temperatures are in Celsius and humidity is a percentage. History uses the same units for recorded readings.
+The Instruments rail displays **Climate** when the vessel reports an outside air temperature, water temperature, or outside humidity. Temperatures are in Celsius and humidity is a percentage. History uses the same units for recorded readings. On phone and portrait iPad, the docked strip opens on **Navigation**. Tap **Sensors** for climate, true heading and wave height.
 
 If an armed anchor watch loses its position fix, open **Check GPS** in the watch band to see the Signal K connection, last valid coordinates, fix age and reported satellite count. The watch stays armed while current distance is unavailable.
 

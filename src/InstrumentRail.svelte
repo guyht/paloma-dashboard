@@ -30,6 +30,7 @@
     now: number;
     fresh: (path: string) => boolean;
   } = $props();
+  let sensorsOpen = $state(false);
   const destination = $derived(course?.next);
   const nextLeg = $derived(
     position && destination ? leg(position, destination) : undefined,
@@ -116,7 +117,11 @@
       {/if}
     </section>
   {/if}
-  <div class="readings">
+  <div class="instrument-pages" role="group" aria-label="Instrument readings">
+    <button aria-pressed={!sensorsOpen} onclick={() => (sensorsOpen = false)}>Navigation</button>
+    <button aria-pressed={sensorsOpen} onclick={() => (sensorsOpen = true)}>Sensors</button>
+  </div>
+  <div class="readings" class:sensors-open={sensorsOpen}>
     {#each visibleInstrumentGroups(samples) as group}
       <section class="instrument-group">
         <h2>{group.title}</h2>
@@ -129,7 +134,8 @@
               trends[path] && reading !== '—'
                 ? trendPath(trends[path], now)
                 : ''}
-            <article data-path={path}>
+            <article data-path={path} class:secondary-reading={group.title === 'Climate' ||
+              path === 'navigation.headingTrue' || path === 'environment.water.waves.significantHeight'}>
               <h3>{name}</h3>
               <div class="reading"><b>{reading}</b><small>{unit}</small></div>
               <span class="source">

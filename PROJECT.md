@@ -975,3 +975,7 @@ When the Signal K self identifier changes, the helm clears the previous vessel's
 ### Iteration 160 · climate in the live simulator
 
 The bench plugin publishes air temperature, water temperature and outside relative humidity through Signal K. The instrument rail and recorded history prefer the current humidity path and can read earlier sensor data. The 12 final unit, live-climate and recorded-history checks passed on all four Chromium profiles. Type checking and production build passed. Fresh browser sessions read all three values from the live preview at port 5174 with no horizontal overflow. Route and waypoint catalogues matched their pre-restart snapshots. [Live preview screenshots](evidence/iteration-160/)
+
+### Iteration 161 · two-row portrait instrument strip
+
+Phone and portrait iPad start with eight navigation readings in two rows. The Sensors button switches the strip to heading, wave height and climate. Desktop and landscape iPad show the grouped rail. Four Chromium profiles passed the instrument check, including touch switching and retaining the selected page across rotation on the two portrait layouts. Type checking and production build passed. [Screenshots](evidence/iteration-161/)

@@ -247,7 +247,26 @@ h3 {
   font-size: 0.73rem;
   font-weight: 550;
 }
+.instrument-pages { display: none; }
 @media (max-width: 850px) and (orientation: portrait) {
+  .instrument-pages {
+    display: flex;
+    padding-inline: 6px;
+    background: #101f24;
+    border-bottom: 1px solid #35464a;
+  }
+  .instrument-pages button {
+    min-height: 44px;
+    padding-inline: 12px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    color: #b8c8c8;
+    background: transparent;
+  }
+  .instrument-pages button[aria-pressed='true'] {
+    color: white;
+    border-bottom-color: #67cbbb;
+  }
   .readings .instrument-group,
   .readings .group-values {
     display: contents;
@@ -264,8 +283,8 @@ h3 {
     font-size: 0.6rem;
     color: #a7bcb8;
   }
-  article[data-path='navigation.headingTrue'],
-  article[data-path='environment.water.waves.significantHeight'] {
+  .readings:not(.sensors-open) .secondary-reading,
+  .readings.sensors-open article:not(.secondary-reading) {
     display: none;
   }
 

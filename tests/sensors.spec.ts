@@ -58,7 +58,28 @@ test('read climate sensors in Celsius and percent', async ({ page, request }, in
   await expect(page.getByText('Signal K · Connected')).toBeVisible();
   const climate = page.locator('.instrument-group').filter({ has: page.locator('h2', { hasText: 'Climate' }) });
   await expect(climate.locator('.reading b')).toHaveText(['24.8', '34.4', '69']);
+  const pages = page.getByRole('group', { name: 'Instrument readings' });
+  const viewport = page.viewportSize()!;
+  const portraitStrip = viewport.width <= 850 && viewport.height >= viewport.width;
+  if (portraitStrip) {
+    await expect(page.locator('.readings article:visible')).toHaveCount(8);
+    await expect(climate.getByText('Humidity', { exact: true })).toBeHidden();
+    await captureChart(page, 'navigation-strip-' + info.project.name);
+    await pages.getByRole('button', { name: 'Sensors' }).tap();
+    await expect(pages.getByRole('button', { name: 'Sensors' })).toHaveAttribute('aria-pressed', 'true');
+  } else {
+    await expect(pages).toBeHidden();
+  }
   await climate.getByText('Humidity', { exact: true }).scrollIntoViewIfNeeded();
   await captureChart(page, 'climate-' + info.project.name);
+  if (portraitStrip) {
+    await page.setViewportSize({ width: viewport.height, height: viewport.width });
+    await expect(pages).toBeHidden();
+    await expect(climate.getByText('Humidity', { exact: true })).toBeVisible();
+    await page.setViewportSize(viewport);
+    await expect(pages.getByRole('button', { name: 'Sensors' })).toHaveAttribute('aria-pressed', 'true');
+    await pages.getByRole('button', { name: 'Navigation' }).tap();
+    await expect(page.locator('.readings article:visible')).toHaveCount(8);
+  }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

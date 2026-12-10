@@ -507,3 +507,7 @@ The browser regression searches a simulated receiver by source, opens its report
 | [Sensor fields](evidence/iteration-43/sensor-fields-desktop.png) | [Sensor fields](evidence/iteration-43/sensor-fields-ipad-landscape.png) | [Sensor fields](evidence/iteration-43/sensor-fields-ipad-portrait.png) | [Sensor fields](evidence/iteration-43/sensor-fields-phone.png) |
 
 All 24 sensor, vessel-alert and tools checks passed across four Chromium layouts. The strict checker reported zero errors and warnings. The installed Signal K package rendered the chart and vessel speed, and the preview served the verified build.
+
+### Iteration 44 · weather timeline shortcuts
+
+The Weather timeline supports six-hour steps in either direction and a 24-hour step forward. Each step pauses playback and clamps to the available interval from 24 hours ago to 48 hours ahead. The 16 timeline checks passed on desktop, landscape and portrait iPad, and phone Chromium profiles. [Screenshots](evidence/iteration-44/)

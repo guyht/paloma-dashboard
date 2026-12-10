@@ -15,6 +15,11 @@
     hourCycle: 'h23',
   });
   let playing = $state(false);
+  function selectHour(hours: number) {
+    playing = false;
+    onchange(Math.max(-24, Math.min(48, hours)));
+  }
+
   $effect(() => {
     if (!playing) return;
     const hours = offset;
@@ -52,10 +57,7 @@
       max="48"
       step="1"
       value={offset}
-      oninput={(event) => {
-        playing = false;
-        onchange(event.currentTarget.valueAsNumber);
-      }}
+      oninput={(event) => selectHour(event.currentTarget.valueAsNumber)}
     />
   </label>
   <div class="axis-scale">
@@ -65,12 +67,15 @@
     <button onclick={() => (playing = !playing)}>
       {playing ? 'Pause' : 'Play'}
     </button>
-    {#if offset !== 0}<button
-        onclick={() => {
-          playing = false;
-          onchange(0);
-        }}
+    {#each [-6, 6, 24] as jump}
+      <button
+        disabled={jump < 0 ? offset === -24 : offset === 48}
+        onclick={() => selectHour(offset + jump)}
       >
+        {jump > 0 ? '+' : '−'}{Math.abs(jump)} h
+      </button>
+    {/each}
+    {#if offset !== 0}<button onclick={() => selectHour(0)}>
         Back to now
       </button>{/if}
   </div>

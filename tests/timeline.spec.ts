@@ -103,3 +103,31 @@ test('forecast playback loops and recorded playback stops at now', async ({
   await expect(back).toHaveCount(0);
   await expect(timeline.locator('time')).toHaveCount(0);
 });
+
+test('step through recorded and forecast hours within the timeline limits', async ({
+  page,
+}, info) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Pages' }).click();
+  await page.getByRole('button', { name: 'Weather', exact: true }).click();
+  const axis = page.getByRole('region', {
+    name: 'Weather and history timeline',
+  });
+  const slider = axis.getByLabel('Viewing time');
+  const jump = (name: string) =>
+    axis.getByRole('button', { name, exact: true });
+  await slider.fill('-22');
+  await jump('−6 h').click();
+  await expect(slider).toHaveValue('-24');
+  await expect(jump('−6 h')).toBeDisabled();
+  await jump('+6 h').click();
+  await jump('+24 h').click();
+  await expect(slider).toHaveValue('6');
+  await slider.fill('44');
+  await jump('+24 h').click();
+  await expect(slider).toHaveValue('48');
+  await expect(jump('+6 h')).toBeDisabled();
+  await captureChart(page, 'timeline-jumps-' + info.project.name);
+  await jump('Back to now').click();
+  await expect(slider).toHaveValue('0');
+});

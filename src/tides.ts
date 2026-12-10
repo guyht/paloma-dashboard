@@ -25,19 +25,24 @@ export function increasingTimeline(series: Level[]) {
 }
 
 export function tideAt(series: Level[], time: number) {
-  if (series.length < 2 || time < Date.parse(series[0].time)) return;
-  const end = series.findIndex(
-    (sample, i) => i > 0 && Date.parse(sample.time) >= time,
-  );
-  if (end < 1) return;
-  const before = series[end - 1],
-    after = series[end];
-  const start = Date.parse(before.time),
-    duration = Date.parse(after.time) - start;
-  if (duration <= 0 || duration > 3600000) return;
-  const change = after.level - before.level;
-  return {
-    height: before.level + change * ((time - start) / duration),
-    rate: (change * 3600000) / duration,
-  };
+  const right = series.findIndex((sample) => Date.parse(sample.time) >= time);
+  if (right < 0) return;
+  const sample = series[right];
+  const exact = Date.parse(sample.time) === time;
+  const next = series[right + 1];
+  const useNext = exact && next && Date.parse(next.time) - time <= 3600000;
+  const before = useNext ? sample : series[right - 1];
+  const after = useNext ? next : sample;
+  if (before) {
+    const start = Date.parse(before.time);
+    const duration = Date.parse(after.time) - start;
+    if (duration > 0 && duration <= 3600000) {
+      const rate = (after.level - before.level) / duration;
+      return {
+        height: before.level + rate * (time - start),
+        rate: rate * 3600000,
+      };
+    }
+  }
+  if (exact) return { height: sample.level, rate: undefined };
 }

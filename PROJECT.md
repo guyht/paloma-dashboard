@@ -345,3 +345,13 @@ Locate station frames the selected station and the current vessel fix on the cha
 | [Portobelo](evidence/iteration-29/tide-station-desktop.png) | [Portobelo](evidence/iteration-29/tide-station-ipad-landscape.png) | [Portobelo](evidence/iteration-29/tide-station-ipad-portrait.png) | [Portobelo](evidence/iteration-29/tide-station-phone.png) |
 
 The final build passed all 20 tide checks in Chromium across the four layouts, including leaving the station area. Eight station and track framing checks also passed. Earlier in the iteration all 32 forecast and tide checks passed before the framing adjustment. The strict checker found zero errors and warnings, and the installed production package displayed the simulated chart and speed.
+
+### Iteration 30 · tide prediction inspection
+
+On Pages → Tides, use the time slider to inspect the selected station’s predicted height above datum. Keyboard arrows advance by one minute. Back to now follows the current UTC time again. Selecting a time leaves the live keel clearance and next-low estimate in place. The curve breaks across gaps longer than an hour. An exact sample beside a gap still supplies a height, with a rate only when adjacent coverage supports it.
+
+| Desktop | iPad landscape | iPad portrait | Phone |
+|---|---|---|---|
+| [Portobelo](evidence/iteration-30/portobelo-prediction-desktop.png) | [Portobelo](evidence/iteration-30/portobelo-prediction-ipad-landscape.png) | [Portobelo](evidence/iteration-30/portobelo-prediction-ipad-portrait.png) | [Portobelo](evidence/iteration-30/portobelo-prediction-phone.png) |
+
+Forty tide and forecast checks passed across the four Chromium layouts. The production build passed all 24 tide checks and a separate four-profile run of pointer, touch and keyboard interaction. The installed Signal K package also rendered its chart and live speed.

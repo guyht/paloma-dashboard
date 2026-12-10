@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TideCurve from './TideCurve.svelte';
   import { leg, validPoint } from './routes.svelte';
   import {
     tideAt,
@@ -184,38 +185,6 @@
       ? depth + nextLow.level - current.height
       : undefined,
   );
-  const cursorX = $derived(
-    current && series.length
-      ? (300 * (now - Date.parse(series[0].time))) /
-          (Date.parse(series.at(-1)!.time) - Date.parse(series[0].time))
-      : undefined,
-  );
-  const graph = $derived.by(() => {
-    if (series.length < 2) return;
-    const min = Math.min(...series.map((p) => p.level)),
-      max = Math.max(...series.map((p) => p.level)),
-      start = Date.parse(series[0].time),
-      span = Date.parse(series.at(-1)!.time) - start;
-    const line = series
-      .map(
-        (p, i) =>
-          (i === 0 ||
-          Date.parse(p.time) - Date.parse(series[i - 1].time) > 3600000
-            ? 'M'
-            : 'L') +
-          ((Date.parse(p.time) - start) / span) * 300 +
-          ',' +
-          (80 - ((p.level - min) / Math.max(0.01, max - min)) * 72),
-      )
-      .join(' ');
-    return { line, min, max, start, end: start + span };
-  });
-  const axisTime = (time: number) =>
-    new Date(time).toLocaleString(undefined, {
-      weekday: 'short',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
 </script>
 
 <aside class="plan-panel" aria-label="Tide predictions">
@@ -236,15 +205,15 @@
         <button onclick={onlocate}>Locate station</button>
       </div>{/if}
   {/if}
-  {#if graph}
+  {#if series.length >= 2}
     {#if current}
       <p>
         <strong>Height now · {current.height.toFixed(2)} m</strong><br />
-        {Math.abs(current.rate) < 0.005
-          ? 'Steady'
-          : current.rate > 0
-            ? 'Rising'
-            : 'Falling'} · {Math.abs(current.rate).toFixed(2)} m/h
+        {#if current.rate !== undefined}{Math.abs(current.rate) < 0.005
+            ? 'Steady'
+            : current.rate > 0
+              ? 'Rising'
+              : 'Falling'} · {Math.abs(current.rate).toFixed(2)} m/h{/if}
       </p>
     {/if}
     {#if nextLow}
@@ -262,41 +231,11 @@
         </p>
       {/if}
     {/if}
-    <p>Predicted height · metres above {datum}</p>
-    <svg
-      viewBox="-30 -12 338 116"
-      role="img"
-      aria-label="Predicted tide heights"
-    >
-      {#if cursorX !== undefined}
-        <line
-          x1={cursorX}
-          x2={cursorX}
-          y1="0"
-          y2="84"
-          stroke="currentColor"
-          stroke-dasharray="3 3"
-        >
-          <title>Now</title>
-        </line>
-      {/if}
-      <g class="tide-axis" fill="currentColor">
-        <text x="-4" y="10" text-anchor="end">{graph.max.toFixed(1)}</text>
-        {#if graph.min !== graph.max}<text x="-4" y="82" text-anchor="end">
-            {graph.min.toFixed(1)}
-          </text>{/if}
-        <text x="0" y="100">{axisTime(graph.start)}</text>
-        <text x="300" y="100" text-anchor="end">{axisTime(graph.end)}</text>
-        {#if cursorX !== undefined}<text x={Math.min(279, cursorX + 2)} y="-2">
-            Now
-          </text>{/if}
-      </g>
-      <path d={graph.line} fill="none" stroke="#37768c" stroke-width="2" />
-    </svg>
+    <TideCurve {series} {now} {datum} />
     {#each upcoming.slice(0, 6) as e}<p>
         <b>{e.high ? 'High' : 'Low'} · {e.level.toFixed(2)} m</b> · {new Date(
           e.time,
-        ).toLocaleString()}
+        ).toLocaleString(undefined, { timeZone: 'UTC' })} UTC
       </p>{/each}<small>
       {selectedSite?.attribution}
     </small>
@@ -315,15 +254,3 @@
       </button>{/if}
   {/if}
 </aside>
-
-<style>
-  svg {
-    width: 100%;
-    max-height: 130px;
-  }
-  .tide-axis {
-    font:
-      10px system-ui,
-      sans-serif;
-  }
-</style>

@@ -13,6 +13,7 @@ test('interpolate metres above datum only within continuous station coverage', (
   expect(increasingTimeline([...levels].reverse())).toBe(false);
   expect(tideAt(levels, 15 * 60000)?.height).toBeCloseTo(-0.1);
   expect(tideAt(levels, 15 * 60000)?.rate).toBeCloseTo(1.2);
+  expect(tideAt(levels, 120 * 60000)).toEqual({ height: 0.9, rate: undefined });
   for (const minute of [-1, 60, 121])
     expect(tideAt(levels, minute * 60000)).toBeUndefined();
 });
@@ -173,6 +174,13 @@ test('choose a nearby tide station, retry a failed prediction and retain the cho
   });
   await expect(marker).toBeInViewport();
   await captureChart(page, 'tide-station-' + info.project.name);
+  const scrubber = panel.getByRole('slider', { name: 'Inspect tide time' });
+  await scrubber.fill('360');
+  await expect(panel.locator('[aria-live="polite"]')).toContainText(
+    'm above Simulated chart datum',
+  );
+  await scrubber.scrollIntoViewIfNeeded();
+  await captureChart(page, 'portobelo-prediction-' + info.project.name);
   await open('Chart');
   await expect(marker).toHaveCount(0);
 });
@@ -221,4 +229,60 @@ test('search from the new vessel position and clear predictions after leaving th
   ).toHaveCount(0);
   await expect(panel).not.toContainText('Estimated at next low');
   expect(searches.at(-1)).toBe(-75);
+});
+
+test('inspect a predicted height, cross a coverage gap and return to the current tide', async ({
+  page,
+}, info) => {
+  const start = Math.floor(Date.now() / 60000) * 60000 - 15 * 60000;
+  const timeline = [0, 30, 150].map((m, i) => ({
+    time: new Date(start + m * 60000).toISOString(),
+    level: i,
+  }));
+  const station = {
+    id: 'bench/colon',
+    name: 'Colón trial',
+    longitude: -79.9,
+    latitude: 9.36,
+  };
+  await page.route('**/tides/**', (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const base = { station, units: 'meters', datum: 'Chart datum' };
+    return route.fulfill({
+      json: path.endsWith('/timeline')
+        ? { ...base, timeline }
+        : path.endsWith('/extremes')
+          ? { ...base, extremes: [] }
+          : [station],
+    });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Pages' }).click();
+  await page.getByRole('button', { name: 'Tides', exact: true }).click();
+  const panel = page.getByRole('complementary', { name: 'Tide predictions' });
+  const slider = panel.getByRole('slider', { name: 'Inspect tide time' });
+  const dot = panel
+    .getByRole('img', { name: 'Predicted tide heights' })
+    .locator('circle');
+  await slider.fill('24');
+  await expect(panel).toContainText('0.80 m above Chart datum');
+  await expect(dot).toHaveCount(1);
+  await slider.scrollIntoViewIfNeeded();
+  await captureChart(page, 'tide-time-' + info.project.name);
+  const box = await slider.boundingBox();
+  expect(box).not.toBeNull();
+  const x = box!.x + box!.width * 0.6;
+  const y = box!.y + box!.height / 2;
+  if (info.project.use.hasTouch) await page.touchscreen.tap(x, y);
+  else await page.mouse.click(x, y);
+  await expect(panel).toContainText('No prediction for this time');
+  await expect(dot).toHaveCount(0);
+  await slider.press('End');
+  await expect(panel).toContainText('2.00 m above Chart datum');
+  await panel.getByRole('button', { name: 'Back to now' }).click();
+  await expect(panel.getByRole('button', { name: 'Back to now' })).toHaveCount(
+    0,
+  );
+  await expect(dot).toHaveCount(1);
+  await expect(panel).toContainText('Height now');
 });

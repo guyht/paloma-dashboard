@@ -767,3 +767,7 @@ Weather and Passage use each field’s maximum model age when supplied and other
 ### Iteration 108 · distinguish stale overlay and point readings
 
 Pressure contours dim and carry a stale-run label when the pressure layer exceeds its freshness limit. Supporting point readings use their individual limits too. The regression supplies current wind and stale pressure from the same issue and verifies the distinct labels. Four Chromium viewport checks passed along with type checking, production build and preview verification. [Screenshots](evidence/iteration-108/)
+
+### Iteration 109 · identify cached pressure contours
+
+The pressure contour label identifies a frame recovered from local cache independently of the wind field and model freshness. Tests interrupt only the pressure feed, verify the cached label and reload the overlay after service returns. Four Chromium viewport checks passed along with type checking, production build and preview verification. [Screenshots](evidence/iteration-109/)

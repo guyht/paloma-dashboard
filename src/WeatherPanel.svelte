@@ -54,7 +54,7 @@
   } = $props();
   let manifest = $state.raw<Manifest>(),
     grid = $state.raw<Grid>(),
-    pressure = $state.raw<ChartImage>(),
+    pressure = $state.raw<ChartImage & { cached?: boolean }>(),
     pressureError = $state(''),
     error = $state('');
   let frameAttempt = $state(0);
@@ -230,6 +230,7 @@
         const [w, s, e, n] = source.bounds;
         pressure = {
           image: drawIsobars(source, g),
+          cached: g.cached,
           corners: [
             [w, n],
             [e, n],
@@ -337,7 +338,7 @@
       disabled={!manifest.layers.pressure}
     /> Pressure isobars · hPa
   </label>
-  {#if pressure}<small>Pressure contours · 4 hPa interval{stalePressure ? ' · Stale run' : ''}</small>{/if}
+  {#if pressure}<small>Pressure contours · 4 hPa interval{stalePressure ? ' · Stale run' : ''}{pressure.cached ? ' · cached' : ''}</small>{/if}
   {#if pressureError}<p role="status">{pressureError}</p>{/if}
   <details>
     <summary>Chart overlays</summary>

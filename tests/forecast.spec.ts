@@ -426,8 +426,17 @@ test('pair point readings only at matching forecast times and runs', async ({
   await expect(contours).toHaveCount(0);
   await mismatch.scrollIntoViewIfNeeded();
   await captureChart(page, 'pressure-run-' + info.project.name);
+  await page.route('**/weather/paired-pressure-*.json', route => route.fulfill({ status: 503 }));
   await field.selectOption('wind');
-  await expect(contours).toBeVisible();
+  const cachedContours = panel.getByText('Pressure contours · 4 hPa interval · Stale run · cached', { exact: true });
+  await expect(cachedContours).toBeVisible();
+  await expect(panel.getByText('Cached forecast', { exact: true })).toHaveCount(0);
+  await cachedContours.scrollIntoViewIfNeeded();
+  await captureChart(page, 'cached-contours-' + info.project.name);
+  await page.unroute('**/weather/paired-pressure-*.json');
+  await panel.getByLabel('Pressure isobars').uncheck();
+  await panel.getByLabel('Pressure isobars').check();
+  await expect(panel.getByText('Pressure contours · 4 hPa interval · Stale run', { exact: true })).toBeVisible();
   await panel.getByLabel('Viewing time').fill('3');
   await expect(
     panel.getByText('Gust · Unavailable', { exact: true }),

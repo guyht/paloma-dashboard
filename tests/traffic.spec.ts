@@ -210,12 +210,14 @@ test('update a chart contact from stationary to moving and withhold stale approa
         speed?: number,
         course?: number,
         heading?: number,
+        state?: string,
+        turnRate?: number,
       ) => void)
     | undefined;
   await page.routeWebSocket('**/signalk/v1/stream*', (route) => {
     const upstream = route.connectToServer();
     upstream.onMessage((message) => route.send(message));
-    publish = (offset, speed, course, heading) =>
+    publish = (offset, speed, course, heading, state, turnRate) =>
       route.send(
         JSON.stringify({
           context,
@@ -224,6 +226,8 @@ test('update a chart contact from stationary to moving and withhold stale approa
               timestamp: new Date(Date.now() + offset).toISOString(),
               values: [
                 { path: 'name', value: 'Harbour tug' },
+                { path: 'navigation.state', value: state ?? null },
+                { path: 'navigation.rateOfTurn', value: turnRate ?? null },
                 {
                   path: 'navigation.destination.commonName',
                   value: offset ? 'Big Bay' : null,
@@ -252,7 +256,8 @@ test('update a chart contact from stationary to moving and withhold stale approa
   });
   await page.goto('/');
   await expect.poll(() => !!publish).toBe(true);
-  publish!(-240000, 3, 1);
+  const oneDegreePerMinute = Math.PI / (180 * 60);
+  publish!(-240000, 3, 1, undefined, 'moored', oneDegreePerMinute);
   const marker = page.getByRole('button', { name: 'Inspect Harbour tug' });
   await expect(marker).toHaveAttribute('data-motion', 'Stale fix');
   await page.locator('.traffic-toggle').click();
@@ -265,9 +270,39 @@ test('update a chart contact from stationary to moving and withhold stale approa
   await expect(
     panel.getByText('Range trend', { exact: true }).locator('..').locator('dd'),
   ).toHaveText('—');
-  publish!(-2000, 0);
+  const status = panel
+    .getByText('Reported navigation status', { exact: true })
+    .locator('..')
+    .locator('dd');
+  const turn = panel
+    .getByText('Rate of turn', { exact: true })
+    .locator('..')
+    .locator('dd');
+  await panel
+    .getByRole('button', { name: 'Center on last reported position' })
+    .click();
+  const chartCanvas = page.locator('.maplibregl-canvas');
+  async function distanceFromChartCenter() {
+    const canvas = await chartCanvas.boundingBox();
+    const pin = await marker.boundingBox();
+    if (!canvas || !pin) return Infinity;
+    return Math.hypot(
+      pin.x + pin.width / 2 - canvas.x - canvas.width / 2,
+      pin.y + pin.height / 2 - canvas.y - canvas.height / 2,
+    );
+  }
+  await expect.poll(distanceFromChartCenter).toBeLessThan(2);
+  await expect(status).toHaveText('—');
+  await expect(turn).toHaveText('—');
+  publish!(-2000, 0, undefined, undefined, 'moored', 0);
+  await expect(
+    panel.getByRole('button', { name: 'Center on contact' }),
+  ).toBeVisible();
+  await expect(status).toHaveText('moored');
+  await expect(turn).toHaveText('0.0°/min');
   await expect(marker).toHaveAttribute('data-motion', 'Stationary');
-  publish!(-1000, 3);
+  publish!(-1000, 3, undefined, undefined, 'motoring', oneDegreePerMinute);
+  await expect(turn).toHaveText('1.0°/min starboard');
   await expect(marker).toHaveAttribute('data-motion', 'Motion unknown');
   const heading = panel
     .getByText('True heading', { exact: true })
@@ -277,7 +312,18 @@ test('update a chart contact from stationary to moving and withhold stale approa
     .getByText('Course over ground', { exact: true })
     .locator('..')
     .locator('dd');
-  publish!(-500, 3, Math.PI / 2, Math.PI);
+  publish!(
+    -500,
+    3,
+    Math.PI / 2,
+    Math.PI,
+    'towing < 200m',
+    -2.5 * oneDegreePerMinute,
+  );
+  await expect(status).toHaveText('towing < 200m');
+  await expect(turn).toHaveText('2.5°/min port');
+  await turn.scrollIntoViewIfNeeded();
+  await captureChart(page, 'ais-status-' + info.project.name);
   await expect(panel.getByText('Big Bay', { exact: true })).toBeVisible();
   const eta = panel
     .getByText('Reported ETA', { exact: true })
@@ -301,6 +347,8 @@ test('update a chart contact from stationary to moving and withhold stale approa
   await heading.scrollIntoViewIfNeeded();
   await captureChart(page, 'ais-heading-' + info.project.name);
   publish!(0, 3, Math.PI / 2);
+  await expect(status).toHaveText('—');
+  await expect(turn).toHaveText('—');
   await expect(eta).toHaveText('—');
   await expect(panel.getByText('Big Bay', { exact: true })).toHaveCount(0);
   await expect(heading).toHaveText('—');

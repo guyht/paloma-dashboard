@@ -265,6 +265,11 @@
   }
   const markerPosition = $derived(position ?? lastFix?.position);
   const centerLabel = $derived(!fresh && markerPosition ? 'Center on last known position' : 'Center on vessel');
+  export function centerOnPoint(point: Point) {
+    if (!map) return;
+    following = false;
+    map.jumpTo({ center: point });
+  }
   export function recenter() {
     if (!markerPosition || !map) return;
     following = true;
@@ -876,14 +881,13 @@
   });
   $effect(() => {
     if (!map || !coastReady || !mark) return;
-    following = false;
     const element = document.createElement('div');
     element.className = 'saved-mark';
     element.setAttribute('role', 'img');
     element.setAttribute('aria-label', 'Selected waypoint');
     element.title = formatPosition(mark);
     const pin = new Marker({ element }).setLngLat(mark).addTo(map);
-    map.jumpTo({ center: mark });
+    centerOnPoint(mark);
     return () => pin.remove();
   });
   $effect(() => {
@@ -910,8 +914,7 @@
   });
   $effect(() => {
     if (!map || !coastReady || !noteFocus) return;
-    following = false;
-    map.jumpTo({ center: noteFocus });
+    centerOnPoint(noteFocus);
     const element = document.createElement('span');
     element.className = 'note-position';
     element.setAttribute('aria-label', 'Selected note position');

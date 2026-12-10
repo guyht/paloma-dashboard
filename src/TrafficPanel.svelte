@@ -17,6 +17,7 @@
     ownCourse,
     selected,
     onselect,
+    onlocate,
     onclose,
   }: {
     targets: Target[];
@@ -27,6 +28,7 @@
     ownSpeed?: number;
     ownCourse?: number;
     selected: string;
+    onlocate: (position: Point) => void;
     onselect: (id: string) => void;
     onclose: () => void;
   } = $props();
@@ -52,9 +54,17 @@
     if (knots === '0.0') return 'Steady · 0.0 kn';
     return (rate < 0 ? 'Closing' : 'Opening') + ' · ' + knots + ' kn';
   }
+  function formatTurn(rate: number | undefined) {
+    if (rate === undefined) return '—';
+    const degreesPerMinute = ((Math.abs(rate) * 180 * 60) / Math.PI).toFixed(1);
+    if (degreesPerMinute === '0.0') return '0.0°/min';
+    return degreesPerMinute + '°/min ' + (rate > 0 ? 'starboard' : 'port');
+  }
   const readings = $derived(
     target
       ? [
+          ['Reported navigation status', target.navigationState ?? '—'],
+          ['Rate of turn', formatTurn(target.turnRate)],
           ['Reported destination', target.destination ?? '—'],
           [
             'Reported ETA',
@@ -156,6 +166,11 @@
           Math.floor((now - target.time) / 1000),
         )} s ago
       </p>
+      <button onclick={() => target && onlocate(target.position)}>
+        {targetState(target, now) === 'Stale fix'
+          ? 'Center on last reported position'
+          : 'Center on contact'}
+      </button>
       <dl>
         {#each readings as [name, value]}
           <div>

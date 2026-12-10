@@ -7,6 +7,8 @@ export interface Target {
   mmsi?: string;
   callsign?: string;
   shipType?: string;
+  navigationState?: string;
+  turnRate?: number;
   destination?: string;
   eta?: number;
   position: Point;
@@ -76,6 +78,7 @@ export function targetsFrom(
       name?: unknown;
     } | null;
     const ident = String(fields.mmsi?.value ?? '');
+    const state = fields['navigation.state'];
     const reportedEta = text(fields['navigation.destination.eta']?.value);
     const eta =
       reportedEta && /(?:Z|[+-]\d{2}:\d{2})$/i.test(reportedEta)
@@ -85,6 +88,9 @@ export function targetsFrom(
       id,
       name: text(fields.name?.value) ?? id.replace(/^vessels\./, ''),
       mmsi: /^\d{9}$/.test(ident) ? ident : id.match(/:mmsi:(\d{9})$/)?.[1],
+      navigationState:
+        state && recent(state.time, now) ? text(state.value) : undefined,
+      turnRate: motion('navigation.rateOfTurn'),
       destination: text(fields['navigation.destination.commonName']?.value),
       eta: Number.isFinite(eta) ? eta : undefined,
       callsign: text(fields['communication.callsignVhf']?.value),

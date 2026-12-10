@@ -927,3 +927,7 @@ Plan, Passage, waypoint details and the chart ruler now show rounded north as 00
 ### Iteration 148 · AIS destination and arrival time
 
 Selecting an AIS contact shows the reported destination and UTC arrival date and time. The two readings update independently from Signal K. Clearing a report clears its display. The regression scenario covers a UTC date rollover and clearing the report while the vessel remains selected. All 32 AIS Chromium checks passed across desktop, iPad landscape, iPad portrait and phone. Type checking and production build passed. [Screenshots](evidence/iteration-148/)
+
+### Iteration 149 · AIS navigation status, turning and contact centering
+
+Traffic shows a vessel’s reported navigation status and its measured rate of turn in degrees per minute, with the direction spelled out. Each field uses its own report time and clears on expiry or withdrawal. Center on contact preserves chart zoom and suspends own-vessel following. For a stale contact, the button explicitly identifies the last reported position. All 32 AIS checks passed across the four Chromium layouts. Another 12 checks exercised the shared chart centering behavior through traffic, notes and waypoints. Type checking, production build and preview verification passed. [Screenshots](evidence/iteration-149/)

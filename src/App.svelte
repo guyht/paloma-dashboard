@@ -485,6 +485,7 @@
           ownSpeed={speed}
           ownCourse={courseRadians}
           onselect={selectTarget}
+          onlocate={(point) => seaMap.centerOnPoint(point)}
           onclose={() => (showTraffic = false)}
         />{:else}<InstrumentRail
           {speed}

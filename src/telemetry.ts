@@ -128,6 +128,8 @@ export function connect(
                   'design.aisShipType',
                   'design.aisShipType.name',
                   'communication.callsignVhf',
+                  'navigation.state',
+                  'navigation.rateOfTurn',
                   'navigation.destination.commonName',
                   'navigation.destination.eta',
                   'navigation.headingTrue',

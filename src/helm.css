@@ -440,6 +440,7 @@ footer .quick-pages + button {
   gap: 8px;
 }
 .panel-heading button,
+.traffic-panel .instrument-group button,
 .target-row {
   border: 1px solid #bccac5;
   border-radius: 7px;

@@ -851,3 +851,7 @@ The anchor watch band and chart share the measured boundary margin. The chart hi
 ### Iteration 129 · polygon and sector anchor watches
 
 The chart renders the anchor provider’s polygon vertices and clockwise sector limits, and entering Anchor mode fits the boundary. Only circular watches display radius-based margins. Twelve Chromium checks passed across the desktop, iPad landscape, iPad portrait and phone profiles. A geometry regression check covered true north, longitude continuity at the date line, ring closure and incomplete input. Type checking and the production build passed, and the simulator preview served that build. Reviewed both shapes across all four layouts. [Screenshots](evidence/iteration-129/)
+
+### Iteration 130 · anchor distance timestamp validation
+
+Distance and bearing use the same ten-second freshness window and two-second tolerance for clock skew. When only the distance becomes unavailable, the armed watch says so and clears the distance, swing percentage, boundary margin and measured crossing label. A fresh sample restores the readings. Tests cycled through a 60-second future timestamp and a 30-second stale timestamp between fresh crossings. The final build passed eight Chromium checks covering the timestamp transitions and GPS loss and recovery across four layouts. Type checking and production preview verification passed. [Screenshots](evidence/iteration-130/)

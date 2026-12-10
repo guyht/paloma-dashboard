@@ -30,14 +30,18 @@
   }
   let revision = 0;
   const controller = new AbortController();
+  function currentReading(time: number, now: number) {
+    const age = now - time;
+    return age >= -2000 && age < 10000;
+  }
   const knownDistance = $derived(
-    available && connected && fix && watch && now - watch.distanceTime < 10000
+    available && connected && fix && watch && currentReading(watch.distanceTime, now)
       ? watch.distance
       : undefined,
   );
   const bearing = $derived(watch?.bearingToAnchor);
   const trueBearing = $derived(
-    available && connected && fix && bearing && now - bearing.time >= -2000 && now - bearing.time < 10000
+    available && connected && fix && bearing && currentReading(bearing.time, now)
       ? formatTrueBearing(bearing.degrees)
       : '—',
   );
@@ -50,6 +54,14 @@
       : undefined,
   );
   const outside = $derived(boundaryMargin !== undefined && boundaryMargin < 0);
+  const status = $derived.by(() => {
+    if (!available || !connected) return 'Watch status unavailable';
+    if (!watch) return 'Anchor watch off';
+    if (!fix) return 'No position';
+    if (watch.alert) return watch.alert;
+    if (outside) return 'Outside watch radius';
+    return knownDistance === undefined ? 'Watch armed · distance unavailable' : 'Watch armed';
+  });
   $effect(() => {
     onwatch(watch, boundaryMargin !== undefined && boundaryMargin < 0 ? -boundaryMargin : undefined);
   });
@@ -127,16 +139,7 @@
     aria-label="Anchor watch"
   >
     <div class="watch-title">
-      <Anchor size={20} /><strong>
-        {!available || !connected
-          ? 'Watch status unavailable'
-          : !watch
-            ? 'Anchor watch off'
-            : !fix
-              ? 'No position'
-              : watch.alert ||
-                (outside ? 'Outside watch radius' : 'Watch armed')}
-      </strong>
+      <Anchor size={20} /><strong>{status}</strong>
     </div>
     {#if watch}
       <div>

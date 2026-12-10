@@ -71,6 +71,7 @@ test('show the remaining circular watch margin and the distance outside', async 
   let bearingDegrees = 49;
   let bearingAge = 0;
   let distance = 23;
+  let distanceAge = 0;
   let circular = true;
   let sessionId = 'watch-test';
   await page.route('**/hoekens-anchor-alarm/sessions', route => route.fulfill({
@@ -87,7 +88,7 @@ test('show the remaining circular watch margin and the distance outside', async 
         value: bearingDegrees * Math.PI / 180,
         timestamp: new Date(Date.now() - bearingAge).toISOString(),
       },
-      currentRadius: { value: distance, timestamp: new Date().toISOString() },
+      currentRadius: { value: distance, timestamp: new Date(Date.now() - distanceAge).toISOString() },
     },
   }));
   await page.goto('/');
@@ -117,6 +118,18 @@ test('show the remaining circular watch margin and the distance outside', async 
   const chartWarning = page.getByText('6.5 m outside', { exact: true });
   await expect(chartWarning).toBeVisible();
   await captureChart(page, 'watch-boundary-' + info.project.name);
+  const fromAnchor = watch.getByText('FROM ANCHOR').locator('..');
+  for (const invalidAge of [-60000, 30000]) {
+    distanceAge = invalidAge;
+    await expect(watch).toContainText('Watch armed · distance unavailable');
+    await expect(fromAnchor).toContainText('—');
+    await expect(remaining.locator('..')).toContainText('—');
+    await expect(swing).toContainText('—');
+    await expect(chartWarning).toHaveCount(0);
+    if (invalidAge < 0) await captureChart(page, 'watch-distance-unavailable-' + info.project.name);
+    distanceAge = 0;
+    await expect(chartWarning).toBeVisible();
+  }
   distance = 44;
   await expect(remaining.locator('..')).toContainText('1.0 m');
   await expect(chartWarning).toHaveCount(0);

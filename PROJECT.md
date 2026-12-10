@@ -93,7 +93,7 @@ A 60-case Chromium verification passed on the four layouts. The release rehearsa
 
 ### Outstanding coverage
 
-Satellite imagery remains open. Lightning observations and strike replay are covered in iteration 13. Local replay of visited model frames is covered in iteration 10. The Signal K History API integration still needs a check against an onboard history database. Local chart annotations are covered in iteration 12. Upwind laylines are covered in iteration 11. Saved waypoint details are covered in iteration 9. Test coverage on physical iPads and phones, Safari, onboard hardware and non-simulated sensor and weather feeds remains outstanding.
+Timestamped satellite imagery is covered in iteration 14. Lightning observations and strike replay are covered in iteration 13. Local replay of visited model frames is covered in iteration 10. The Signal K History API integration still needs a check against an onboard history database. Local chart annotations are covered in iteration 12. Upwind laylines are covered in iteration 11. Saved waypoint details are covered in iteration 9. Test coverage on physical iPads and phones, Safari, onboard hardware and non-simulated sensor and weather feeds remains outstanding.
 
 ### Iteration 8 · shared weather and history timeline
 
@@ -169,3 +169,11 @@ The weather manifest accepts an optional lightning layer with bounds and dated f
 | [Lightning](evidence/iteration-13/lightning-desktop.png) | [Lightning](evidence/iteration-13/lightning-ipad-landscape.png) | [Lightning](evidence/iteration-13/lightning-ipad-portrait.png) | [Lightning](evidence/iteration-13/lightning-phone.png) |
 
 The weather regression run passed 28 tests across four Chromium viewports. The subsequent lightning suite passed 12 cases covering replay controls, stale and invalid observations and expiry with the page open. The installed package loaded its chart and live vessel speed through Signal K. In the running preview, a separate check observed the rendered marker count advance from zero to one to two during strike replay.
+
+### Iteration 14 · satellite imagery
+
+The Weather panel supports dated XYZ satellite scans with provider attribution, expiry and an independent opacity control. The newest valid observation at Now can be displayed over a precipitation forecast. A missing feed disables the control, a stale scan has an explicit status, and a failed tile displays a chart alert. Scrubbing into the forecast clears the observation. The local simulator serves a generated cloud tile for Colón.
+
+| Desktop | iPad landscape | iPad portrait | Phone |
+|---|---|---|---|
+| [Satellite](evidence/iteration-14/satellite-desktop.png) | [Satellite](evidence/iteration-14/satellite-ipad-landscape.png) | [Satellite](evidence/iteration-14/satellite-ipad-portrait.png) | [Satellite](evidence/iteration-14/satellite-phone.png) |

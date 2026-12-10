@@ -6,6 +6,7 @@
   import type { Watch } from './anchor';
   import { RouteEditor } from './routes.svelte';
   import TimeAxis from './TimeAxis.svelte';
+  import type { SatelliteImage } from './satellite';
   import WeatherPanel from './WeatherPanel.svelte';
   import TidePanel from './TidePanel.svelte';
   import PassagePanel from './PassagePanel.svelte';
@@ -50,6 +51,7 @@
   ] as const;
   let page = $state<(typeof pages)[number]>('Chart'),
     menu = $state(false),
+    satellite = $state.raw<SatelliteImage>(),
     strikes = $state.raw<Point[]>([]),
     overlay = $state.raw<Overlay | null>(null),
     picked = $state<Point>();
@@ -253,6 +255,8 @@
       planning={page === 'Chart' && mode === 'Plan'}
       {replay}
       {cursor}
+      satelliteOpacity={weatherViews[mode].satelliteOpacity}
+      satellite={page === 'Weather' ? satellite : undefined}
       strikes={page === 'Weather' ? strikes : []}
       overlay={page === 'Weather' || (page === 'History' && selectedInstant)
         ? overlay
@@ -314,6 +318,7 @@
               }}
             />
           {:else}<WeatherPanel
+              onsatellite={(image) => (satellite = image)}
               onpoints={(points) => (strikes = points)}
               display={weatherViews[mode]}
               onchange={(patch) => {

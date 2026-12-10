@@ -15,6 +15,7 @@
   import type { RecordPoint } from './records';
   import { fields, limits, fieldGradient, type Overlay } from './weather';
   import type { Point } from './traffic';
+  import type { SatelliteImage } from './satellite';
   import type { ChartNote } from './chart-notes.svelte';
   import type { Course } from './course';
   import { leg } from './routes.svelte';
@@ -29,6 +30,8 @@
   import { feature } from 'topojson-client';
   let {
     mark,
+    satellite,
+    satelliteOpacity,
     strikes,
     annotations,
     noteFocus,
@@ -72,6 +75,8 @@
     onpick: (p: Point) => void;
     editor: RouteEditor;
     course: Course | null;
+    satellite?: SatelliteImage;
+    satelliteOpacity: number;
     strikes: Point[];
     annotations: ChartNote[];
     noteFocus?: Point;
@@ -146,6 +151,41 @@
   let selected = $state<RasterChart>();
   let chooser = $state(false);
   let catalogueStatus = $state('Loading local charts');
+  let satelliteError = $state(false);
+  let satelliteLoaded = $state(false);
+  $effect(() => {
+    const chart = map,
+      frame = satellite;
+    satelliteError = false;
+    satelliteLoaded = false;
+    if (!chart || !coastReady || !frame) return;
+    const { bounds, minzoom, maxzoom } = frame.layer;
+    chart.addSource('satellite', {
+      type: 'raster',
+      tiles: [frame.url],
+      bounds,
+      minzoom,
+      maxzoom,
+      tileSize: 256,
+    });
+    chart.addLayer(
+      {
+        id: 'satellite',
+        type: 'raster',
+        source: 'satellite',
+        paint: { 'raster-opacity': 0.8, 'raster-fade-duration': 0 },
+      },
+      ['isobars', 'watch-fill'].find((id) => chart.getLayer(id)),
+    );
+    return () => {
+      if (chart.getLayer('satellite')) chart.removeLayer('satellite');
+      if (chart.getSource('satellite')) chart.removeSource('satellite');
+    };
+  });
+  $effect(() => {
+    if (coastReady && satellite && map?.getLayer('satellite'))
+      map.setPaintProperty('satellite', 'raster-opacity', satelliteOpacity);
+  });
   function selectChart(chart?: RasterChart) {
     if (!map) return;
     if (map.getLayer('local-chart')) map.removeLayer('local-chart');
@@ -168,7 +208,9 @@
           type: 'raster',
           source: 'local-chart',
         },
-        'watch-fill',
+        ['satellite', 'weather', 'isobars', 'watch-fill'].find((id) =>
+          map?.getLayer(id),
+        ),
       );
     }
   }
@@ -207,7 +249,13 @@
         'bottom-right',
       );
       chart.addControl(new ScaleControl({ unit: 'nautical' }), 'bottom-left');
+      chart.on('sourcedata', (event) => {
+        if (event.sourceId === 'satellite' && event.tile?.state === 'loaded')
+          satelliteLoaded = true;
+      });
       chart.on('error', (event) => {
+        if ('sourceId' in event && event.sourceId === 'satellite')
+          satelliteError = true;
         if ('sourceId' in event && event.sourceId === 'local-chart')
           error = 'Local chart tile unavailable';
       });
@@ -380,7 +428,11 @@
             type: 'raster',
             paint: { 'raster-fade-duration': 0 },
           },
-          'watch-fill',
+          id === 'weather'
+            ? ['satellite', 'isobars', 'watch-fill'].find((layer) =>
+                map?.getLayer(layer),
+              )
+            : 'watch-fill',
         );
       }
       map.setPaintProperty(
@@ -588,6 +640,7 @@
 <section
   class="chart"
   data-ready={coastReady}
+  data-satellite-loaded={satelliteLoaded}
   data-visible-strikes={visibleStrikes}
   data-visible-laylines={visibleLaylines}
   data-visible-route-points={visibleRoutePoints}
@@ -682,6 +735,9 @@
       </small>
     </div>
   {/if}
+  {#if satelliteError}<p class="map-error" role="alert">
+      Satellite tile unavailable
+    </p>{/if}
   {#if error}<p class="map-error" role="alert">{error}</p>{/if}
   <button
     class="measure"

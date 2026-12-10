@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { recentFrame } from './observations';
+  import type { SatelliteImage } from './satellite';
   import LightningOverlay from './LightningOverlay.svelte';
   import { drawIsobars } from './isobars';
   import { onMount } from 'svelte';
@@ -22,6 +24,7 @@
     onchange,
     point,
     instant,
+    onsatellite,
     onpoints,
     onoverlay,
   }: {
@@ -30,6 +33,7 @@
     onchange: (patch: Partial<WeatherDisplay>) => void;
     instant?: number;
     point?: Point;
+    onsatellite: (image?: SatelliteImage) => void;
     onpoints: (p: Point[]) => void;
     onoverlay: (overlay: Overlay | null) => void;
   } = $props();
@@ -58,6 +62,20 @@
   const picked = $derived(
     point && grid && layer ? sample(layer, grid, point) : null,
   );
+  const satellite = $derived(manifest?.satellite);
+  const satelliteFrame = $derived(
+    satellite && instant === undefined
+      ? recentFrame(satellite, now, satellite.maxAgeMs)
+      : undefined,
+  );
+  $effect(() => {
+    onsatellite(
+      display.satellite && satellite && satelliteFrame
+        ? { layer: satellite, url: satelliteFrame.url }
+        : undefined,
+    );
+    return () => onsatellite(undefined);
+  });
   onMount(() => {
     const cancel = new AbortController();
     async function refresh() {
@@ -241,5 +259,40 @@
     {now}
     {instant}
     {onpoints}
-  />{/if}
+  />
+  <label>
+    <input
+      type="checkbox"
+      checked={display.satellite}
+      disabled={!satellite}
+      onchange={(e) => onchange({ satellite: e.currentTarget.checked })}
+    /> Satellite imagery
+  </label>
+  {#if !satellite}<small>No satellite feed configured</small>
+  {:else if display.satellite}<p role="status">
+      {instant !== undefined
+        ? 'Satellite observations are available at Now'
+        : satelliteFrame
+          ? 'Satellite observed · ' +
+            new Date(satelliteFrame.valid).toLocaleString()
+          : 'No recent satellite imagery'}
+    </p>
+    {#if satelliteFrame}
+      <label>
+        Imagery opacity<input
+          type="range"
+          min="0"
+          max="1"
+          step=".05"
+          value={display.satelliteOpacity}
+          oninput={(e) =>
+            onchange({ satelliteOpacity: e.currentTarget.valueAsNumber })}
+        />
+      </label>
+    {/if}
+    {#if satelliteFrame && satellite.attribution}<small>
+        {satellite.attribution}
+      </small>{/if}
+  {/if}
+{/if}
 {#if error}<p role="status">{error}</p>{/if}

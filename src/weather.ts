@@ -1,4 +1,5 @@
-import { lightningLayer, type LightningLayer } from './lightning';
+import { observationLayer, type ObservationLayer } from './observations';
+import { satelliteLayer, type SatelliteLayer } from './satellite';
 import { forecastResponse } from './forecast-cache';
 import type { Point } from './traffic';
 export const fields = {
@@ -21,6 +22,8 @@ export const fields = {
 export type Field = keyof typeof fields;
 export interface WeatherDisplay {
   field: Field;
+  satellite: boolean;
+  satelliteOpacity: number;
   lightning: boolean;
   arrows: boolean;
   isobars: boolean;
@@ -31,6 +34,8 @@ export interface WeatherDisplay {
 export function weatherDisplay(field: Field): WeatherDisplay {
   return {
     field,
+    satellite: false,
+    satelliteOpacity: 0.8,
     lightning: false,
     arrows: true,
     isobars: false,
@@ -48,7 +53,8 @@ export interface Layer {
   frames: { valid: string; url: string }[];
 }
 export interface Manifest {
-  lightning?: LightningLayer;
+  satellite?: SatelliteLayer;
+  lightning?: ObservationLayer;
   source: string;
   maxAgeMinutes: number;
   cached: boolean;
@@ -116,14 +122,16 @@ export async function loadManifest(signal: AbortSignal): Promise<Manifest> {
         origin: { manifest: endpoint.href, source: raw.source, field: key },
       };
   }
-  const lightning = lightningLayer(raw.layers.lightning, endpoint);
-  if (!lightning && !Object.keys(layers).length)
+  const lightning = observationLayer(raw.layers.lightning, endpoint);
+  const satellite = satelliteLayer(raw.layers.satellite, endpoint);
+  if (!satellite && !lightning && !Object.keys(layers).length)
     throw Error('No supported weather fields');
   await save?.(raw);
   return {
     source: raw.source,
     cached,
     lightning,
+    satellite,
     maxAgeMinutes: raw.maxAgeMinutes,
     layers,
   };

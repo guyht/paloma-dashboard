@@ -1,11 +1,6 @@
 <script lang="ts">
-  import {
-    recentFrame,
-    loadStrikes,
-    strikeWindowMs,
-    type Strike,
-    type LightningLayer,
-  } from './lightning';
+  import { loadStrikes, strikeWindowMs, type Strike } from './lightning';
+  import { recentFrame, type ObservationLayer } from './observations';
   import type { Point } from './traffic';
   let {
     layer,
@@ -15,7 +10,7 @@
     instant,
     onpoints,
   }: {
-    layer?: LightningLayer;
+    layer?: ObservationLayer;
     enabled: boolean;
     onchange: (enabled: boolean) => void;
     now: number;
@@ -23,7 +18,7 @@
     onpoints: (points: Point[]) => void;
   } = $props();
   const frame = $derived(
-    instant === undefined ? recentFrame(layer, now) : undefined,
+    instant === undefined ? recentFrame(layer, now, strikeWindowMs) : undefined,
   );
   let status = $state('');
   let observations = $state.raw<Strike[]>([]);

@@ -1,3 +1,4 @@
+import type { ObservationLayer, ObservationFrame } from './observations';
 import type { Point } from './traffic';
 
 export const strikeWindowMs = 15 * 60_000;
@@ -5,78 +6,9 @@ export interface Strike {
   position: Point;
   time: number;
 }
-export interface StrikeFrame {
-  valid: number;
-  url: string;
-}
-export interface LightningLayer {
-  frames: StrikeFrame[];
-  bounds: [number, number, number, number];
-}
-
-export function lightningLayer(
-  raw: unknown,
-  base: URL,
-): LightningLayer | undefined {
-  if (
-    !raw ||
-    typeof raw !== 'object' ||
-    !('frames' in raw) ||
-    !('bounds' in raw)
-  )
-    return;
-  const { frames, bounds } = raw;
-  if (
-    !Array.isArray(bounds) ||
-    bounds.length !== 4 ||
-    !bounds.every(Number.isFinite) ||
-    bounds[0] < -180 ||
-    bounds[0] >= 180 ||
-    bounds[2] > bounds[0] + 360 ||
-    bounds[1] < -90 ||
-    bounds[3] > 90 ||
-    bounds[0] >= bounds[2] ||
-    bounds[1] >= bounds[3] ||
-    !Array.isArray(frames)
-  )
-    return;
-  const usable: StrikeFrame[] = [];
-  for (const frame of frames) {
-    if (typeof frame?.valid !== 'string' || typeof frame.url !== 'string')
-      continue;
-    const valid = Date.parse(frame.valid);
-    let url: URL;
-    try {
-      url = new URL(frame.url, base);
-    } catch {
-      continue;
-    }
-    if (
-      Number.isFinite(valid) &&
-      !url.username &&
-      !url.password &&
-      (url.protocol === 'https:' ||
-        (url.protocol === 'http:' && url.origin === base.origin))
-    ) {
-      usable.push({ valid, url: url.href });
-    }
-  }
-  if (usable.length)
-    return {
-      frames: usable.sort((a, b) => b.valid - a.valid),
-      bounds: [bounds[0], bounds[1], bounds[2], bounds[3]],
-    };
-}
-
-export function recentFrame(layer: LightningLayer | undefined, time: number) {
-  return layer?.frames.find(
-    (f) => f.valid <= time && time - f.valid < strikeWindowMs,
-  );
-}
-
 export async function loadStrikes(
-  layer: LightningLayer,
-  frame: StrikeFrame,
+  layer: ObservationLayer,
+  frame: ObservationFrame,
   signal: AbortSignal,
 ) {
   const response = await fetch(frame.url, { signal, cache: 'no-store' });

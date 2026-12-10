@@ -43,3 +43,5 @@ On the Sail chart, open **Chart sources → Upwind laylines** and set the target
 Use **Pages → Chart notes → New note** to tap a chart position, add a title and text, and save the annotation. Its label opens the note directly from the chart. Notes are stored in this browser's IndexedDB, independently of vessel waypoints. Tabs on the same origin share updates.
 
 In Weather, enable **Observed lightning** at Now to see the latest 15-minute strike report. **Replay strikes** animates that observation window. The development simulator supplies two example detections. For a separate bench weather service, set `WEATHER_ORIGIN` when starting Vite. It uses the same weather plugin path as the Signal K simulator.
+
+Satellite imagery accepts a `layers.satellite` entry in the weather manifest with geographic bounds and frames containing an ISO `valid` timestamp and an XYZ tile URL template. Optional fields are `minzoom`, `maxzoom`, `maxAgeMinutes` (default 60) and plain-text `attribution`. In Weather, enable **Satellite imagery** at Now. Select **precip** to combine the scan with forecast precipitation.

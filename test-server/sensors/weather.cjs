@@ -33,12 +33,39 @@ module.exports = function weatherRoutes(router) {
         },
       ],
     };
+    const scan = Math.floor(observed / 600000) * 600000;
+    layers.satellite = {
+      bounds: [-81, 8.8, -79, 10.2],
+      minzoom: 7,
+      maxzoom: 7,
+      maxAgeMinutes: 30,
+      attribution: 'Simulated cloud imagery',
+      frames: [
+        {
+          valid: new Date(scan).toISOString(),
+          url: 'satellite/' + scan + '/{z}/{x}/{y}.png',
+        },
+      ],
+    };
     res.json({
       v: 1,
       source: 'Simulated coastal forecast',
       maxAgeMinutes: 720,
       layers,
     });
+  });
+  router.get('/weather/satellite/:scan/:z/:x/:y.png', (req, res) => {
+    const { scan, z, x, y } = req.params;
+    if (
+      !/^\d{13}$/.test(scan) ||
+      Number(scan) > Date.now() ||
+      Date.now() - Number(scan) > 1800000 ||
+      z !== '7' ||
+      x !== '35' ||
+      y !== '60'
+    )
+      return res.sendStatus(404);
+    res.sendFile(require('node:path').join(__dirname, 'satellite.png'));
   });
   router.get('/weather/observations/:time.json', (req, res) => {
     const observed = Number(req.params.time);

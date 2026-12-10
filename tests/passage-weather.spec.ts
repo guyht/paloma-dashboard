@@ -26,6 +26,12 @@ test('show passage conditions independently at each leg arrival', async ({
   page,
   hasTouch,
 }, info) => {
+  await page.route('**/weather/wind/*.json', async (route) => {
+    const grid = await (await route.fetch()).json();
+    grid.values.fill(10);
+    grid.north = Array(grid.values.length).fill(0);
+    await route.fulfill({ json: grid });
+  });
   const route = {
     name: 'Colón harbour approach',
     feature: {
@@ -75,6 +81,7 @@ test('show passage conditions independently at each leg arrival', async ({
   await expect(panel.locator('article').nth(1).getByRole('heading')).toHaveText(
     'Leg 2 · Channel mark → WP3',
   );
+  await expect(leg).toContainText('Wind from 270° T');
   await leg.scrollIntoViewIfNeeded();
   await captureChart(page, 'passage-leg-names-' + info.project.name);
   const summary = panel.getByLabel('Selected passage summary');
@@ -137,6 +144,7 @@ test('show passage conditions independently at each leg arrival', async ({
   const profile = panel.getByRole('img', { name: /Forecast wind and gusts/ });
   await expect(profile.locator('circle')).toHaveCount(6);
   await expect(panel.getByText(/^At departure · Wind/)).toHaveText(/Wind \d+\.\d kn · Gust \d+\.\d kn/);
+  await expect(panel.getByText(/^At departure · Wind/)).toContainText('Wind from 270° T');
   await expect(profile.locator('.wind circle').first()).toHaveAttribute('cx', '27');
   await expect(profile.locator('g line')).toHaveCount(4);
   await profile.scrollIntoViewIfNeeded();
@@ -287,12 +295,14 @@ test('advance the departure clock and load the next forecast only when an arriva
   const panel = page.getByRole('complementary', { name: 'Passage planning' });
   const row = panel.getByRole('row', { name: /^Now / });
   await expect(row).toContainText('0.0 kn');
+  await expect(panel.getByText(/Wind from/)).toHaveCount(0);
   await page.clock.fastForward(60000);
   await expect(row).toContainText('12:01');
   await expect(row).toContainText('0.0 kn');
   await page.clock.fastForward(180000);
   await expect(row).toContainText('12:04');
   await expect(row).toContainText('14.0 kn');
+  await expect(panel.getByText(/Wind from/)).toHaveCount(0);
   await row.scrollIntoViewIfNeeded();
   await captureChart(page, 'departure-clock-' + info.project.name);
   await page.clock.fastForward(180000);

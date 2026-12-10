@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { arrivalClock } from './navigation';
+  import { arrivalClock, formatTrueBearing } from './navigation';
   import { arrivalDaylight } from './arrival-daylight';
   import type { Point } from './traffic';
   import PassageWind from './PassageWind.svelte';
@@ -13,7 +13,7 @@
     type Resource,
   } from './routes.svelte';
   import { forecastAge, staleForecast, loadManifest, weatherTime, type Manifest } from './weather';
-  import { passageWeather, type PassageLeg } from './passage-weather';
+  import { passageWeather, type PassageLeg, type PassageReading } from './passage-weather';
 
   let {
     now,
@@ -143,7 +143,7 @@
   );
   const selectedLight = $derived(daylight[selection]);
   type Forecast = Awaited<ReturnType<typeof passageWeather>>;
-  const previousSamples = new Map<string, number>();
+  const previousSamples = new Map<string, PassageReading>();
   let forecasts = $state.raw<{ departure: Forecast[number]; legs: Forecast }[]>([]);
   const forecast = $derived(forecasts[selection]?.legs ?? []);
   const strongestFoul = $derived.by(() => {
@@ -383,6 +383,9 @@
           1,
         ) ?? '—'} kn · Waves {weather?.wave?.value.toFixed(1) ?? '—'} m
       </p>
+      {#if weather?.wind?.windFrom !== undefined}
+        <p>Wind from {formatTrueBearing(weather.wind.windFrom)}</p>
+      {/if}
       <p>Current along leg · {currentLabel(weather?.current?.value)}</p>
       {#if weather?.current?.cached || weather?.wind?.cached || weather?.gust?.cached || weather?.wave?.cached}<small>
           Includes cached forecast

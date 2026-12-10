@@ -859,3 +859,7 @@ Distance and bearing use the same ten-second freshness window and two-second tol
 ### Iteration 131 · departure wind on the passage profile
 
 The wind profile samples the route origin at the selected departure time and each leg endpoint at its ETA. Departure wind and gust values appear above the chart. Uncovered arrivals leave gaps, and leg-arrival peaks still use the endpoint samples alone. Eight Chromium checks passed across desktop, both iPad orientations and phone, including missing gusts, partial time coverage, departure changes and forecast frame reuse. Type checking, production build and preview verification passed. [Screenshots](evidence/iteration-131/)
+
+### Iteration 132 · forecast wind direction along the passage
+
+Departure and leg arrival forecasts use the eastward and northward wind components from the same cell and frame as wind speed. The planner displays the meteorological direction in degrees true when available. Scalar feeds retain their speed reading. Eight Chromium checks across the desktop, both iPad orientations and phone covered a westerly wind, scalar forecasts, missing coverage and reuse of forecast frames. Type checking, production build and preview verification passed. [Screenshots](evidence/iteration-132/)

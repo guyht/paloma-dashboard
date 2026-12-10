@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { formatTrueBearing } from './navigation';
   import type { PassageLeg, passageWeather } from './passage-weather';
 
   type Forecast = Awaited<ReturnType<typeof passageWeather>>;
@@ -43,7 +44,7 @@
     <figcaption>Wind along the passage</figcaption>
     <div class="legend"><span>Wind</span><span>Gust</span></div>
     <p>
-      At departure · Wind {departure?.wind?.value.toFixed(1) ?? '—'} kn · Gust {departure?.gust?.value.toFixed(1) ?? '—'} kn{#if departure?.wind?.cached || departure?.gust?.cached} · Cached forecast{/if}
+      At departure · Wind {departure?.wind?.value.toFixed(1) ?? '—'} kn · Gust {departure?.gust?.value.toFixed(1) ?? '—'} kn{#if departure?.wind?.windFrom !== undefined} · Wind from {formatTrueBearing(departure.wind.windFrom)}{/if}{#if departure?.wind?.cached || departure?.gust?.cached} · Cached forecast{/if}
     </p>
     <svg
       viewBox="0 0 258 117"

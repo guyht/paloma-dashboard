@@ -4,6 +4,7 @@ import {
   currentAlongCourse,
   loadFrame,
   nearestFrame,
+  pointDirection,
   sample,
   type Manifest,
 } from './weather';
@@ -15,13 +16,19 @@ export interface PassageLeg {
   point: Point;
 }
 
+export interface PassageReading {
+  value: number;
+  cached: boolean;
+  windFrom?: number;
+}
+
 export async function passageWeather(
   legs: PassageLeg[],
   manifest: Manifest,
   signal: AbortSignal,
-  previousSamples: Map<string, number>,
+  previousSamples: Map<string, PassageReading>,
 ) {
-  const nextSamples = new Map<string, number>();
+  const nextSamples = new Map<string, PassageReading>();
   const frames = new Map<string, ReturnType<typeof loadFrame>>();
   async function forecast(
     field: 'wind' | 'gust' | 'wave' | 'current',
@@ -48,7 +55,7 @@ export async function passageWeather(
     const previous = previousSamples.get(sampleKey);
     if (previous !== undefined) {
       nextSamples.set(sampleKey, previous);
-      return { value: previous, cached: false };
+      return previous;
     }
     let pending = frames.get(key);
     if (!pending) {
@@ -61,8 +68,12 @@ export async function passageWeather(
         field === 'current'
           ? currentAlongCourse(layer, grid, leg.point, leg.bearing)
           : sample(layer, grid, leg.point);
-      if (value !== null && !grid.cached) nextSamples.set(sampleKey, value);
-      return value === null ? null : { value, cached: !!grid.cached };
+      if (value === null) return null;
+      const reading: PassageReading = { value, cached: !!grid.cached };
+      if (field === 'wind')
+        reading.windFrom = pointDirection(layer, grid, leg.point, field) ?? undefined;
+      if (!grid.cached) nextSamples.set(sampleKey, reading);
+      return reading;
     } catch {
       return null;
     }

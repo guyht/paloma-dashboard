@@ -9,11 +9,25 @@ export const speedBands = [
   { label: 'No SOG', colour: '#76828a' },
 ] as const;
 
+function speedBand(row: RecordPoint) {
+  const speed = (row.readings['navigation.speedOverGround'] * 3600) / 1852;
+  return Number.isFinite(speed) && speed >= 0 ? Math.min(3, Math.floor(speed / 3)) : 4;
+}
+
 export function savedTrackFeatures(
   rows: RecordPoint[],
 ): GeoJSON.FeatureCollection {
   const features: GeoJSON.Feature[] = [];
   for (const fixes of trackSegments(rows)) {
+    if (fixes.length === 1) {
+      const fix = fixes[0];
+      features.push({
+        type: 'Feature',
+        properties: { colour: speedBands[speedBand(fix)].colour },
+        geometry: { type: 'Point', coordinates: fix.position },
+      });
+      continue;
+    }
     let previous: Point | undefined;
     let previousBand = -1;
     let segment: Point[] = [];
@@ -24,11 +38,7 @@ export function savedTrackFeatures(
         lat,
       ];
       if (previous) {
-        const speed = (row.readings['navigation.speedOverGround'] * 3600) / 1852;
-        const band =
-          Number.isFinite(speed) && speed >= 0
-            ? Math.min(3, Math.floor(speed / 3))
-            : 4;
+        const band = speedBand(row);
         if (band !== previousBand) {
           segment = [previous];
           features.push({

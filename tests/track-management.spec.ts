@@ -71,6 +71,16 @@ test('rename a local trip, export its name and confirm deletion of that trip alo
   await panel.getByLabel('Recorded time').fill('2');
   await expect(cursorLabel).toContainText('Last fix');
   await expect(cursorLabel).toContainText('7.8 kn');
+  const isolated = await cursorLabel.boundingBox();
+  expect(isolated).not.toBeNull();
+  await panel.getByLabel('Recorded time').fill('0');
+  await expect(cursorLabel).toContainText('Start');
+  const isolatedX = isolated!.x + isolated!.width / 2;
+  const isolatedY = isolated!.y + isolated!.height + 10;
+  if (info.project.use.hasTouch) await page.touchscreen.tap(isolatedX, isolatedY);
+  else await page.mouse.click(isolatedX, isolatedY);
+  await expect(cursorLabel).toContainText('Last fix');
+  await captureChart(page, 'isolated-fix-' + info.project.name);
   await panel.getByLabel('Recorded time').fill('1');
   await expect(cursorLabel).toContainText('5.8 kn');
   const fix = await cursorLabel.boundingBox();

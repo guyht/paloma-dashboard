@@ -703,3 +703,7 @@ Plan exports the current route as GPX 1.1, including unsaved edits, point order 
 ### Iteration 92 · preserve recording gaps in tracks
 
 Saved track lines, distance summaries and GPX track segments use the same 30-second continuity limit as history replay. The summary reports the gap count and retains elapsed duration. A test voyage with three fixes and a 70-second gap produced two GPX segments, retained every timestamp and measured 0.63 nm across the connected pair. Eight targeted Chromium checks passed across desktop, both iPad orientations and phone. Type checking, production build and preview index verification passed. [Screenshots](evidence/iteration-92/)
+
+### Iteration 93 · select isolated recorded fixes
+
+History draws a standalone dot for each single-fix segment and includes those dots in chart hit testing. The dot uses the recorded speed band. Clicking or tapping it moves the replay cursor to that fix and displays its timestamp and speed. Four Chromium checks passed across desktop, both iPad orientations and phone, including selection across a 70-second recording gap. Type checking, production build and preview index verification passed. [Screenshots](evidence/iteration-93/)

@@ -70,10 +70,23 @@ export function installChartLayers(chart: Map) {
   addCollection('saved-track');
   chart.addLayer({
     id: 'saved-track-line',
+    filter: ['==', ['geometry-type'], 'LineString'],
     source: 'saved-track',
     type: 'line',
     layout: { 'line-cap': 'round', 'line-join': 'round' },
     paint: { 'line-color': ['get', 'colour'], 'line-width': 5 },
+  });
+  chart.addLayer({
+    id: 'saved-track-fix',
+    source: 'saved-track',
+    type: 'circle',
+    filter: ['==', ['geometry-type'], 'Point'],
+    paint: {
+      'circle-radius': 5,
+      'circle-color': ['get', 'colour'],
+      'circle-stroke-width': 2,
+      'circle-stroke-color': 'white',
+    },
   });
   addCollection('recording');
   chart.addLayer({

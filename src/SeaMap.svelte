@@ -336,18 +336,17 @@
           const { x, y } = event.point;
           const radius = 18;
           if (
-            replay.length > 1 &&
             !chart.queryRenderedFeatures(
               [
                 [x - radius, y - radius],
                 [x + radius, y + radius],
               ],
-              { layers: ['saved-track-line'] },
+              { layers: ['saved-track-line', 'saved-track-fix'] },
             ).length
           )
             return;
           let nearest = -1;
-          let best = replay.length > 1 ? Infinity : radius ** 2;
+          let best = Infinity;
           replay.forEach(({ position: [lon, lat] }, index) => {
             const p = chart.project([
               nearLongitude(lon, event.lngLat.lng),

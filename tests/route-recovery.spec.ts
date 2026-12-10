@@ -94,37 +94,48 @@ test('recover draft points when the selected stop is unavailable', async ({ page
   }
 });
 
-test('retry a new route after the provider commits but its reply is truncated', async ({ page, request }, info) => {
-  const name = 'Bay approach ' + randomUUID();
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Plan', exact: true }).click();
-  await page.getByLabel('Route name', { exact: true }).fill(name);
-  const chart = page.locator('.canvas');
-  await expect(page.locator('.chart')).toHaveAttribute('data-ready', 'true');
-  await chart.click({ position: { x: 60, y: 140 } });
-  await chart.click({ position: { x: 180, y: 200 } });
-  const writes: string[] = [];
-  await page.route('**/resources/routes/*', async (route) => {
-    if (route.request().method() !== 'PUT') return route.continue();
-    writes.push(route.request().url());
-    const response = await route.fetch();
-    expect(response.ok()).toBe(true);
-    if (writes.length === 1) return route.fulfill({ response, body: '{' });
-    await route.fulfill({ response });
+for (const recovery of ['in the open editor', 'after reload']) {
+  test('retry a new route after a truncated reply ' + recovery, async ({ page, request }, info) => {
+    const name = 'Bay approach ' + randomUUID();
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Plan', exact: true }).click();
+    await page.getByLabel('Route name', { exact: true }).fill(name);
+    const chart = page.locator('.canvas');
+    await expect(page.locator('.chart')).toHaveAttribute('data-ready', 'true');
+    await chart.click({ position: { x: 60, y: 140 } });
+    await chart.click({ position: { x: 180, y: 200 } });
+    const writes: string[] = [];
+    await page.route('**/resources/routes/*', async (route) => {
+      if (route.request().method() !== 'PUT') return route.continue();
+      writes.push(route.request().url());
+      const response = await route.fetch();
+      expect(response.ok()).toBe(true);
+      if (writes.length === 1) return route.fulfill({ response, body: '{' });
+      await route.fulfill({ response });
+    });
+    const save = page.getByRole('button', { name: 'Save route', exact: true });
+    await save.click();
+    const notice = page.getByText('Save unconfirmed. Check the connection and retry.');
+    await expect(notice).toBeVisible();
+    await expect(page.getByLabel('Saved routes')).toHaveValue('');
+    if (recovery === 'after reload') {
+      await page.reload();
+      await page.getByRole('button', { name: 'Plan', exact: true }).click();
+      const recovered = page.getByText(/Draft recovered after an unconfirmed save/);
+      await expect(recovered).toBeVisible();
+      await recovered.scrollIntoViewIfNeeded();
+      await captureChart(page, 'recovered-route-save-' + info.project.name);
+    } else {
+      await notice.scrollIntoViewIfNeeded();
+      await captureChart(page, 'retry-route-save-' + info.project.name);
+    }
+    await save.click();
+    await expect(page.getByText('Route saved', { exact: true })).toBeVisible();
+    expect(writes).toHaveLength(2);
+    expect(writes[1]).toBe(writes[0]);
+    const routes = await (await request.get('/signalk/v2/api/resources/routes')).json();
+    expect(Object.keys(routes).filter(id => routes[id].name === name)).toEqual([
+      await page.getByLabel('Saved routes').inputValue(),
+    ]);
   });
-  const save = page.getByRole('button', { name: 'Save route', exact: true });
-  await save.click();
-  const notice = page.getByText('Save unconfirmed. Check the connection and retry.');
-  await expect(notice).toBeVisible();
-  await expect(page.getByLabel('Saved routes')).toHaveValue('');
-  await notice.scrollIntoViewIfNeeded();
-  await captureChart(page, 'retry-route-save-' + info.project.name);
-  await save.click();
-  await expect(page.getByText('Route saved', { exact: true })).toBeVisible();
-  expect(writes).toHaveLength(2);
-  expect(writes[1]).toBe(writes[0]);
-  const routes = await (await request.get('/signalk/v2/api/resources/routes')).json();
-  expect(Object.keys(routes).filter(id => routes[id].name === name)).toEqual([
-    await page.getByLabel('Saved routes').inputValue(),
-  ]);
-});
+}

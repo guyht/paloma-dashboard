@@ -133,7 +133,7 @@ export class RouteEditor {
   loadedPoints = $state.raw<Point[]>([]);
   name = $state('New route');
   id = $state('');
-  private pendingRouteId = '';
+  private pendingRouteId = $state('');
   selected = $state(-1);
   operation = $state<'append' | 'move' | 'insert'>('append');
   history = $state<Point[][]>([]);
@@ -161,8 +161,14 @@ export class RouteEditor {
       )
         this.selected = draft.selected;
       this.loadedPoints = $state.snapshot(this.points);
-      this.draftNotice =
-        'Draft recovered in this tab. Save route creates a new route.';
+      if (
+        typeof draft.pendingRouteId === 'string' &&
+        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(draft.pendingRouteId)
+      )
+        this.pendingRouteId = draft.pendingRouteId;
+      this.draftNotice = this.pendingRouteId
+        ? 'Draft recovered after an unconfirmed save. Save route retries the same route.'
+        : 'Draft recovered in this tab. Save route creates a new route.';
     } catch {
       // Storage may be disabled or contain an incomplete record.
     }
@@ -172,7 +178,12 @@ export class RouteEditor {
       if (this.dirty) {
         sessionStorage.setItem(
           key,
-          JSON.stringify({ name: this.name, points: this.points, selected: this.selected }),
+          JSON.stringify({
+            name: this.name,
+            points: this.points,
+            selected: this.selected,
+            pendingRouteId: this.pendingRouteId || undefined,
+          }),
         );
       } else {
         sessionStorage.removeItem(key);

@@ -25,7 +25,7 @@ test('reported strikes draw at Now and clear when forecasting', async ({
   await page.getByLabel('Viewing time').fill('6');
   await expect(chart).toHaveAttribute('data-visible-strikes', '0');
   await expect(
-    page.getByText('Strike observations are available at Now'),
+    page.getByText('No lightning observations for a future time'),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Back to now' }).click();
   await expect(chart).toHaveAttribute('data-visible-strikes', '2');
@@ -147,4 +147,41 @@ test.describe('observation times', () => {
     await page.getByRole('button', { name: 'Replay strikes' }).click();
     await expect(page.getByText('Strike replay · 9 Dec, 23:50 UTC')).toBeVisible();
   });
+});
+
+test('select the lightning report for the historical cursor and clear coverage gaps', async ({ page }, info) => {
+  const now = Date.parse('2026-12-10T14:00:00Z');
+  await page.clock.setFixedTime(new Date(now));
+  const time = (minutes: number) => new Date(now + minutes * 60000).toISOString();
+  await page.route('**/weather/manifest.json', async route => {
+    const manifest = await (await route.fetch()).json();
+    manifest.layers.lightning = {
+      bounds: [-81, 8, -79, 11],
+      frames: [-65, -1].map(minutes => ({ valid: time(minutes), url: 'report-' + -minutes + '.json' })),
+    };
+    await route.fulfill({ json: manifest });
+  });
+  await page.route('**/weather/report-*.json', route => {
+    const historical = route.request().url().endsWith('report-65.json');
+    const points = historical
+      ? [[-79.92, 9.36, time(-70)]]
+      : [[-79.93, 9.37, time(-4)], [-79.94, 9.38, time(-2)]];
+    return route.fulfill({ json: { points } });
+  });
+  await openWeather(page);
+  await page.getByLabel('Observed lightning').check();
+  const chart = page.locator('.chart');
+  await expect(chart).toHaveAttribute('data-visible-strikes', '2');
+  const cursor = page.getByLabel('Viewing time');
+  await cursor.fill('-1');
+  await expect(chart).toHaveAttribute('data-visible-strikes', '1');
+  const report = page.getByText('15 min ending 10 Dec, 12:55 UTC');
+  await expect(report).toBeVisible();
+  await report.scrollIntoViewIfNeeded();
+  await captureChart(page, 'historical-lightning-' + info.project.name);
+  await cursor.fill('-2');
+  await expect(page.getByText('No strike report for this time')).toBeVisible();
+  await expect(chart).toHaveAttribute('data-visible-strikes', '0');
+  await page.getByRole('button', { name: 'Back to now' }).click();
+  await expect(chart).toHaveAttribute('data-visible-strikes', '2');
 });

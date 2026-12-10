@@ -887,3 +887,7 @@ The planner displays up to 12 waypoint rows at once. The range selector jumps di
 ### Iteration 138 · radar observations on the historical timeline
 
 With radar selected, scrubbing into history now offers a locally archived scan with source, observation time and reflectivity at the recorded fix. Replay chooses the latest visited scan at or before the cursor, applies that scan’s age limit and clears the overlay on a coverage gap. Twelve archive checks covering wind, current and radar passed across four Chromium layouts. Four live-radar checks also passed after pinning their sampled chart position so advancing the clock tests scan expiry independently of GPS freshness. The type check, production build and simulator preview check passed. [Screenshots](evidence/iteration-138/)
+
+### Iteration 139 · lightning observations on the historical timeline
+
+Scrubbing back from Weather retains the lightning selection and chooses the latest provider report within 15 minutes of the cursor. Reports show their UTC end time, can replay their detections, and clear when the time has no coverage. The preview simulator serves 97 reports spanning a day. The earliest, one-hour-old and latest reports were checked through the preview endpoint. All 20 focused Chromium checks passed across desktop, iPad landscape and portrait, and phone. Type checking and the production build passed. [Screenshots](evidence/iteration-139/)

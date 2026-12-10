@@ -19,7 +19,9 @@
     onpoints: (points: Point[]) => void;
   } = $props();
   const frame = $derived(
-    instant === undefined ? recentFrame(layer, now, strikeWindowMs) : undefined,
+    instant === undefined || instant <= now
+      ? recentFrame(layer, instant ?? now, strikeWindowMs)
+      : undefined,
   );
   let status = $state('');
   let observations = $state.raw<Strike[]>([]);
@@ -81,10 +83,10 @@
 </label>
 {#if !layer}<small>No lightning feed configured</small>
 {:else if enabled}<p role="status">
-    {instant !== undefined
-      ? 'Strike observations are available at Now'
+    {instant !== undefined && instant > now
+      ? 'No lightning observations for a future time'
       : !frame
-        ? 'No recent strike observations'
+        ? instant === undefined ? 'No recent strike observations' : 'No strike report for this time'
         : status}
   </p>
   {#if frame}<small>

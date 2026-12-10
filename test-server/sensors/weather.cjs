@@ -30,12 +30,10 @@ module.exports = function weatherRoutes(router) {
     const observed = Math.floor(Date.now() / 60000) * 60000;
     layers.lightning = {
       bounds: [-81, 8.8, -79, 10.2],
-      frames: [
-        {
-          valid: new Date(observed).toISOString(),
-          url: 'observations/' + observed + '.json',
-        },
-      ],
+      frames: Array.from({ length: 97 }, (_, index) => {
+        const time = observed - (96 - index) * 900000;
+        return { valid: new Date(time).toISOString(), url: 'observations/' + time + '.json' };
+      }),
     };
     const scan = Math.floor(observed / 600000) * 600000;
     layers.radar = {
@@ -82,7 +80,7 @@ module.exports = function weatherRoutes(router) {
     const observed = Number(req.params.time);
     if (
       !Number.isSafeInteger(observed) ||
-      observed < Date.now() - 900000 ||
+      observed < Date.now() - 86400000 - 900000 ||
       observed > Date.now()
     )
       return res.sendStatus(404);

@@ -111,6 +111,9 @@
       ? (Object.keys(manifest.layers)[0] as Field)
       : display.field,
   );
+  export function lightningLayer() {
+    return manifest?.lightning;
+  }
   export function activeField() {
     return field;
   }

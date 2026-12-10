@@ -8,6 +8,8 @@
   import { RouteEditor, type RouteSnapMark } from './routes.svelte';
   import TimeAxis from './TimeAxis.svelte';
   import type { SatelliteImage } from './satellite';
+  import LightningOverlay from './LightningOverlay.svelte';
+  import type { ObservationLayer } from './observations';
   import WeatherPanel from './WeatherPanel.svelte';
   import type { TideStation } from './tides';
   import TidePanel from './TidePanel.svelte';
@@ -62,6 +64,7 @@
     picked = $state<Point>();
   let seaMap: ReturnType<typeof SeaMap>;
   let weatherPanel = $state<ReturnType<typeof WeatherPanel>>();
+  let historyLightning = $state.raw<ObservationLayer>();
   let historyField = $state<Field>();
   let historyPanel = $state<ReturnType<typeof HistoryPanel>>();
   const notes = new ChartNotes();
@@ -94,6 +97,7 @@
   }
   function scrub(hours: number) {
     if (hours < 0 && (page === 'Weather' || selectedInstant === undefined)) {
+      historyLightning = weatherPanel?.lightningLayer();
       historyField = weatherPanel?.activeField() ?? weatherViews[mode].field;
     }
     offset = hours;
@@ -315,7 +319,7 @@
       {cursor}
       satelliteOpacity={weatherViews[mode].satelliteOpacity}
       satellite={page === 'Weather' ? satellite : undefined}
-      strikes={page === 'Weather' ? strikes : []}
+      strikes={page === 'Weather' || (page === 'History' && selectedInstant !== undefined) ? strikes : []}
       overlay={page === 'Weather' || (page === 'History' && selectedInstant)
         ? overlay
         : null}
@@ -371,7 +375,18 @@
               </button>{/if}
           </div>
           <TimeAxis {now} {offset} instant={selectedInstant} onchange={scrub} />
-          {#if page === 'History'}<HistoryPanel
+          {#if page === 'History'}
+            {#if selectedInstant !== undefined && historyLightning}
+              <LightningOverlay
+                layer={historyLightning}
+                enabled={weatherViews[mode].lightning}
+                onchange={(lightning) => weatherViews[mode] = { ...weatherViews[mode], lightning }}
+                {now}
+                instant={selectedInstant}
+                onpoints={(points) => strikes = points}
+              />
+            {/if}
+            <HistoryPanel
               bind:this={historyPanel}
               field={historyField ?? weatherViews[mode].field}
               onoverlay={(o) => (overlay = o)}

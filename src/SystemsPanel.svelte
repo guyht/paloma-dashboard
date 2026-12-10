@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { sensorList, prettyValue, type Sensor } from './systems';
+  import VesselAlerts from './VesselAlerts.svelte';
   import EnergyHistory from './EnergyHistory.svelte';
   import { readRecordingWindow, type RecordPoint } from './records';
   let {
@@ -14,18 +15,17 @@
     search = $state(''),
     view = $state('Systems');
   let history = $state.raw<RecordPoint[]>([]);
+  let received = $state<number | null>(null);
   let historyError = $state(false);
   const relevant = $derived(
     sensors.filter((s) =>
       energy
         ? s.path.startsWith('electrical.')
-        : view === 'Alerts'
-          ? s.path.startsWith('notifications.') && s.value !== null
-          : view === 'Sensors'
-            ? s.path.toLowerCase().includes(search.toLowerCase())
-            : /^(tanks|propulsion|steering|design|watermaker|generator|electrical\.switches|environment\.inside)\./.test(
-                s.path,
-              ),
+        : view === 'Sensors'
+          ? s.path.toLowerCase().includes(search.toLowerCase())
+          : /^(tanks|propulsion|steering|design|watermaker|generator|electrical\.switches|environment\.inside)\./.test(
+              s.path,
+            ),
     ),
   );
   onMount(() => {
@@ -41,6 +41,7 @@
         const data = await res.json();
         if (c.signal.aborted) return;
         sensors = sensorList(data);
+        received = Date.now();
         name =
           typeof data.name === 'string' ? data.name : (data.name?.value ?? '');
         error = '';
@@ -83,22 +84,24 @@
     <EnergyHistory {history} {now} />
     {#if historyError}<p role="status">Local recording unavailable</p>{/if}
   {/if}
-  {#if error}<p role="status">{error}</p>{/if}
-  {#each relevant as sensor (sensor.path)}
-    <article class="instrument-group">
-      <h3>{sensor.path.split('.').join(' / ')}</h3>
-      {#if sensor.path.startsWith('notifications.')}<b>
-          {(sensor.value as { message?: string })?.message ?? '—'}
-        </b>
-      {:else}<b>{prettyValue(sensor.value, sensor.unit)}</b>{/if}
-      <small>
-        {sensor.source} · updated {Math.max(
-          0,
-          Math.floor((now - sensor.time) / 1000),
-        )} s ago
-      </small>
-    </article>
-  {:else}<p>
-      {view === 'Alerts' ? 'No reported alerts' : 'No reported readings'}
-    </p>{/each}
+  {#if !energy && view === 'Alerts'}
+    <VesselAlerts {sensors} {received} unavailable={Boolean(error)} />
+  {:else}
+    {#if error}<p role="status">{error}</p>{/if}
+    {#each relevant as sensor (sensor.path)}
+      <article class="instrument-group">
+        <h3>{sensor.path.split('.').join(' / ')}</h3>
+        {#if sensor.path.startsWith('notifications.')}<b>
+            {(sensor.value as { message?: string })?.message ?? '—'}
+          </b>
+        {:else}<b>{prettyValue(sensor.value, sensor.unit)}</b>{/if}
+        <small>
+          {sensor.source} · updated {Math.max(
+            0,
+            Math.floor((now - sensor.time) / 1000),
+          )} s ago
+        </small>
+      </article>
+    {:else}<p>No reported readings</p>{/each}
+  {/if}
 </aside>

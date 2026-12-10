@@ -73,3 +73,28 @@ export function prettyValue(value: unknown, unit: string) {
     (label ? ' ' + label : '')
   );
 }
+
+const alertStates = ['emergency', 'alarm', 'warn', 'alert'] as const;
+
+export function vesselAlerts(sensors: Sensor[]) {
+  const alerts = [];
+  for (const sensor of sensors) {
+    if (!sensor.path.startsWith('notifications.') || sensor.value == null)
+      continue;
+    const value = sensor.value as { state?: unknown; message?: unknown };
+    if (value.state === 'normal') continue;
+    const priority = alertStates.findIndex((state) => state === value.state);
+    alerts.push({
+      ...sensor,
+      severity: priority < 0 ? 'Unknown state' : alertStates[priority],
+      priority: priority < 0 ? alertStates.length : priority,
+      message: typeof value.message === 'string' ? value.message.trim() : '',
+    });
+  }
+  return alerts.sort(
+    (a, b) =>
+      a.priority - b.priority ||
+      b.time - a.time ||
+      a.path.localeCompare(b.path),
+  );
+}

@@ -50,6 +50,8 @@ Run `npm run verify:package` to build the release archive, unpack it on an isola
 
 The weather inspector caches the last successfully validated manifest and up to 32 forecast frames in browsers with Cache Storage. It identifies replayed forecasts and reports gaps when a requested frame was never cached. Local track history uses IndexedDB and records fresh position and instrument readings while the helm is open. In History, select a recorded trip to frame its speed-coloured track, rename it, export GPX or delete it after confirmation. Tap the coloured track to inspect the nearest recorded fix. Use Previous fix and Next fix to step through its timestamps and instrument readings. Selecting a fix pauses track playback. Track names and deletions apply to recordings in this browser.
 
+In **Pages → Vessel**, choose **Alerts** in the View selector. Active Signal K notifications appear by severity, with their message, source and UTC update time. If a refresh fails, the page keeps the last received alerts and shows when it last checked the vessel.
+
 Pages → Energy plots recorded house voltage, power or charge percentage over the last 24 hours. A gap indicates a missing recording. The chart shows the lowest and highest values and the latest recorded value with its UTC time.
 
 Pages → History lists the trips saved on this device over the last seven days. Each row shows its UTC time range, distance, average recorded speed over ground and fix count. Select a trip to review its fixes, rename it or export it as GPX.

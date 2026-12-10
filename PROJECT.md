@@ -483,3 +483,15 @@ The browser regression seeds two periods of recorded charge and an older period 
 | [Energy history](evidence/iteration-41/energy-history-desktop.png) | [Energy history](evidence/iteration-41/energy-history-ipad-landscape.png) | [Energy history](evidence/iteration-41/energy-history-ipad-portrait.png) | [Energy history](evidence/iteration-41/energy-history-phone.png) |
 
 All 20 tools and recording checks passed against the preview build on the four Chromium layouts. The strict checker reported zero errors and warnings. The installed Signal K package rendered the chart and live vessel speed.
+
+### Iteration 42 · vessel alerts
+
+Pages → Vessel → Alerts lists Signal K emergency, alarm, warning and alert reports in severity order. Reports at the same level show the most recent update first. Each card includes a text severity, message, Signal K path, source when supplied and UTC update time. A normal or null value clears a notification. Unrecognised non-null reports remain visible with an unknown-state label.
+
+The initial view waits for a successful response before reporting that there are no active alerts. If a later refresh fails, the panel keeps the last received reports and displays the last successful check time. A successful refresh replaces the retained list.
+
+| Desktop | iPad landscape | iPad portrait | Phone |
+|---|---|---|---|
+| [Vessel alerts](evidence/iteration-42/vessel-alerts-desktop.png) | [Vessel alerts](evidence/iteration-42/vessel-alerts-ipad-landscape.png) | [Vessel alerts](evidence/iteration-42/vessel-alerts-ipad-portrait.png) | [Vessel alerts](evidence/iteration-42/vessel-alerts-phone.png) |
+
+All 20 vessel-alert and tools checks passed across four Chromium layouts, including notification ordering, outage retention and clearance on recovery. The strict checker reported zero errors and warnings, and the installed Signal K package rendered the chart and live vessel speed.

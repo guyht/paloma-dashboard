@@ -579,3 +579,7 @@ Weather uses the newest radar scan at or before Now within the feed’s age limi
 ### Iteration 61 · radar rollover and expiry
 
 Malformed weather frame entries are skipped individually so other scans and fields remain available. Four Chromium layout checks held the radar panel open as a future scan became current and then reached its expiry time. The picked reading and legend cleared at expiry. Five additional desktop checks passed for satellite and lightning overlays. Type checking and the production build passed, and the preview served the build. [Screenshots](evidence/iteration-61/)
+
+### Iteration 62 · twelve-hour point forecast
+
+The Weather inspector shows upcoming model values at the selected point. Opening **Next 12 hours** loads dated frames after the displayed frame, up to one reading per hour. A failed frame has its own unavailable reading. Scrubbing to the end shows the end of coverage. Eight Chromium checks passed across desktop, both iPad layouts, and phone. Type checks and the production build passed, and the preview served the build. [Screenshots](evidence/iteration-62/)

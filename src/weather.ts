@@ -180,7 +180,7 @@ export async function loadFrame(
   await save?.(grid, info);
   return { ...grid, cached };
 }
-function intensity(grid: Grid, i: number) {
+export function intensity(grid: Grid, i: number) {
   const u = grid.values[i],
     v = grid.north?.[i];
   return u === null || v === null
@@ -189,7 +189,7 @@ function intensity(grid: Grid, i: number) {
       ? u
       : Math.hypot(u, v);
 }
-function cellAt(layer: Layer, p: Point) {
+export function cellAt(layer: Layer, p: Point) {
   const [w, s, e, n] = layer.bounds;
   if (p[0] < w || p[0] > e || p[1] < s || p[1] > n) return null;
   const x = Math.round(((p[0] - w) / (e - w)) * (layer.width - 1)),

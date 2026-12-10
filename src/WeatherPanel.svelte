@@ -1,6 +1,7 @@
 <script lang="ts">
   import { recentFrame } from './observations';
   import type { SatelliteImage } from './satellite';
+  import PointForecast from './PointForecast.svelte';
   import LightningOverlay from './LightningOverlay.svelte';
   import { drawIsobars } from './isobars';
   import { onMount } from 'svelte';
@@ -288,6 +289,9 @@
           ? 'No coverage'
           : '—'}
   </strong>
+  {#if field !== 'radar' && !beyond && point}
+    <PointForecast {layer} {index} {point} unit={fields[field]} />
+  {/if}
 {/if}
 {#if manifest}
   {#if !layer}<p>{manifest.source}</p>{/if}

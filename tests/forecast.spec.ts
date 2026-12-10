@@ -236,3 +236,40 @@ test('show the latest observed radar scan only at Now', async ({
   await panel.getByText('No recent radar scan').scrollIntoViewIfNeeded();
   await captureChart(page, 'expired-radar-' + info.project.name);
 });
+
+test('inspect the next twelve hours at a weather point', async ({
+  page,
+}, info) => {
+  const start = Date.now();
+  await page.clock.setFixedTime(new Date(start));
+  await page.route('**/weather/manifest.json', async (route) => {
+    const manifest = await (await route.fetch()).json();
+    manifest.layers.wind.frames = [0, 3, 6, 9, 12, 15].map((hours) => ({
+      valid: new Date(start + hours * 3600000).toISOString(),
+      url: 'point-' + hours + '.json',
+    }));
+    await route.fulfill({ json: manifest });
+  });
+  await page.route('**/weather/point-*.json', (route) => {
+    const hour = Number(
+      route
+        .request()
+        .url()
+        .match(/point-(\d+)/)![1],
+    );
+    return hour === 6
+      ? route.fulfill({ status: 404 })
+      : route.fulfill({ json: { values: Array(320).fill(10 + hour) } });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Pages' }).click();
+  await page.getByRole('button', { name: 'Weather', exact: true }).click();
+  const panel = page.getByRole('complementary', { name: 'Weather forecast' });
+  await panel.getByText('Next 12 hours').click();
+  const values = panel.getByRole('table').locator('tbody tr td:last-child');
+  await expect(values).toHaveText(['13.0', 'Unavailable', '19.0', '22.0']);
+  await panel.getByRole('table').scrollIntoViewIfNeeded();
+  await captureChart(page, 'point-outlook-' + info.project.name);
+  await panel.getByLabel('Viewing time').fill('15');
+  await expect(panel).toContainText('No later frames in this forecast window');
+});

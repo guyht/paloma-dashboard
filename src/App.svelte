@@ -286,6 +286,7 @@
         ? overlay
         : null}
       weather={page === 'Weather'}
+      weatherPoint={page === 'Weather' && offset >= 0 ? picked : undefined}
       onpick={(p) => (picked = p)}
       {course}
       {editor}
@@ -360,6 +361,7 @@
               {now}
               instant={selectedInstant}
               point={picked ?? position}
+              onresetpoint={picked ? () => (picked = undefined) : undefined}
               onoverlay={(o) => (overlay = o)}
             />
           {/if}

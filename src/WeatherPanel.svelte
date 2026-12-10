@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { formatPosition } from './navigation';
   import { recentFrame } from './observations';
   import type { SatelliteImage } from './satellite';
   import PointReading from './PointReading.svelte';
@@ -32,6 +33,7 @@
     display,
     onchange,
     point,
+    onresetpoint,
     instant,
     onsatellite,
     onpoints,
@@ -42,6 +44,7 @@
     onchange: (patch: Partial<WeatherDisplay>) => void;
     instant?: number;
     point?: Point;
+    onresetpoint?: () => void;
     onsatellite: (image?: SatelliteImage) => void;
     onpoints: (p: Point[]) => void;
     onoverlay: (overlay: Overlay | null) => void;
@@ -343,10 +346,11 @@
       </label>
     {/each}
   </details>
-  <h2>Picked point</h2>
+  <h2>{onresetpoint ? 'Picked point' : 'Vessel position'}</h2>
   <p>
-    {point ? point.map((v) => v.toFixed(3) + '°').join(' / ') : 'Tap the chart'}
+    {point ? formatPosition(point) : 'Tap the chart'}
   </p>
+  {#if onresetpoint}<button onclick={onresetpoint}>Use vessel position</button>{/if}
   <strong>
     {picked !== null
       ? weatherNumber(picked, fields[field]) +

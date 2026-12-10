@@ -965,3 +965,13 @@ main.night {
   pointer-events: none;
 }
 .night .active-waypoint-flag { background: #281c24; color: #ebc5d6; }
+
+.weather-point {
+  width: 20px;
+  height: 20px;
+  border: 2px solid white;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #263c44;
+  background: radial-gradient(circle, white 0 3px, #193f4a40 4px);
+  pointer-events: none;
+}

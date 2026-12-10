@@ -739,3 +739,7 @@ The inspector distinguishes loading, a failed frame request and a loaded grid wi
 ### Iteration 101 · recover weather on first visit
 
 When the first forecast request fails and the browser has no cached feed, Weather offers an immediate retry. The selected hour survives recovery. Manual retry and automatic refresh share one request at a time. Eight Chromium checks covered first-visit and cached-frame outages across all four viewports. Type checking, production build and preview verification passed. [Screenshots](evidence/iteration-101/)
+
+### Iteration 102 · locate a picked forecast on the chart
+
+Weather marks the tapped point with a ring and reports latitude and longitude in the same degrees-and-minutes format as saved waypoints. Use vessel position clears the ring and resumes sampling at the boat. Four Chromium tests exercised selection and reset at all supported viewport sizes. Type checking, production build and preview verification passed. [Screenshots](evidence/iteration-102/)

@@ -57,6 +57,7 @@
     cursor,
     overlay,
     weather,
+    weatherPoint,
     onpick,
     editor,
     course,
@@ -87,6 +88,7 @@
     cursor: number;
     overlay: Overlay | null;
     weather: boolean;
+    weatherPoint?: Point;
     onpick: (p: Point) => void;
     editor: RouteEditor;
     course: Course | null;
@@ -850,6 +852,15 @@
         .addTo(chart);
     });
     return () => pins.forEach(pin => pin.remove());
+  });
+  $effect(() => {
+    if (!map || !weatherPoint) return;
+    const element = document.createElement('div');
+    element.className = 'weather-point';
+    element.setAttribute('role', 'img');
+    element.setAttribute('aria-label', 'Picked weather point');
+    const pin = new Marker({ element }).setLngLat(weatherPoint).addTo(map);
+    return () => pin.remove();
   });
   $effect(() => {
     if (!map || !coastReady || !mark) return;

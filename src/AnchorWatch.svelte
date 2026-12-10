@@ -65,7 +65,12 @@
         AbortSignal.any([controller.signal, AbortSignal.timeout(4500)]),
       );
       if (current !== revision || controller.signal.aborted) return;
-      if (!editing && next?.radius) radius = next.radius;
+      if (next?.id !== watch?.id || next?.radius !== watch?.radius) {
+        editing = false;
+        confirmRaise = false;
+        radius = next?.radius ?? watch?.radius ?? 45;
+        message = '';
+      }
       watch = next;
       available = true;
       onwatch(next);
@@ -87,14 +92,15 @@
   });
   async function command(action: Parameters<typeof commandWatch>[0]) {
     if (busy || !available || !connected) return;
+    const requestedRadius = radius;
     busy = true;
     message = '';
     try {
-      await commandWatch(action, radius);
+      await commandWatch(action, requestedRadius);
       await refresh();
       const confirmed =
         available &&
-        (action === 'raiseAnchor' ? !watch : watch?.radius === radius);
+        (action === 'raiseAnchor' ? !watch : watch?.radius === requestedRadius);
       message = confirmed
         ? 'Watch updated'
         : 'Command received · check watch status';
@@ -171,7 +177,7 @@
       <form
         onsubmit={(event) => {
           event.preventDefault();
-          command(watch ? 'setZone' : 'dropAnchor');
+          if (fix && (!watch || editing)) command(watch ? 'setZone' : 'dropAnchor');
         }}
       >
         {#if !watch || editing}
@@ -181,6 +187,7 @@
               min="1"
               max="10000"
               required
+              disabled={busy}
               bind:value={radius}
             />
           </label>
@@ -214,6 +221,7 @@
             type="button"
             disabled={busy}
             onclick={() => {
+              if (editing && watch?.radius) radius = watch.radius;
               editing = false;
               confirmRaise = false;
             }}

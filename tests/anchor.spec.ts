@@ -16,6 +16,11 @@ test('arm, edit, acknowledge and disarm a provider watch across workspaces', asy
   await page.getByRole('button', { name: 'Arm watch' }).click();
   await expect(page.getByText('Watch armed', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Edit radius' }).click();
+  await radius.fill('90');
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.getByRole('button', { name: 'Edit radius' }).click();
+  await expect(radius).toHaveValue('200');
+  await captureChart(page, 'edit-radius-' + info.project.name);
   await radius.fill('18');
   await page.getByRole('button', { name: 'Save radius' }).click();
   await expect(
@@ -65,8 +70,9 @@ test('show the remaining circular watch margin and the distance outside', async 
   let bearingAge = 0;
   let distance = 23;
   let circular = true;
+  let sessionId = 'watch-test';
   await page.route('**/hoekens-anchor-alarm/sessions', route => route.fulfill({
-    json: { sessions: [{ id: 'watch-test', droppedAt }] },
+    json: { sessions: [{ id: sessionId, droppedAt }] },
   }));
   await page.route('**/vessels/self/notifications/navigation/anchor', route => route.fulfill({ status: 404 }));
   await page.route('**/vessels/self/navigation/anchor', route => route.fulfill({
@@ -106,10 +112,15 @@ test('show the remaining circular watch margin and the distance outside', async 
   await expect(swing).toContainText('114%');
   await expect(bearing).toContainText('—');
   await captureChart(page, 'watch-boundary-' + info.project.name);
+  await page.getByRole('button', { name: 'Anchor', exact: true }).click();
+  await page.getByRole('button', { name: 'Disarm', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Confirm disarm' })).toBeVisible();
+  sessionId = 'replacement-watch';
   droppedAt = 'unknown';
   circular = false;
   await expect(watch).toContainText('Custom zone');
   await expect(age).toContainText('—');
+  await expect(page.getByRole('button', { name: 'Confirm disarm' })).toHaveCount(0);
   await expect(remaining).toHaveCount(0);
   await expect(swing).toHaveCount(0);
   await expect(watch.getByText('OUTSIDE BY')).toHaveCount(0);

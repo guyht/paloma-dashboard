@@ -831,3 +831,7 @@ The watch band reports elapsed hours and minutes from the provider’s drop time
 ### Iteration 124 · true bearing from the bow to the anchor
 
 The anchor band displays the provider’s true bearing to the anchor in degrees, using the same three-digit format as the next waypoint. A stale bearing clears independently of distance. Tests cover 049° T, rounding through north to 000° T, and a stale bearing during an active watch. Sixteen Chromium checks passed across four viewport profiles, including the existing waypoint bearing checks. Type checking and the production build passed, and the preview served that build. [Screenshots](evidence/iteration-124/)
+
+### Iteration 125 · cancelling radius edits and replacing an active watch
+
+Cancel restores the saved radius immediately. A provider update that replaces the watch or changes its circular radius dismisses pending edits and disarm confirmations. The radius field is locked while a command is in flight, and confirmation compares the server response with the submitted value. Twelve simulator-backed Chromium checks passed across all four layouts. Type checking, production build and preview verification passed. [Screenshots](evidence/iteration-125/)

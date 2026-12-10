@@ -16,11 +16,20 @@
     weekday: 'short',
     day: 'numeric',
     month: 'short',
+    year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
     timeZone: 'UTC',
     hourCycle: 'h23',
   });
+  const selectedDate = $derived(instant === undefined ? '' : dateFormat.format(instant) + ' UTC');
+  const period = $derived(offset < 0 ? 'History' : 'Forecast');
+  const hourCount = $derived(Math.abs(offset));
+  const accessibleTime = $derived(
+    offset === 0 ? 'Now' :
+      period + ', ' + hourCount + (hourCount === 1 ? ' hour' : ' hours') +
+      (offset < 0 ? ' ago, ' : ' ahead, ') + selectedDate,
+  );
   const hourMs = 3600000;
   const dayMs = 24 * hourMs;
   const dayFormat = new Intl.DateTimeFormat('en-GB', {
@@ -100,20 +109,16 @@
 
 <section class="time-axis" aria-label="Weather and history timeline">
   <label>
-    Viewing time {offset === 0
-      ? '· Now'
-      : (offset > 0 ? '+' : '') + offset + ' h'}
+    {offset === 0 ? 'Viewing time · Now' : period + ' · ' + (offset > 0 ? '+' : '') + offset + ' h'}
     {#if instant !== undefined}
       <time datetime={new Date(instant).toISOString()}>
-        {dateFormat.format(instant)} UTC
+        {selectedDate}
       </time>
     {/if}
     <input
       bind:this={slider}
       aria-label="Viewing time"
-      aria-valuetext={offset === 0
-        ? 'Now'
-        : Math.abs(offset) + (offset < 0 ? ' hours ago' : ' hours ahead')}
+      aria-valuetext={accessibleTime}
       type="range"
       min="-24"
       max="48"

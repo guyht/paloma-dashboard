@@ -296,6 +296,19 @@ test('UTC calendar labels stay aligned when scrubbing across a new year', async 
   await slider.fill('24');
   await expect(labels).toHaveText(['', 'Thu 31', 'Fri 1', 'Sat 2']);
   await expect(page.locator('.time-axis time')).toHaveAttribute('datetime', '2027-01-01T23:00:00.000Z');
+  await expect(slider).toHaveAttribute('aria-valuetext', /Forecast, 24 hours ahead, .*1 Jan 2027.*23:00 UTC/);
+  await slider.focus();
+  await page.keyboard.press('Home');
+  await expect(slider).toHaveAttribute('aria-valuetext', /History, 24 hours ago, .*30 Dec 2026.*23:00 UTC/);
+  await slider.fill('-1');
+  await expect(slider).toHaveAttribute('aria-valuetext', /History, 1 hour ago,/);
+  await page.keyboard.press('ArrowRight');
+  await expect(slider).toHaveAttribute('aria-valuetext', 'Now');
+  await page.keyboard.press('ArrowRight');
+  await expect(slider).toHaveAttribute('aria-valuetext', /Forecast, 1 hour ahead, .*1 Jan 2027.*00:00 UTC/);
+  if (await page.evaluate(() => matchMedia('(pointer: coarse)').matches)) {
+    expect((await slider.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  }
   await captureChart(page, 'utc-calendar-' + info.project.name);
 });
 

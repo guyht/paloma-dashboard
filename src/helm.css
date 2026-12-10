@@ -822,6 +822,11 @@ main.night {
   min-height: 32px;
   accent-color: #287e75;
 }
+@media (pointer: coarse) {
+  .time-axis input[type='range'] {
+    min-height: 44px;
+  }
+}
 .axis-scale span:nth-child(2) {
   position: absolute;
   left: 33.3333%;

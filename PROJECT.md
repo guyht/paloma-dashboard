@@ -1035,3 +1035,9 @@ All 52 Chromium traffic checks and four GPS-loss checks passed across desktop, i
 The shared timeline keeps the instant at which the operator left Now as the reference for subsequent forecast and recorded selections. Going back to Now releases that reference. Opening saved tracks or explicitly changing pages stops timeline playback. The live vessel continues receiving telemetry while the timeline is scrubbed.
 
 Both new desktop scenarios reproduced the faults before the fixes. The timeline suite then passed 39 Chromium checks across desktop, iPad landscape, iPad portrait and phone, with the touch-only desktop case skipped. On all four live-preview layouts, opening saved tracks during playback kept History open at Now with Play available. [Screenshots](evidence/iteration-173/)
+
+### Iteration 174 · accessible timeline cursor
+
+Scrubbing identifies History or Forecast, including the selected UTC calendar year. The slider exposes the absolute UTC timestamp and relative hour together in its accessible value. The touch target is 44 CSS pixels high on coarse-pointer layouts. The new-year regression checks keyboard travel across recorded time, Now and forecast time.
+
+Eleven keyboard, pointer and touch timeline checks passed across the four Chromium viewports. The desktop profile skipped the touch-only case. The live preview exposed the expected date and hour on all four layouts. [Screenshots](evidence/iteration-174/)

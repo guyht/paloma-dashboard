@@ -1,4 +1,8 @@
-import { observationLayer, type ObservationLayer } from './observations';
+import {
+  observationLayer,
+  weatherFrameUrl,
+  type ObservationLayer,
+} from './observations';
 import { satelliteLayer, type SatelliteLayer } from './satellite';
 import { forecastResponse } from './forecast-cache';
 import type { Point } from './traffic';
@@ -103,19 +107,17 @@ export async function loadManifest(signal: AbortSignal): Promise<Manifest> {
       !layer.frames.length
     )
       continue;
-    const frames = layer.frames
-      .filter(
-        (frame) =>
-          Number.isFinite(Date.parse(frame.valid)) &&
-          typeof frame.url === 'string',
+    const frames: Layer['frames'] = [];
+    for (const frame of layer.frames) {
+      if (
+        typeof frame?.valid !== 'string' ||
+        !Number.isFinite(Date.parse(frame.valid))
       )
-      .map((frame) => ({ ...frame, url: new URL(frame.url, endpoint).href }))
-      .filter(
-        (frame) =>
-          new URL(frame.url).origin === endpoint.origin ||
-          frame.url.startsWith('https://'),
-      )
-      .sort((a, b) => Date.parse(a.valid) - Date.parse(b.valid));
+        continue;
+      const url = weatherFrameUrl(frame.url, endpoint);
+      if (url) frames.push({ valid: frame.valid, url: url.href });
+    }
+    frames.sort((a, b) => Date.parse(a.valid) - Date.parse(b.valid));
     if (frames.length)
       layers[key] = {
         ...layer,

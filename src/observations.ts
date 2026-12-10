@@ -7,6 +7,22 @@ export interface ObservationLayer {
   bounds: [number, number, number, number];
 }
 
+export function weatherFrameUrl(value: unknown, base: URL): URL | undefined {
+  if (typeof value !== 'string' || !value.trim()) return;
+  try {
+    const url = new URL(value, base);
+    if (
+      !url.username &&
+      !url.password &&
+      (url.protocol === 'https:' ||
+        (url.protocol === 'http:' && url.origin === base.origin))
+    )
+      return url;
+  } catch {
+    // Ignore this frame and keep the rest of the feed available.
+  }
+}
+
 export function observationLayer(
   raw: unknown,
   base: URL,
@@ -41,19 +57,8 @@ export function observationLayer(
     if (tiled && !['{z}', '{x}', '{y}'].every((tag) => frame.url.includes(tag)))
       continue;
     const valid = Date.parse(frame.valid);
-    let url: URL;
-    try {
-      url = new URL(frame.url, base);
-    } catch {
-      continue;
-    }
-    if (
-      Number.isFinite(valid) &&
-      !url.username &&
-      !url.password &&
-      (url.protocol === 'https:' ||
-        (url.protocol === 'http:' && url.origin === base.origin))
-    ) {
+    const url = weatherFrameUrl(frame.url, base);
+    if (Number.isFinite(valid) && url) {
       const href = tiled
         ? url.href.replace(/%7B([xyz])%7D/gi, '{$1}')
         : url.href;

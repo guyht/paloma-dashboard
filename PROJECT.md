@@ -575,3 +575,7 @@ Weather and Passage share the model coverage check. Returning the timeline to No
 ### Iteration 60 · observed coastal radar
 
 Weather uses the newest radar scan at or before Now within the feed’s age limit (30 minutes by default). The panel labels the scan time in UTC and clears the overlay for an expired scan or a forecast time. The preview bench supplies simulated reflectivity in dBZ. Eight Chromium checks passed across desktop, iPad portrait and landscape, and phone. Type checking and the production build passed. The preview served the built app, radar manifest and scan grid. [Screenshots](evidence/iteration-60/)
+
+### Iteration 61 · radar rollover and expiry
+
+Malformed weather frame entries are skipped individually so other scans and fields remain available. Four Chromium layout checks held the radar panel open as a future scan became current and then reached its expiry time. The picked reading and legend cleared at expiry. Five additional desktop checks passed for satellite and lightning overlays. Type checking and the production build passed, and the preview served the build. [Screenshots](evidence/iteration-61/)

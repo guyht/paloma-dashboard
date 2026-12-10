@@ -183,18 +183,23 @@ test('Back to now clears forecasts outside the field coverage window', async ({
 test('show the latest observed radar scan only at Now', async ({
   page,
 }, info) => {
-  let fresh = true;
+  const start = Date.now();
+  await page.clock.setFixedTime(new Date(start));
   await page.route('**/weather/manifest.json', async (route) => {
     const manifest = await (await route.fetch()).json();
     const wind = manifest.layers.wind;
     manifest.layers.radar = {
       ...wind,
       maxAgeMinutes: 15,
-      frames: [fresh ? -5 : -20, 2].map((minutes, i) => ({
-        valid: new Date(Date.now() + minutes * 60000).toISOString(),
+      frames: [-5, 2].map((minutes, i) => ({
+        valid: new Date(start + minutes * 60000).toISOString(),
         url: 'radar-scan-' + i + '.json',
       })),
     };
+    manifest.layers.radar.frames.push(null, {
+      valid: new Date(start).toISOString(),
+      url: 'https://[',
+    });
     await route.fulfill({ json: manifest });
   });
   await page.route('**/weather/radar-scan-*.json', (route) =>
@@ -207,13 +212,10 @@ test('show the latest observed radar scan only at Now', async ({
     }),
   );
   const panel = page.getByRole('complementary', { name: 'Weather forecast' });
-  async function openRadar() {
-    await page.goto('/');
-    await page.getByRole('button', { name: 'Pages' }).click();
-    await page.getByRole('button', { name: 'Weather', exact: true }).click();
-    await panel.getByLabel('Weather field').selectOption('radar');
-  }
-  await openRadar();
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Pages' }).click();
+  await page.getByRole('button', { name: 'Weather', exact: true }).click();
+  await panel.getByLabel('Weather field').selectOption('radar');
   const legend = page.getByLabel('Weather field legend');
   await expect(panel).toContainText('Radar observed');
   await expect(legend).toContainText('Observed radar · dBZ');
@@ -225,8 +227,12 @@ test('show the latest observed radar scan only at Now', async ({
   await expect(legend).toHaveCount(0);
   await panel.getByRole('button', { name: 'Back to now' }).click();
   await expect(legend).toBeVisible();
-  fresh = false;
-  await openRadar();
+  await page.clock.setFixedTime(new Date(start + 2 * 60000));
+  await expect(panel.locator('strong')).toHaveText('60.0 dBZ');
+  await page.clock.setFixedTime(new Date(start + 17 * 60000));
   await expect(panel).toContainText('No recent radar scan');
+  await expect(panel.locator('strong')).toHaveText('—');
   await expect(legend).toHaveCount(0);
+  await panel.getByText('No recent radar scan').scrollIntoViewIfNeeded();
+  await captureChart(page, 'expired-radar-' + info.project.name);
 });

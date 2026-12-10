@@ -25,7 +25,7 @@
   import { leg } from './routes.svelte';
   import type { RouteEditor, RouteSnapMark } from './routes.svelte';
   import circle from '@turf/circle';
-  import { courseVectors, targetState, type Target } from './traffic';
+  import { contactMotion, courseVectors, formatTrafficDistance, targetState, type Target } from './traffic';
   import type { Watch } from './anchor';
   import type { GeoJSONSource, PaddingOptions } from 'maplibre-gl';
   import { discoverCharts, type RasterChart } from './charts';
@@ -984,7 +984,15 @@
       return;
     }
     const label = contactLabel.getElement();
-    label.textContent = target.name + (targetState(target, now) === 'Stale fix' ? ' · Stale fix' : '');
+    if (targetState(target, now) === 'Stale fix') {
+      label.textContent = target.name + ' · Stale fix';
+    } else {
+      const approach = contactMotion(target, now, fresh ? position : undefined, speed, courseRadians);
+      const details = [];
+      if (approach?.cpa !== undefined) details.push('CPA ' + formatTrafficDistance(approach.cpa));
+      if (target.speed !== undefined) details.push(formatReading(target.speed, 'kn') + ' kn');
+      label.textContent = [target.name, details.join(' · ')].filter(Boolean).join('\n');
+    }
     contactLabel.setLngLat(target.position);
     if (!label.isConnected) contactLabel.addTo(map);
   });

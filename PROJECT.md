@@ -1143,3 +1143,9 @@ All 12 targeted Chromium cases passed across desktop, iPad landscape, iPad portr
 Each review records its Git revision, whether its inputs contain uncommitted changes and a SHA-256 digest of the copied files. The HTML report shows these values and the archive includes them in source.json. Both clean and modified snapshots were verified. Chart startup checks across the browser suite now share a 25-second wait after concurrent runs exposed intermittent five-second startup timeouts.
 
 The final compass review passed on desktop, landscape and portrait iPad, and phone under Chromium. The archive contains the four screenshots, the HTML results and the metadata for commit 5220664. Strict checks passed and Playwright discovered 644 cases. [Download the report](evidence/iteration-191/helm-review.tar.gz).
+
+### Iteration 192 · AIS chart label
+
+Selecting a live target displays its name, estimated closest point of approach and reported speed on the chart, as shown in the supplied underway chart. The contact list, inspector and label share the motion calculation and distance formatting. A stale position displays the contact name and stale-fix status. A missing own course while under way suppresses CPA until the course returns.
+
+Eight Chromium scenarios passed across desktop, iPad landscape, iPad portrait and phone. The checks exercised stale fixes, a stationary target, missing motion and recovery after a fresh course report. Strict checks and the installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-192/)

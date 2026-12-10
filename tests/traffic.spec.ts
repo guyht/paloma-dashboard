@@ -177,10 +177,16 @@ test('recover closest approach when own course returns', async ({
   );
   await expect(reading('Range')).toContainText('nm');
   await expect(reading('CPA')).toHaveText('—');
+  const label = page.locator('.selected-contact-label');
+  await expect(label).toContainText('kn');
+  await expect(label).not.toContainText('CPA');
   await reading('Closest approach unavailable').scrollIntoViewIfNeeded();
   await captureChart(page, 'ais-own-course-' + info.project.name);
   missingCourse = false;
-  await expect(reading('CPA')).toContainText('nm', { timeout: 15000 });
+  await expect(reading('CPA')).toHaveText(/\d (?:m|nm)$/, { timeout: 15000 });
+  await expect(label).toContainText('CPA ');
+  await panel.getByRole('button', { name: 'Center on contact' }).click();
+  await captureChart(page, 'ais-chart-approach-' + info.project.name);
   await expect(reading('Closest approach unavailable')).toHaveCount(0);
 });
 test('inspect a crossing vessel on the live chart', async ({ page }, info) => {
@@ -444,7 +450,7 @@ test('update a chart contact from stationary to moving and withhold stale approa
   await expect(
     panel.getByRole('heading', { name: 'Crossing simulator' }),
   ).toBeVisible();
-  await expect(chartLabel).toHaveText('Crossing simulator');
+  await expect(chartLabel).toContainText('Crossing simulator');
   await expect(marker).toHaveAttribute('aria-pressed', 'false');
   await expect(previous).toBeDisabled();
   await expect(browse).toContainText('1 of 2');
@@ -488,7 +494,8 @@ test('update a chart contact from stationary to moving and withhold stale approa
   await expect(
     panel.getByRole('button', { name: 'Center on contact' }),
   ).toBeVisible();
-  await expect(chartLabel).toHaveText('Harbour tug');
+  await expect(chartLabel).toContainText('0.0 kn');
+  await expect(chartLabel).toContainText('Harbour tug');
   await expect(sourceRow.locator('dd')).toHaveText('Harbour AIS');
   await sourceRow.scrollIntoViewIfNeeded();
   await captureChart(page, 'ais-position-source-' + info.project.name);
@@ -562,7 +569,7 @@ test('update a chart contact from stationary to moving and withhold stale approa
   await (firstSelected ? previous : next).click();
   await expect(selectedRow).toHaveAttribute('aria-pressed', 'true');
   await expect(selectedRow).toContainText(
-    /Range [\d.]+ nm · CPA [\d.]+ nm · TCPA/,
+    /Range [\d.]+ nm · CPA <?[\d.]+ (?:m|nm) · TCPA/,
   );
   await sort.scrollIntoViewIfNeeded();
   await captureChart(page, 'traffic-list-' + info.project.name);

@@ -613,6 +613,7 @@ footer .quick-pages + button {
   z-index: 1;
 }
 .selected-contact-label {
+  white-space: pre-line;
   max-width: 16em;
   overflow-wrap: anywhere;
   background: #142f34;

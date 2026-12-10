@@ -3,6 +3,7 @@
   import {
     recent,
     trafficList,
+    formatTrafficDistance,
     type TrafficOrder,
     targetState,
     type Point,
@@ -50,8 +51,6 @@
         ? 'Contact position expired'
         : metrics?.reason,
   );
-  const nauticalMiles = (metres: number | undefined) =>
-    metres === undefined ? '—' : (metres / 1852).toFixed(2) + ' nm';
   const minutesToApproach = (seconds: number | undefined) =>
     seconds === undefined
       ? '—'
@@ -104,7 +103,7 @@
                   .slice(0, 16)
                   .replace('T', ' ') + ' UTC',
           ],
-          ['Range', nauticalMiles(metrics?.range)],
+          ['Range', formatTrafficDistance(metrics?.range)],
           ['Range trend', rangeTrend(metrics?.rangeRate)],
           [
             'Bearing true',
@@ -115,7 +114,7 @@
           ...(approachReason
             ? [['Closest approach unavailable', approachReason]]
             : []),
-          ['CPA', nauticalMiles(metrics?.cpa)],
+          ['CPA', formatTrafficDistance(metrics?.cpa)],
           ['TCPA', minutesToApproach(metrics?.seconds)],
           ['Speed', motionReading(target.speed, 'kn', target.speedTime, now)],
           [
@@ -175,7 +174,7 @@
           <strong>{entry.name}</strong><small>{targetState(entry, now)}</small>
         </span>
         <small>
-          Range {nauticalMiles(approach?.range)} · CPA {nauticalMiles(
+          Range {formatTrafficDistance(approach?.range)} · CPA {formatTrafficDistance(
             approach?.cpa,
           )} · TCPA {minutesToApproach(approach?.seconds)}
         </small>

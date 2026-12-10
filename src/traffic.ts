@@ -1,4 +1,4 @@
-import { projectCourse } from './navigation';
+import { projectCourse, formatLegDistance } from './navigation';
 import { coordinates, type Samples } from './telemetry';
 export type Point = [number, number];
 export interface Target {
@@ -192,6 +192,17 @@ export function relativeMotion(
 
 export type TrafficOrder = 'cpa' | 'range' | 'seconds';
 
+export function formatTrafficDistance(metres: number | undefined) {
+  return metres === undefined ? '—' : formatLegDistance(metres / 1852);
+}
+
+export function contactMotion(
+  target: Target, now: number, own?: Point, speed?: number, course?: number,
+) {
+  if (!own || !recent(target.time, now)) return;
+  return relativeMotion(own, target.position, speed, course, target.speed, target.course);
+}
+
 export function trafficList(
   targets: Target[],
   now: number,
@@ -202,17 +213,7 @@ export function trafficList(
 ) {
   const rows = targets.map((target) => ({
     target,
-    metrics:
-      own && recent(target.time, now)
-        ? relativeMotion(
-            own,
-            target.position,
-            speed,
-            course,
-            target.speed,
-            target.course,
-          )
-        : undefined,
+    metrics: contactMotion(target, now, own, speed, course),
   }));
   return rows.sort((a, b) => {
     const first = a.metrics?.[order] ?? Infinity;

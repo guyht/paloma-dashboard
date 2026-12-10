@@ -32,6 +32,7 @@
     waypointName = $state(''),
     waypointBusy = $state(false);
   let pending = $state.raw<{ id: string; resource?: Resource }>();
+  let pendingMark: { signature: string; id: string } | undefined;
   let dialog: HTMLDialogElement;
   $effect(() => {
     if (pending) dialog.showModal();
@@ -89,13 +90,17 @@
   }
   async function saveMark() {
     const p = editor.points[editor.selected];
-    if (!p) return;
+    if (!p || waypointBusy) return;
     waypointBusy = true;
     try {
-      const id = resourceId();
       const mark = waypointResource(waypointName.trim(), p);
+      const signature = JSON.stringify([mark.name, p]);
+      if (pendingMark?.signature !== signature)
+        pendingMark = { signature, id: resourceId() };
+      const { id } = pendingMark;
       await putResource('waypoints', id, mark);
       waypoints = { ...waypoints, [id]: mark };
+      pendingMark = undefined;
       message = 'Waypoint saved';
       waypointName = '';
     } catch (e) {

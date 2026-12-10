@@ -615,3 +615,7 @@ The route list shows the names of saved waypoints at each matching coordinate al
 ### Iteration 70 · catalogue recovery in Plan
 
 Signal K write confirmation updates the saved route or waypoint immediately. Each catalogue loads independently and offers a retry if the read fails. Refreshing the catalogue preserves the confirmed save and the selected route. Eight Chromium checks across desktop, tablet portrait, tablet landscape and phone exercised normal save/reload and successful writes during simulated catalogue failures. Type checks and the production build passed, and the preview served the updated build. [Screenshots](evidence/iteration-70/)
+
+### Iteration 71 · retrying waypoint saves
+
+Plan and Waypoints reuse the waypoint identifier when retrying an unconfirmed save in the open form. The test bench dropped the response after Signal K accepted the first write, retried through the UI, and read the provider catalogue to verify a single stored mark. Eight Chromium checks passed across the four layouts. Type checking, the production build and the live preview check passed. [Screenshots](evidence/iteration-71/)

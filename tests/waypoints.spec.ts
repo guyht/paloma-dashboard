@@ -119,3 +119,69 @@ test('place and move a new waypoint on the chart', async ({
     await request.delete(url);
   }
 });
+
+for (const entry of ['Plan', 'Waypoints']) {
+  test(
+    entry + ' retries a lost save confirmation on the same waypoint',
+    async ({ page, request }, info) => {
+      await page.goto('/');
+      await expect(page.locator('.chart')).toHaveAttribute(
+        'data-ready',
+        'true',
+      );
+      if (entry === 'Waypoints') {
+        await page.getByRole('button', { name: 'Pages' }).click();
+        await page.getByRole('button', { name: entry, exact: true }).click();
+        await page.getByRole('button', { name: 'New waypoint' }).click();
+      } else {
+        await page.getByRole('button', { name: entry, exact: true }).click();
+      }
+      const chart = page.locator('.canvas');
+      const box = (await chart.boundingBox())!;
+      await chart.click({
+        position: { x: box.width * 0.3, y: box.height * 0.4 },
+      });
+      const name = 'West approach ' + info.project.name + ' ' + entry;
+      await page
+        .getByLabel(entry === 'Plan' ? 'Waypoint name' : 'Name', {
+          exact: true,
+        })
+        .fill(name);
+      const writes: string[] = [];
+      await page.route('**/resources/waypoints/*', async (route) => {
+        if (route.request().method() !== 'PUT') return route.continue();
+        writes.push(route.request().url());
+        const response = await route.fetch();
+        expect(response.ok()).toBe(true);
+        if (writes.length === 1) return route.abort('connectionreset');
+        await route.fulfill({ response });
+      });
+      const save = page.getByRole('button', {
+        name: 'Save waypoint',
+        exact: true,
+      });
+      await save.click();
+      await expect(
+        page.getByText('Save unconfirmed. Check the connection and retry.'),
+      ).toBeVisible();
+      await save.click();
+      const success = page.getByText(
+        entry === 'Plan' ? 'Waypoint saved' : 'Waypoint created',
+        { exact: true },
+      );
+      await expect(success).toBeVisible();
+      expect(writes).toHaveLength(2);
+      expect(writes[1]).toBe(writes[0]);
+      const stored = await (
+        await request.get('/signalk/v2/api/resources/waypoints')
+      ).json();
+      const marks = Object.values(stored) as { name: string }[];
+      expect(marks.filter((mark) => mark.name === name)).toHaveLength(1);
+      await success.scrollIntoViewIfNeeded();
+      await captureChart(
+        page,
+        entry.toLowerCase() + '-save-retry-' + info.project.name,
+      );
+    },
+  );
+}

@@ -36,7 +36,7 @@
     busy = $state(false),
     loading = $state(true),
     message = $state('');
-  let creating = $state(false),
+  let newWaypointId = $state(''),
     picking = $state(false),
     picked = $state<Point>();
   function pickPosition(p: Point) {
@@ -49,7 +49,7 @@
     return () => onpickrequest(undefined);
   });
   function newMark() {
-    creating = true;
+    newWaypointId = resourceId();
     editing = true;
     name = '';
     notes = '';
@@ -72,7 +72,7 @@
     typeof resource?.description === 'string' ? resource.description : '',
   );
   $effect(() => {
-    onmark(editing ? (picked ?? (creating ? undefined : point)) : point);
+    onmark(editing ? (picked ?? (newWaypointId ? undefined : point)) : point);
     return () => onmark(undefined);
   });
   onMount(() => {
@@ -95,7 +95,7 @@
   });
   function edit() {
     if (!point) return;
-    creating = false;
+    newWaypointId = '';
     picking = false;
     picked = undefined;
     name = resource.name;
@@ -109,7 +109,7 @@
     const coordinates = [longitude, latitude];
     if (!validPoint(coordinates) || !name.trim() || busy) return;
     busy = true;
-    const original = creating
+    const original = newWaypointId
       ? waypointResource(name.trim(), coordinates)
       : resource;
     const updated: Resource = {
@@ -122,7 +122,7 @@
           ...original.feature.geometry,
           coordinates: [
             ...coordinates,
-            ...(creating ? [] : (point?.slice(2) ?? [])),
+            ...(newWaypointId ? [] : (point?.slice(2) ?? [])),
           ],
         },
       },
@@ -130,13 +130,13 @@
     delete updated.timestamp;
     delete updated.$source;
     try {
-      const key = creating ? resourceId() : id;
+      const key = newWaypointId || id;
       await putResource('waypoints', key, updated);
       id = key;
       catalogue = { ...catalogue, [id]: updated };
       editing = false;
-      message = creating ? 'Waypoint created' : 'Waypoint updated';
-      creating = false;
+      message = newWaypointId ? 'Waypoint created' : 'Waypoint updated';
+      newWaypointId = '';
     } catch (e) {
       message = e instanceof Error ? e.message : 'Save unconfirmed';
     } finally {
@@ -244,7 +244,7 @@
         <label>Notes<textarea rows="3" bind:value={notes}></textarea></label>
         <div class="plan-actions">
           <button type="submit">
-            {creating ? 'Save waypoint' : 'Save changes'}
+            {newWaypointId ? 'Save waypoint' : 'Save changes'}
           </button><button
             type="button"
             onclick={() => {

@@ -45,6 +45,8 @@ export async function putResource(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(resource),
     signal: AbortSignal.timeout(6000),
+  }).catch(() => {
+    throw Error('Save unconfirmed. Check the connection and retry.');
   });
   if (!res.ok) throw Error('Save refused (HTTP ' + res.status + ')');
   const result = await res.json();

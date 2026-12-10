@@ -130,3 +130,53 @@ test('display and withdraw waypoint ETA as the boat turns away', async ({
   await expect(eta).toHaveCount(0);
   await expect(region).toContainText('000° T');
 });
+
+test('Sail reports the side of the active leg and clears missing cross-track readings', async ({
+  page,
+}, info) => {
+  let metres: number | null = -37.04;
+  let rhumb: number | null = 7;
+  await page.routeWebSocket('**/signalk/v1/stream*', (ws) => {
+    const server = ws.connectToServer();
+    server.onMessage((raw) => {
+      if (typeof raw !== 'string') return ws.send(raw);
+      const frame = JSON.parse(raw);
+      for (const update of frame.updates ?? []) {
+        if (
+          update.values?.some(
+            (field: { path: string }) => field.path === 'navigation.position',
+          )
+        ) {
+          update.values.push(
+            {
+              path: 'navigation.courseGreatCircle.crossTrackError',
+              value: metres,
+            },
+            {
+              path: 'navigation.courseRhumbline.crossTrackError',
+              value: rhumb,
+            },
+          );
+        }
+      }
+      ws.send(JSON.stringify(frame));
+    });
+  });
+  await page.route(
+    '**/signalk/v2/api/vessels/self/navigation/course',
+    (route) =>
+      route.fulfill({
+        json: { nextPoint: { position: { longitude: -79.9, latitude: 9.4 } } },
+      }),
+  );
+  await page.goto('/');
+  const panel = page.getByRole('region', { name: 'Next waypoint' });
+  await expect(panel).toContainText('0.02 nm to port · Great circle');
+  await captureChart(page, 'cross-track-' + info.project.name);
+  metres = 0;
+  await expect(panel).toContainText('On track');
+  metres = null;
+  await expect(panel).toContainText('7.0 m to starboard · Rhumb line');
+  rhumb = null;
+  await expect(panel).not.toContainText('Cross-track error');
+});

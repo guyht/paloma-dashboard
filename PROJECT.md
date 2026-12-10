@@ -555,3 +555,7 @@ The Sail instrument rail shows great-circle distance and initial true bearing fr
 ### Iteration 55 · waypoint arrival estimate
 
 The Sail rail projects ground speed onto the true bearing of the active mark and displays the estimated UTC arrival date and time. It withholds the estimate when a required reading expires or closing speed falls below 0.05 m/s. Eight targeted Chromium checks passed across desktop, iPad landscape, iPad portrait and phone. The turn-away scenario retained distance and bearing while clearing the arrival time. [Screenshots](evidence/iteration-55/)
+
+### Iteration 56 · cross-track error
+
+The active waypoint strip displays the vessel’s offset from the leg using fresh Signal K cross-track readings. Great-circle readings take priority and a rhumb-line fallback is labelled. Four Chromium scenarios verified port, zero, starboard and missing values across the four layouts. Type checks and the production build passed. [Screenshots](evidence/iteration-56/)

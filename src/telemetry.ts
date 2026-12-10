@@ -34,7 +34,12 @@ export const instrumentGroups = [
   },
 ] as const;
 export const positionPath = 'navigation.position';
+export const crossTrackPaths = [
+  ['Great circle', 'navigation.courseGreatCircle.crossTrackError'],
+  ['Rhumb line', 'navigation.courseRhumbline.crossTrackError'],
+] as const;
 const paths = [
+  ...crossTrackPaths.map(([, path]) => path),
   positionPath,
   'environment.wind.directionTrue',
   'electrical.batteries.house.power',
@@ -81,6 +86,7 @@ export function connect(
     if (
       paths.includes(path) &&
       Number.isFinite(time) &&
+      time <= Date.now() + 2000 &&
       time >= (samples[path]?.time ?? 0)
     )
       samples[path] = { value, time };

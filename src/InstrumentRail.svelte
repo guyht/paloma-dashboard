@@ -1,5 +1,10 @@
 <script lang="ts">
-  import { instrumentGroups, formatReading, type Samples } from './telemetry';
+  import {
+    crossTrackPaths,
+    instrumentGroups,
+    formatReading,
+    type Samples,
+  } from './telemetry';
   import { trendPath, type Trends } from './instrument-trends';
   import { waypointTravelSeconds } from './navigation';
   import { leg } from './routes.svelte';
@@ -26,6 +31,29 @@
   const nextLeg = $derived(
     position && destination ? leg(position, destination) : undefined,
   );
+  const crossTrack = $derived.by(() => {
+    for (const [method, path] of crossTrackPaths) {
+      const metres = samples[path]?.value;
+      if (
+        fresh(path) &&
+        typeof metres === 'number' &&
+        Number.isFinite(metres)
+      ) {
+        const magnitude = Math.abs(metres);
+        const distance =
+          magnitude < 18.52
+            ? magnitude.toFixed(1) + ' m'
+            : (magnitude / 1852).toFixed(2) + ' nm';
+        return {
+          method,
+          label:
+            metres === 0
+              ? 'On track'
+              : distance + (metres < 0 ? ' to port' : ' to starboard'),
+        };
+      }
+    }
+  });
   const seconds = $derived(
     nextLeg &&
       waypointTravelSeconds(nextLeg.nm, nextLeg.bearing, speed, courseRadians),
@@ -61,8 +89,13 @@
       {:else}
         <span>Awaiting position</span>
       {/if}
+      {#if nextLeg && crossTrack}
+        <small class="waypoint-detail">
+          Cross-track error · {crossTrack.label} · {crossTrack.method}
+        </small>
+      {/if}
       {#if arrival && Number.isFinite(arrival.getTime())}
-        <small class="waypoint-arrival">
+        <small class="waypoint-arrival waypoint-detail">
           ETA {day.format(arrival)} · {clock.format(arrival)} UTC at current closing
           speed
         </small>

@@ -945,4 +945,4 @@ main.night {
 }
 .next-waypoint h2 { margin-right: auto; }
 
-.waypoint-arrival { flex-basis: 100%; font-size: 0.75rem; }
+.waypoint-detail { flex-basis: 100%; font-size: 0.75rem; }

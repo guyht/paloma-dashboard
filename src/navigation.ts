@@ -61,3 +61,27 @@ export function upwindLaylines(
     },
   ];
 }
+
+// Estimate time to the waypoint from the component of ground speed toward it.
+export function waypointTravelSeconds(
+  distanceNm: number,
+  bearingDegrees: number,
+  speed: number | undefined,
+  courseRadians: number | undefined,
+): number | undefined {
+  if (
+    !Number.isFinite(distanceNm) ||
+    distanceNm <= 0 ||
+    speed === undefined ||
+    !Number.isFinite(speed) ||
+    speed <= 0 ||
+    courseRadians === undefined ||
+    !Number.isFinite(courseRadians)
+  )
+    return;
+  const closingSpeed =
+    speed * Math.cos(courseRadians - (bearingDegrees * Math.PI) / 180);
+  // A near-perpendicular track provides no meaningful arrival estimate.
+  if (!(closingSpeed >= 0.05)) return;
+  return (distanceNm * 1852) / closingSpeed;
+}

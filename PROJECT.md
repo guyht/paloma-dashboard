@@ -551,3 +551,7 @@ Sail revalidates the active route resource on each course poll. Editing a saved 
 ### Iteration 54 · distance and bearing to the active waypoint
 
 The Sail instrument rail shows great-circle distance and initial true bearing from a fresh vessel fix to the current Signal K destination. Portrait layouts place the reading above the compact instruments. Ending navigation removes the reading. The four targeted Chromium checks passed, the Svelte checker reported zero diagnostics and the preview served the verified production build. [Screenshots](evidence/iteration-54/)
+
+### Iteration 55 · waypoint arrival estimate
+
+The Sail rail projects ground speed onto the true bearing of the active mark and displays the estimated UTC arrival date and time. It withholds the estimate when a required reading expires or closing speed falls below 0.05 m/s. Eight targeted Chromium checks passed across desktop, iPad landscape, iPad portrait and phone. The turn-away scenario retained distance and bearing while clearing the arrival time. [Screenshots](evidence/iteration-55/)

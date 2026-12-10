@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { captureChart } from './capture';
-import { projectCourse } from '../src/navigation';
+import { projectCourse, waypointTravelSeconds } from '../src/navigation';
 
 test('six-minute course predictor respects units and crosses the date line', () => {
   const end = projectCourse([179.999, 0], 1852 / 3600, Math.PI / 2, 360)!;
@@ -81,4 +81,52 @@ test('Sail instruments show distance and true bearing to the active destination'
   await captureChart(page, 'next-waypoint-' + info.project.name);
   active = false;
   await expect(next).toHaveCount(0, { timeout: 12000 });
+});
+
+test('waypoint arrival uses speed toward the mark', () => {
+  expect(waypointTravelSeconds(1, 90, 1852 / 3600, Math.PI / 2)).toBeCloseTo(
+    3600,
+  );
+  expect(waypointTravelSeconds(1, 0, 1, Math.PI / 3)).toBeCloseTo(3704);
+  for (const heading of [Math.PI, Math.PI / 2, NaN, undefined]) {
+    expect(waypointTravelSeconds(1, 0, 1, heading)).toBeUndefined();
+  }
+});
+
+test('display and withdraw waypoint ETA as the boat turns away', async ({
+  page,
+}, info) => {
+  let heading = 0;
+  await page.routeWebSocket('**/signalk/v1/stream*', (ws) => {
+    const server = ws.connectToServer();
+    server.onMessage((raw) => {
+      if (typeof raw !== 'string') return ws.send(raw);
+      const frame = JSON.parse(raw);
+      for (const update of frame.updates ?? []) {
+        for (const field of update.values ?? []) {
+          if (field.path === 'navigation.courseOverGroundTrue')
+            field.value = heading;
+          if (field.path === 'navigation.position')
+            field.value = { longitude: -79.9, latitude: 9.35 };
+        }
+      }
+      ws.send(JSON.stringify(frame));
+    });
+  });
+  await page.route(
+    '**/signalk/v2/api/vessels/self/navigation/course',
+    (route) =>
+      route.fulfill({
+        json: { nextPoint: { position: { longitude: -79.9, latitude: 9.4 } } },
+      }),
+  );
+  await page.goto('/');
+  const region = page.getByRole('region', { name: 'Next waypoint' });
+  const eta = region.locator('.waypoint-arrival');
+  await expect(eta).toBeVisible();
+  await expect(eta).toContainText('UTC at current closing speed');
+  await captureChart(page, 'waypoint-eta-' + info.project.name);
+  heading = Math.PI;
+  await expect(eta).toHaveCount(0);
+  await expect(region).toContainText('000° T');
 });

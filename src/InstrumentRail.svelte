@@ -1,9 +1,12 @@
 <script lang="ts">
   import { instrumentGroups, formatReading, type Samples } from './telemetry';
   import { trendPath, type Trends } from './instrument-trends';
+  import { waypointTravelSeconds } from './navigation';
   import { leg } from './routes.svelte';
   import type { Point } from './traffic';
   let {
+    speed,
+    courseRadians,
     destination,
     position,
     samples,
@@ -11,6 +14,8 @@
     trends,
     now,
   }: {
+    speed?: number;
+    courseRadians?: number;
     destination?: Point;
     position?: Point;
     samples: Samples;
@@ -21,6 +26,23 @@
   const nextLeg = $derived(
     position && destination ? leg(position, destination) : undefined,
   );
+  const seconds = $derived(
+    nextLeg &&
+      waypointTravelSeconds(nextLeg.nm, nextLeg.bearing, speed, courseRadians),
+  );
+  const arrival = $derived(
+    seconds === undefined ? undefined : new Date(now + seconds * 1000),
+  );
+  const clock = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'UTC',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  const day = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'UTC',
+    day: 'numeric',
+    month: 'short',
+  });
 </script>
 
 <aside aria-label="Instruments">
@@ -38,6 +60,12 @@
         </span>
       {:else}
         <span>Awaiting position</span>
+      {/if}
+      {#if arrival && Number.isFinite(arrival.getTime())}
+        <small class="waypoint-arrival">
+          ETA {day.format(arrival)} · {clock.format(arrival)} UTC at current closing
+          speed
+        </small>
       {/if}
     </section>
   {/if}

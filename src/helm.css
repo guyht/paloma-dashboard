@@ -936,10 +936,13 @@ main.night {
 
 .next-waypoint {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 0.7rem;
+  gap: 0.25rem 0.7rem;
   padding: 0.6rem;
   border-bottom: 1px solid #778a8d;
   font-variant-numeric: tabular-nums;
 }
 .next-waypoint h2 { margin-right: auto; }
+
+.waypoint-arrival { flex-basis: 100%; font-size: 0.75rem; }

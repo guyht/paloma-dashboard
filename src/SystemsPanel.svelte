@@ -109,7 +109,8 @@
           )} UTC
         </b>
         <small>
-          Assumes net house current holds at {overnight.amps.toFixed(1)} A
+          Assumes net house current holds at {overnight.amps.toFixed(1)} A{#if overnight.volts !== undefined}
+            and voltage at {overnight.volts.toFixed(1)} V{/if}
         </small>
       {:else}<p>{overnight?.message ?? 'Awaiting live readings'}</p>{/if}
     </article>

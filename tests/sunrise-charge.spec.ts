@@ -19,6 +19,24 @@ test('bound the overnight estimate and reject missing or outdated inputs', () =>
   }));
   const estimate = () => sunriseCharge(sensors, [0, 0], midnight).percent;
   expect(estimate()).toBeCloseTo(50, -1);
+  const standard = [
+    ...sensors.slice(0, 2),
+    {
+      ...sensors[2],
+      path: 'electrical.batteries.house.capacity.actual',
+      unit: 'J',
+      value: 8640000,
+    },
+    {
+      ...sensors[1],
+      path: 'electrical.batteries.house.voltage',
+      unit: 'V',
+      value: 24,
+    },
+  ];
+  expect(sunriseCharge(standard, [0, 0], midnight).percent).toEqual(estimate());
+  standard[3].time -= 10000;
+  expect(sunriseCharge(standard, [0, 0], midnight).percent).toBeUndefined();
   sensors[1].value = -100;
   expect(estimate()).toBe(0);
   sensors[1].value = 100;
@@ -62,9 +80,10 @@ test('read the estimated house charge and net current on Energy', async ({
           batteries: {
             house: {
               current: leaf(-5),
+              voltage: leaf(24),
               capacity: {
                 stateOfCharge: leaf(0.8),
-                nominalCapacity: leaf(360000),
+                nominal: leaf(8640000),
               },
             },
           },
@@ -78,5 +97,7 @@ test('read the estimated house charge and net current on Energy', async ({
   const panel = page.getByRole('complementary', { name: 'Energy' });
   await expect(panel).toContainText(/\d+% estimated at 06:\d\d UTC/);
   await expect(panel).toContainText('net house current holds at -5.0 A');
+  await expect(panel.getByText('2.4 kWh', { exact: true })).toBeVisible();
+  await expect(panel.getByText('80 %', { exact: true })).toBeVisible();
   await captureChart(page, 'sunrise-charge-' + info.project.name);
 });

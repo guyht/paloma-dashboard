@@ -5,6 +5,24 @@ export interface Sensor {
   time: number;
   source: string;
 }
+// Standard Signal K battery leaves may arrive without inline metadata.
+const batteryUnits = new Map(
+  Object.entries({
+    voltage: 'V',
+    current: 'A',
+    'capacity.nominal': 'J',
+    'capacity.actual': 'J',
+    'capacity.remaining': 'J',
+    'capacity.dischargeLimit': 'J',
+    'capacity.stateOfCharge': 'ratio',
+    'capacity.stateOfHealth': 'ratio',
+    'capacity.dischargeSinceFull': 'C',
+    'capacity.timeRemaining': 's',
+    lifetimeDischarge: 'C',
+    lifetimeRecharge: 'C',
+  }),
+);
+
 export function sensorList(tree: Record<string, unknown>): Sensor[] {
   const list: Sensor[] = [];
   function walk(node: unknown, path: string) {
@@ -15,7 +33,12 @@ export function sensorList(tree: Record<string, unknown>): Sensor[] {
       list.push({
         path,
         value: item.value,
-        unit: meta?.units ?? '',
+        unit:
+          meta?.units ||
+          batteryUnits.get(
+            /^electrical\.batteries\.[^.]+\.(.+)$/.exec(path)?.[1] ?? '',
+          ) ||
+          '',
         time: Date.parse(item.timestamp),
         source: String(item.$source ?? ''),
       });

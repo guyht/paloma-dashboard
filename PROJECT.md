@@ -1069,3 +1069,9 @@ The persistence, thresholds, active count and return to all reports passed on al
 Energy offers the local recording and a Signal K history provider as sources for the 24-hour graph. The provider request asks for minute samples of the selected electrical path without requiring a navigation fix. Gaps, missing channels and failed requests are shown explicitly. The local-history test now isolates its seeded charge values from live shunt readings.
 
 Eight local and server-history checks passed across the four Chromium viewports, using controlled server responses for unordered samples, zero readings, missing values and provider recovery. Strict checking and the production build passed. [Screenshots](evidence/iteration-179/)
+
+### Iteration 180 · standard battery capacities
+
+Energy reads the Signal K schema’s measured and nominal battery energy capacities in joules. The sunrise calculation converts energy to charge using fresh measured voltage and shows the voltage and net current used. Shunts that explicitly report charge capacity in coulombs can supply it directly. Standard battery paths also retain their schema units when inline metadata is absent.
+
+All eight sunrise checks passed across four Chromium profiles, including equivalent joule and coulomb inputs, stale voltage, percentage bounds and the displayed standard capacity in kWh. Strict checking and the production build passed. [Screenshots](evidence/iteration-180/)

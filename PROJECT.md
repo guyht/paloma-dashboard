@@ -1161,3 +1161,9 @@ The older full review exposed the background-poll race. The regression now indep
 Passage cancels a pending stop confirmation when the selected route loses its active status. If it becomes active again, stopping it requires a fresh request. The cancellation message appears below the controls. A subsequent confirmed stop still works for an active route with incomplete saved geometry.
 
 All four Chromium layouts passed the route-change scenario with zero stop commands during cancellation and one after the fresh confirmation. Strict checks and the installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-194/)
+
+### Iteration 195 · peak distance during anchor watch
+
+The watch band retains the greatest fresh distance this dashboard has seen for the current anchor. A temporary loss of position preserves the peak. Reloading the dashboard, replacing the watch or moving the anchor clears it.
+
+The regression exercised a 51.5 m excursion, a return inside the 45 m radius, stale and future-dated measurements, and a replacement watch. It passed on all four Chromium layouts. Strict checks and the installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-195/)

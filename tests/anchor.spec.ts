@@ -93,6 +93,8 @@ test('show the remaining circular watch margin and the distance outside', async 
   }));
   await page.goto('/');
   const watch = page.getByRole('region', { name: 'Anchor watch' });
+  const peak = watch.getByText('PEAK SEEN HERE', { exact: true }).locator('..');
+  await expect(peak).toContainText('23.0 m');
   const remaining = watch.getByText('TO BOUNDARY', { exact: true });
   await expect(remaining.locator('..')).toContainText('22.0 m');
   const age = watch.getByText('WATCH AGE', { exact: true }).locator('..');
@@ -120,6 +122,7 @@ test('show the remaining circular watch margin and the distance outside', async 
   await captureChart(page, 'watch-boundary-' + info.project.name);
   const fromAnchor = watch.getByText('FROM ANCHOR').locator('..');
   for (const invalidAge of [-60000, 30000]) {
+    distance = 100;
     distanceAge = invalidAge;
     await expect(watch).toContainText('Watch armed · distance unavailable');
     await expect(fromAnchor).toContainText('—');
@@ -127,11 +130,15 @@ test('show the remaining circular watch margin and the distance outside', async 
     await expect(swing).toContainText('—');
     await expect(chartWarning).toHaveCount(0);
     if (invalidAge < 0) await captureChart(page, 'watch-distance-unavailable-' + info.project.name);
+    await expect(peak).toContainText('51.5 m');
+    distance = 51.5;
     distanceAge = 0;
     await expect(chartWarning).toBeVisible();
   }
   distance = 44;
   await expect(remaining.locator('..')).toContainText('1.0 m');
+  await expect(peak).toContainText('51.5 m');
+  await captureChart(page, 'observed-anchor-peak-' + info.project.name);
   await expect(chartWarning).toHaveCount(0);
   await page.getByRole('button', { name: 'Disarm', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Confirm disarm' })).toBeVisible();
@@ -139,6 +146,7 @@ test('show the remaining circular watch margin and the distance outside', async 
   droppedAt = 'unknown';
   circular = false;
   await expect(watch).toContainText('Custom zone');
+  await expect(peak).toContainText('44.0 m');
   await expect(age).toContainText('—');
   await expect(page.getByRole('button', { name: 'Confirm disarm' })).toHaveCount(0);
   await expect(remaining).toHaveCount(0);

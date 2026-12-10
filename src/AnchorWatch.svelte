@@ -35,6 +35,7 @@
   export function focusWatch() {
     watchRegion?.focus();
   }
+  let observedPeak = $state<number>();
   let revision = 0;
   const controller = new AbortController();
   function currentReading(time: number, now: number) {
@@ -92,6 +93,13 @@
         confirmRaise = false;
         radius = next?.radius ?? watch?.radius ?? 45;
         message = '';
+      }
+      if (next?.id !== watch?.id ||
+          next?.position[0] !== watch?.position[0] || next?.position[1] !== watch?.position[1]) {
+        observedPeak = undefined;
+      }
+      if (connected && fix && next?.distance !== undefined && currentReading(next.distanceTime, Date.now())) {
+        observedPeak = Math.max(observedPeak ?? 0, next.distance);
       }
       watch = next;
       available = true;
@@ -158,6 +166,9 @@
       </div>
       <div>
         <small>FROM ANCHOR</small><b>{knownDistance?.toFixed(1) ?? '—'} m</b>
+      </div>
+      <div>
+        <small>PEAK SEEN HERE</small><b>{observedPeak?.toFixed(1) ?? '—'} m</b>
       </div>
       <div>
         <small>BEARING TO ANCHOR</small><b>{trueBearing}</b>

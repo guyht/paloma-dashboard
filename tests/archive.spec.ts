@@ -104,6 +104,7 @@ test('replay a visited forecast issued before the cursor when the feed is offlin
   await expect(page.getByText('No forecast value at the recorded position.')).toHaveCount(0);
   await expect(page.getByText('Forecast at recorded position · 16.0 kn')).toHaveCount(0);
   await expect(legend).toContainText('Archived forecast · Earlier model');
+  await page.getByText('No recorded fix for this time').scrollIntoViewIfNeeded();
   await captureChart(page, 'archive-no-fix-' + info.project.name);
   historyUnavailable = true;
   await page.getByLabel('Viewing time').fill('-9');
@@ -111,6 +112,7 @@ test('replay a visited forecast issued before the cursor when the feed is offlin
   await page.getByLabel('Viewing time').fill('-2');
   await expect(page.getByText('Signal K history unavailable. No local fix for this time.')).toBeVisible();
   await expect(legend).toContainText('Archived forecast · Earlier model');
+  await page.getByRole('button', { name: 'Retry history' }).scrollIntoViewIfNeeded();
   await captureChart(page, 'archive-retry-' + info.project.name);
   historyUnavailable = false;
   recordedPosition = [-79.92, 9.36];

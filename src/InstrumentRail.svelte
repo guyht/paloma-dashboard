@@ -8,11 +8,12 @@
   import { trendPath, type Trends } from './instrument-trends';
   import { waypointTravelSeconds } from './navigation';
   import { leg } from './routes.svelte';
+  import type { Course } from './course';
   import type { Point } from './traffic';
   let {
     speed,
     courseRadians,
-    destination,
+    course,
     position,
     samples,
     fresh,
@@ -21,16 +22,26 @@
   }: {
     speed?: number;
     courseRadians?: number;
-    destination?: Point;
+    course: Course | null;
     position?: Point;
     samples: Samples;
     trends: Trends;
     now: number;
     fresh: (path: string) => boolean;
   } = $props();
+  const destination = $derived(course?.next);
   const nextLeg = $derived(
     position && destination ? leg(position, destination) : undefined,
   );
+  const routeProgress = $derived.by(() => {
+    if (!course?.id) return;
+    const details = [course.name];
+    if (course.index !== undefined)
+      details.push(`Waypoint ${course.index + 1} of ${course.points.length}`);
+    if (nextLeg && course.afterNextNm !== undefined)
+      details.push(`${(nextLeg.nm + course.afterNextNm).toFixed(2)} nm remaining`);
+    return details.join(' · ');
+  });
   const crossTrack = $derived.by(() => {
     for (const [method, path] of crossTrackPaths) {
       const metres = samples[path]?.value;
@@ -77,7 +88,7 @@
   <div class="rail-title"><h1>Instruments</h1></div>
   {#if destination}
     <section class="next-waypoint" aria-label="Next waypoint">
-      <h2>Next waypoint</h2>
+      <h2>{course?.nextName || 'Next waypoint'}</h2>
       {#if nextLeg}
         <b>{nextLeg.nm.toFixed(2)} nm</b>
         <span>
@@ -88,6 +99,9 @@
         </span>
       {:else}
         <span>Awaiting position</span>
+      {/if}
+      {#if routeProgress}
+        <small class="waypoint-detail route-progress">{routeProgress}</small>
       {/if}
       {#if nextLeg && crossTrack}
         <small class="waypoint-detail">

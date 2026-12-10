@@ -421,7 +421,7 @@
         />{:else}<InstrumentRail
           {speed}
           {courseRadians}
-          destination={mode === 'Sail' ? course?.next : undefined}
+          course={mode === 'Sail' ? course : null}
           position={fresh(positionPath) ? position : undefined}
           {samples}
           {fresh}

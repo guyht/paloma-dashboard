@@ -944,5 +944,6 @@ main.night {
   font-variant-numeric: tabular-nums;
 }
 .next-waypoint h2 { margin-right: auto; }
+.next-waypoint h2, .route-progress { overflow-wrap: anywhere; }
 
 .waypoint-detail { flex-basis: 100%; font-size: 0.75rem; }

@@ -180,3 +180,55 @@ test('Sail reports the side of the active leg and clears missing cross-track rea
   rhumb = null;
   await expect(panel).not.toContainText('Cross-track error');
 });
+
+test('Sail identifies the named destination and remaining distance of a reversed route', async ({
+  page,
+}, info) => {
+  const points = [
+    [-79.9, 9.41],
+    [-79.9, 9.4],
+    [-79.8, 9.38],
+  ];
+  let index = 1;
+  await page.route('**/signalk/v2/api/resources/routes/harbour', (route) =>
+    route.fulfill({
+      json: {
+        name: 'Harbour exit',
+        feature: { geometry: { type: 'LineString', coordinates: points } },
+      },
+    }),
+  );
+  await page.route(
+    '**/signalk/v2/api/vessels/self/navigation/course',
+    (route) =>
+      route.fulfill({
+        json: {
+          activeRoute: {
+            href: '/resources/routes/harbour',
+            pointIndex: index,
+            reverse: true,
+          },
+          nextPoint: {
+            name: 'Channel mark',
+            position: { longitude: -79.9, latitude: 9.4 },
+          },
+        },
+      }),
+  );
+  await page.goto('/');
+  const panel = page.getByRole('region', { name: 'Next waypoint' });
+  await expect(
+    panel.getByRole('heading', { name: 'Channel mark' }),
+  ).toBeVisible();
+  await expect(panel).toContainText('Harbour exit · Waypoint 2 of 3');
+  await expect(panel).toContainText('nm remaining');
+  const readings = await panel.innerText();
+  const toMark = Number(readings.match(/([\d.]+) nm/)![1]);
+  const toFinish = Number(readings.match(/([\d.]+) nm remaining/)![1]);
+  expect(toFinish - toMark).toBeCloseTo(0.6, 1);
+  await captureChart(page, 'route-progress-' + info.project.name);
+  index = 2;
+  await expect(panel).not.toContainText('nm remaining', { timeout: 12000 });
+  await expect(panel).not.toContainText('of 3');
+  await expect(panel).toContainText('Channel mark');
+});

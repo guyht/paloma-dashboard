@@ -1,5 +1,5 @@
 import { coordinates } from './telemetry';
-import { routeCoordinates } from './routes.svelte';
+import { leg, routeCoordinates } from './routes.svelte';
 import type { Point } from './traffic';
 export const coursePath = '/signalk/v2/api/vessels/self/navigation/course';
 export interface Course {
@@ -7,21 +7,25 @@ export interface Course {
   name: string;
   points: Point[];
   next?: Point;
-  index: number;
+  nextName?: string;
+  index?: number;
+  afterNextNm?: number;
 }
 export async function readCourse(signal: AbortSignal): Promise<Course | null> {
   const response = await fetch(coursePath, { signal, cache: 'no-store' });
   if (!response.ok) throw Error('Course unavailable');
   const { activeRoute, nextPoint } = await response.json();
   const next = coordinates(nextPoint?.position);
+  const nextName =
+    typeof nextPoint?.name === 'string' ? nextPoint.name.trim() : undefined;
   if (!activeRoute)
     return next
       ? {
           id: '',
-          name: nextPoint?.name || 'Destination',
+          name: '',
+          nextName,
           points: [],
           next,
-          index: 0,
         }
       : null;
   const href = activeRoute.href;
@@ -32,14 +36,35 @@ export async function readCourse(signal: AbortSignal): Promise<Course | null> {
     cache: 'no-cache',
   });
   if (!res.ok) throw Error('Active route unavailable');
-  const points = routeCoordinates(await res.json());
+  const resource = await res.json();
+  const points = routeCoordinates(resource);
   if (!points || points.length < 2) throw Error('Invalid route geometry');
+  // Signal K numbers points in sailing order, including a reversed course.
+  if (activeRoute.reverse === true) points.reverse();
+  const index = activeRoute.pointIndex;
+  const matches =
+    Number.isInteger(index) &&
+    index >= 0 &&
+    index < points.length &&
+    next &&
+    points[index][0] === next[0] &&
+    points[index][1] === next[1];
+  let afterNextNm = 0;
+  if (matches) {
+    for (let i = index + 1; i < points.length; i++)
+      afterNextNm += leg(points[i - 1], points[i]).nm;
+  }
   return {
     id: href,
-    name: activeRoute.name,
+    name:
+      [resource?.name, activeRoute.name].find(
+        (value) => typeof value === 'string' && value.trim(),
+      ) || 'Active route',
+    nextName,
     points,
     next,
-    index: activeRoute.pointIndex,
+    index: matches ? index : undefined,
+    afterNextNm: matches ? afterNextNm : undefined,
   };
 }
 export async function activateRoute(id: string) {

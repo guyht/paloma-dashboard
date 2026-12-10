@@ -559,3 +559,7 @@ The Sail rail projects ground speed onto the true bearing of the active mark and
 ### Iteration 56 · cross-track error
 
 The active waypoint strip displays the vessel’s offset from the leg using fresh Signal K cross-track readings. Great-circle readings take priority and a rhumb-line fallback is labelled. Four Chromium scenarios verified port, zero, starboard and missing values across the four layouts. Type checks and the production build passed. [Screenshots](evidence/iteration-56/)
+
+### Iteration 57 · active route progress
+
+Sail names the active waypoint and route. Remaining distance includes the live approach to the mark and the subsequent legs in sailing order. If the course index and waypoint position disagree, the rail withholds the ordinal and total. Four targeted Chromium tests passed across all layouts, including reversed route distance and inconsistent course data. The production build and type checks passed. [Screenshots](evidence/iteration-57/)

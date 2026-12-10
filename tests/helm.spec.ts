@@ -1,10 +1,17 @@
 import { test, expect } from '@playwright/test';
 import { captureChart } from './capture';
-import { formatReading, coordinates } from '../src/telemetry';
+import { formatReading, coordinates, visibleInstrumentGroups, previousHumidityPath } from '../src/telemetry';
 
 test('marine units and position validation', () => {
   expect(formatReading(1852 / 3600, 'kn')).toBe('1.0');
   expect(formatReading(2 * Math.PI, '°T')).toBe('0');
+  const humidity = 'environment.outside.relativeHumidity';
+  for (const readings of [{ [previousHumidityPath]: 0.7 }, { [previousHumidityPath]: 0.7, [humidity]: 0.8 }]) {
+    const climate = visibleInstrumentGroups(readings).find(group => group.title === 'Climate');
+    expect(climate?.channels.at(-1)?.[1]).toBe(humidity in readings ? humidity : previousHumidityPath);
+  }
+  expect(formatReading(1.8, '%')).toBe('—');
+  expect(formatReading(-1, '°C')).toBe('—');
   expect(formatReading(null, 'm')).toBe('—');
   expect(coordinates({ latitude: 91, longitude: 0 })).toBeUndefined();
 });

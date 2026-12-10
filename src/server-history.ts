@@ -1,9 +1,10 @@
-import { instrumentGroups, coordinates, positionPath } from './telemetry';
+import { instrumentGroups, coordinates, positionPath, previousHumidityPath } from './telemetry';
 import { validPoint } from './routes.svelte';
 import { maxFixInterval, type RecordPoint } from './records';
 
 const paths = [
   positionPath,
+  previousHumidityPath,
   ...new Set(
     instrumentGroups.flatMap((group) =>
       group.channels.map((channel) => channel[1]),

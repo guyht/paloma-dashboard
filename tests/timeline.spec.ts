@@ -66,10 +66,11 @@ test('inspect a server-recorded fix and its matching instruments', async ({
           { path: 'navigation.speedOverGround' },
           { path: 'environment.wind.speedTrue' },
           { path: 'environment.water.temperature' },
+          { path: 'environment.outside.humidity' },
         ],
         data: [
-          [new Date(t - 3700000).toISOString(), [-80, 9.38], 1.2, 3.4, 8.5, null],
-          [new Date(t - 2400000).toISOString(), [-80, 9.38], 6.4, 3.4, 8.5, null],
+          [new Date(t - 3700000).toISOString(), [-80, 9.38], 1.2, 3.4, 8.5, null, null],
+          [new Date(t - 2400000).toISOString(), [-80, 9.38], 6.4, 3.4, 8.5, null, null],
           ...Array.from({ length: 181 }, (_, i) => {
             const offset = (i - 120) * 10;
             const seconds = offset === -10 ? earlierOffset : offset === 0 ? laterOffset : offset;
@@ -84,6 +85,7 @@ test('inspect a server-recorded fix and its matching instruments', async ({
               3.4,
               8.5,
               293.15,
+              0.68,
             ];
           }),
         ],
@@ -97,6 +99,7 @@ test('inspect a server-recorded fix and its matching instruments', async ({
   await expect(page.getByText('Signal K history · 10 s samples')).toBeVisible();
   await expect(page.getByText('12.7 m', { exact: true })).toBeVisible();
   await expect(page.getByText('Water temperature', { exact: true }).locator('..')).toContainText('20.0 °C');
+  await expect(page.getByText('Humidity', { exact: true }).locator('..')).toContainText('68 %');
   await expect(
     page.getByText('Recorded position', { exact: true }),
   ).toBeVisible();

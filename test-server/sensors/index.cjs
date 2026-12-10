@@ -65,6 +65,9 @@ module.exports = (app) => {
           timestamp: new Date().toISOString(),
           values: [
             { path: 'environment.depth.belowKeel', value: 8.2 },
+            { path: 'environment.outside.temperature', value: 297.95 },
+            { path: 'environment.water.temperature', value: 307.55 },
+            { path: 'environment.outside.relativeHumidity', value: 0.69 },
             { path: 'electrical.batteries.house.voltage', value: 28.2 },
           ],
         },
@@ -78,7 +81,7 @@ module.exports = (app) => {
       require('./tides.cjs')(router);
     },
     name: 'Paloma bench inputs',
-    description: 'Simulated sounder and house voltage',
+    description: 'Simulated depth, climate, house voltage and AIS traffic',
     schema: { type: 'object', properties: {} },
     start() {
       publish();

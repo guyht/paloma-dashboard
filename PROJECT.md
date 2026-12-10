@@ -971,3 +971,7 @@ The armed watch exposes Check GPS when its current fix is unavailable. The discl
 ### Iteration 159 · vessel reconnect and climate instruments
 
 When the Signal K self identifier changes, the helm clears the previous vessel's position, instrument samples and AIS contacts. The reconnect test checks the first valid fix, out-of-order updates and future timestamps. Climate sensors appear in the rail and recorded history when available, with Kelvin converted to Celsius and relative humidity converted to percent. The helm suite passed 16 checks in Chromium. Climate and recorded-history checks passed across the four layouts, including the recorded water temperature assertion. Type checking and the production build passed. The climate screenshots use injected Signal K sensor readings. [Screenshots](evidence/iteration-159/)
+
+### Iteration 160 · climate in the live simulator
+
+The bench plugin publishes air temperature, water temperature and outside relative humidity through Signal K. The instrument rail and recorded history prefer the current humidity path and can read earlier sensor data. The 12 final unit, live-climate and recorded-history checks passed on all four Chromium profiles. Type checking and production build passed. Fresh browser sessions read all three values from the live preview at port 5174 with no horizontal overflow. Route and waypoint catalogues matched their pre-restart snapshots. [Live preview screenshots](evidence/iteration-160/)

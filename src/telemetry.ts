@@ -1,3 +1,14 @@
+export const previousHumidityPath = 'environment.outside.humidity';
+function climateGroup(humidityPath: string) {
+  return {
+    title: 'Climate',
+    channels: [
+      ['Air temperature', 'environment.outside.temperature', '°C'],
+      ['Water temperature', 'environment.water.temperature', '°C'],
+      ['Humidity', humidityPath, '%'],
+    ],
+  } as const;
+}
 export const instrumentGroups = [
   {
     title: 'Wind',
@@ -28,21 +39,17 @@ export const instrumentGroups = [
       ['Charge current', 'electrical.batteries.house.current', 'A'],
     ],
   },
-  {
-    title: 'Climate',
-    channels: [
-      ['Air temperature', 'environment.outside.temperature', '°C'],
-      ['Water temperature', 'environment.water.temperature', '°C'],
-      ['Humidity', 'environment.outside.humidity', '%'],
-    ],
-  },
+  climateGroup('environment.outside.relativeHumidity'),
   {
     title: 'Position fix',
     channels: [['Satellites', 'navigation.gnss.satellites', '']],
   },
 ] as const;
 export function visibleInstrumentGroups(readings: Record<string, unknown>) {
-  return instrumentGroups.filter(group =>
+  const groups = previousHumidityPath in readings && !('environment.outside.relativeHumidity' in readings)
+    ? instrumentGroups.map(group => group.title === 'Climate' ? climateGroup(previousHumidityPath) : group)
+    : instrumentGroups;
+  return groups.filter(group =>
     group.title !== 'Climate' || group.channels.some(([, path]) => path in readings),
   );
 }
@@ -52,6 +59,7 @@ export const crossTrackPaths = [
   ['Rhumb line', 'navigation.courseRhumbline.crossTrackError'],
 ] as const;
 const paths = [
+  previousHumidityPath,
   ...crossTrackPaths.map(([, path]) => path),
   positionPath,
   'environment.wind.directionTrue',

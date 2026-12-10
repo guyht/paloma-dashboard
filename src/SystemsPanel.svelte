@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { sensorList, prettyValue, type Sensor } from './systems';
-  import { readTracks, type RecordPoint } from './records';
+  import EnergyHistory from './EnergyHistory.svelte';
+  import { readRecordingWindow, type RecordPoint } from './records';
   let {
     energy,
     vessel,
@@ -12,8 +13,8 @@
     error = $state(''),
     search = $state(''),
     view = $state('Systems');
-  let history = $state.raw<RecordPoint[]>([]),
-    energyPath = $state('electrical.batteries.house.voltage');
+  let history = $state.raw<RecordPoint[]>([]);
+  let historyError = $state(false);
   const relevant = $derived(
     sensors.filter((s) =>
       energy
@@ -27,27 +28,6 @@
               ),
     ),
   );
-  const trace = $derived.by(() => {
-    const series = history.filter(
-      (r) =>
-        r.time >= now - 86400000 && Number.isFinite(r.readings[energyPath]),
-    );
-    if (series.length < 2) return '';
-    const values = series.map((r) => r.readings[energyPath]);
-    const min = Math.min(...values),
-      max = Math.max(...values),
-      start = series[0].time,
-      span = series.at(-1)!.time - start;
-    return series
-      .map(
-        (r) =>
-          ((r.time - start) / span) * 300 +
-          ',' +
-          (74 -
-            ((r.readings[energyPath] - min) / Math.max(0.01, max - min)) * 65),
-      )
-      .join(' ');
-  });
   onMount(() => {
     let timer: ReturnType<typeof setTimeout>;
     const c = new AbortController();
@@ -64,12 +44,17 @@
         name =
           typeof data.name === 'string' ? data.name : (data.name?.value ?? '');
         error = '';
-        if (energy && vessel)
-          history = (await readTracks(vessel))
-            .flat()
-            .sort((a, b) => a.time - b.time);
       } catch {
         if (!c.signal.aborted) error = 'Readings unavailable';
+      }
+      if (!c.signal.aborted && energy && vessel) {
+        try {
+          const end = Date.now();
+          history = await readRecordingWindow(vessel, end - 86400000, end);
+          historyError = false;
+        } catch {
+          historyError = true;
+        }
       }
       if (!c.signal.aborted) timer = setTimeout(load, 5000);
     }
@@ -94,31 +79,10 @@
     </label>{#if view === 'Sensors'}<label>
         Find sensor<input type="search" bind:value={search} />
       </label>{/if}
-  {:else}<label>
-      Last 24 hours<select bind:value={energyPath}>
-        <option value="electrical.batteries.house.voltage">
-          House voltage · V
-        </option><option value="electrical.batteries.house.power">
-          House power · W
-        </option><option
-          value="electrical.batteries.house.capacity.stateOfCharge"
-        >
-          State of charge · fraction
-        </option>
-      </select>
-    </label>
-    {#if trace}<svg
-        viewBox="0 0 300 80"
-        role="img"
-        aria-label="Recorded house readings"
-      >
-        <polyline
-          points={trace}
-          fill="none"
-          stroke="#338b83"
-          stroke-width="2"
-        />
-      </svg>{:else}<p>Awaiting recorded samples</p>{/if}{/if}
+  {:else}
+    <EnergyHistory {history} {now} />
+    {#if historyError}<p role="status">Local recording unavailable</p>{/if}
+  {/if}
   {#if error}<p role="status">{error}</p>{/if}
   {#each relevant as sensor (sensor.path)}
     <article class="instrument-group">

@@ -73,3 +73,60 @@ test('adjust either end of a chart measurement and reset it', async ({
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await expect(result).toHaveCount(0);
 });
+
+test('plot recorded battery charge on a full day axis with gaps', async ({
+  page,
+}, info) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Pages' }).click();
+  await page.getByRole('button', { name: 'Energy', exact: true }).click();
+  const panel = page.getByRole('complementary', { name: 'Energy' });
+  await expect(panel).toContainText('28.2 V');
+  await page.evaluate(async () => {
+    const vessel = await (await fetch('/signalk/v1/api/self')).json();
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open('paloma-helm-recordings');
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    const tx = db.transaction('points', 'readwrite');
+    const end = Math.floor(Date.now() / 10000) * 10000;
+    const path = 'electrical.batteries.house.capacity.stateOfCharge';
+    for (const [hoursAgo, start, finish] of [
+      [28, 0.1, 0.1],
+      [20, 0.8, 0.6],
+      [6, 0.6, 0.9],
+    ]) {
+      for (let step = 0; step <= 720; step++) {
+        tx.objectStore('points').put({
+          vessel,
+          time: end - hoursAgo * 3600000 + step * 10000,
+          position: [-79.9, 9.36],
+          readings: { [path]: start + (step / 720) * (finish - start) },
+        });
+      }
+    }
+    await new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error);
+    });
+    db.close();
+  });
+  await panel
+    .getByLabel('Last 24 hours')
+    .selectOption({ label: 'State of charge · %' });
+  const figure = panel.getByRole('figure', { name: 'Recorded energy history' });
+  await expect(figure).toContainText('Low 60 % · High 90 %', {
+    timeout: 15000,
+  });
+  await expect(figure).toContainText(/Last recorded 90 % · \d\d:\d\d UTC/);
+  const geometry = await figure.locator('path').getAttribute('d');
+  const starts = [...geometry!.matchAll(/M([\d.]+)/g)].map((match) =>
+    Number(match[1]),
+  );
+  expect(starts).toHaveLength(2);
+  expect(starts[0]).toBeCloseTo(52, 0);
+  expect(starts[1]).toBeCloseTo(223.5, 0);
+  await figure.scrollIntoViewIfNeeded();
+  await captureChart(page, 'energy-history-' + info.project.name);
+});

@@ -17,6 +17,7 @@ interface Log extends DBSchema {
     indexes: { time: number };
   };
 }
+export const recordingInterval = 10000;
 const tripGap = 5 * 60000;
 const retention = 7 * 86400000;
 const database = () =>
@@ -32,12 +33,12 @@ const getStore = () => (store ??= database());
 export async function writeRecord(vessel: string, samples: Samples) {
   const fix = samples[positionPath],
     position = coordinates(fix?.value);
-  if (!position || Date.now() - fix.time >= 10000) return;
-  const time = Math.floor(fix.time / 10000) * 10000;
+  if (!position || Date.now() - fix.time >= recordingInterval) return;
+  const time = Math.floor(fix.time / recordingInterval) * recordingInterval;
   const readings: Record<string, number> = {};
   for (const [path, node] of Object.entries(samples))
     if (
-      Math.abs(fix.time - node.time) < 10000 &&
+      Math.abs(fix.time - node.time) < recordingInterval &&
       typeof node.value === 'number' &&
       Number.isFinite(node.value)
     )
@@ -66,12 +67,17 @@ export async function writeRecord(vessel: string, samples: Samples) {
   }
   await tx.done;
 }
+export async function readRecordingWindow(
+  vessel: string,
+  start: number,
+  end: number,
+) {
+  const db = await getStore();
+  return db.getAll('points', IDBKeyRange.bound([vessel, start], [vessel, end]));
+}
 export async function readTracks(vessel: string) {
-  const db = await getStore(),
-    rows = await db.getAll(
-      'points',
-      IDBKeyRange.bound([vessel, Date.now() - retention], [vessel, Date.now()]),
-    );
+  const end = Date.now();
+  const rows = await readRecordingWindow(vessel, end - retention, end);
   const result: RecordPoint[][] = [];
   for (const row of rows) {
     let trip = result.at(-1);

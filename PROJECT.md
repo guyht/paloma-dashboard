@@ -471,3 +471,15 @@ The regression covers opposing, overtaking, crosswise and stationary motion, mis
 | [Range trend](evidence/iteration-40/range-trend-desktop.png) | [Range trend](evidence/iteration-40/range-trend-ipad-landscape.png) | [Range trend](evidence/iteration-40/range-trend-ipad-portrait.png) | [Range trend](evidence/iteration-40/range-trend-phone.png) |
 
 The 32 traffic checks passed across four Chromium layouts. The strict checker reported zero errors and warnings, and the installed Signal K package displayed the coastline and live vessel speed.
+
+### Iteration 41 · recorded house energy
+
+Pages → Energy plots house voltage, power and state of charge against a fixed 24-hour axis ending at the current recording interval. Each trace shows its observed low, high and latest value, with the time of that reading in UTC. Charge uses percent. Missing ten-second samples break the line, and a single sample appears as a point. Energy reads only the current vessel’s 24-hour recording window and can show locally recorded history when the live sensor request fails.
+
+The browser regression seeds two periods of recorded charge and an older period outside the window. It checks both periods’ positions on the chart, the break between them, the recorded extrema and the latest UTC reading.
+
+| Desktop | iPad landscape | iPad portrait | Phone |
+|---|---|---|---|
+| [Energy history](evidence/iteration-41/energy-history-desktop.png) | [Energy history](evidence/iteration-41/energy-history-ipad-landscape.png) | [Energy history](evidence/iteration-41/energy-history-ipad-portrait.png) | [Energy history](evidence/iteration-41/energy-history-phone.png) |
+
+All 20 tools and recording checks passed against the preview build on the four Chromium layouts. The strict checker reported zero errors and warnings. The installed Signal K package rendered the chart and live vessel speed.

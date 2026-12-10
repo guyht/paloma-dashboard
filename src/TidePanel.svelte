@@ -1,32 +1,41 @@
 <script lang="ts">
   import { leg, validPoint } from './routes.svelte';
-  import { tideAt, increasingTimeline, type Level } from './tides';
+  import {
+    tideAt,
+    increasingTimeline,
+    type Level,
+    type TideStation,
+  } from './tides';
   import type { Point } from './traffic';
-  interface Station {
-    id: string;
-    name: string;
-    longitude: number;
-    latitude: number;
-    predictions?: boolean;
-    attribution?: string;
-  }
   let {
     position,
     now,
     depth,
-  }: { position?: Point; now: number; depth?: number } = $props();
+    preferred = $bindable(),
+    onstation,
+    onlocate,
+  }: {
+    position?: Point;
+    now: number;
+    depth?: number;
+    preferred?: string;
+    onstation: (station?: TideStation) => void;
+    onlocate: () => void;
+  } = $props();
   const base =
     import.meta.env.VITE_TIDE_ORIGIN || 'https://api.openwaters.io/tides';
-  let sites = $state.raw<Station[]>([]),
+  let sites = $state.raw<TideStation[]>([]),
     station = $state(''),
     series = $state.raw<Level[]>([]),
     events = $state.raw<(Level & { high: boolean })[]>([]),
     datum = $state(''),
     error = $state(''),
     loading = $state(true);
+  let retry = $state(0);
   let location = $state<Point>();
   $effect(() => {
-    if (position && !location) location = [...position];
+    if (position && (!location || leg(location, position).nm >= 10))
+      location = [...position];
   });
   async function json(url: string, signal: AbortSignal) {
     const res = await fetch(url, {
@@ -39,6 +48,12 @@
     const p = location;
     if (!p) return;
     const c = new AbortController();
+    sites = [];
+    station = '';
+    loading = true;
+    error = '';
+    series = [];
+    events = [];
     json(
       base +
         '/stations?' +
@@ -50,16 +65,25 @@
         }),
       c.signal,
     )
-      .then((list: Station[]) => {
+      .then((list: TideStation[]) => {
         if (c.signal.aborted) return;
-        sites = list.filter(
+        const nearby = list.filter(
           (s) =>
+            s &&
+            typeof s.name === 'string' &&
+            s.name.trim() &&
             s.predictions !== false &&
             /^[\w-]+\/[\w.-]+$/.test(s.id) &&
             validPoint([s.longitude, s.latitude]) &&
             leg(p, [s.longitude, s.latitude]).nm * 1.852 <= 100,
         );
-        station = sites[0]?.id ?? '';
+        sites = nearby.sort(
+          (a, b) =>
+            leg(p, [a.longitude, a.latitude]).nm -
+            leg(p, [b.longitude, b.latitude]).nm,
+        );
+        station =
+          sites.find((s) => s.id === preferred)?.id ?? sites[0]?.id ?? '';
         if (!station) {
           loading = false;
           error = 'No nearby tide station';
@@ -75,6 +99,7 @@
   });
   $effect(() => {
     const id = station;
+    void retry;
     if (!id) return;
     const c = new AbortController(),
       now = Date.now();
@@ -143,6 +168,10 @@
   const upcoming = $derived(events.filter((e) => Date.parse(e.time) >= now));
   const nextLow = $derived(upcoming.find((e) => !e.high));
   const selectedSite = $derived(sites.find((s) => s.id === station));
+  $effect(() => {
+    onstation(selectedSite);
+    return () => onstation(undefined);
+  });
   const inStationArea = $derived(
     position &&
       selectedSite &&
@@ -192,10 +221,21 @@
 <aside class="plan-panel" aria-label="Tide predictions">
   <h1>Tides</h1>
   {#if sites.length}<label>
-      Tide station<select bind:value={station}>
-        {#each sites as s}<option value={s.id}>{s.name}</option>{/each}
+      Tide station<select
+        bind:value={station}
+        onchange={(event) => (preferred = event.currentTarget.value)}
+      >
+        {#each sites as s}<option value={s.id}>
+            {s.name} · {position
+              ? leg(position, [s.longitude, s.latitude]).nm.toFixed(1)
+              : '—'} nm
+          </option>{/each}
       </select>
-    </label>{/if}
+    </label>
+    {#if selectedSite}<div class="plan-actions">
+        <button onclick={onlocate}>Locate station</button>
+      </div>{/if}
+  {/if}
   {#if graph}
     {#if current}
       <p>
@@ -264,7 +304,16 @@
       {!position
         ? 'Awaiting vessel fix'
         : error || (loading ? 'Loading tide predictions' : 'No predictions')}
-    </p>{/if}
+    </p>
+    {#if error && position}<button
+        onclick={() => {
+          if (station) retry++;
+          else if (position) location = [...position];
+        }}
+      >
+        Retry {station ? 'predictions' : 'station search'}
+      </button>{/if}
+  {/if}
 </aside>
 
 <style>

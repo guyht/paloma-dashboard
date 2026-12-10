@@ -118,3 +118,107 @@ test('bench station serves an ordered tide curve and matching extremes', async (
     ).status(),
   ).toBe(400);
 });
+
+test('choose a nearby tide station, retry a failed prediction and retain the choice across pages', async ({
+  page,
+  request,
+}, info) => {
+  let failList = true;
+  let failPort = true;
+  await page.route('**/tides/**', async (route) => {
+    const url = new URL(route.request().url());
+    const path = url.pathname.slice(
+      url.pathname.indexOf('/tides/') + '/tides/'.length,
+    );
+    if (path === 'stations' && failList) return route.fulfill({ status: 503 });
+    if (path.includes('portobelo') && failPort)
+      return route.fulfill({ status: 503 });
+    const response = await request.get('/weather/tides/' + path + url.search);
+    if (path === 'stations') {
+      const stations = await response.json();
+      return route.fulfill({ json: stations.reverse() });
+    }
+    return route.fulfill({ response });
+  });
+  await page.goto('/');
+  async function open(name: string) {
+    await page.getByRole('button', { name: 'Pages' }).click();
+    await page.getByRole('button', { name, exact: true }).click();
+  }
+  await open('Tides');
+  const panel = page.getByRole('complementary', { name: 'Tide predictions' });
+  await expect(panel).toContainText('Tide stations unavailable');
+  failList = false;
+  await panel.getByRole('button', { name: 'Retry station search' }).click();
+  const picker = panel.getByRole('combobox', { name: 'Tide station' });
+  await expect(picker).toHaveValue('bench/colon');
+  await expect(picker.locator('option').first()).toContainText(/Colón.*nm/);
+  const curve = panel.getByRole('img', { name: 'Predicted tide heights' });
+  await expect(curve).toBeVisible();
+  const original = await curve.locator('path').getAttribute('d');
+  await picker.selectOption('bench/portobelo');
+  await expect(panel).toContainText('Tide predictions unavailable');
+  await expect(curve).toHaveCount(0);
+  failPort = false;
+  await panel.getByRole('button', { name: 'Retry predictions' }).click();
+  await expect(curve).toBeVisible();
+  await expect(curve.locator('path')).not.toHaveAttribute('d', original!);
+  await open('Chart');
+  await open('Tides');
+  await expect(picker).toHaveValue('bench/portobelo');
+  await expect(curve).toBeVisible();
+  await panel.getByRole('button', { name: 'Locate station' }).click();
+  const marker = page.getByRole('img', {
+    name: 'Tide station: Portobelo · simulated station',
+  });
+  await expect(marker).toBeInViewport();
+  await captureChart(page, 'tide-station-' + info.project.name);
+  await open('Chart');
+  await expect(marker).toHaveCount(0);
+});
+
+test('search from the new vessel position and clear predictions after leaving the station area', async ({
+  page,
+  request,
+}) => {
+  let moved = false;
+  await page.routeWebSocket('**/signalk/v1/stream*', (route) => {
+    const upstream = route.connectToServer();
+    upstream.onMessage((message) => {
+      if (!moved || typeof message !== 'string') return route.send(message);
+      const delta = JSON.parse(message);
+      for (const update of delta.updates ?? []) {
+        for (const entry of update.values ?? []) {
+          if (entry.path === 'navigation.position')
+            entry.value = { longitude: -75, latitude: 11 };
+        }
+      }
+      route.send(JSON.stringify(delta));
+    });
+  });
+  const searches: number[] = [];
+  await page.route('**/tides/**', async (route) => {
+    const url = new URL(route.request().url());
+    const path = url.pathname.slice(url.pathname.indexOf('/tides/'));
+    if (path.endsWith('/stations'))
+      searches.push(Number(url.searchParams.get('longitude')));
+    await route.fulfill({
+      response: await request.get('/weather' + path + url.search),
+    });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Pages' }).click();
+  await page.getByRole('button', { name: 'Tides', exact: true }).click();
+  const panel = page.getByRole('complementary', { name: 'Tide predictions' });
+  await expect(
+    panel.getByRole('img', { name: 'Predicted tide heights' }),
+  ).toBeVisible();
+  moved = true;
+  await expect(panel.getByText('No nearby tide station')).toBeVisible();
+  await expect(panel.getByRole('combobox')).toHaveCount(0);
+  await expect(
+    panel.getByRole('img', { name: 'Predicted tide heights' }),
+  ).toHaveCount(0);
+  await expect(panel).not.toContainText('Estimated at next low');
+  expect(searches.at(-1)).toBe(-75);
+});

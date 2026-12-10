@@ -9,6 +9,7 @@
   import TimeAxis from './TimeAxis.svelte';
   import type { SatelliteImage } from './satellite';
   import WeatherPanel from './WeatherPanel.svelte';
+  import type { TideStation } from './tides';
   import TidePanel from './TidePanel.svelte';
   import PassagePanel from './PassagePanel.svelte';
   import { weatherDisplay, type Overlay } from './weather';
@@ -39,6 +40,8 @@
   let lastBin = '',
     recording = false;
   let night = $state(false);
+  let tideSite = $state.raw<TideStation>();
+  let tideStation = $state<string>();
   let planningSpeed = $state(6);
   const pages = [
     'Chart',
@@ -266,6 +269,7 @@
       planning={page === 'Chart' && mode === 'Plan'}
       browseTracks={page === 'History' && selectedInstant === undefined}
       onrecordpick={(index) => historyPanel?.seek(index)}
+      tideSite={page === 'Tides' ? tideSite : undefined}
       {replay}
       {cursor}
       satelliteOpacity={weatherViews[mode].satelliteOpacity}
@@ -371,6 +375,9 @@
           }}
         />
       {:else if page === 'Tides'}<TidePanel
+          bind:preferred={tideStation}
+          onstation={(site) => tideSite = site}
+          onlocate={() => seaMap.locateTideStation()}
           position={fresh(positionPath) ? position : undefined}
           {now}
           depth={currentNumber('environment.depth.belowKeel')}

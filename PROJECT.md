@@ -333,3 +333,15 @@ The regression scenario selects a three-fix trip, taps between its first two fix
 | [Inspect fix](evidence/iteration-28/track-inspection-desktop.png) | [Inspect fix](evidence/iteration-28/track-inspection-ipad-landscape.png) | [Inspect fix](evidence/iteration-28/track-inspection-ipad-portrait.png) | [Inspect fix](evidence/iteration-28/track-inspection-phone.png) |
 
 All 32 history, track and timeline checks passed before the framing adjustment. All 16 track-management checks passed on the final build, including the label bounds check. The strict checker found zero errors and warnings. The production package installed and displayed the simulated position chart and speed.
+
+### Iteration 29 · tide station selection
+
+Pages → Tides lists nearby prediction stations by distance. The nearest is the initial selection. A manual choice carries over across page changes in the current session while that station remains available. After the boat moves ten nautical miles from the last station search, the panel requests a new list. Selecting another station clears the previous curve and clearance estimate. Failed station searches and predictions have separate retry actions.
+
+Locate station frames the selected station and the current vessel fix on the chart. Station names and recorded-track labels use the same responsive framing margins. The bench serves two explicitly simulated stations with distinct tide phases, Colón and Portobelo. Reference 25 shows the tide report and station change control.
+
+| Desktop | iPad landscape | iPad portrait | Phone |
+|---|---|---|---|
+| [Portobelo](evidence/iteration-29/tide-station-desktop.png) | [Portobelo](evidence/iteration-29/tide-station-ipad-landscape.png) | [Portobelo](evidence/iteration-29/tide-station-ipad-portrait.png) | [Portobelo](evidence/iteration-29/tide-station-phone.png) |
+
+The final build passed all 20 tide checks in Chromium across the four layouts, including leaving the station area. Eight station and track framing checks also passed. Earlier in the iteration all 32 forecast and tide checks passed before the framing adjustment. The strict checker found zero errors and warnings, and the installed production package displayed the simulated chart and speed.

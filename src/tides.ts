@@ -1,3 +1,12 @@
+export interface TideStation {
+  id: string;
+  name: string;
+  longitude: number;
+  latitude: number;
+  predictions?: boolean;
+  attribution?: string;
+}
+
 export interface Level {
   time: string;
   level: number;

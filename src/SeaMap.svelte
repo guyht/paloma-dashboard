@@ -14,6 +14,7 @@
   import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
   import { formatReading } from './telemetry';
   import { savedTrackFeatures, speedBands } from './track-display';
+  import type { TideStation } from './tides';
   import type { RecordPoint } from './records';
   import { fields, limits, fieldGradient, type Overlay } from './weather';
   import type { Point } from './traffic';
@@ -32,6 +33,7 @@
   import { feature } from 'topojson-client';
   let {
     mark,
+    tideSite,
     satellite,
     satelliteOpacity,
     strikes,
@@ -88,6 +90,7 @@
     noteFocus?: Point;
     onnoteselect: (id: string) => void;
     mark?: Point;
+    tideSite?: TideStation;
     sailChart: boolean;
     windFrom?: number;
     onmarkpick?: (p: Point) => void;
@@ -445,8 +448,40 @@
     if (!planning || !editor.loadedPoints.length) return;
     frameTrack(map, editor.loadedPoints);
   });
+  export function locateTideStation() {
+    if (!map || !tideSite) return;
+    const target: Point = [tideSite.longitude, tideSite.latitude];
+    frameTrack(
+      map,
+      position && fresh ? [position, target] : [target],
+      labelPadding(map),
+    );
+  }
+  $effect(() => {
+    if (!map || !coastReady || !tideSite) return;
+    const label = document.createElement('span');
+    label.className = 'tide-station-pin';
+    label.setAttribute('role', 'img');
+    label.setAttribute('aria-label', 'Tide station: ' + tideSite.name);
+    label.textContent = tideSite.name;
+    const pin = new Marker({ element: label, anchor: 'bottom' })
+      .setLngLat([tideSite.longitude, tideSite.latitude])
+      .addTo(map);
+    return () => pin.remove();
+  });
   export function fitRoute() {
     if (map && editor.points.length) frameTrack(map, editor.points);
+  }
+  function labelPadding(chart: Map): PaddingOptions {
+    const canvas = chart.getCanvas();
+    const horizontal = Math.min(112, canvas.clientWidth * 0.28);
+    const vertical = Math.min(116, canvas.clientHeight * 0.28);
+    return {
+      left: horizontal,
+      right: horizontal,
+      top: vertical,
+      bottom: vertical,
+    };
   }
   function frameTrack(
     chart: Map,
@@ -510,18 +545,10 @@
       ?.setData(savedTrackFeatures(trip));
     const start = trip[0]?.time;
     if (start !== undefined && start !== framedTrip) {
-      const canvas = map.getCanvas();
-      const horizontal = Math.min(112, canvas.clientWidth * 0.28);
-      const vertical = Math.min(116, canvas.clientHeight * 0.28);
       frameTrack(
         map,
         trip.map((point) => point.position),
-        {
-          left: horizontal,
-          right: horizontal,
-          top: vertical,
-          bottom: vertical,
-        },
+        labelPadding(map),
       );
     }
     framedTrip = start;

@@ -891,3 +891,29 @@ main.night {
   background: linear-gradient(45deg, transparent 42%, #fff 43% 57%, transparent 58%), linear-gradient(-45deg, transparent 42%, #fff 43% 57%, transparent 58%);
   clip-path: none;
 }
+
+.tide-station-pin {
+  max-width: 11rem;
+  padding: .3rem .5rem;
+  border: 1px solid #467785;
+  border-bottom: 3px solid #347b90;
+  border-radius: .3rem;
+  color: #174457;
+  background: #f6fbfd;
+  font: 600 .75rem system-ui, sans-serif;
+  text-align: center;
+  pointer-events: none;
+}
+
+.tide-station-pin::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -5px;
+  width: 7px;
+  height: 7px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: #174457;
+  outline: 1px solid white;
+}

@@ -21,25 +21,44 @@
   const trips = $derived(
     tracks.map((rows) => ({
       start: rows[0].time,
+      day: new Date(rows[0].time).toISOString().slice(0, 10),
       times: clock.formatRange(rows[0].time, rows.at(-1)!.time),
       name: rows.at(-1)!.trackName ?? 'Recorded track',
       fixes: rows.length,
       summary: trackSummary(rows),
     })),
   );
+  let filterByDate = $state(false);
+  const dates = $derived([...new Set(trips.map(trip => trip.day))]);
+  const date = $derived(filterByDate ? trips.find(trip => trip.start === selected)?.day : undefined);
+  const visibleTrips = $derived(date ? trips.filter(trip => trip.day === date) : trips);
+
+  function chooseDate(day: string) {
+    filterByDate = !!day;
+    if (!day || trips.some(trip => trip.start === selected && trip.day === day)) return;
+    const first = trips.find(trip => trip.day === day);
+    if (first) onselect(first.start);
+  }
+
   const totalDistance = $derived(
-    trips.reduce((sum, trip) => sum + trip.summary.distance, 0),
+    visibleTrips.reduce((sum, trip) => sum + trip.summary.distance, 0),
   );
 </script>
 
 <h2>Saved tracks</h2>
+<label>
+  Start date (UTC)
+  <select value={date ?? ''} onchange={event => chooseDate(event.currentTarget.value)}>
+    <option value="">Last 7 days</option>
+    {#each dates as day}<option value={day}>{day}</option>{/each}
+  </select>
+</label>
 <p>
-  {trips.length}
-  {trips.length === 1 ? 'track' : 'tracks'} · {totalDistance.toFixed(2)} nm in the
-  last 7 days
+  {visibleTrips.length}
+  {visibleTrips.length === 1 ? 'track' : 'tracks'} · {totalDistance.toFixed(2)} nm
 </p>
 <div class="trip-list" role="group" aria-label="Saved tracks">
-  {#each trips as trip (trip.start)}
+  {#each visibleTrips as trip (trip.start)}
     <button
       type="button"
       class="trip"

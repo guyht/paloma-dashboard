@@ -20,7 +20,7 @@ test('rename a local trip, export its name and confirm deletion of that trip alo
   await open();
   const startTime = await page.evaluate(async () => {
     const vessel = await (await fetch('/signalk/v1/api/self')).json();
-    const start = Math.floor((Date.now() - 3600000) / 10000) * 10000;
+    const start = Math.floor((Date.now() - 86400000) / 10000) * 10000;
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const req = indexedDB.open('paloma-helm-recordings');
       req.onsuccess = () => resolve(req.result);
@@ -47,6 +47,14 @@ test('rename a local trip, export its name and confirm deletion of that trip alo
   const trips = panel.getByRole('group', { name: 'Saved tracks' });
   const selected = trips.getByRole('button', { pressed: true });
   const recorded = trips.getByRole('button', { name: /Approach survey/ });
+  const date = panel.getByLabel('Start date (UTC)');
+  await date.selectOption(new Date(startTime).toISOString().slice(0, 10));
+  await expect(trips.getByRole('button')).toHaveCount(1);
+  await expect(selected).toContainText('Approach survey');
+  await date.scrollIntoViewIfNeeded();
+  await captureChart(page, 'track-date-' + info.project.name);
+  await date.selectOption('');
+  await expect(trips.getByRole('button')).toHaveCount(2);
   if (info.project.use.hasTouch) await recorded.tap();
   else await recorded.click();
   await panel.getByRole('button', { name: 'Rename track' }).click();

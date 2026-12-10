@@ -711,3 +711,7 @@ History draws a standalone dot for each single-fix segment and includes those do
 ### Iteration 94 · consistent UTC in track replay
 
 The selected fix label and History panel display recorded time in 24-hour UTC. The history heading uses the same dated UTC format as the recorded readings. A regression ran the browser in the Panama time zone and checked the map and panel against the stored fix timestamp. All four Chromium viewport checks passed, alongside type checking, production build and preview index verification. [Screenshots](evidence/iteration-94/)
+
+### Iteration 95 · find saved tracks by UTC start date
+
+History offers the last seven days or a specific recorded UTC start date. The track count and distance reflect the visible voyages. Choosing a date selects a matching voyage for replay, and returning to the full list retains that selection. Four Chromium checks passed across desktop, both iPad orientations and phone. Type checking, production build and preview index verification passed. [Screenshots](evidence/iteration-95/)

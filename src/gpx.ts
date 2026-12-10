@@ -1,6 +1,7 @@
+import { trackSegments, type RecordPoint } from './records';
 import type { Point } from './traffic';
 
-export function downloadGpx(blob: Blob, filename: string) {
+function downloadGpx(blob: Blob, filename: string) {
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
   link.download = filename;
@@ -23,7 +24,7 @@ function appendText(parent: Element, tag: string, text: string) {
   parent.appendChild(node);
 }
 
-function appendPoint(parent: Element, tag: 'wpt' | 'rtept', position: Point) {
+function appendPoint(parent: Element, tag: 'wpt' | 'rtept' | 'trkpt', position: Point) {
   const node = parent.ownerDocument.createElementNS(ns, tag);
   node.setAttribute('lat', String(position[1]));
   node.setAttribute('lon', String(position[0]));
@@ -55,4 +56,22 @@ export function exportRoute(name: string, stops: { position: Point; name: string
   for (const stop of stops)
     appendText(appendPoint(route, 'rtept', stop.position), 'name', stop.name);
   saveDocument(doc, name, 'route');
+}
+
+export function exportTrack(rows: RecordPoint[]) {
+  if (!rows.length) return;
+  const doc = gpxDocument();
+  const track = doc.createElementNS(ns, 'trk');
+  doc.documentElement.appendChild(track);
+  const name = rows.at(-1)?.trackName;
+  if (name) appendText(track, 'name', name);
+  for (const fixes of trackSegments(rows)) {
+    const segment = doc.createElementNS(ns, 'trkseg');
+    track.appendChild(segment);
+    for (const fix of fixes) {
+      const point = appendPoint(segment, 'trkpt', fix.position);
+      appendText(point, 'time', new Date(fix.time).toISOString());
+    }
+  }
+  saveDocument(doc, 'paloma-' + new Date(rows[0].time).toISOString().slice(0, 10), 'track');
 }

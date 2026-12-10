@@ -1,5 +1,6 @@
 <script lang="ts">
   import { formatPosition } from './navigation';
+  import { exportTrack } from './gpx';
   import TrackPicker from './TrackPicker.svelte';
   import TrackActions from './TrackActions.svelte';
   import ArchivedForecast from './ArchivedForecast.svelte';
@@ -7,7 +8,6 @@
   import { readHistoryWindow, atInstant } from './server-history';
   import {
     readTracks,
-    downloadTrip,
     trackSummary,
     type RecordPoint,
   } from './records';
@@ -196,6 +196,9 @@
         <dd>{formatReading(summary.maximum, 'kn')} kn</dd>
       </div>
     </dl>
+    {#if summary.gaps}
+      <p>{summary.gaps} recording {summary.gaps === 1 ? 'gap' : 'gaps'} · distance excludes gaps</p>
+    {/if}
     {#if summary.start !== undefined && summary.end !== undefined}
       <p class="track-times">
         Start · {trackTime(summary.start)}<br />Last fix · {trackTime(
@@ -244,7 +247,7 @@
     </div>
   {/if}
   <div class="plan-actions">
-    <button onclick={() => downloadTrip(rows)}>Export GPX</button>
+    <button onclick={() => exportTrack(rows)}>Export GPX</button>
   </div>
   {#if record}<p>Recorded · {trackTime(record.time)}</p>
     <dl>

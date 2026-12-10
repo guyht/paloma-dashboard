@@ -1,4 +1,3 @@
-import { downloadGpx } from './gpx';
 import { openDB, type DBSchema } from 'idb';
 import { coordinates, positionPath, type Samples } from './telemetry';
 import type { Point } from './traffic';
@@ -18,6 +17,19 @@ interface Log extends DBSchema {
   };
 }
 export const recordingInterval = 10000;
+export const maxFixInterval = 3 * recordingInterval;
+
+export function trackSegments(rows: RecordPoint[]): RecordPoint[][] {
+  const segments: RecordPoint[][] = [];
+  for (const row of rows) {
+    const current = segments.at(-1);
+    if (!current || row.time - current[current.length - 1].time > maxFixInterval)
+      segments.push([row]);
+    else current.push(row);
+  }
+  return segments;
+}
+
 const tripGap = 5 * 60000;
 const retention = 7 * 86400000;
 const database = () =>
@@ -125,6 +137,7 @@ export function distanceRun(rows: RecordPoint[]) {
     .reduce((sum, r, i) => sum + leg(rows[i].position, r.position).nm, 0);
 }
 export function trackSummary(rows: RecordPoint[]) {
+  const segments = trackSegments(rows);
   const start = rows[0]?.time;
   const end = rows.at(-1)?.time;
   let total = 0,
@@ -144,44 +157,9 @@ export function trackSummary(rows: RecordPoint[]) {
       start === undefined || end === undefined
         ? 0
         : Math.round((end - start) / 1000),
-    distance: distanceRun(rows),
+    distance: segments.reduce((sum, segment) => sum + distanceRun(segment), 0),
+    gaps: Math.max(0, segments.length - 1),
     average: speedCount ? total / speedCount : undefined,
     maximum: speedCount ? peak : undefined,
   };
-}
-
-export function downloadTrip(rows: RecordPoint[]) {
-  const points = rows.map(
-    (r) =>
-      '<trkpt lat="' +
-      r.position[1] +
-      '" lon="' +
-      r.position[0] +
-      '"><time>' +
-      new Date(r.time).toISOString() +
-      '</time></trkpt>',
-  );
-  const title = rows.at(-1)?.trackName;
-  const trackName = title
-    ? '<name>' +
-      title
-        .replaceAll('&', '&amp;')
-        .replaceAll('<', '&lt;')
-        .replaceAll('>', '&gt;') +
-      '</name>'
-    : '';
-  const blob = new Blob(
-    [
-      '<?xml version="1.0"?><gpx version="1.1" creator="Paloma Helm" xmlns="http://www.topografix.com/GPX/1/1"><trk>',
-      trackName,
-      '<trkseg>',
-      ...points,
-      '</trkseg></trk></gpx>',
-    ],
-    { type: 'application/gpx+xml' },
-  );
-  downloadGpx(
-    blob,
-    'paloma-' + new Date(rows[0].time).toISOString().slice(0, 10) + '.gpx',
-  );
 }

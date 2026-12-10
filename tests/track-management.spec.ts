@@ -28,7 +28,7 @@ test('rename a local trip, export its name and confirm deletion of that trip alo
     for (let i = 0; i < 3; i++)
       tx.objectStore('points').put({
         vessel,
-        time: start + i * 10000,
+        time: start + [0, 10000, 80000][i],
         trackName: i === 2 ? 'Approach survey' : undefined,
         position: [-79.91 + i * 0.008, 9.36 + i * 0.007],
         readings: { 'navigation.speedOverGround': 2 + i },
@@ -60,7 +60,9 @@ test('rename a local trip, export its name and confirm deletion of that trip alo
   await trips.scrollIntoViewIfNeeded();
   await captureChart(page, 'track-list-' + info.project.name);
   const summary = panel.getByLabel('Track summary');
-  await expect(summary).toContainText('0:00:20');
+  await expect(summary).toContainText('0:01:20');
+  await expect(summary).toContainText('0.63 nm');
+  await expect(panel.getByText('1 recording gap · distance excludes gaps')).toBeVisible();
   await expect(summary).toContainText('5.8 kn');
   await expect(summary).toContainText('7.8 kn');
   await expect(page.getByLabel('Track speed legend')).toBeVisible();
@@ -126,8 +128,16 @@ test('rename a local trip, export its name and confirm deletion of that trip alo
   await panel.getByRole('button', { name: 'Export GPX' }).click();
   const file = await (await download).path();
   const gpx = await readFile(file!, 'utf8');
-  expect(gpx).toContain('<name>West &lt;channel&gt; &amp; harbour</name>');
-  expect(gpx.match(/<trkpt /g)).toHaveLength(3);
+  const exported = await page.evaluate((xml) => {
+    const doc = new DOMParser().parseFromString(xml, 'application/xml');
+    const times = Array.from(doc.querySelectorAll('trkpt time'), node => Date.parse(node.textContent!));
+    return {
+      name: doc.querySelector('trk > name')?.textContent,
+      segments: Array.from(doc.querySelectorAll('trkseg'), segment => segment.querySelectorAll('trkpt').length),
+      elapsed: times.map(time => time - times[0]),
+    };
+  }, gpx);
+  expect(exported).toEqual({ name, segments: [2, 1], elapsed: [0, 10000, 80000] });
   await panel.getByRole('button', { name: 'Delete track' }).click();
   await panel.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(selected).toContainText(name);

@@ -699,3 +699,7 @@ The tab draft now retains the ID allocated for a new route save. If the reply is
 ### Iteration 91 · export a planned route as GPX
 
 Plan exports the current route as GPX 1.1, including unsaved edits, point order and matching saved waypoint names. Browser tests parsed the actual download after reversing and renaming a route and compared all coordinates with the expected reversed geometry. Eight targeted route and waypoint checks passed across desktop, both iPad orientations and phone. Type checking, production build and preview index verification passed. [Screenshots](evidence/iteration-91/)
+
+### Iteration 92 · preserve recording gaps in tracks
+
+Saved track lines, distance summaries and GPX track segments use the same 30-second continuity limit as history replay. The summary reports the gap count and retains elapsed duration. A test voyage with three fixes and a 70-second gap produced two GPX segments, retained every timestamp and measured 0.63 nm across the connected pair. Eight targeted Chromium checks passed across desktop, both iPad orientations and phone. Type checking, production build and preview index verification passed. [Screenshots](evidence/iteration-92/)

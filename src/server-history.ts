@@ -1,6 +1,6 @@
 import { instrumentGroups, coordinates, positionPath } from './telemetry';
 import { validPoint } from './routes.svelte';
-import type { RecordPoint } from './records';
+import { maxFixInterval, type RecordPoint } from './records';
 
 const paths = [
   positionPath,
@@ -66,10 +66,10 @@ export function atInstant(rows: RecordPoint[], instant: number) {
   if (sample < 0) return null;
   let first = sample,
     last = sample;
-  while (first > 0 && rows[first].time - rows[first - 1].time <= 30000) first--;
+  while (first > 0 && rows[first].time - rows[first - 1].time <= maxFixInterval) first--;
   while (
     last + 1 < rows.length &&
-    rows[last + 1].time - rows[last].time <= 30000
+    rows[last + 1].time - rows[last].time <= maxFixInterval
   )
     last++;
   return { track: rows.slice(first, last + 1), sample: sample - first };

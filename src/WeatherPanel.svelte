@@ -12,6 +12,7 @@
     weatherTime,
     weatherNumber,
     fields,
+    fieldNames,
     loadManifest,
     loadFrame,
     fieldImage,
@@ -62,31 +63,31 @@
     {
       name: 'Wind and air',
       options: [
-        ['wind', 'Wind'],
-        ['gust', 'Gusts'],
-        ['pressure', 'Pressure'],
-        ['temp', 'Air temperature'],
+        'wind',
+        'gust',
+        'pressure',
+        'temp',
       ],
     },
     {
       name: 'Sea',
       options: [
-        ['wave', 'Wave height'],
-        ['wavePeriod', 'Wave period'],
-        ['waveDirection', 'Wave direction'],
-        ['swell', 'Swell height'],
-        ['swellPeriod', 'Swell period'],
-        ['swellDirection', 'Swell direction'],
-        ['current', 'Current'],
-        ['sst', 'Sea temperature'],
+        'wave',
+        'wavePeriod',
+        'waveDirection',
+        'swell',
+        'swellPeriod',
+        'swellDirection',
+        'current',
+        'sst',
       ],
     },
     {
       name: 'Sky',
       options: [
-        ['precip', 'Precipitation'],
-        ['radar', 'Weather radar'],
-        ['cloud', 'Cloud cover'],
+        'precip',
+        'radar',
+        'cloud',
       ],
     },
   ] as const;
@@ -294,9 +295,9 @@
     >
       {#each fieldGroups as group}
         <optgroup label={group.name}>
-          {#each group.options as [key, name]}
+          {#each group.options as key}
             <option value={key} disabled={!manifest.layers[key]}>
-              {name} · {fields[key]}{manifest.layers[key] ? '' : ' · No feed'}
+              {fieldNames[key]} · {fields[key]}{manifest.layers[key] ? '' : ' · No feed'}
             </option>
           {/each}
         </optgroup>

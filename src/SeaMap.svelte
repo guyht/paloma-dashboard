@@ -16,7 +16,7 @@
   import { replayLines, savedTrackFeatures, speedBands, trackTime } from './track-display';
   import type { TideStation } from './tides';
   import type { RecordPoint } from './records';
-  import { fields, scaleLabels, fieldGradient, weatherTime, type Overlay } from './weather';
+  import { fields, fieldNames, scaleLabels, fieldGradient, weatherTime, type Overlay } from './weather';
   import type { Point } from './traffic';
   import type { SatelliteImage } from './satellite';
   import type { ChartNote } from './chart-notes.svelte';
@@ -1077,7 +1077,7 @@
   {/if}
   {#if overlay}
     <div class="field-legend weather-legend" aria-label="Weather field legend">
-      <strong>{overlay.field === 'radar' ? 'Observed radar' : overlay.field.replace(/([A-Z])/g, ' $1').toLowerCase()} · {fields[overlay.field]}</strong>
+      <strong>{overlay.field === 'radar' ? 'Observed radar' : fieldNames[overlay.field].toLowerCase()} · {fields[overlay.field]}</strong>
       {#if overlay.archivedSource}<small>{overlay.field === 'radar' ? 'Archived radar' : 'Archived forecast'} · {overlay.archivedSource}</small>{/if}
       <div class="legend-ramp" style:background={fieldGradient(overlay.field)}></div>
       <div class="legend-limits">

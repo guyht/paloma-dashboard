@@ -318,6 +318,7 @@ test('read wind origin and current direction at a point', async ({
   await page.clock.setFixedTime(new Date(start));
   await page.route('**/weather/manifest.json', async (route) => {
     const manifest = await (await route.fetch()).json();
+    delete manifest.layers.temp;
     for (const field of ['wind', 'current']) {
       manifest.layers[field].frames = [0, 3, 6, 9].map((h) => ({
         valid: new Date(start + h * 3600000).toISOString(),
@@ -588,4 +589,30 @@ test('inspect a chart point while the vessel fix is stale', async ({ page, reque
   pauseFixes = false;
   await expect(reading).toHaveText(/^\d+\.\d kn$/);
   await expect(missing).toHaveCount(0);
+});
+
+test('inspect simulated air temperature, sea temperature and cloud cover', async ({ page }, info) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Pages', exact: true }).click();
+  await page.getByRole('button', { name: 'Weather', exact: true }).click();
+  const panel = page.getByRole('complementary', { name: 'Weather forecast' });
+  const field = panel.getByLabel('Weather field');
+  const legend = page.getByLabel('Weather field legend');
+  await panel.getByLabel('Viewing time').fill('6');
+  for (const [key, label, unit, min, max] of [
+    ['temp', 'air temperature', '°C', 24, 31],
+    ['sst', 'sea temperature', '°C', 27, 29],
+    ['cloud', 'cloud cover', '%', 0, 100],
+  ] as const) {
+    await field.selectOption(key);
+    await expect(legend).toContainText(label + ' · ' + unit);
+    const reading = panel.locator('strong');
+    await expect(reading).toHaveText(new RegExp('^[0-9]+[.][0-9] ' + unit + '$'));
+    const value = Number.parseFloat(await reading.innerText());
+    expect(value).toBeGreaterThanOrEqual(min);
+    expect(value).toBeLessThanOrEqual(max);
+    await expect(panel.getByLabel('Direction arrows')).toHaveCount(0);
+  }
+  await field.scrollIntoViewIfNeeded();
+  await captureChart(page, 'cloud-cover-' + info.project.name);
 });

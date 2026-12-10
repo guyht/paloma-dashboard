@@ -891,3 +891,7 @@ With radar selected, scrubbing into history now offers a locally archived scan w
 ### Iteration 139 · lightning observations on the historical timeline
 
 Scrubbing back from Weather retains the lightning selection and chooses the latest provider report within 15 minutes of the cursor. Reports show their UTC end time, can replay their detections, and clear when the time has no coverage. The preview simulator serves 97 reports spanning a day. The earliest, one-hour-old and latest reports were checked through the preview endpoint. All 20 focused Chromium checks passed across desktop, iPad landscape and portrait, and phone. Type checking and the production build passed. [Screenshots](evidence/iteration-139/)
+
+### Iteration 140 · air temperature, sea temperature and cloud cover
+
+The coastal simulator serves three additional forecast fields at three-hour intervals through 48 hours. The layer selector and chart legend share field names. All 51 new frames were fetched from the running preview and checked for grid size and value range. Sixteen focused Chromium checks passed across desktop, iPad landscape, iPad portrait and phone, including missing-feed handling, forecast scrubbing and chart scales. Type checking and the production build passed. [Screenshots](evidence/iteration-140/)

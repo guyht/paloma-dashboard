@@ -40,6 +40,23 @@ export const fields = {
   cloud: '%',
 } as const;
 export type Field = keyof typeof fields;
+export const fieldNames: Record<Field, string> = {
+  wind: 'Wind',
+  gust: 'Gusts',
+  pressure: 'Pressure',
+  temp: 'Air temperature',
+  wave: 'Wave height',
+  wavePeriod: 'Wave period',
+  waveDirection: 'Wave direction',
+  swell: 'Swell height',
+  swellPeriod: 'Swell period',
+  swellDirection: 'Swell direction',
+  current: 'Current',
+  sst: 'Sea temperature',
+  precip: 'Precipitation',
+  radar: 'Weather radar',
+  cloud: 'Cloud cover',
+};
 export interface WeatherDisplay {
   field: Field;
   satellite: boolean;

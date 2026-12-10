@@ -10,6 +10,9 @@ const fields = [
   'swellDirection',
   'pressure',
   'precip',
+  'temp',
+  'sst',
+  'cloud',
   'current',
 ];
 module.exports = function weatherRoutes(router) {
@@ -122,6 +125,9 @@ module.exports = function weatherRoutes(router) {
         swellDirection: 275 + 20 * t,
         pressure: 1005 + 15 * t,
         precip: 5 * t,
+        temp: 24 + 7 * t,
+        sst: 27 + 2 * t,
+        cloud: 100 * t,
         current: 1.5 * t,
       }[field];
     });

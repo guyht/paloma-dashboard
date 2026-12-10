@@ -8,6 +8,11 @@ function degreesMinutes(value: number, width: number): string {
   return degrees + '° ' + minutes + '′';
 }
 
+export function formatTrueBearing(degrees: number): string {
+  const normalized = ((Math.round(degrees) % 360) + 360) % 360;
+  return String(normalized).padStart(3, '0') + '° T';
+}
+
 export function formatPosition([longitude, latitude]: Point): string {
   const lat = degreesMinutes(latitude, 2) + (latitude < 0 ? ' S' : ' N');
   const lon = degreesMinutes(longitude, 3) + (longitude < 0 ? ' W' : ' E');

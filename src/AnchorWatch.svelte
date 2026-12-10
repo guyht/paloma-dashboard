@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { formatTrueBearing } from './navigation';
   import { Anchor, Bell } from '@lucide/svelte';
   import { commandWatch, readWatch, type Watch } from './anchor';
   let {
@@ -33,6 +34,12 @@
     available && connected && fix && watch && now - watch.distanceTime < 10000
       ? watch.distance
       : undefined,
+  );
+  const bearing = $derived(watch?.bearingToAnchor);
+  const trueBearing = $derived(
+    available && connected && fix && bearing && now - bearing.time >= -2000 && now - bearing.time < 10000
+      ? formatTrueBearing(bearing.degrees)
+      : '—',
   );
   const ageMinutes = $derived(
     available && connected && watch ? Math.floor((now - Date.parse(watch.droppedAt)) / 60000) : NaN,
@@ -132,6 +139,9 @@
       </div>
       <div>
         <small>FROM ANCHOR</small><b>{knownDistance?.toFixed(1) ?? '—'} m</b>
+      </div>
+      <div>
+        <small>BEARING TO ANCHOR</small><b>{trueBearing}</b>
       </div>
       <div>
         <small>WATCH RADIUS</small><b>

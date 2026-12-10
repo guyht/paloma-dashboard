@@ -7,7 +7,7 @@
   } from './telemetry';
   import InstrumentTrend from './InstrumentTrend.svelte';
   import { trendPath, type Trends } from './instrument-trends';
-  import { waypointTravelSeconds } from './navigation';
+  import { formatTrueBearing, waypointTravelSeconds } from './navigation';
   import { leg } from './routes.svelte';
   import type { Course } from './course';
   import type { Point } from './traffic';
@@ -94,8 +94,7 @@
         <b>{nextLeg.nm.toFixed(2)} nm</b>
         <span>
           {nextLeg.nm > 0
-            ? (Math.round(nextLeg.bearing) % 360).toString().padStart(3, '0') +
-              '° T'
+            ? formatTrueBearing(nextLeg.bearing)
             : 'At waypoint'}
         </span>
       {:else}

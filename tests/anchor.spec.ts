@@ -61,6 +61,8 @@ test('arm, edit, acknowledge and disarm a provider watch across workspaces', asy
 
 test('show the remaining circular watch margin and the distance outside', async ({ page }, info) => {
   let droppedAt = new Date(Date.now() - (4 * 60 + 41) * 60000 - 10000).toISOString();
+  let bearingDegrees = 49;
+  let bearingAge = 0;
   let distance = 23;
   let circular = true;
   await page.route('**/hoekens-anchor-alarm/sessions', route => route.fulfill({
@@ -72,6 +74,11 @@ test('show the remaining circular watch margin and the distance outside', async 
       state: { value: 'on', $source: 'hoekens-anchor-alarm' },
       position: { value: { longitude: -79.95, latitude: 9.38 } },
       watchZone: { value: circular ? { type: 'circle', radius: 45 } : { type: 'polygon' } },
+      bearingTrue: {
+        $source: 'hoekens-anchor-alarm',
+        value: bearingDegrees * Math.PI / 180,
+        timestamp: new Date(Date.now() - bearingAge).toISOString(),
+      },
       currentRadius: { value: distance, timestamp: new Date().toISOString() },
     },
   }));
@@ -84,13 +91,20 @@ test('show the remaining circular watch margin and the distance outside', async 
   const swing = watch.getByText('SWING USED', { exact: true }).locator('..');
   await expect(swing).toContainText('51%');
   await captureChart(page, 'watch-age-' + info.project.name);
+  const bearing = watch.getByText('BEARING TO ANCHOR').locator('..');
+  await expect(bearing).toContainText('049° T');
+  await captureChart(page, 'anchor-bearing-' + info.project.name);
+  bearingDegrees = 359.9;
   distance = 45;
   await expect(remaining.locator('..')).toContainText('0.0 m');
   await expect(watch).toContainText('Watch armed');
   await expect(swing).toContainText('100%');
+  await expect(bearing).toContainText('000° T');
+  bearingAge = 30000;
   distance = 51.5;
   await expect(watch.getByText('OUTSIDE BY').locator('..')).toContainText('6.5 m');
   await expect(swing).toContainText('114%');
+  await expect(bearing).toContainText('—');
   await captureChart(page, 'watch-boundary-' + info.project.name);
   droppedAt = 'unknown';
   circular = false;

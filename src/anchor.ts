@@ -9,6 +9,7 @@ export interface Watch {
   radius?: number;
   distance?: number;
   distanceTime: number;
+  bearingToAnchor?: { degrees: number; time: number };
   alert?: string;
 }
 export async function readWatch(signal: AbortSignal): Promise<Watch | null> {
@@ -36,7 +37,13 @@ export async function readWatch(signal: AbortSignal): Promise<Watch | null> {
   )
     throw Error('Waiting for anchor position');
   const zone = data.watchZone?.value;
+  const bearing = data.bearingTrue;
   return {
+    bearingToAnchor:
+      bearing?.$source === 'hoekens-anchor-alarm' && Number.isFinite(bearing.value) &&
+      data.distanceFromBow?.value !== 0
+        ? { degrees: bearing.value * 180 / Math.PI, time: Date.parse(bearing.timestamp) }
+        : undefined,
     id: session.id,
     droppedAt: session.droppedAt,
     position,

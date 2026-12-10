@@ -827,3 +827,7 @@ Circular watches display the remaining distance to the boundary, changing to “
 ### Iteration 123 · elapsed watch time and swing used
 
 The watch band reports elapsed hours and minutes from the provider’s drop timestamp. Circular zones also show the percentage of radius used, including values above 100% outside the boundary. Coverage includes an invalid timestamp, a custom zone, and 51%, 100% and 114% readings. All twelve Chromium checks on the four viewport profiles passed. Type checking and the production build passed, and the preview served the current build. [Screenshots](evidence/iteration-123/)
+
+### Iteration 124 · true bearing from the bow to the anchor
+
+The anchor band displays the provider’s true bearing to the anchor in degrees, using the same three-digit format as the next waypoint. A stale bearing clears independently of distance. Tests cover 049° T, rounding through north to 000° T, and a stale bearing during an active watch. Sixteen Chromium checks passed across four viewport profiles, including the existing waypoint bearing checks. Type checking and the production build passed, and the preview served that build. [Screenshots](evidence/iteration-124/)

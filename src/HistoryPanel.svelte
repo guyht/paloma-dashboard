@@ -1,4 +1,6 @@
 <script lang="ts">
+  import InstrumentTrend from './InstrumentTrend.svelte';
+  import { recordedTrendPaths } from './instrument-trends';
   import { formatPosition } from './navigation';
   import { exportTrack } from './gpx';
   import TrackPicker from './TrackPicker.svelte';
@@ -121,6 +123,9 @@
     playing = false;
     index = next;
   }
+  const trends = $derived(
+    matched && record ? recordedTrendPaths(rows, record.time) : {},
+  );
   const summary = $derived(
     trackSummary(matched ? rows.slice(0, matched.sample + 1) : rows),
   );
@@ -261,10 +266,15 @@
     <button onclick={() => exportTrack(rows)}>Export GPX</button>
   </div>
   {#if record}<p>Recorded · {trackTime(record.time)}</p>
+    {#if Object.values(trends).some(Boolean)}<p>Instrument trends · preceding 2 h</p>{/if}
     <dl>
       <div><dt>Recorded position</dt><dd>{formatPosition(record.position)}</dd></div>
       {#each instrumentGroups as group}{#each group.channels as [label, path, unit]}<div>
-            <dt>{label}</dt>
+            <dt class:with-trend={!!trends[path]}>{label}
+              {#if trends[path]}
+                <InstrumentTrend line={trends[path]} label={label + ' in the two hours before the recorded fix'} />
+              {/if}
+            </dt>
             <dd>{formatReading(record.readings[path], unit)} {unit}</dd>
           </div>{/each}{/each}
     </dl>{/if}
@@ -280,6 +290,10 @@
   </p>{/if}
 
 <style>
+  dt.with-trend {
+    flex: 1;
+    min-width: min-content;
+  }
   dl.track-summary {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

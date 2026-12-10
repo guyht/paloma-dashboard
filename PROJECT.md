@@ -799,3 +799,7 @@ When more than one recorded fix falls within five seconds of the cursor, replay 
 ### Iteration 116 · replay distance and duration to the selected fix
 
 The history panel reports distance and elapsed time from the first displayed track point through the selected fix. A replay with ten more minutes of recorded positions after the cursor shows 2.39 nm and 20 minutes at the cursor. The saved-trip browser still reports the entire trip. Eight Chromium checks passed across desktop, both iPad orientations and phone. Type checking, production build and preview verification passed. [Screenshots](evidence/iteration-116/)
+
+### Iteration 117 · recorded instrument trends
+
+Scrubbing history shows two-hour trend plots for recorded true and apparent wind speeds, speed over ground and depth below keel. Each plot ends at the selected fix and breaks across missing readings or skipped sample intervals. Live and recorded views share the plot renderer. Twelve trend checks and four replay checks passed in Chromium across desktop, both iPad orientations and phone. Type checking, the production build and preview verification passed. [Screenshots](evidence/iteration-117/)

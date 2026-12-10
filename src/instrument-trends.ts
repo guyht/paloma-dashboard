@@ -1,3 +1,4 @@
+import { recordingInterval, type RecordPoint } from './records';
 import type { Samples } from './telemetry';
 
 const paths = [
@@ -39,9 +40,9 @@ export function appendTrends(
   return result;
 }
 
-export function trendPath(points: TrendPoint[], now: number) {
+export function trendPath(points: TrendPoint[], now: number, duration = windowMs, gap = 10000) {
   const recent = points.filter(
-    (p) => p.time >= now - windowMs && p.time <= now,
+    (p) => p.time >= now - duration && p.time <= now,
   );
   const values = recent.flatMap((p) => (p.value === null ? [] : [p.value]));
   if (values.length < 2) return '';
@@ -54,10 +55,10 @@ export function trendPath(points: TrendPoint[], now: number) {
       previous = -Infinity;
       continue;
     }
-    const x = 100 * (1 - (now - time) / windowMs);
+    const x = 100 * (1 - (now - time) / duration);
     const y = range ? 16 - ((value - min) / range) * 14 : 9;
     segments.push(
-      (time - previous >= 10000 ? 'M' : 'L') +
+      (time - previous >= gap ? 'M' : 'L') +
         x.toFixed(2) +
         ' ' +
         y.toFixed(2),
@@ -67,4 +68,15 @@ export function trendPath(points: TrendPoint[], now: number) {
   return segments.some((command) => command.startsWith('L'))
     ? segments.join(' ')
     : '';
+}
+
+export function recordedTrendPaths(rows: RecordPoint[], end: number) {
+  const duration = 2 * 60 * 60 * 1000;
+  const recent = rows.filter(row => row.time >= end - duration && row.time <= end);
+  const lines: Record<string, string> = {};
+  for (const path of paths) {
+    const points = recent.map(row => ({ time: row.time, value: row.readings[path] ?? null }));
+    lines[path] = trendPath(points, end, duration, 2 * recordingInterval);
+  }
+  return lines;
 }

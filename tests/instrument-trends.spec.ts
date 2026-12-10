@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { appendTrends, trendPath, type Trends } from '../src/instrument-trends';
+import { appendTrends, recordedTrendPaths, trendPath, type Trends } from '../src/instrument-trends';
 import { captureChart } from './capture';
 
 const wind = 'environment.wind.speedTrue';
@@ -22,6 +22,21 @@ test('bound the instrument window and break the plot across unavailable readings
   expect(plot.match(/M/g)).toHaveLength(3);
   expect(plot.match(/L/g)).toHaveLength(3);
   expect(trendPath(trends[wind], 200000)).toBe('');
+});
+
+test('plot recorded samples up to the fix and leave missing intervals empty', () => {
+  const end = 7200000;
+  const rows = [-10, 0, 10, 20, 40, 50, 60, 70, 80, 7210].map(seconds => ({
+    vessel: 'test',
+    time: seconds * 1000,
+    position: [0, 0] as [number, number],
+    readings: seconds === 60 ? {} as Record<string, number> : { [wind]: 4 },
+  }));
+  const path = recordedTrendPaths(rows, end)[wind];
+  expect(path.match(/M/g)).toHaveLength(3);
+  expect(path.match(/L/g)).toHaveLength(4);
+  expect(path).toMatch(/^M0\.00 /);
+  expect(path).toMatch(/L1\.11 9\.00$/);
 });
 
 test('show received instrument trends and remove unavailable readings', async ({

@@ -5,6 +5,7 @@
     formatReading,
     type Samples,
   } from './telemetry';
+  import InstrumentTrend from './InstrumentTrend.svelte';
   import { trendPath, type Trends } from './instrument-trends';
   import { waypointTravelSeconds } from './navigation';
   import { leg } from './routes.svelte';
@@ -142,22 +143,7 @@
                       : 'Stale'}{line ? ' · 1 min' : ''}
               </span>
               {#if line}
-                <svg
-                  class="instrument-trend"
-                  viewBox="0 0 100 18"
-                  preserveAspectRatio="none"
-                  role="img"
-                  aria-label={name + ' over the last minute'}
-                >
-                  <title>{name} over the last minute</title>
-                  <path
-                    d={line}
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                    vector-effect="non-scaling-stroke"
-                  />
-                </svg>
+                <InstrumentTrend {line} label={name + ' over the last minute'} />
               {/if}
             </article>
           {/each}

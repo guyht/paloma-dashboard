@@ -61,7 +61,7 @@ test('inspect a server-recorded fix and its matching instruments', async ({
           return [
             new Date(t + seconds * 1000).toISOString(),
             [-79.99 + seconds * 0.00003, 9.38 + seconds * 0.000015],
-            seconds === earlierOffset ? 11.3 : 12.7,
+            seconds === earlierOffset ? 11.3 : seconds < -5 ? 12 + Math.sin(seconds / 120) : 12.7,
             3.4,
             8.5,
           ];
@@ -83,7 +83,10 @@ test('inspect a server-recorded fix and its matching instruments', async ({
   ).toBeVisible();
   const progress = page.getByText(/Track to selected fix/);
   await expect(progress).toHaveText('Track to selected fix · 2.39 nm · 20 min');
-  await progress.scrollIntoViewIfNeeded();
+  const depthTrend = page.getByRole('img', { name: 'Depth below keel in the two hours before the recorded fix' });
+  await expect(depthTrend.locator('path')).toHaveAttribute('d', /L100\.00 /);
+  await expect(page.getByRole('img', { name: /Apparent wind in the two hours/ })).toHaveCount(0);
+  await depthTrend.scrollIntoViewIfNeeded();
   await captureChart(page, 'recorded-' + info.project.name);
   earlierOffset = -laterOffset;
   await page.getByLabel('Viewing time').fill('-3');

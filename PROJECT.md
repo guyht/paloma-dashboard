@@ -309,3 +309,15 @@ Reference 21 shows a passage report. This implementation keeps the chart visible
 | Wind along the passage | [Desktop](evidence/iteration-26/passage-wind-desktop.png) | [Landscape](evidence/iteration-26/passage-wind-ipad-landscape.png) | [Portrait](evidence/iteration-26/passage-wind-ipad-portrait.png) | [Phone](evidence/iteration-26/passage-wind-phone.png) |
 
 The pre-change full Chromium suite passed 207 checks and skipped the desktop touch-only rotation case. On the updated bench, 62 of 64 focused checks passed initially. The two failures exposed a tide fixture tied to a single service URL. After correcting the fixture, both passed on retry. A fresh run on the final build passed all 24 forecast and passage checks across the four layouts. The strict checker reported zero errors and warnings, and an isolated Signal K installation rendered the release package with live simulated speed.
+
+### Iteration 27 · departures on a running clock
+
+The passage planner uses the helm clock for all three departures, with minute resolution. It samples a new frame when a leg's arrival crosses a frame boundary, withdraws forecasts when an arrival goes outside coverage, and checks the forecast catalogue every fifteen minutes while open. It names fields that exceed the provider's run-age limit. If a catalogue refresh fails, the panel identifies the retained run. It reuses successful endpoint samples while they apply and retries missing or offline values.
+
+The clock scenario advances a one-leg route from calm wind into a 14 kn frame. It checks the request count, the UTC arrival, the subsequent gap and recovery when the catalogue supplies another frame. The captures show the forecast at 12:04 UTC on the test clock.
+
+| Desktop | iPad landscape | iPad portrait | Phone |
+|---|---|---|---|
+| [Departure](evidence/iteration-27/departure-clock-desktop.png) | [Departure](evidence/iteration-27/departure-clock-ipad-landscape.png) | [Departure](evidence/iteration-27/departure-clock-ipad-portrait.png) | [Departure](evidence/iteration-27/departure-clock-phone.png) |
+
+All 28 forecast and passage checks passed on the final production build across four Chromium layouts. The strict checker reported zero errors and warnings. The packaged app rendered the chart and live simulated speed in an isolated Signal K installation.

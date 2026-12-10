@@ -11,7 +11,8 @@
   import { loadManifest, type Manifest } from './weather';
   import { passageWeather, type PassageLeg } from './passage-weather';
 
-  let { speed = $bindable() }: { speed: number } = $props();
+  let { now, speed = $bindable() }: { now: number; speed: number } = $props();
+  const start = $derived(Math.floor(now / 60000) * 60000);
   let activating = $state(false),
     activation = $state('');
   async function activate() {
@@ -31,9 +32,19 @@
   let routes = $state.raw<Record<string, Resource>>({}),
     id = $state(''),
     offset = $state(0),
-    start = $state(Date.now()),
     manifest = $state.raw<Manifest>(),
-    error = $state('');
+    error = $state(''),
+    forecastError = $state('');
+  const staleFields = $derived(
+    (['wind', 'gust', 'wave'] as const).filter((field) => {
+      const run = manifest?.layers[field]?.run;
+      return (
+        run &&
+        manifest &&
+        start - Date.parse(run) > manifest.maxAgeMinutes * 60000
+      );
+    }),
+  );
   const departureOptions = [
     { hours: 0, label: 'Now' },
     { hours: 2, label: 'In 2 hours' },
@@ -76,6 +87,7 @@
   );
   const legs = $derived(schedules[selection]);
   type Forecast = Awaited<ReturnType<typeof passageWeather>>;
+  const previousSamples = new Map<string, number>();
   let forecasts = $state.raw<Forecast[]>([]);
   const forecast = $derived(forecasts[selection] ?? []);
   function maxWind(readings?: Forecast) {
@@ -88,31 +100,50 @@
     return max.toFixed(1);
   }
   onMount(() => {
-    const c = new AbortController();
+    let current: AbortController;
     listResources('routes')
       .then((values) => {
         routes = values;
         id = Object.keys(values)[0] ?? '';
       })
       .catch(() => (error = 'Routes unavailable'));
-    loadManifest(c.signal)
-      .then((m) => (manifest = m))
-      .catch(() => {
-        if (!c.signal.aborted) error = 'Forecast unavailable';
-      });
-    return () => c.abort();
+    async function refreshManifest() {
+      current?.abort();
+      const request = new AbortController();
+      current = request;
+      try {
+        const next = await loadManifest(request.signal);
+        if (request.signal.aborted) return;
+        previousSamples.clear();
+        manifest = next;
+        forecastError = '';
+      } catch {
+        if (!request.signal.aborted)
+          forecastError = manifest
+            ? 'Forecast refresh failed · showing last run'
+            : 'Forecast unavailable';
+      }
+    }
+    void refreshManifest();
+    const timer = setInterval(refreshManifest, 15 * 60000);
+    return () => {
+      clearInterval(timer);
+      current.abort();
+    };
   });
   $effect(() => {
     forecasts = [];
     const count = baseLegs.length;
     if (!manifest || !count) return;
     const c = new AbortController();
-    passageWeather(schedules.flat(), manifest, c.signal).then((next) => {
-      if (!c.signal.aborted)
-        forecasts = departureOptions.map((_, i) =>
-          next.slice(i * count, (i + 1) * count),
-        );
-    });
+    passageWeather(schedules.flat(), manifest, c.signal, previousSamples).then(
+      (next) => {
+        if (!c.signal.aborted)
+          forecasts = departureOptions.map((_, i) =>
+            next.slice(i * count, (i + 1) * count),
+          );
+      },
+    );
     return () => c.abort();
   });
 </script>
@@ -182,7 +213,11 @@
   {/each}
   {#if manifest}<p>
       {manifest.source}{manifest.cached ? ' · Cached run' : ''}
-    </p>{/if}<span role="status">{error}</span>
+      {#if staleFields.length}
+        · Stale run ({staleFields.join(', ')}){/if}
+    </p>{/if}<span role="status">
+    {[error, forecastError].filter(Boolean).join(' · ')}
+  </span>
   {#if id}<button disabled={activating} onclick={activate}>
       Activate route
     </button><span role="status">{activation}</span>{/if}

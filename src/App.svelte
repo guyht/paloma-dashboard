@@ -372,7 +372,7 @@
           {now}
           depth={currentNumber('environment.depth.belowKeel')}
         />
-      {:else if page === 'Passage'}<PassagePanel bind:speed={planningSpeed} />
+      {:else if page === 'Passage'}<PassagePanel {now} bind:speed={planningSpeed} />
       {:else if mode === 'Plan'}<PlanPanel
           {editor}
           onfit={() => seaMap.fitRoute()}

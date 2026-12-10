@@ -74,8 +74,9 @@ test('plot, edit and reload a route and waypoint via Signal K', async ({
   await expect(page.getByText(/3 points · \d+ min/)).toBeVisible();
   await page.getByLabel('Planning speed (kn)').scrollIntoViewIfNeeded();
   await captureChart(page, 'plan-' + info.project.name);
-  await page.getByRole('button', { name: 'Pages', exact: true }).click();
-  await page.getByRole('button', { name: 'Passage', exact: true }).click();
+  await page.getByRole('button', { name: 'Review passage' }).click();
+  await expect(page.getByLabel('Passage route')).toHaveValue(id);
+  await captureChart(page, 'review-route-' + info.project.name);
   await expect(page.getByLabel('Boat speed (kn)')).toHaveValue('7.5');
 });
 

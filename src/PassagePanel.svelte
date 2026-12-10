@@ -16,11 +16,15 @@
   let {
     now,
     speed = $bindable(),
+    preferredRoute,
+    draftChanged,
     editorBusy,
     onedit,
   }: {
     now: number;
     speed: number;
+    preferredRoute: string;
+    draftChanged: boolean;
     editorBusy: boolean;
     onedit: (id: string, route: Resource) => void;
   } = $props();
@@ -164,7 +168,11 @@
     listResources('routes')
       .then((values) => {
         routes = values;
-        id = Object.keys(values)[0] ?? '';
+        if (preferredRoute && !Object.hasOwn(values, preferredRoute)) {
+          error = 'The selected route is no longer in the catalogue.';
+        } else {
+          id = preferredRoute || Object.keys(values)[0] || '';
+        }
       })
       .catch(() => (error = 'Routes unavailable'));
     async function refreshManifest() {
@@ -211,13 +219,25 @@
 <aside class="plan-panel" aria-label="Passage planning">
   <h1>Passage planning</h1>
   <label>
-    Passage route<select bind:value={id} onchange={() => (activation = '')}>
+    Passage route<select
+      bind:value={id}
+      onchange={() => {
+        activation = '';
+        error = '';
+      }}
+    >
+      {#if !id}<option value="" disabled>Select a saved route</option>{/if}
       {#each Object.entries(routes) as [key, r]}<option value={key}>
           {r.name}
         </option>{/each}
     </select>
   </label>
-  {#if !id}<p>Save a route in Plan to compare departures.</p>{/if}
+  {#if !Object.keys(routes).length && !error}<p>
+      Save a route in Plan to compare departures.
+    </p>{/if}
+  {#if id && id === preferredRoute && draftChanged}<p>
+      Comparing the saved route. Plan has unsaved edits.
+    </p>{/if}
   <label>
     Boat speed (kn)<input type="number" min=".1" step=".1" bind:value={speed} />
   </label>

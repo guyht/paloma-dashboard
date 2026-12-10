@@ -416,7 +416,59 @@ test('edit a passage route while preserving unsaved work', async ({
   await expect(page.getByRole('button', { name: /^WP 2/ })).toBeVisible();
   await captureChart(page, 'passage-edit-' + info.project.name);
   await name.fill('Revised approach');
-  await openPassage();
+  await expect(
+    page.getByRole('button', { name: 'Review passage' }),
+  ).toHaveCount(0);
+  await page.getByRole('button', { name: 'Pages' }).click();
+  await page.getByRole('button', { name: 'Passage', exact: true }).click();
+  await expect(
+    page.getByText('Comparing the saved route. Plan has unsaved edits.'),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Edit route', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(name).toHaveValue('Revised approach');
+});
+
+test('require a new selection when the route under review was removed', async ({
+  page,
+}) => {
+  const geometry = {
+    type: 'LineString',
+    coordinates: [
+      [-79.9, 9.36],
+      [-79.86, 9.4],
+    ],
+  };
+  const route = (name: string) => ({
+    name,
+    feature: { type: 'Feature', properties: {}, geometry },
+  });
+  let removed = false;
+  await page.route('**/signalk/v2/api/resources/routes', (req) =>
+    req.fulfill({
+      json: removed
+        ? { first: route('Other route') }
+        : { first: route('Other route'), second: route('Route to review') },
+    }),
+  );
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  await page.getByLabel('Saved routes').selectOption('second');
+  removed = true;
+  await page.getByRole('button', { name: 'Review passage' }).click();
+  const selector = page.getByLabel('Passage route');
+  await expect(
+    page.getByText('The selected route is no longer in the catalogue.'),
+  ).toBeVisible();
+  await expect(selector).toHaveValue('');
+  await expect(
+    page.getByRole('button', { name: 'Activate route' }),
+  ).toHaveCount(0);
+  await selector.selectOption('first');
+  await expect(
+    page.getByRole('button', { name: 'Activate route' }),
+  ).toBeEnabled();
+  await expect(
+    page.getByText('The selected route is no longer in the catalogue.'),
+  ).toHaveCount(0);
 });

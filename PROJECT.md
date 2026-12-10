@@ -531,3 +531,7 @@ Each leg identifies its start and destination using the saved waypoint catalogue
 ### Iteration 49 · opening a passage in Plan
 
 Edit route opens the selected saved passage in Plan. Reopening the current dirty route keeps its draft. Switching routes with unsaved work uses the same discard dialog as the saved route selector. Twelve Chromium checks passed across the desktop, iPad and phone profiles, covering handoff, save and reload, and draft recovery. [Screenshots](evidence/iteration-49/)
+
+### Iteration 50 · reviewing the saved route
+
+Plan opens the saved route in Passage with the selected planning speed. If the user opens Passage from the menu while editing a saved route, the comparison identifies the saved version. If the selected route has disappeared, activation waits for an explicit replacement selection. Twelve targeted Chromium checks passed across four layouts. [Screenshots](evidence/iteration-50/)

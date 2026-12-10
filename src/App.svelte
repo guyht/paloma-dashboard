@@ -388,6 +388,8 @@
           depth={currentNumber('environment.depth.belowKeel')}
         />
       {:else if page === 'Passage'}<PassagePanel {now} bind:speed={planningSpeed}
+          preferredRoute={mode === 'Plan' ? editor.id : ''}
+          draftChanged={editor.dirty}
           editorBusy={editor.busy}
           onedit={async (id, route) => {
             page = 'Chart';
@@ -398,6 +400,7 @@
         />
       {:else if mode === 'Plan'}<PlanPanel
           bind:this={planPanel}
+          onreview={() => (page = 'Passage')}
           {editor}
           onsnapmarks={(marks) => snapMarks = marks}
           onfit={() => seaMap.fitRoute()}

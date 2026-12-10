@@ -16,11 +16,13 @@
     editor,
     speed = $bindable(),
     onfit,
+    onreview,
     onsnapmarks,
   }: {
     editor: RouteEditor;
     speed: number;
     onfit: () => void;
+    onreview: () => void;
     onsnapmarks: (marks: RouteSnapMark[]) => void;
   } = $props();
   let routes = $state.raw<Record<string, Resource>>({}),
@@ -270,6 +272,9 @@
       >
         Save route
       </button>
+      {#if editor.id && !editor.dirty}
+        <button onclick={onreview}>Review passage</button>
+      {/if}
     </div>
   </fieldset>
   <span role="status">{message}</span>

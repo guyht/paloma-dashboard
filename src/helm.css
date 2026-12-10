@@ -555,6 +555,17 @@ footer .quick-pages + button {
   }
 }
 
+.watch-excess {
+  position: absolute;
+  top: 100%;
+  margin-top: 3px;
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: #72291e;
+  color: white;
+  font: bold 0.75rem ui-monospace, monospace;
+  white-space: nowrap;
+}
 .anchor-pin {
   width: 32px;
   height: 32px;

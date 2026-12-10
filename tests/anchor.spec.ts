@@ -26,6 +26,8 @@ test('arm, edit, acknowledge and disarm a provider watch across workspaces', asy
   await expect(
     page.getByRole('button', { name: 'Acknowledge here' }),
   ).toBeVisible({ timeout: 25000 });
+  await expect(page.locator('.anchor-pin .watch-excess')).toBeVisible();
+  await captureChart(page, 'watch-crossing-' + info.project.name);
   await page.getByRole('button', { name: 'Acknowledge here' }).click();
   await page.getByRole('button', { name: 'Sail', exact: true }).click();
   await expect(
@@ -111,8 +113,13 @@ test('show the remaining circular watch margin and the distance outside', async 
   await expect(watch.getByText('OUTSIDE BY').locator('..')).toContainText('6.5 m');
   await expect(swing).toContainText('114%');
   await expect(bearing).toContainText('—');
-  await captureChart(page, 'watch-boundary-' + info.project.name);
   await page.getByRole('button', { name: 'Anchor', exact: true }).click();
+  const chartWarning = page.getByText('6.5 m outside', { exact: true });
+  await expect(chartWarning).toBeVisible();
+  await captureChart(page, 'watch-boundary-' + info.project.name);
+  distance = 44;
+  await expect(remaining.locator('..')).toContainText('1.0 m');
+  await expect(chartWarning).toHaveCount(0);
   await page.getByRole('button', { name: 'Disarm', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Confirm disarm' })).toBeVisible();
   sessionId = 'replacement-watch';

@@ -843,3 +843,7 @@ The chart retains the last valid fix for the current vessel and marks it with a 
 ### Iteration 127 · recentering on the last known fix
 
 The chart’s center control uses the displayed vessel marker. During a GPS outage it identifies the target as the last known position and preserves the fix-age label. A simulator-backed test pans the chart during the outage, recenters by mouse or touch, checks the crosshair’s screen coordinates, and restores GPS. Eight Chromium checks across four viewport profiles passed, as did type checking, production build and preview verification. [Screenshots](evidence/iteration-127/)
+
+### Iteration 128 · chart warning for a circular watch crossing
+
+The anchor watch band and chart share the measured boundary margin. The chart highlights a crossed circle in red and labels the anchor with the distance outside. The label clears when the vessel returns inside or its GPS fix becomes unavailable. Three simulator-backed scenarios passed across all four Chromium viewport profiles, including provider commands, a measured crossing and GPS loss. Type checking and production build passed. The running preview served the current build. [Screenshots](evidence/iteration-128/)

@@ -12,14 +12,14 @@ export function installChartLayers(chart: Map) {
     id: 'watch-fill',
     type: 'fill',
     source: 'watch-zone',
-    paint: { 'fill-color': '#db9335', 'fill-opacity': 0.16 },
+    paint: { 'fill-color': ['case', ['==', ['get', 'outside'], true], '#cf4b39', '#db9335'], 'fill-opacity': 0.16 },
   });
   chart.addLayer({
     id: 'watch-line',
     type: 'line',
     source: 'watch-zone',
     paint: {
-      'line-color': '#a76008',
+      'line-color': ['case', ['==', ['get', 'outside'], true], '#af3525', '#a76008'],
       'line-width': 2,
       'line-dasharray': [4, 3],
     },

@@ -15,6 +15,14 @@ test('withhold current distance and keep the watch armed during GPS loss', async
     )
     .toBe(true);
   let lose = false;
+  let outside = false;
+  await page.route('**/vessels/self/navigation/anchor', async route => {
+    if (!outside) return route.continue();
+    const response = await route.fetch();
+    const data = await response.json();
+    data.currentRadius = { value: 250, timestamp: new Date().toISOString() };
+    await route.fulfill({ response, json: data });
+  });
   const self = await (await request.get('/signalk/v1/api/self')).json();
   await page.routeWebSocket('**/signalk/v1/stream*', (ws) => {
     const server = ws.connectToServer();
@@ -34,6 +42,9 @@ test('withhold current distance and keep the watch armed during GPS loss', async
   try {
     await page.goto('/');
     await expect(page.getByText('Watch armed', { exact: true })).toBeVisible();
+    outside = true;
+    const excess = page.getByText('50.0 m outside', { exact: true });
+    await expect(excess).toBeVisible();
     lose = true;
     await expect(page.getByText('No position', { exact: true })).toBeVisible();
     await expect(
@@ -42,6 +53,7 @@ test('withhold current distance and keep the watch armed during GPS loss', async
     await expect(page.getByText('TO BOUNDARY', { exact: true }).locator('..')).toContainText('— m');
     const marker = page.getByLabel('Last known position', { exact: true });
     await expect(marker).toBeVisible();
+    await expect(excess).toHaveCount(0);
     const fixAge = page.getByText(/^Last fix \d+ s ago$/);
     await expect(fixAge).toBeVisible();
     const chart = (await page.locator('.canvas').boundingBox())!;
@@ -62,6 +74,7 @@ test('withhold current distance and keep the watch armed during GPS loss', async
     await expect.poll(offsetFromCenter).toBeLessThan(3);
     await expect(fixAge).toBeVisible();
     await captureChart(page, 'center-last-fix-' + info.project.name);
+    outside = false;
     lose = false;
     await expect(page.getByText('Watch armed', { exact: true })).toBeVisible();
     await expect(page.getByLabel('Vessel position', { exact: true })).toBeVisible();

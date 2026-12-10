@@ -120,6 +120,7 @@
     ['Weather', Cloud],
   ] as const);
   let watch = $state<Watch | null>(null);
+  let outsideBy = $state<number>();
   let traffic = $state<Record<string, Samples>>({}),
     showTraffic = $state(false),
     selected = $state(''),
@@ -280,7 +281,10 @@
       fix={!!position && fresh(positionPath)}
       connected={status === 'Connected'}
       {now}
-      onwatch={(value) => (watch = value)}
+      onwatch={(value, excess) => {
+        watch = value;
+        outsideBy = excess;
+      }}
     />
   </div>
   <div class="workspace" class:expanded>
@@ -327,6 +331,7 @@
       {now}
       onselect={selectTarget}
       {watch}
+      {outsideBy}
       {anchorMode}
       {lastFix}
       {position}

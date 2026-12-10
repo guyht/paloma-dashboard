@@ -14,7 +14,7 @@
     fix: boolean;
     connected: boolean;
     now: number;
-    onwatch: (watch: Watch | null) => void;
+    onwatch: (watch: Watch | null, outsideBy: number | undefined) => void;
   } = $props();
   let watch = $state<Watch | null>(null),
     available = $state(false),
@@ -50,6 +50,9 @@
       : undefined,
   );
   const outside = $derived(boundaryMargin !== undefined && boundaryMargin < 0);
+  $effect(() => {
+    onwatch(watch, boundaryMargin !== undefined && boundaryMargin < 0 ? -boundaryMargin : undefined);
+  });
   const incident = $derived(
     watch && (watch.alert || outside)
       ? watch.id + (watch.alert ? ' alarm' : ' outside')
@@ -73,7 +76,6 @@
       }
       watch = next;
       available = true;
-      onwatch(next);
     } catch {
       if (current === revision && !controller.signal.aborted) available = false;
     }

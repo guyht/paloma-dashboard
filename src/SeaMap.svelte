@@ -48,6 +48,7 @@
     lastFix,
     fresh,
     watch,
+    outsideBy,
     anchorMode,
     planning,
     reviewPoints,
@@ -79,6 +80,7 @@
     now: number;
     onselect: (id: string) => void;
     watch: Watch | null;
+    outsideBy?: number;
     anchorMode: boolean;
     planning: boolean;
     reviewPoints?: Point[];
@@ -959,7 +961,9 @@
     const source = map.getSource<GeoJSONSource>('watch-zone');
     source?.setData(
       watch?.radius
-        ? circle(watch.position, watch.radius, { units: 'meters', steps: 72 })
+        ? circle(watch.position, watch.radius, {
+            units: 'meters', steps: 72, properties: { outside: outsideBy !== undefined },
+          })
         : { type: 'FeatureCollection', features: [] },
     );
     if (watch && anchorMode && watch.radius && focusedId !== watch.id) {
@@ -1012,6 +1016,9 @@
       aria-label="Anchor position"
     >
       <Anchor size={19} />
+      {#if outsideBy !== undefined}
+        <span class="watch-excess">{outsideBy.toFixed(1)} m outside</span>
+      {/if}
     </div>
   </div>
   <div class="canvas" bind:this={host}></div>

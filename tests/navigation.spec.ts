@@ -232,3 +232,42 @@ test('Sail identifies the named destination and remaining distance of a reversed
   await expect(panel).not.toContainText('of 3');
   await expect(panel).toContainText('Channel mark');
 });
+
+test('chart follows the active waypoint and its reported arrival radius', async ({
+  page,
+}, info) => {
+  let target: {
+    name: string;
+    position: { longitude: number; latitude: number };
+  } | null = {
+    name: 'Channel mark',
+    position: { longitude: -79.88, latitude: 9.4 },
+  };
+  let radius = 600;
+  await page.route(
+    '**/signalk/v2/api/vessels/self/navigation/course',
+    (route) =>
+      route.fulfill({
+        json: { nextPoint: target, arrivalCircle: radius },
+      }),
+  );
+  await page.goto('/');
+  const flag = page.locator('.active-waypoint-flag');
+  await expect(flag).toHaveText('Next · Channel mark · 600 m radius');
+  const zoom = page.getByRole('button', { name: 'Zoom in', exact: true });
+  await zoom.click();
+  await zoom.click();
+  await expect(flag).toBeInViewport();
+  const chart = page.locator('.chart');
+  await expect(chart).toHaveAttribute('data-arrival-boundary', 'true');
+  await captureChart(page, 'arrival-zone-' + info.project.name);
+  target = {
+    name: 'Harbour finish',
+    position: { longitude: -79.87, latitude: 9.4 },
+  };
+  radius = 0;
+  await expect(flag).toHaveText('Next · Harbour finish', { timeout: 12000 });
+  await expect(chart).toHaveAttribute('data-arrival-boundary', 'false');
+  target = null;
+  await expect(flag).toHaveCount(0, { timeout: 12000 });
+});

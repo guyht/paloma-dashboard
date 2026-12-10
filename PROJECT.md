@@ -563,3 +563,7 @@ The active waypoint strip displays the vessel’s offset from the leg using fres
 ### Iteration 57 · active route progress
 
 Sail names the active waypoint and route. Remaining distance includes the live approach to the mark and the subsequent legs in sailing order. If the course index and waypoint position disagree, the rail withholds the ordinal and total. Four targeted Chromium tests passed across all layouts, including reversed route distance and inconsistent course data. The production build and type checks passed. [Screenshots](evidence/iteration-57/)
+
+### Iteration 58 · active destination on the chart
+
+Sail labels the active waypoint on the chart and draws the arrival boundary at the radius reported by Signal K. The marker follows destination changes and clears when navigation ends. Four Chromium layout checks verified the label, rendered boundary, zero-radius update and destination removal. Type checks and the production build passed. [Screenshots](evidence/iteration-58/)

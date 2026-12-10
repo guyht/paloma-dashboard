@@ -171,6 +171,7 @@
     measurement.length === 2 ? leg(measurement[0], measurement[1]) : null,
   );
   let coastReady = $state(false);
+  let arrivalBoundaryVisible = $state(false);
   let visibleStrikes = $state(0);
   let visibleRoutePoints = $state(0),
     visibleLaylines = $state(0),
@@ -381,6 +382,9 @@
         editor.place([event.lngLat.wrap().lng, event.lngLat.lat]);
       });
       chart.on('idle', () => {
+        if (chart.getLayer('arrival-boundary'))
+          arrivalBoundaryVisible =
+            chart.queryRenderedFeatures({ layers: ['arrival-boundary'] }).length > 0;
         if (chart.getLayer('lightning'))
           visibleStrikes = new Set(
             chart
@@ -567,6 +571,29 @@
       .setLngLat(fix.position)
       .addTo(map);
     return () => marker.remove();
+  });
+  $effect(() => {
+    if (!map || !coastReady) return;
+    const target = sailChart && showWaypoints ? course?.next : undefined;
+    const radius = course?.arrivalRadius;
+    const boundary = target && radius
+      ? circle(target, radius, { units: 'meters', steps: 72 })
+      : undefined;
+    if (boundary && target) {
+      for (const point of boundary.geometry.coordinates[0])
+        point[0] = nearLongitude(point[0], target[0]);
+    }
+    map.getSource<GeoJSONSource>('arrival-zone')?.setData(
+      boundary ?? { type: 'FeatureCollection', features: [] },
+    );
+    if (!target) return;
+    const label = document.createElement('div');
+    label.className = 'active-waypoint-flag';
+    label.textContent = course?.nextName ? 'Next · ' + course.nextName : 'Next waypoint';
+    if (radius) label.textContent += ' · ' + radius + ' m radius';
+    const pin = new Marker({ element: label, anchor: 'bottom', offset: [0, -9] })
+      .setLngLat(target).addTo(map);
+    return () => pin.remove();
   });
   let framedTrip: number | undefined;
   $effect(() => {
@@ -908,6 +935,7 @@
   data-visible-strikes={visibleStrikes}
   data-visible-vectors={visibleVectors}
   data-visible-laylines={visibleLaylines}
+  data-arrival-boundary={arrivalBoundaryVisible}
   data-visible-route-points={visibleRoutePoints}
   aria-label="Vessel position map"
 >

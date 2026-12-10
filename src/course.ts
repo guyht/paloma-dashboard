@@ -8,13 +8,18 @@ export interface Course {
   points: Point[];
   next?: Point;
   nextName?: string;
+  arrivalRadius?: number;
   index?: number;
   afterNextNm?: number;
 }
 export async function readCourse(signal: AbortSignal): Promise<Course | null> {
   const response = await fetch(coursePath, { signal, cache: 'no-store' });
   if (!response.ok) throw Error('Course unavailable');
-  const { activeRoute, nextPoint } = await response.json();
+  const { activeRoute, nextPoint, arrivalCircle } = await response.json();
+  const arrivalRadius =
+    Number.isFinite(arrivalCircle) && arrivalCircle > 0
+      ? arrivalCircle
+      : undefined;
   const next = coordinates(nextPoint?.position);
   const nextName =
     typeof nextPoint?.name === 'string' ? nextPoint.name.trim() : undefined;
@@ -24,6 +29,7 @@ export async function readCourse(signal: AbortSignal): Promise<Course | null> {
           id: '',
           name: '',
           nextName,
+          arrivalRadius,
           points: [],
           next,
         }
@@ -61,6 +67,7 @@ export async function readCourse(signal: AbortSignal): Promise<Course | null> {
         (value) => typeof value === 'string' && value.trim(),
       ) || 'Active route',
     nextName,
+    arrivalRadius,
     points,
     next,
     index: matches ? index : undefined,

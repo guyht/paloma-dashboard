@@ -947,3 +947,17 @@ main.night {
 .next-waypoint h2, .route-progress { overflow-wrap: anywhere; }
 
 .waypoint-detail { flex-basis: 100%; font-size: 0.75rem; }
+
+.active-waypoint-flag {
+  max-width: 17em;
+  padding: 3px 7px;
+  border: 1px solid #a12f62;
+  border-left-width: 3px;
+  border-radius: 4px 4px 4px 0;
+  background: #fff8fb;
+  color: #692044;
+  font: 600 12px/1.35 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.night .active-waypoint-flag { background: #281c24; color: #ebc5d6; }

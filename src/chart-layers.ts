@@ -36,6 +36,17 @@ export function installChartLayers(chart: Map) {
       'circle-stroke-color': '#52361d',
     },
   });
+  addCollection('arrival-zone');
+  chart.addLayer({
+    id: 'arrival-boundary',
+    type: 'line',
+    source: 'arrival-zone',
+    paint: {
+      'line-color': '#a12f62',
+      'line-width': 2,
+      'line-dasharray': [3, 2],
+    },
+  });
   addCollection('route');
   chart.addLayer({
     id: 'route-line',

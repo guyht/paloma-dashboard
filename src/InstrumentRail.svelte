@@ -1,5 +1,6 @@
 <script lang="ts">
   import {
+    apparentAnglePath,
     crossTrackPaths,
     houseChargePath,
     visibleInstrumentGroups,
@@ -136,9 +137,9 @@
                 ? trendPath(trends[path], now)
                 : ''}
             <article data-path={path} class:secondary-reading={group.title === 'Climate' ||
-              path.startsWith('electrical.solar.') || path === houseChargePath || path === 'navigation.headingTrue' || path === 'environment.water.waves.significantHeight'}>
+              path === apparentAnglePath || path.startsWith('electrical.solar.') || path === houseChargePath || path === 'navigation.headingTrue' || path === 'environment.water.waves.significantHeight'}>
               <h3>{name}</h3>
-              <div class="reading"><b>{reading}</b><small>{unit}</small></div>
+              <div class="reading"><b>{reading}</b><small>{path === apparentAnglePath ? '' : unit}</small></div>
               <span class="source">
                 {reading !== '—'
                   ? 'Signal K'

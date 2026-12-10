@@ -1,4 +1,5 @@
 export const houseChargePath = 'electrical.batteries.house.capacity.stateOfCharge';
+export const apparentAnglePath = 'environment.wind.angleApparent';
 const solarOutput = /^electrical\.solar\.([^.]+)\.power$/;
 type InstrumentGroup = { title: string; channels: readonly (readonly [string, string, string])[] };
 
@@ -19,6 +20,7 @@ export const instrumentGroups = [
     channels: [
       ['True wind', 'environment.wind.speedTrue', 'kn'],
       ['Apparent wind', 'environment.wind.speedApparent', 'kn'],
+      ['Apparent wind angle', apparentAnglePath, '° relative'],
     ],
   },
   {
@@ -89,6 +91,12 @@ export interface Sample {
 export type Samples = Record<string, Sample>;
 export function formatReading(value: unknown, unit: string) {
   if (typeof value !== 'number' || !Number.isFinite(value)) return '—';
+  if (unit === '° relative') {
+    if (Math.abs(value) > Math.PI) return '—';
+    const degrees = Math.round(Math.abs(value) * 180 / Math.PI);
+    if (degrees === 0 || degrees === 180) return degrees + '°';
+    return degrees + (value < 0 ? '° P' : '° S');
+  }
   if (unit === '°T')
     return String(((Math.round((value * 180) / Math.PI) % 360) + 360) % 360);
   if (unit === '°C') return value >= 0 ? (value - 273.15).toFixed(1) : '—';

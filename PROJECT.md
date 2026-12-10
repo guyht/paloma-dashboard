@@ -983,3 +983,7 @@ Phone and portrait iPad start with eight navigation readings in two rows. The Se
 ### Iteration 162 · battery charge and solar controllers
 
 House power shows battery charge and the reported watts for each solar controller. The portrait strip exposes these readings on Sensors. The power test exercises two controllers, zero output and an invalid battery percentage. It passed across all four Chromium layouts after the final grouping change. Type checking and production build passed. Separate live preview checks verified a simulated 100% charge, 108 W deck controller, and preserved route and waypoint catalogues. [Live preview screenshots](evidence/iteration-162/)
+
+### Iteration 163 · apparent wind angle
+
+The Wind group and portrait Sensors strip show apparent wind angle relative to the bow. Readings directly ahead or astern omit the side. Four Chromium profiles passed signed-angle, boundary and out-of-range checks. The production build and type checks passed. The live preview reported starboard wind on all four profiles without horizontal overflow. [Screenshots](evidence/iteration-163/)

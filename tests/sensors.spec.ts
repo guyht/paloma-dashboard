@@ -115,3 +115,28 @@ test('show house charge and each reporting solar controller', async ({ page, req
   await expect(charge).toHaveText('—');
   await expect(deck.locator('b')).toHaveText('0.0');
 });
+
+test('show signed apparent wind angle relative to the bow', async ({ page, request }, info) => {
+  const vessel = await (await request.get('/signalk/v1/api/self')).json();
+  let send!: (value: number) => void;
+  await page.routeWebSocket('**/signalk/v1/stream*', socket => {
+    send = value => socket.send(JSON.stringify({
+      context: vessel,
+      updates: [{ timestamp: new Date().toISOString(), values: [
+        { path: 'environment.wind.angleApparent', value },
+      ] }],
+    }));
+    send(0);
+  });
+  await page.goto('/');
+  await expect(page.getByText('Signal K · Connected')).toBeVisible();
+  const sensors = page.getByRole('button', { name: 'Sensors', exact: true });
+  if (await sensors.isVisible()) await sensors.tap();
+  const angle = page.locator('[data-path="environment.wind.angleApparent"] b');
+  for (const [value, label] of [[0, '0°'], [Math.PI, '180°'], [4, '—'], [Math.PI / 3, '60° S'], [-Math.PI / 4, '45° P']] as const) {
+    send(value);
+    await expect(angle).toHaveText(label);
+  }
+  await angle.scrollIntoViewIfNeeded();
+  await captureChart(page, 'apparent-angle-' + info.project.name);
+});

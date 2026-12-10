@@ -284,7 +284,7 @@
                 <InstrumentTrend line={trends[path]} label={label + ' in the two hours before the recorded fix'} />
               {/if}
             </dt>
-            <dd>{formatReading(record.readings[path], unit)} {unit}</dd>
+            <dd>{formatReading(record.readings[path], unit)} {unit === '° relative' ? '' : unit}</dd>
           </div>
           {#if path === 'environment.depth.belowKeel' && matched}
             <div><dt>Minimum depth · last hour</dt><dd>{formatReading(depthMinimum, 'm')} m</dd></div>

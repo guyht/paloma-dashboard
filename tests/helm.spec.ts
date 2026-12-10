@@ -54,7 +54,7 @@ test('navigates the connected helm and recovers the live feed', async ({
     };
   });
   const response = await request.get(
-    'http://127.0.0.1:3003/signalk/v1/api/vessels/self/navigation/position',
+    '/signalk/v1/api/vessels/self/navigation/position',
   );
   expect((await response.json()).$source).toBe('signalk-voyage-simulator');
   await page.goto('/');

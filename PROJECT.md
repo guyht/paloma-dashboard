@@ -1113,3 +1113,9 @@ A phone run also exposed a brief preview outage while packaging rebuilt the serv
 The persistent watch band shows live depth below keel while GPS is unavailable. An invalid or expired depth reading clears the value independently of the fix. The stream reader skips malformed messages and individual malformed updates or fields, continues processing valid siblings and honours explicit nulls from instruments.
 
 Four GPS-loss integration checks passed against an isolated simulator. Four focused watch checks verified a missing fix, unavailable depth, zero depth and sounder recovery. Eight instrument age and malformed-stream checks passed on the four Chromium layouts. Strict checking and installed-package offline/reconnect verification passed. [Screenshots](evidence/iteration-186/)
+
+### Iteration 187 · consistent build and tests during review
+
+Review runs now copy the working application, tests, configuration and simulator scenario before the build starts. Playwright workers for later devices read that same copy. Installed dependencies are shared. The review simulator and preview use separate ports from the regular suite. The review directory retains the tested source, screenshots, report and archive.
+
+The instrument-age review passed on all four Chromium layouts alongside the older full suite. Strict checking passed.

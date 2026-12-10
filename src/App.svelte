@@ -58,6 +58,7 @@
     overlay = $state.raw<Overlay | null>(null),
     picked = $state<Point>();
   let seaMap: ReturnType<typeof SeaMap>;
+  let historyPanel = $state<ReturnType<typeof HistoryPanel>>();
   const notes = new ChartNotes();
   let selectedNote = $state(''),
     noteFocus = $state<Point>(),
@@ -264,6 +265,7 @@
       mark={page === 'Waypoints' ? inspectedMark : undefined}
       planning={page === 'Chart' && mode === 'Plan'}
       browseTracks={page === 'History' && selectedInstant === undefined}
+      onrecordpick={(index) => historyPanel?.seek(index)}
       {replay}
       {cursor}
       satelliteOpacity={weatherViews[mode].satelliteOpacity}
@@ -321,6 +323,7 @@
           </div>
           <TimeAxis {offset} instant={selectedInstant} onchange={scrub} />
           {#if page === 'History'}<HistoryPanel
+              bind:this={historyPanel}
               field={weatherViews[mode].field}
               onoverlay={(o) => (overlay = o)}
               instant={selectedInstant}

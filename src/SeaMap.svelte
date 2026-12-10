@@ -25,7 +25,7 @@
   import circle from '@turf/circle';
   import { targetState, type Target } from './traffic';
   import type { Watch } from './anchor';
-  import type { GeoJSONSource } from 'maplibre-gl';
+  import type { GeoJSONSource, PaddingOptions } from 'maplibre-gl';
   import { discoverCharts, type RasterChart } from './charts';
   import { Anchor, Crosshair, Layers, Navigation2 } from '@lucide/svelte';
   import coastline from 'world-atlas/land-10m.json?url';
@@ -47,6 +47,7 @@
     anchorMode,
     planning,
     browseTracks,
+    onrecordpick,
     replay,
     cursor,
     overlay,
@@ -72,6 +73,7 @@
     anchorMode: boolean;
     planning: boolean;
     browseTracks: boolean;
+    onrecordpick: (index: number) => void;
     replay: RecordPoint[];
     cursor: number;
     overlay: Overlay | null;
@@ -304,6 +306,42 @@
           placeEndpoint(p);
           return;
         }
+        if (browseTracks) {
+          if (!replay.length || !chart.getLayer('saved-track-line')) return;
+          const { x, y } = event.point;
+          const radius = 18;
+          if (
+            replay.length > 1 &&
+            !chart.queryRenderedFeatures(
+              [
+                [x - radius, y - radius],
+                [x + radius, y + radius],
+              ],
+              { layers: ['saved-track-line'] },
+            ).length
+          )
+            return;
+          let nearest = -1;
+          let best = replay.length > 1 ? Infinity : radius ** 2;
+          replay.forEach(({ position: [lon, lat] }, index) => {
+            const p = chart.project([
+              nearLongitude(lon, event.lngLat.lng),
+              lat,
+            ]);
+            const distance =
+              (p.x - event.point.x) ** 2 + (p.y - event.point.y) ** 2;
+            if (
+              distance < best ||
+              (distance === best &&
+                Math.abs(index - cursor) < Math.abs(nearest - cursor))
+            ) {
+              best = distance;
+              nearest = index;
+            }
+          });
+          if (nearest >= 0) onrecordpick(nearest);
+          return;
+        }
         if (weather) {
           onpick([event.lngLat.wrap().lng, event.lngLat.lat]);
           return;
@@ -410,7 +448,11 @@
   export function fitRoute() {
     if (map && editor.points.length) frameTrack(map, editor.points);
   }
-  function frameTrack(chart: Map, points: Point[]) {
+  function frameTrack(
+    chart: Map,
+    points: Point[],
+    padding: number | PaddingOptions = 48,
+  ) {
     const bounds = new LngLatBounds();
     let previous = points[0][0];
     for (const [lon, lat] of points) {
@@ -420,7 +462,7 @@
     }
     following = false;
     chart.fitBounds(bounds, {
-      padding: 48,
+      padding,
       duration: 0,
       maxZoom: points.length === 1 ? chart.getZoom() : 17,
     });
@@ -467,11 +509,21 @@
       .getSource<GeoJSONSource>('saved-track')
       ?.setData(savedTrackFeatures(trip));
     const start = trip[0]?.time;
-    if (start !== undefined && start !== framedTrip)
+    if (start !== undefined && start !== framedTrip) {
+      const canvas = map.getCanvas();
+      const horizontal = Math.min(112, canvas.clientWidth * 0.28);
+      const vertical = Math.min(116, canvas.clientHeight * 0.28);
       frameTrack(
         map,
         trip.map((point) => point.position),
+        {
+          left: horizontal,
+          right: horizontal,
+          top: vertical,
+          bottom: vertical,
+        },
       );
+    }
     framedTrip = start;
   });
   $effect(() => {

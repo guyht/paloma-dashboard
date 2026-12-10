@@ -321,3 +321,15 @@ The clock scenario advances a one-leg route from calm wind into a 14 kn frame. I
 | [Departure](evidence/iteration-27/departure-clock-desktop.png) | [Departure](evidence/iteration-27/departure-clock-ipad-landscape.png) | [Departure](evidence/iteration-27/departure-clock-ipad-portrait.png) | [Departure](evidence/iteration-27/departure-clock-phone.png) |
 
 All 28 forecast and passage checks passed on the final production build across four Chromium layouts. The strict checker reported zero errors and warnings. The packaged app rendered the chart and live simulated speed in an isolated Signal K installation.
+
+### Iteration 28 · inspect a fix on the recorded track
+
+In Pages → History, tap or click a saved track to select its nearest recorded fix. The map label, recorded instruments and time slider follow the selection. Previous fix and Next fix step through actual samples. The slider reports the timestamp to assistive technology. Manual selection pauses playback. Selecting a trip fits it within the chart with room for its endpoint labels and speed legend on a phone.
+
+The regression scenario selects a three-fix trip, taps between its first two fixes, steps to each boundary and pauses playback with the keyboard. Reference 26 shows track browsing with a separate list. The current layout shares its inspector with recorded instruments.
+
+| Desktop | iPad landscape | iPad portrait | Phone |
+|---|---|---|---|
+| [Inspect fix](evidence/iteration-28/track-inspection-desktop.png) | [Inspect fix](evidence/iteration-28/track-inspection-ipad-landscape.png) | [Inspect fix](evidence/iteration-28/track-inspection-ipad-portrait.png) | [Inspect fix](evidence/iteration-28/track-inspection-phone.png) |
+
+All 32 history, track and timeline checks passed before the framing adjustment. All 16 track-management checks passed on the final build, including the label bounds check. The strict checker found zero errors and warnings. The production package installed and displayed the simulated position chart and speed.

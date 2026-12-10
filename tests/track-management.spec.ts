@@ -64,6 +64,55 @@ test('rename a local trip, export its name and confirm deletion of that trip alo
   await expect(cursorLabel).toContainText('7.8 kn');
   await panel.getByLabel('Recorded time').fill('1');
   await expect(cursorLabel).toContainText('5.8 kn');
+  const fix = await cursorLabel.boundingBox();
+  expect(fix).not.toBeNull();
+  const previous = panel.getByRole('button', { name: 'Previous fix' });
+  const next = panel.getByRole('button', { name: 'Next fix' });
+  await previous.click();
+  await expect(previous).toBeDisabled();
+  await expect(cursorLabel).toContainText('Start');
+  const startFix = await cursorLabel.boundingBox();
+  expect(startFix).not.toBeNull();
+  const chartBox = await page
+    .getByRole('region', { name: 'Vessel position map' })
+    .boundingBox();
+  expect(startFix!.x).toBeGreaterThanOrEqual(chartBox!.x);
+  expect(startFix!.x + startFix!.width).toBeLessThanOrEqual(
+    chartBox!.x + chartBox!.width,
+  );
+  const legendBox = await page.getByLabel('Track speed legend').boundingBox();
+  expect(
+    startFix!.y + startFix!.height <= legendBox!.y ||
+      startFix!.x >= legendBox!.x + legendBox!.width,
+  ).toBe(true);
+  const x =
+    (fix!.x + fix!.width / 2) * 0.7 + (startFix!.x + startFix!.width / 2) * 0.3;
+  const y =
+    (fix!.y + fix!.height) * 0.7 + (startFix!.y + startFix!.height) * 0.3 + 10;
+  if (info.project.use.hasTouch) await page.touchscreen.tap(x, y);
+  else await page.mouse.click(x, y);
+  await expect(panel.getByLabel('Recorded time', { exact: true })).toHaveValue(
+    '1',
+  );
+  await expect(cursorLabel).toContainText('5.8 kn');
+  await next.click();
+  await expect(next).toBeDisabled();
+  await expect(cursorLabel).toContainText('Last fix');
+  await previous.click();
+  await panel.getByRole('button', { name: 'Play track' }).click();
+  await expect(
+    panel.getByRole('button', { name: 'Pause track' }),
+  ).toBeVisible();
+  const slider = panel.getByRole('slider', {
+    name: 'Recorded time',
+    exact: true,
+  });
+  await slider.press('Home');
+  await expect(previous).toBeDisabled();
+  await expect(panel.getByRole('button', { name: 'Play track' })).toBeVisible();
+  await next.click();
+  await expect(slider).toHaveValue('1');
+  await captureChart(page, 'track-inspection-' + info.project.name);
   await summary.scrollIntoViewIfNeeded();
   await captureChart(page, 'tracks-' + info.project.name);
   const download = page.waitForEvent('download');

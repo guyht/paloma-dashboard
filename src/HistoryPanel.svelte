@@ -106,6 +106,11 @@
         : (matched?.track ?? []),
     ),
     record = $derived(rows[matched?.sample ?? index]);
+  export function seek(next: number) {
+    if (instant !== undefined || next < 0 || next >= rows.length) return;
+    playing = false;
+    index = next;
+  }
   const summary = $derived(trackSummary(rows));
   const trackTime = (time: number) =>
     new Date(time).toLocaleString(undefined, {
@@ -119,6 +124,10 @@
     ontrack(rows, matched?.sample ?? index);
   });
   $effect(() => {
+    if (instant !== undefined) {
+      playing = false;
+      return;
+    }
     if (!playing) return;
     const timer = setInterval(() => {
       if (index >= rows.length - 1) playing = false;
@@ -198,27 +207,43 @@
         summary.seconds / 60,
       )} min
     </p>{/if}
-  {#if !instant}<label>
-      Recorded time<input
+  {#if instant === undefined}
+    <label>
+      Recorded time · fix {index + 1} of {rows.length}
+      <input
         type="range"
+        aria-label="Recorded time"
         min="0"
         max={rows.length - 1}
         step="1"
-        bind:value={index}
+        value={index}
+        aria-valuetext={record ? trackTime(record.time) : undefined}
+        oninput={(event) => seek(event.currentTarget.valueAsNumber)}
       />
     </label>
+    <div class="plan-actions">
+      <button disabled={index <= 0} onclick={() => seek(index - 1)}>
+        Previous fix
+      </button>
+      <button
+        disabled={rows.length < 2}
+        onclick={() => {
+          if (index === rows.length - 1) index = 0;
+          playing = !playing;
+        }}
+      >
+        {playing ? 'Pause track' : 'Play track'}
+      </button>
+      <button
+        disabled={index >= rows.length - 1}
+        onclick={() => seek(index + 1)}
+      >
+        Next fix
+      </button>
+    </div>
   {/if}
   <div class="plan-actions">
-    <button
-      hidden={!!instant}
-      disabled={rows.length < 2}
-      onclick={() => {
-        if (index === rows.length - 1) index = 0;
-        playing = !playing;
-      }}
-    >
-      {playing ? 'Pause track' : 'Play track'}
-    </button><button onclick={() => downloadTrip(rows)}>Export GPX</button>
+    <button onclick={() => downloadTrip(rows)}>Export GPX</button>
   </div>
   {#if record}<p>Recorded · {new Date(record.time).toLocaleString()}</p>
     <dl>

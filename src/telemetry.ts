@@ -125,6 +125,9 @@ export function connect(
                 ![
                   'name',
                   'mmsi',
+                  'design.length',
+                  'design.beam',
+                  'design.draft',
                   'design.aisShipType',
                   'design.aisShipType.name',
                   'communication.callsignVhf',

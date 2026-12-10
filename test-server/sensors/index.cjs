@@ -12,6 +12,9 @@ module.exports = (app) => {
           timestamp: new Date().toISOString(),
           values: [
             { path: 'name', value: 'Crossing simulator' },
+            { path: 'design.length', value: { overall: 38.5 } },
+            { path: 'design.beam', value: 9.4 },
+            { path: 'design.draft', value: { current: 3.2, maximum: 3.8 } },
             {
               path: 'navigation.position',
               value: {

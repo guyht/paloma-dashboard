@@ -138,6 +138,19 @@ test('inspect a crossing vessel on the live chart', async ({ page }, info) => {
   ).toContainText('nm');
   await expect(panel).toContainText('MMSI 999000001');
   await expect(panel).toContainText('Bearing true');
+  for (const [label, value] of [
+    ['Length overall', '38.5 m'],
+    ['Beam', '9.4 m'],
+    ['Reported draft', '3.2 m'],
+  ]) {
+    await expect(
+      panel.getByText(label, { exact: true }).locator('..').locator('dd'),
+    ).toHaveText(value);
+  }
+  await panel
+    .getByText('Reported draft', { exact: true })
+    .scrollIntoViewIfNeeded();
+  await captureChart(page, 'ais-dimensions-' + info.project.name);
   const trend = panel
     .getByText('Range trend', { exact: true })
     .locator('..')
@@ -171,6 +184,24 @@ test('inspect a crossing vessel on the live chart', async ({ page }, info) => {
   await expect(
     page.getByRole('complementary', { name: 'Instruments' }),
   ).toBeVisible();
+});
+
+test('withhold invalid or unspecified AIS dimensions', () => {
+  const node = (value: unknown) => ({ value, time: 1000 });
+  const [contact] = targetsFrom(
+    {
+      tug: {
+        'navigation.position': node({ longitude: 0, latitude: 0 }),
+        'design.length': node({ hull: 24 }),
+        'design.beam': node(-1),
+        'design.draft': node({ maximum: 5, current: 0 }),
+      },
+    },
+    2000,
+  );
+  expect(contact.lengthOverall).toBeUndefined();
+  expect(contact.beam).toBeUndefined();
+  expect(contact.currentDraft).toBeUndefined();
 });
 
 test('retain AIS identity and distinguish a stop, missing course and stale position', () => {

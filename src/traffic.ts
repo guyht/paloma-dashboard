@@ -7,6 +7,9 @@ export interface Target {
   mmsi?: string;
   callsign?: string;
   shipType?: string;
+  lengthOverall?: number;
+  beam?: number;
+  currentDraft?: number;
   navigationState?: string;
   turnRate?: number;
   destination?: string;
@@ -54,6 +57,12 @@ export function courseVectors(
   return { type: 'FeatureCollection', features };
 }
 
+function positiveMetres(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0
+    ? value
+    : undefined;
+}
+
 export function targetsFrom(
   samples: Record<string, Samples>,
   now: number,
@@ -78,6 +87,10 @@ export function targetsFrom(
       name?: unknown;
     } | null;
     const ident = String(fields.mmsi?.value ?? '');
+    const length = fields['design.length']?.value as {
+      overall?: unknown;
+    } | null;
+    const draft = fields['design.draft']?.value as { current?: unknown } | null;
     const state = fields['navigation.state'];
     const reportedEta = text(fields['navigation.destination.eta']?.value);
     const eta =
@@ -93,6 +106,9 @@ export function targetsFrom(
       turnRate: motion('navigation.rateOfTurn'),
       destination: text(fields['navigation.destination.commonName']?.value),
       eta: Number.isFinite(eta) ? eta : undefined,
+      lengthOverall: positiveMetres(length?.overall),
+      beam: positiveMetres(fields['design.beam']?.value),
+      currentDraft: positiveMetres(draft?.current),
       callsign: text(fields['communication.callsignVhf']?.value),
       shipType:
         text(fields['design.aisShipType.name']?.value) ?? text(type?.name),

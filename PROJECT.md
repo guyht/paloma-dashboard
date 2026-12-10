@@ -931,3 +931,7 @@ Selecting an AIS contact shows the reported destination and UTC arrival date and
 ### Iteration 149 · AIS navigation status, turning and contact centering
 
 Traffic shows a vessel’s reported navigation status and its measured rate of turn in degrees per minute, with the direction spelled out. Each field uses its own report time and clears on expiry or withdrawal. Center on contact preserves chart zoom and suspends own-vessel following. For a stale contact, the button explicitly identifies the last reported position. All 32 AIS checks passed across the four Chromium layouts. Another 12 checks exercised the shared chart centering behavior through traffic, notes and waypoints. Type checking, production build and preview verification passed. [Screenshots](evidence/iteration-149/)
+
+### Iteration 150 · reported AIS dimensions
+
+Traffic displays a contact’s length overall, beam and current draft in metres when Signal K supplies positive finite measurements. The crossing simulator fixture includes a distinct maximum draft to exercise selection of the current draft. Missing and invalid measurements are covered by a regression test. All 36 AIS checks passed across the four Chromium layouts. Type checking, production build and preview index verification passed. [Screenshots](evidence/iteration-150/)

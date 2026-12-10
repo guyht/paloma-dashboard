@@ -103,6 +103,15 @@
               ? '—'
               : formatReading(target.heading, '°T') + '°T',
           ],
+          ...[
+            ['Length overall', target.lengthOverall],
+            ['Beam', target.beam],
+            ['Reported draft', target.currentDraft],
+          ].flatMap(([label, metres]) =>
+            typeof metres === 'number'
+              ? [[label, metres.toFixed(1) + ' m']]
+              : [],
+          ),
         ]
       : [],
   );

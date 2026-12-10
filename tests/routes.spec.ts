@@ -457,3 +457,37 @@ test('confirmed saves stay available when catalogue reads fail', async ({
   await status.scrollIntoViewIfNeeded();
   await captureChart(page, 'confirmed-save-' + info.project.name);
 });
+
+test('browse and edit a 361-point route across range boundaries', async ({ page }, info) => {
+  await page.goto('/');
+  await page.evaluate(() => {
+    sessionStorage.setItem('paloma-route-draft-v1:', JSON.stringify({
+      name: 'One-hour recording',
+      points: Array.from({ length: 361 }, (_, i) => [-79.94 + i * 0.0001, 9.37 + i * 0.00005]),
+    }));
+  });
+  await page.reload();
+  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  const editor = page.getByRole('complementary', { name: 'Route editor' });
+  const range = editor.getByLabel('Route point range');
+  const points = editor.getByRole('button', { name: /^WP \d/ });
+  await expect(points).toHaveCount(12);
+  await range.selectOption('30');
+  await expect(points).toHaveCount(1);
+  await points.click();
+  await editor.getByRole('button', { name: 'Earlier in route' }).click();
+  await expect(range).toHaveValue('29');
+  await expect(editor.getByRole('button', { pressed: true, name: /^WP 360\b/ })).toBeVisible();
+  await range.selectOption('30');
+  await expect(editor.getByRole('button', { name: 'Remove point' })).toHaveCount(0);
+  await expect(editor).toContainText('361 points');
+  await range.scrollIntoViewIfNeeded();
+  await captureChart(page, 'long-route-' + info.project.name);
+  await points.click();
+  await editor.getByRole('button', { name: 'Remove point' }).click();
+  await expect(range).toHaveValue('29');
+  await expect(points).toHaveCount(12);
+  await expect(editor).toContainText('360 points');
+  await editor.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(editor).toContainText('361 points');
+});

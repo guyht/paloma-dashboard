@@ -35,6 +35,18 @@
     waypointBusy = $state(false);
   let pending = $state.raw<() => void>();
   let pendingMark: { signature: string; id: string } | undefined;
+  const pointsPerGroup = 12;
+  let requestedGroup = $state(0);
+  const groupCount = $derived(Math.ceil(editor.points.length / pointsPerGroup));
+  const activeGroup = $derived(editor.selected >= 0
+    ? Math.floor(editor.selected / pointsPerGroup)
+    : Math.max(0, Math.min(requestedGroup, groupCount - 1)));
+  const firstPoint = $derived(activeGroup * pointsPerGroup);
+  function browseGroup(group: number) {
+    editor.selected = -1;
+    editor.operation = 'append';
+    requestedGroup = group;
+  }
   let dialog: HTMLDialogElement;
   $effect(() => {
     if (pending) dialog.showModal();
@@ -43,6 +55,7 @@
   function loadRoute(id: string, resource?: Resource) {
     try {
       editor.load(id, resource);
+      requestedGroup = 0;
       message = '';
     } catch (error) {
       report(error);
@@ -61,6 +74,7 @@
   export function planTrack(name: string, points: Point[]) {
     replaceDraft(() => {
       editor.load();
+      requestedGroup = 0;
       editor.name = name;
       editor.points = points;
       editor.loadedPoints = points;
@@ -193,7 +207,18 @@
       >
         Cancel placement
       </button>{/if}
-    {#each editor.points as p, i}
+    {#if groupCount > 1}
+      <label>
+        Route point range
+        <select value={activeGroup} onchange={(event) => browseGroup(Number(event.currentTarget.value))}>
+          {#each Array.from({ length: groupCount }, (_, group) => group) as group}
+            <option value={group}>WP {group * pointsPerGroup + 1}–{Math.min((group + 1) * pointsPerGroup, editor.points.length)}</option>
+          {/each}
+        </select>
+      </label>
+    {/if}
+    {#each editor.points.slice(firstPoint, firstPoint + pointsPerGroup) as p, index}
+      {@const i = firstPoint + index}
       {@const mark = namedLocations.get([p[0], p[1]].toString())}
       <button
         class="target-row"
@@ -228,6 +253,7 @@
           Insert after
         </button><button
           onclick={() => {
+            requestedGroup = activeGroup;
             editor.replace(
               editor.points.filter((_, i) => i !== editor.selected),
             );

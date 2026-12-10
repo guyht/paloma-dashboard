@@ -879,3 +879,7 @@ Historical replay and speed-coloured saved tracks now share longitude wrapping. 
 ### Iteration 136 · plan a route from a recorded track
 
 History can open a continuous recorded segment as a new route draft. The planner preserves fix order, skips consecutive duplicate positions, frames the segment, and computes leg estimates using the selected planning speed. The user can keep or replace an existing draft. Saving writes a new Signal K route. The regression scenario verified the saved coordinates and retained recording against the simulator on all four viewports. The track-management run passed eight checks, and a second run passed twelve checks covering conversion, passage editing and route persistence. Type checking, the production build and the simulator preview check passed. [Screenshots](evidence/iteration-136/)
+
+### Iteration 137 · browse long route drafts
+
+The planner displays up to 12 waypoint rows at once. The range selector jumps directly to any group, and the editor follows the selected point when it moves between groups. The full route geometry supplies the chart, distance and passage estimates. A 361-point draft exercised browsing to the end, reordering across a boundary, clearing selection when browsing, removing the last point and undoing removal. Twelve focused Chromium checks passed across desktop, iPad landscape and portrait, and phone. Type checking, the production build and simulator preview verification passed. [Screenshots](evidence/iteration-137/)

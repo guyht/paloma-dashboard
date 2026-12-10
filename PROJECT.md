@@ -619,3 +619,7 @@ Signal K write confirmation updates the saved route or waypoint immediately. Eac
 ### Iteration 71 · retrying waypoint saves
 
 Plan and Waypoints reuse the waypoint identifier when retrying an unconfirmed save in the open form. The test bench dropped the response after Signal K accepted the first write, retried through the UI, and read the provider catalogue to verify a single stored mark. Eight Chromium checks passed across the four layouts. Type checking, the production build and the live preview check passed. [Screenshots](evidence/iteration-71/)
+
+### Iteration 72 · direct arrival estimate for a saved waypoint
+
+Waypoint details show a direct ETA beside range and true bearing using the current vessel fix and the speed selected in Plan. The estimate uses the passage planner’s weekday and UTC clock format. Four Chromium checks compared the displayed arrival against distance and a selected speed of 5 kn across desktop, tablet landscape, tablet portrait and phone. Type checking, the production build and the live preview check passed. [Screenshots](evidence/iteration-72/)

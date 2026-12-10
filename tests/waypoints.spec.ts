@@ -29,7 +29,20 @@ test('persist waypoint details, export GPX, append and delete the selected mark'
   }
   try {
     await page.goto('/');
+    await page.getByRole('button', { name: 'Plan', exact: true }).click();
+    await page.getByLabel('Planning speed (kn)').fill('5');
     await open();
+    const panel = page.getByLabel('Waypoint details', { exact: true });
+    await expect(panel.getByText(/Direct ETA/)).toContainText(
+      'at 5 kn planned',
+    );
+    const eta = Date.parse(
+      (await panel.locator('time').getAttribute('datetime'))!,
+    );
+    const range = await panel.getByText(/From vessel/).innerText();
+    const nm = Number(range.match(/([\d.]+) nm/)![1]);
+    expect(Math.abs(eta - Date.now() - (nm / 5) * 3600000)).toBeLessThan(30000);
+    await captureChart(page, 'waypoint-eta-' + info.project.name);
     await page.getByRole('button', { name: 'Edit waypoint' }).click();
     await page.getByLabel('Name', { exact: true }).fill('Anchorage A & B');
     await page

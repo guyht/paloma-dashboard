@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { arrivalClock } from './navigation';
   import { arrivalDaylight } from './arrival-daylight';
   import type { Point } from './traffic';
   import PassageWind from './PassageWind.svelte';
@@ -92,12 +93,6 @@
     { hours: 2, label: 'In 2 hours' },
     { hours: 12, label: 'In 12 hours' },
   ];
-  const arrivalClock = new Intl.DateTimeFormat('en-GB', {
-    weekday: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'UTC',
-  });
   const baseLegs = $derived.by((): PassageLeg[] => {
     if (!(speed > 0) || !Number.isFinite(speed)) return [];
     let eta = start;

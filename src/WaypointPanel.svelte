@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { arrivalClock } from './navigation';
   import { resourceId } from './resource-id';
   import { onMount } from 'svelte';
   import {
@@ -16,11 +17,15 @@
 
   let {
     own,
+    planningSpeed,
+    now,
     onmark,
     onpickrequest,
     onappend,
   }: {
     own?: Point;
+    planningSpeed: number;
+    now: number;
     onpickrequest: (handler?: (p: Point) => void) => void;
     onmark: (p: Point | undefined) => void;
     onappend: (p: Point) => void;
@@ -68,6 +73,11 @@
       : undefined;
   });
   const distance = $derived(own && point ? leg(own, point) : null);
+  const arrival = $derived.by(() => {
+    if (!distance || !Number.isFinite(planningSpeed) || planningSpeed <= 0) return;
+    const date = new Date(now + (distance.nm / planningSpeed) * 3600000);
+    return Number.isFinite(date.getTime()) ? date : undefined;
+  });
   const description = $derived(
     typeof resource?.description === 'string' ? resource.description : '',
   );
@@ -264,7 +274,12 @@
         From vessel · <b>
           {distance.nm.toFixed(2)} nm · {Math.round(distance.bearing) % 360}°T
         </b>
-      </p>{/if}
+      </p>
+      {#if arrival}<p>
+          Direct ETA <time datetime={arrival.toISOString()}>{arrivalClock.format(arrival)} UTC</time>
+          · at {planningSpeed} kn planned
+        </p>{/if}
+    {:else}<p>Distance and ETA need a current vessel position.</p>{/if}
     <h3>Notes</h3>
     <p class="waypoint-notes">{description || 'No notes'}</p>
     <div class="plan-actions">

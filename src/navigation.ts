@@ -1,5 +1,12 @@
 import type { Point } from './traffic';
 
+export const arrivalClock = new Intl.DateTimeFormat('en-GB', {
+  weekday: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+  timeZone: 'UTC',
+});
+
 // Project motion over ground on a sphere. Preserve longitude continuity for MapLibre.
 export function projectCourse(
   start: Point,

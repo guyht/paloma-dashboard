@@ -43,6 +43,23 @@ test('show passage conditions independently at each leg arrival', async ({
   await page.route('**/signalk/v2/api/resources/routes', (interception) =>
     interception.fulfill({ json: { test: route } }),
   );
+  const mark = (name: string, coordinates: number[]) => ({
+    name,
+    feature: {
+      type: 'Feature',
+      properties: {},
+      geometry: { type: 'Point', coordinates },
+    },
+  });
+  await page.route('**/signalk/v2/api/resources/waypoints', (route) =>
+    route.fulfill({
+      json: {
+        harbour: mark('Harbour exit', [-79.9, 9.36]),
+        channel: mark('Channel mark', [-79.86, 9.4]),
+        nearby: mark('Fishing quay', [-79.8201, 9.43]),
+      },
+    }),
+  );
   await page.goto('/');
   await page.getByRole('button', { name: 'Pages' }).click();
   await page.getByRole('button', { name: 'Passage', exact: true }).click();
@@ -51,7 +68,14 @@ test('show passage conditions independently at each leg arrival', async ({
   await expect(leg).toContainText(
     /Wind \d+\.\d kn · Gust \d+\.\d kn · Waves \d+\.\d m/,
   );
-  await expect(leg.getByRole('heading', { name: 'Leg 1' })).toBeVisible();
+  await expect(leg.getByRole('heading')).toHaveText(
+    'Leg 1 · Harbour exit → Channel mark',
+  );
+  await expect(panel.locator('article').nth(1).getByRole('heading')).toHaveText(
+    'Leg 2 · Channel mark → WP3',
+  );
+  await leg.scrollIntoViewIfNeeded();
+  await captureChart(page, 'passage-leg-names-' + info.project.name);
   await expect(panel).toContainText(/\d+\.\d{2} nm · \d+ min\s+under way/);
   const comparison = panel.getByRole('table', { name: 'Departure comparison' });
   await expect(comparison.getByRole('row')).toHaveCount(4);
@@ -98,12 +122,16 @@ test('show passage conditions independently at each leg arrival', async ({
     delete manifest.layers.gust;
     await interception.fulfill({ json: manifest });
   });
+  await page.route('**/signalk/v2/api/resources/waypoints', (route) =>
+    route.fulfill({ status: 503 }),
+  );
   await page.reload();
   await page.getByRole('button', { name: 'Pages' }).click();
   await page.getByRole('button', { name: 'Passage', exact: true }).click();
   await expect(leg).toContainText(
     /Wind \d+\.\d kn · Gust — kn · Waves \d+\.\d m/,
   );
+  await expect(leg.getByRole('heading')).toHaveText('Leg 1 · WP1 → WP2');
   await expect(gustPeak.getByRole('cell')).toHaveText(['—', '—']);
   await expect(profile.locator('circle')).toHaveCount(2);
   await panel.getByLabel('Boat speed (kn)').fill('0.01');

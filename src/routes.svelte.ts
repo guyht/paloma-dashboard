@@ -71,6 +71,22 @@ export function validPoint(p: unknown): p is Point {
     Math.abs(p[1]) <= 90
   );
 }
+export function waypointLocations(waypoints: Record<string, Resource>) {
+  const locations = new Map<string, RouteSnapMark>();
+  for (const waypoint of Object.values(waypoints)) {
+    const geometry = waypoint?.feature?.geometry;
+    if (geometry?.type !== 'Point' || !validPoint(geometry.coordinates))
+      continue;
+    const [lng, lat] = geometry.coordinates;
+    const key = [lng, lat].toString();
+    const name = typeof waypoint.name === 'string' ? waypoint.name.trim() : '';
+    if (!name) continue;
+    const previous = locations.get(key);
+    if (previous) previous.name += ' / ' + name;
+    else locations.set(key, { name, position: [lng, lat] });
+  }
+  return locations;
+}
 export function leg(a: Point, b: Point) {
   const radians = Math.PI / 180;
   const lat1 = a[1] * radians,

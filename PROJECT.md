@@ -523,3 +523,7 @@ The review command saves an HTML report with screenshot attachments and retains 
 ### Iteration 47 · peak conditions at leg arrivals
 
 Passage shows the highest sustained wind, gust and wave height sampled at leg endpoints for the selected departure, with the leg number for each. A missing leg sample makes that field’s peak unavailable. The comparison and selected departure share the same maximum calculation. All 24 passage checks passed across four Chromium layouts, and strict checks reported zero errors and warnings. [Screenshots](evidence/iteration-47/)
+
+### Iteration 48 · named endpoints in Passage
+
+Each leg identifies its start and destination using the saved waypoint catalogue. Plan and Passage share the exact-coordinate lookup. Unmatched stops and catalogue outages use numbered endpoints. Eight browser checks covered leg labels, nearby marks, offline fallback and route snapping across all four Chromium profiles. [Screenshots](evidence/iteration-48/)

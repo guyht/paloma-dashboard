@@ -8,6 +8,7 @@
     leg,
     validPoint,
     waypointResource,
+    waypointLocations,
     type Resource,
     type RouteSnapMark,
   } from './routes.svelte';
@@ -53,18 +54,7 @@
     ]);
   }
   $effect(() => {
-    const locations = new Map<string, RouteSnapMark>();
-    for (const waypoint of Object.values(waypoints)) {
-      const geometry = waypoint.feature?.geometry;
-      if (geometry?.type !== 'Point' || !validPoint(geometry.coordinates))
-        continue;
-      const [lng, lat] = geometry.coordinates;
-      const key = lng + ',' + lat;
-      const previous = locations.get(key);
-      if (previous) previous.name += ' / ' + waypoint.name;
-      else locations.set(key, { name: waypoint.name, position: [lng, lat] });
-    }
-    onsnapmarks([...locations.values()]);
+    onsnapmarks([...waypointLocations(waypoints).values()]);
     return () => onsnapmarks([]);
   });
   function report(error: unknown) {

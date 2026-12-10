@@ -7,6 +7,7 @@
     leg,
     listResources,
     validPoint,
+    waypointLocations,
     type Resource,
   } from './routes.svelte';
   import { loadManifest, type Manifest } from './weather';
@@ -36,6 +37,17 @@
     manifest = $state.raw<Manifest>(),
     error = $state(''),
     forecastError = $state('');
+  let marks = $state.raw<ReturnType<typeof waypointLocations>>(new Map());
+  const endpointNames = $derived.by(() => {
+    const points = routes[id]?.feature?.geometry?.coordinates;
+    if (!Array.isArray(points)) return [];
+    return points.map(
+      (point, index) =>
+        (validPoint(point) &&
+          marks.get([point[0], point[1]].toString())?.name) ||
+        'WP' + (index + 1),
+    );
+  });
   const staleFields = $derived(
     (['wind', 'gust', 'wave', 'current'] as const).filter((field) => {
       const run = manifest?.layers[field]?.run;
@@ -134,6 +146,11 @@
   ] as const;
   onMount(() => {
     let current: AbortController;
+    listResources('waypoints')
+      .then((values) => (marks = waypointLocations(values)))
+      .catch(() => {
+        /* Routes without a catalogue use numbered endpoints. */
+      });
     listResources('routes')
       .then((values) => {
         routes = values;
@@ -279,7 +296,7 @@
   {#each legs as row, i}
     {@const weather = forecast[i]}
     <article class="instrument-group">
-      <h2>Leg {i + 1}</h2>
+      <h2>Leg {i + 1} · {endpointNames[i]} → {endpointNames[i + 1]}</h2>
       <b>{row.nm.toFixed(2)} nm · {Math.round(row.bearing) % 360}°T</b>
       <p>ETA {arrivalClock.format(row.eta)} UTC</p>
       <p>
@@ -306,6 +323,9 @@
 </aside>
 
 <style>
+  h2 {
+    overflow-wrap: anywhere;
+  }
   table {
     width: 100%;
     border-collapse: collapse;

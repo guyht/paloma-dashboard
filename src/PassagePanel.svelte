@@ -144,8 +144,8 @@
   const selectedLight = $derived(daylight[selection]);
   type Forecast = Awaited<ReturnType<typeof passageWeather>>;
   const previousSamples = new Map<string, number>();
-  let forecasts = $state.raw<Forecast[]>([]);
-  const forecast = $derived(forecasts[selection] ?? []);
+  let forecasts = $state.raw<{ departure: Forecast[number]; legs: Forecast }[]>([]);
+  const forecast = $derived(forecasts[selection]?.legs ?? []);
   const strongestFoul = $derived.by(() => {
     let worst: { leg: number; value: number } | undefined;
     for (const [index, leg] of legs.entries()) {
@@ -226,12 +226,17 @@
     const count = baseLegs.length;
     if (!manifest || !count) return;
     const c = new AbortController();
-    passageWeather(schedules.flat(), manifest, c.signal, previousSamples).then(
+    const samples = schedules.flatMap((schedule, index) => [
+      { point: points[0], nm: 0, bearing: schedule[0].bearing, eta: start + departureOptions[index].hours * 3600000 },
+      ...schedule,
+    ]);
+    passageWeather(samples, manifest, c.signal, previousSamples).then(
       (next) => {
         if (!c.signal.aborted)
-          forecasts = departureOptions.map((_, i) =>
-            next.slice(i * count, (i + 1) * count),
-          );
+          forecasts = departureOptions.map((_, i) => {
+            const first = i * (count + 1);
+            return { departure: next[first], legs: next.slice(first + 1, first + count + 1) };
+          });
       },
     );
     return () => c.abort();
@@ -313,7 +318,7 @@
             </th>
             <td>{arrivalClock.format(schedules[i].at(-1)!.eta)}</td>
             <td>
-              {peakAtArrival(forecasts[i], 'wind')?.value.toFixed(1) ?? '—'} kn
+              {peakAtArrival(forecasts[i]?.legs, 'wind')?.value.toFixed(1) ?? '—'} kn
             </td>
             <td>{daylight[i]?.summary}</td>
           </tr>
@@ -366,7 +371,7 @@
       </p>
     {/if}
   {/if}
-  <PassageWind {legs} {forecast} />
+  <PassageWind {legs} {forecast} departure={forecasts[selection]?.departure} />
   {#each legs as row, i}
     {@const weather = forecast[i]}
     <article class="instrument-group">

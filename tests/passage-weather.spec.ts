@@ -135,8 +135,10 @@ test('show passage conditions independently at each leg arrival', async ({
   await comparison.scrollIntoViewIfNeeded();
   await captureChart(page, 'passage-' + info.project.name);
   const profile = panel.getByRole('img', { name: /Forecast wind and gusts/ });
-  await expect(profile.locator('circle')).toHaveCount(4);
-  await expect(profile.locator('g line')).toHaveCount(2);
+  await expect(profile.locator('circle')).toHaveCount(6);
+  await expect(panel.getByText(/^At departure · Wind/)).toHaveText(/Wind \d+\.\d kn · Gust \d+\.\d kn/);
+  await expect(profile.locator('.wind circle').first()).toHaveAttribute('cx', '27');
+  await expect(profile.locator('g line')).toHaveCount(4);
   await profile.scrollIntoViewIfNeeded();
   await captureChart(page, 'passage-wind-' + info.project.name);
   await page.route('**/weather/manifest.json', async (interception) => {
@@ -155,14 +157,15 @@ test('show passage conditions independently at each leg arrival', async ({
   );
   await expect(leg.getByRole('heading')).toHaveText('Leg 1 · WP1 → WP2');
   await expect(gustPeak.getByRole('cell')).toHaveText(['—', '—']);
-  await expect(profile.locator('circle')).toHaveCount(2);
+  await expect(profile.locator('circle')).toHaveCount(3);
   await panel.getByLabel('Boat speed (kn)').fill('0.01');
   await expect(leg).toContainText('Wind — kn · Gust — kn · Waves — m');
   await expect(
     comparison.getByRole('cell', { name: '— kn', exact: true }),
   ).toHaveCount(3);
   await expect(leg).toContainText('ETA');
-  await expect(profile).toHaveCount(0);
+  await expect(profile.locator('circle')).toHaveCount(1);
+  await expect(profile.locator('g line')).toHaveCount(0);
   await panel.getByLabel('Boat speed (kn)').fill('');
   await expect(values.nth(0)).toHaveText(distance);
   await expect(values.nth(1)).toHaveText('—');

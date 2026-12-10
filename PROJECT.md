@@ -855,3 +855,7 @@ The chart renders the anchor provider’s polygon vertices and clockwise sector 
 ### Iteration 130 · anchor distance timestamp validation
 
 Distance and bearing use the same ten-second freshness window and two-second tolerance for clock skew. When only the distance becomes unavailable, the armed watch says so and clears the distance, swing percentage, boundary margin and measured crossing label. A fresh sample restores the readings. Tests cycled through a 60-second future timestamp and a 30-second stale timestamp between fresh crossings. The final build passed eight Chromium checks covering the timestamp transitions and GPS loss and recovery across four layouts. Type checking and production preview verification passed. [Screenshots](evidence/iteration-130/)
+
+### Iteration 131 · departure wind on the passage profile
+
+The wind profile samples the route origin at the selected departure time and each leg endpoint at its ETA. Departure wind and gust values appear above the chart. Uncovered arrivals leave gaps, and leg-arrival peaks still use the endpoint samples alone. Eight Chromium checks passed across desktop, both iPad orientations and phone, including missing gusts, partial time coverage, departure changes and forecast frame reuse. Type checking, production build and preview verification passed. [Screenshots](evidence/iteration-131/)

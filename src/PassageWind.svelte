@@ -1,17 +1,20 @@
 <script lang="ts">
   import type { PassageLeg, passageWeather } from './passage-weather';
 
+  type Forecast = Awaited<ReturnType<typeof passageWeather>>;
   let {
     legs,
     forecast,
+    departure,
   }: {
     legs: PassageLeg[];
-    forecast: Awaited<ReturnType<typeof passageWeather>>;
+    forecast: Forecast;
+    departure?: Forecast[number];
   } = $props();
 
   const samples = $derived.by(() => {
     let distance = 0;
-    return legs.map(({ nm }, i) => {
+    const arrivals = legs.map(({ nm }, i) => {
       distance += nm;
       return {
         distance,
@@ -19,6 +22,7 @@
         gust: forecast[i]?.gust?.value,
       };
     });
+    return [{ distance: 0, wind: departure?.wind?.value, gust: departure?.gust?.value }, ...arrivals];
   });
   const total = $derived(samples.at(-1)?.distance ?? 0);
   const ceiling = $derived.by(() => {
@@ -38,10 +42,13 @@
   <figure>
     <figcaption>Wind along the passage</figcaption>
     <div class="legend"><span>Wind</span><span>Gust</span></div>
+    <p>
+      At departure · Wind {departure?.wind?.value.toFixed(1) ?? '—'} kn · Gust {departure?.gust?.value.toFixed(1) ?? '—'} kn{#if departure?.wind?.cached || departure?.gust?.cached} · Cached forecast{/if}
+    </p>
     <svg
       viewBox="0 0 258 117"
       role="img"
-      aria-label="Forecast wind and gusts at leg arrivals, by distance from departure. Values are listed with each leg."
+      aria-label="Forecast wind and gusts at departure and leg arrivals, by distance from departure."
     >
       {#each [0, ceiling] as tick}
         <line class="axis" x1="27" x2="245" y1={y(tick)} y2={y(tick)} />
@@ -84,6 +91,7 @@
   figcaption {
     font-weight: 650;
   }
+  p { font-size: 0.8rem; margin: 0.25rem 0; }
   .legend {
     display: flex;
     gap: 12px;

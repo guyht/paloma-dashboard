@@ -267,6 +267,7 @@
         new NavigationControl({ showCompass: false }),
         'bottom-right',
       );
+      chart.addControl(new NavigationControl({ showZoom: false }), 'top-right');
       chart.addControl(new ScaleControl({ unit: 'nautical' }), 'bottom-left');
       chart.on('sourcedata', (event) => {
         if (event.sourceId === 'satellite' && event.tile?.state === 'loaded')
@@ -406,6 +407,9 @@
     if (!planning || !editor.loadedPoints.length) return;
     frameTrack(map, editor.loadedPoints);
   });
+  export function fitRoute() {
+    if (map && editor.points.length) frameTrack(map, editor.points);
+  }
   function frameTrack(chart: Map, points: Point[]) {
     const bounds = new LngLatBounds();
     let previous = points[0][0];
@@ -752,7 +756,9 @@
       .setLngLat(position)
       .setRotation(heading ?? 0)
       .addTo(map);
-    if (following && !planning) map.setCenter(position);
+    // A position update can arrive during a zoom or compass reset.
+    // setCenter stops the camera animation, so follow on the next fix.
+    if (following && !planning && !map.isMoving()) map.setCenter(position);
   });
 </script>
 

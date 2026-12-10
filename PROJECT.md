@@ -285,3 +285,14 @@ Choose Measure and place two points to read their distance in nautical miles and
 | [Measurement](evidence/iteration-24/measure-desktop.png) | [Measurement](evidence/iteration-24/measure-ipad-landscape.png) | [Measurement](evidence/iteration-24/measure-ipad-portrait.png) | [Measurement](evidence/iteration-24/measure-phone.png) |
 
 All 24 chart-tool and route checks passed. Four additional endpoint checks exercised pointer or touch placement and keyboard controls across the Chromium layouts. The production package installed and rendered on the isolated Signal K bench.
+
+### Iteration 25 · chart orientation and route framing
+
+The compass at the upper right shows north as the chart turns. Tap it to restore north-up, or focus the chart and use Shift with the left or right arrow to rotate. Vessel-follow waits for a camera movement to finish before applying the next fix. The route planner's Fit route control frames the current draft, including unsaved edits, using the same date-line handling as a loaded route.
+
+| View | Desktop | iPad landscape | iPad portrait | Phone |
+|---|---|---|---|---|
+| Compass | [Chart](evidence/iteration-25/compass-desktop.png) | [Chart](evidence/iteration-25/compass-ipad-landscape.png) | [Chart](evidence/iteration-25/compass-ipad-portrait.png) | [Chart](evidence/iteration-25/compass-phone.png) |
+| Fit route | [Plan](evidence/iteration-25/fit-route-desktop.png) | [Plan](evidence/iteration-25/fit-route-ipad-landscape.png) | [Plan](evidence/iteration-25/fit-route-ipad-portrait.png) | [Plan](evidence/iteration-25/fit-route-phone.png) |
+
+Twenty-three Chromium checks passed across the four layouts. The desktop profile skipped the touch-only rotation test. The isolated production package installation rendered its chart and live speed.

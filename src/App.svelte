@@ -375,6 +375,7 @@
       {:else if page === 'Passage'}<PassagePanel bind:speed={planningSpeed} />
       {:else if mode === 'Plan'}<PlanPanel
           {editor}
+          onfit={() => seaMap.fitRoute()}
           bind:speed={planningSpeed}
         />{:else if showTraffic}<TrafficPanel
           {targets}

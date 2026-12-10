@@ -93,7 +93,7 @@ footer b {
 .map-caption {
   top: 14px;
   left: 14px;
-  max-width: calc(100% - 32px);
+  max-width: calc(100% - 80px);
   max-height: calc(100% - 28px);
   overflow-y: auto;
   z-index: 1;

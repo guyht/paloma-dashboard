@@ -10,8 +10,11 @@
     waypointResource,
     type Resource,
   } from './routes.svelte';
-  let { editor, speed = $bindable() }: { editor: RouteEditor; speed: number } =
-    $props();
+  let {
+    editor,
+    speed = $bindable(),
+    onfit,
+  }: { editor: RouteEditor; speed: number; onfit: () => void } = $props();
   let routes = $state.raw<Record<string, Resource>>({}),
     waypoints = $state.raw<Record<string, Resource>>({});
   let message = $state(''),
@@ -195,6 +198,9 @@
         · {Math.round((length / speed) * 60)} min{/if}
     </p>
     <div class="plan-actions">
+      <button disabled={!editor.points.length} onclick={onfit}>
+        Fit route
+      </button>
       <button disabled={!editor.history.length} onclick={() => editor.undo()}>
         Undo
       </button>

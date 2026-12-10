@@ -55,6 +55,7 @@
     strikes = $state.raw<Point[]>([]),
     overlay = $state.raw<Overlay | null>(null),
     picked = $state<Point>();
+  let seaMap: ReturnType<typeof SeaMap>;
   const notes = new ChartNotes();
   let selectedNote = $state(''),
     noteFocus = $state<Point>(),
@@ -238,6 +239,7 @@
   </div>
   <div class="workspace" class:expanded>
     <SeaMap
+      bind:this={seaMap}
       onmarkpick={page === 'Waypoints' || page === 'Chart notes'
         ? pickWaypoint
         : undefined}
@@ -253,6 +255,7 @@
       }}
       mark={page === 'Waypoints' ? inspectedMark : undefined}
       planning={page === 'Chart' && mode === 'Plan'}
+      browseTracks={page === 'History' && selectedInstant === undefined}
       {replay}
       {cursor}
       satelliteOpacity={weatherViews[mode].satelliteOpacity}
@@ -297,7 +300,14 @@
         >
           <div class="panel-heading">
             <h1>{page === 'History' ? 'Recorded tracks' : 'Weather'}</h1>
-            {#if page === 'History'}<button onclick={() => (page = 'Chart')}>
+            {#if page === 'History'}<button
+                onclick={() => {
+                  offset = 0;
+                  selectedInstant = undefined;
+                  page = 'Chart';
+                  seaMap.recenter();
+                }}
+              >
                 Back to live
               </button>{/if}
           </div>

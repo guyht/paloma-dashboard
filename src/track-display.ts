@@ -1,0 +1,45 @@
+import type { RecordPoint } from './records';
+import type { Point } from './traffic';
+
+export const speedBands = [
+  { label: '< 3', colour: '#377796' },
+  { label: '3–6', colour: '#18877e' },
+  { label: '6–9', colour: '#b27612' },
+  { label: '9+', colour: '#be542e' },
+  { label: 'No SOG', colour: '#76828a' },
+] as const;
+
+export function savedTrackFeatures(
+  rows: RecordPoint[],
+): GeoJSON.FeatureCollection {
+  const features: GeoJSON.Feature[] = [];
+  let previous: Point | undefined;
+  let previousBand = -1;
+  let segment: Point[] = [];
+  for (const row of rows) {
+    const [lon, lat] = row.position;
+    const point: Point = [
+      previous ? lon + 360 * Math.round((previous[0] - lon) / 360) : lon,
+      lat,
+    ];
+    if (previous) {
+      const speed = (row.readings['navigation.speedOverGround'] * 3600) / 1852;
+      const band =
+        Number.isFinite(speed) && speed >= 0
+          ? Math.min(3, Math.floor(speed / 3))
+          : 4;
+      if (band !== previousBand) {
+        segment = [previous];
+        features.push({
+          type: 'Feature',
+          properties: { colour: speedBands[band].colour },
+          geometry: { type: 'LineString', coordinates: segment },
+        });
+        previousBand = band;
+      }
+      segment.push(point);
+    }
+    previous = point;
+  }
+  return { type: 'FeatureCollection', features };
+}

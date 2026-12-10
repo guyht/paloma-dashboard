@@ -1,0 +1,131 @@
+import { test, expect } from '@playwright/test';
+import type { RecordPoint } from '../src/records';
+import { readFile } from 'node:fs/promises';
+import { captureChart } from './capture';
+
+test('rename a local trip, export its name and confirm deletion of that trip alone', async ({
+  page,
+}, info) => {
+  await page.goto('/');
+  const panel = page.getByRole('complementary', { name: 'Recorded tracks' });
+  async function open() {
+    await page.getByRole('button', { name: 'Pages', exact: true }).click();
+    await page.getByRole('button', { name: 'History', exact: true }).click();
+    await expect(panel.getByRole('button', { name: 'Export GPX' })).toBeVisible(
+      { timeout: 15000 },
+    );
+  }
+  await open();
+  const first = await page.evaluate(async () => {
+    const vessel = await (await fetch('/signalk/v1/api/self')).json();
+    const start = Math.floor((Date.now() - 3600000) / 10000) * 10000;
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open('paloma-helm-recordings');
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    const tx = db.transaction('points', 'readwrite');
+    for (let i = 0; i < 3; i++)
+      tx.objectStore('points').put({
+        vessel,
+        time: start + i * 10000,
+        position: [-79.91 + i * 0.008, 9.36 + i * 0.007],
+        readings: { 'navigation.speedOverGround': 2 + i },
+      });
+    await new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error);
+    });
+    db.close();
+    return String(start);
+  });
+  await page.reload();
+  await open();
+  const trips = panel.getByRole('combobox');
+  await trips.selectOption(first);
+  await panel.getByRole('button', { name: 'Rename track' }).click();
+  const name = 'West <channel> & harbour';
+  await panel.getByLabel('Track name').fill(name);
+  await panel.getByRole('button', { name: 'Save name' }).click();
+  await expect(trips.locator('option:checked')).toContainText(name);
+  await page.reload();
+  await open();
+  await trips.selectOption(first);
+  await expect(trips.locator('option:checked')).toContainText(name);
+  await expect(page.getByLabel('Track speed legend')).toBeVisible();
+  await captureChart(page, 'tracks-' + info.project.name);
+  const download = page.waitForEvent('download');
+  await panel.getByRole('button', { name: 'Export GPX' }).click();
+  const file = await (await download).path();
+  const gpx = await readFile(file!, 'utf8');
+  expect(gpx).toContain('<name>West &lt;channel&gt; &amp; harbour</name>');
+  expect(gpx.match(/<trkpt /g)).toHaveLength(3);
+  await panel.getByRole('button', { name: 'Delete track' }).click();
+  await panel.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(trips).toHaveValue(first);
+  await panel.getByRole('button', { name: 'Delete track' }).click();
+  await expect(
+    panel.getByText('Delete 3 recorded fixes from this device?'),
+  ).toBeVisible();
+  await panel.getByRole('button', { name: 'Confirm delete' }).click();
+  await expect(trips.locator('option')).toHaveCount(1);
+  await expect(trips.locator('option:checked')).not.toContainText(name);
+  await page.reload();
+  await open();
+  await expect(trips.locator('option')).toHaveCount(1);
+});
+
+test('keep the latest track name when a second tab saves and recording continues', async ({
+  page,
+  context,
+}) => {
+  async function begin(tab: typeof page) {
+    await tab.goto('/');
+    await tab.getByRole('button', { name: 'Pages', exact: true }).click();
+    await tab.getByRole('button', { name: 'History', exact: true }).click();
+    await tab
+      .getByRole('button', { name: 'Rename track' })
+      .click({ timeout: 15000 });
+  }
+  await begin(page);
+  await page.getByLabel('Track name').fill('Stale draft');
+  const other = await context.newPage();
+  await begin(other);
+  await other.getByLabel('Track name').fill('Morning passage');
+  await other.getByRole('button', { name: 'Save name' }).click();
+  await expect(
+    other.getByRole('combobox').locator('option:checked'),
+  ).toContainText('Morning passage');
+  await page.getByRole('button', { name: 'Save name' }).click();
+  await expect(
+    page.getByText('Track name changed. Reopen it to continue.'),
+  ).toBeVisible();
+  await expect(page.getByLabel('Track name')).toHaveValue('Stale draft');
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(
+    page.getByRole('combobox').locator('option:checked'),
+  ).toContainText(/Morning passage · [2-9]\d*\s+fixes/, { timeout: 22000 });
+});
+
+test('group consecutive speed bands and cross the date line on the short arc', async () => {
+  const { savedTrackFeatures } = await import('../src/track-display');
+  const positions = [179.9, -179.9, -179.8, -179.7];
+  const result = savedTrackFeatures(
+    positions.map((lon, i): RecordPoint => ({
+      vessel: 'test',
+      time: i,
+      position: [lon, 0],
+      readings: i === 3 ? {} : { 'navigation.speedOverGround': 2 },
+    })),
+  );
+  expect(result.features).toHaveLength(2);
+  expect(result.features[0].geometry).toEqual({
+    type: 'LineString',
+    coordinates: [
+      [179.9, 0],
+      [180.1, 0],
+      [180.2, 0],
+    ],
+  });
+  expect(result.features[1].properties?.colour).toBe('#76828a');
+});

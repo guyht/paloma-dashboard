@@ -12,6 +12,7 @@
   } from 'maplibre-gl';
   import 'maplibre-gl/dist/maplibre-gl.css';
   import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+  import { savedTrackFeatures, speedBands } from './track-display';
   import type { RecordPoint } from './records';
   import { fields, limits, fieldGradient, type Overlay } from './weather';
   import type { Point } from './traffic';
@@ -44,6 +45,7 @@
     watch,
     anchorMode,
     planning,
+    browseTracks,
     replay,
     cursor,
     overlay,
@@ -68,6 +70,7 @@
     watch: Watch | null;
     anchorMode: boolean;
     planning: boolean;
+    browseTracks: boolean;
     replay: RecordPoint[];
     cursor: number;
     overlay: Overlay | null;
@@ -214,7 +217,7 @@
       );
     }
   }
-  function recenter() {
+  export function recenter() {
     if (!position || !map) return;
     following = true;
     map.jumpTo({ center: position });
@@ -356,15 +359,37 @@
   $effect(() => {
     if (!map || !coastReady) return;
     if (!planning || !editor.loadedPoints.length) return;
+    frameTrack(map, editor.loadedPoints);
+  });
+  function frameTrack(chart: Map, points: Point[]) {
     const bounds = new LngLatBounds();
-    let previous = editor.loadedPoints[0][0];
-    for (const [lon, lat] of editor.loadedPoints) {
+    let previous = points[0][0];
+    for (const [lon, lat] of points) {
       const wrapped = lon + 360 * Math.round((previous - lon) / 360);
       bounds.extend([wrapped, lat]);
       previous = wrapped;
     }
     following = false;
-    map.fitBounds(bounds, { padding: 48, duration: 0, maxZoom: 17 });
+    chart.fitBounds(bounds, {
+      padding: 48,
+      duration: 0,
+      maxZoom: points.length === 1 ? chart.getZoom() : 17,
+    });
+  }
+  let framedTrip: number | undefined;
+  $effect(() => {
+    if (!map || !coastReady) return;
+    const trip = browseTracks ? replay : [];
+    map
+      .getSource<GeoJSONSource>('saved-track')
+      ?.setData(savedTrackFeatures(trip));
+    const start = trip[0]?.time;
+    if (start !== undefined && start !== framedTrip)
+      frameTrack(
+        map,
+        trip.map((point) => point.position),
+      );
+    framedTrip = start;
   });
   $effect(() => {
     if (!map || !coastReady) return;
@@ -462,7 +487,7 @@
         properties: {},
         geometry: { type: 'Point', coordinates: replay[cursor].position },
       });
-    if (cursor > 0)
+    if (!browseTracks && cursor > 0)
       features.push({
         type: 'Feature',
         properties: {},
@@ -471,7 +496,7 @@
           coordinates: replay.slice(0, cursor + 1).map((r) => r.position),
         },
       });
-    if (cursor >= 0 && cursor < replay.length - 1)
+    if (!browseTracks && cursor >= 0 && cursor < replay.length - 1)
       features.push({
         type: 'Feature',
         properties: { after: true },
@@ -717,6 +742,16 @@
       </div>
     {/if}
   </div>
+  {#if browseTracks && replay.length > 1}
+    <div class="field-legend track-legend" aria-label="Track speed legend">
+      <strong>Recorded SOG · kn</strong>
+      <div>
+        {#each speedBands as band}<span>
+            <i style:background={band.colour}></i>{band.label}
+          </span>{/each}
+      </div>
+    </div>
+  {/if}
   {#if overlay}
     <div class="field-legend" aria-label="Weather field legend">
       <strong>{overlay.field} · {fields[overlay.field]}</strong>

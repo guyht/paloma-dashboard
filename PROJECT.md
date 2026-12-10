@@ -177,3 +177,13 @@ The Weather panel supports dated XYZ satellite scans with provider attribution, 
 | Desktop | iPad landscape | iPad portrait | Phone |
 |---|---|---|---|
 | [Satellite](evidence/iteration-14/satellite-desktop.png) | [Satellite](evidence/iteration-14/satellite-ipad-landscape.png) | [Satellite](evidence/iteration-14/satellite-ipad-portrait.png) | [Satellite](evidence/iteration-14/satellite-phone.png) |
+
+### Iteration 15 · saved tracks
+
+History lets the crew select a locally recorded trip, see its speed over ground along the charted track, rename it, export the named track to GPX and confirm deletion of its recorded interval. Opening a trip frames the chart once. Back to live returns to the boat. A missing speed reading uses a separate neutral band. Tracks crossing the date line follow the short arc. Names survive reload and further recording. Concurrent edits are checked within an IndexedDB transaction.
+
+| Desktop | iPad landscape | iPad portrait | Phone |
+|---|---|---|---|
+| [Tracks](evidence/iteration-15/tracks-desktop.png) | [Tracks](evidence/iteration-15/tracks-ipad-landscape.png) | [Tracks](evidence/iteration-15/tracks-ipad-portrait.png) | [Tracks](evidence/iteration-15/tracks-phone.png) |
+
+All 16 focused Chromium checks passed across the four viewport sizes. They exercised GPX download, edit conflicts between tabs, delete confirmation, retained fixes, speed bands and date-line geometry. The package installation check loaded the coastline and vessel speed in Signal K. Physical iPad and iPhone Safari checks remain open.

@@ -56,6 +56,14 @@ export function installChartLayers(chart: Map) {
       'circle-stroke-width': 2,
     },
   });
+  addCollection('saved-track');
+  chart.addLayer({
+    id: 'saved-track-line',
+    source: 'saved-track',
+    type: 'line',
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': ['get', 'colour'], 'line-width': 5 },
+  });
   addCollection('recording');
   chart.addLayer({
     id: 'track-history',

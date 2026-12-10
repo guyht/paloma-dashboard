@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TrackActions from './TrackActions.svelte';
   import ArchivedForecast from './ArchivedForecast.svelte';
   import type { Field, Overlay } from './weather';
   import { readHistoryWindow, atInstant } from './server-history';
@@ -27,29 +28,34 @@
     ontrack: (rows: RecordPoint[], index: number) => void;
   } = $props();
   let tracks = $state.raw<RecordPoint[][]>([]),
-    trip = $state(0),
+    trip = $state<number>(),
     index = $state(0),
     playing = $state(false),
     error = $state('');
+  let loadRevision = 0;
+  async function reloadTracks(id: string) {
+    const revision = ++loadRevision;
+    try {
+      const result = await readTracks(id);
+      if (revision !== loadRevision) return;
+      tracks = result;
+      if (!result.some((track) => track[0].time === trip)) {
+        trip = result[0]?.[0].time;
+        index = 0;
+        playing = false;
+      }
+      error = '';
+    } catch {
+      if (revision === loadRevision) error = 'Local recording unavailable';
+    }
+  }
   $effect(() => {
     const id = vessel;
     if (!id) return;
-    let active = true;
-    const load = () =>
-      readTracks(id)
-        .then((result) => {
-          if (active) {
-            tracks = result;
-            error = '';
-          }
-        })
-        .catch(() => {
-          if (active) error = 'Local recording unavailable';
-        });
-    load();
-    const timer = setInterval(load, 5000);
+    reloadTracks(id);
+    const timer = setInterval(() => reloadTracks(id), 5000);
     return () => {
-      active = false;
+      loadRevision++;
       clearInterval(timer);
       ontrack([], -1);
     };
@@ -95,7 +101,9 @@
     return null;
   });
   const rows = $derived(
-      instant === undefined ? (tracks[trip] ?? []) : (matched?.track ?? []),
+      instant === undefined
+        ? (tracks.find((track) => track[0].time === trip) ?? [])
+        : (matched?.track ?? []),
     ),
     record = $derived(rows[matched?.sample ?? index]);
   $effect(() => {
@@ -135,12 +143,17 @@
           playing = false;
         }}
       >
-        {#each tracks as t, i}<option value={i}>
-            {new Date(t[0].time).toLocaleString()} · {t.length} fixes
+        {#each tracks as t}<option value={t[0].time}>
+            {t.at(-1)?.trackName ?? new Date(t[0].time).toLocaleString()} · {t.length}
+            fixes
           </option>{/each}
       </select>
     </label>
   {/if}
+  {#if instant === undefined}{#key rows[0].time}<TrackActions
+        {rows}
+        onupdated={() => reloadTracks(vessel)}
+      />{/key}{/if}
   <p>
     <b>{distanceRun(rows).toFixed(2)} nm</b> · {Math.round(
       (rows.at(-1)!.time - rows[0].time) / 60000,

@@ -42,6 +42,11 @@ test('plot, edit and reload a route and waypoint via Signal K', async ({
     'data-visible-route-points',
     '3',
   );
+  await expect(page.getByRole('button', { name: /^WP 2/ })).toContainText(
+    'Approach ' + info.project.name,
+  );
+  await page.getByRole('button', { name: /^WP 2/ }).scrollIntoViewIfNeeded();
+  await captureChart(page, 'named-route-point-' + info.project.name);
   const redo = page.getByRole('button', { name: 'Redo', exact: true });
   await expect(redo).toBeDisabled();
   const lastPoint = page.getByRole('button', { name: /WP 3/ });

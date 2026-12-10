@@ -607,3 +607,7 @@ Touch selection uses the closest visible route point within 22 CSS pixels. Rapid
 ### Iteration 68 · inserting waypoints on crossing legs
 
 In Plan, tapping near a crossing inserts the new waypoint on the closest plotted leg. Waypoint selection takes priority. AIS markers stay visible and let taps through to the editor. Twelve Chromium checks passed across desktop, both iPad orientations and phone, covering both crossing legs, undo, ordinary insertion and vessel inspection in Sail. Type checks and the production build passed, and the preview served the updated build. [Screenshots](evidence/iteration-68/)
+
+### Iteration 69 · saved waypoint names in Plan
+
+The route list shows the names of saved waypoints at each matching coordinate alongside the point number. It uses the same catalogue as chart snapping. The route save and reload scenario verified the label in Chromium across four viewport profiles. Type checks and the production build passed, and the live preview served the build. [Screenshots](evidence/iteration-69/)

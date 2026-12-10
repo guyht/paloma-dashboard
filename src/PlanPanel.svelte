@@ -60,8 +60,9 @@
       listResources('waypoints'),
     ]);
   }
+  const namedLocations = $derived(waypointLocations(waypoints));
   $effect(() => {
-    onsnapmarks([...waypointLocations(waypoints).values()]);
+    onsnapmarks([...namedLocations.values()]);
     return () => onsnapmarks([]);
   });
   function report(error: unknown) {
@@ -150,12 +151,14 @@
       >
         Cancel placement
       </button>{/if}
-    {#each editor.points as p, i}<button
+    {#each editor.points as p, i}
+      {@const mark = namedLocations.get([p[0], p[1]].toString())}
+      <button
         class="target-row"
         aria-pressed={editor.selected === i}
         onclick={() => (editor.selected = i)}
       >
-        <b>WP {i + 1}</b><span>
+        <b>WP {i + 1}{mark ? ' · ' + mark.name : ''}</b><span>
           {i
             ? legs[i - 1].nm.toFixed(2) +
               ' nm · ' +
@@ -281,6 +284,10 @@
 </aside>
 
 <style>
+  .target-row b {
+    overflow-wrap: anywhere;
+    text-align: start;
+  }
   dialog {
     width: min(24rem, calc(100vw - 2rem));
     padding: 1rem;

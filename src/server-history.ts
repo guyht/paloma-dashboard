@@ -62,7 +62,16 @@ export async function readHistoryWindow(
 }
 
 export function atInstant(rows: RecordPoint[], instant: number) {
-  const sample = rows.findIndex((row) => Math.abs(row.time - instant) <= 5000);
+  let sample = -1;
+  let closest = Infinity;
+  for (const [index, row] of rows.entries()) {
+    const distance = Math.abs(row.time - instant);
+    if (distance <= 5000 && distance < closest) {
+      closest = distance;
+      sample = index;
+    }
+    if (row.time >= instant) break;
+  }
   if (sample < 0) return null;
   let first = sample,
     last = sample;

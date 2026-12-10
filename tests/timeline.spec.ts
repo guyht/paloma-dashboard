@@ -41,6 +41,8 @@ test('scrub across recorded and forecast time while keeping the live vessel', as
 test('inspect a server-recorded fix and its matching instruments', async ({
   page,
 }, info) => {
+  let earlierOffset = -4;
+  const laterOffset = 1;
   await page.route('**/signalk/v2/api/history/values?**', (route) => {
     const q = new URL(route.request().url()).searchParams;
     const t = Date.parse(q.get('from')!) + 7200000;
@@ -54,11 +56,12 @@ test('inspect a server-recorded fix and its matching instruments', async ({
           { path: 'environment.wind.speedTrue' },
         ],
         data: Array.from({ length: 181 }, (_, i) => {
-          const seconds = (i - 120) * 10;
+          const offset = (i - 120) * 10;
+          const seconds = offset === -10 ? earlierOffset : offset === 0 ? laterOffset : offset;
           return [
             new Date(t + seconds * 1000).toISOString(),
             [-79.99 + seconds * 0.00003, 9.38 + seconds * 0.000015],
-            12.7,
+            seconds === earlierOffset ? 11.3 : 12.7,
             3.4,
             8.5,
           ];
@@ -78,7 +81,11 @@ test('inspect a server-recorded fix and its matching instruments', async ({
   await expect(
     page.locator('dd').filter({ hasText: /09° .*′ N · 079° .*′ W/ }),
   ).toBeVisible();
+  await page.getByText('12.7 m', { exact: true }).scrollIntoViewIfNeeded();
   await captureChart(page, 'recorded-' + info.project.name);
+  earlierOffset = -laterOffset;
+  await page.getByLabel('Viewing time').fill('-3');
+  await expect(page.getByText('11.3 m', { exact: true })).toBeVisible();
   await expect(
     page.getByLabel('Vessel position', { exact: true }),
   ).toBeVisible();

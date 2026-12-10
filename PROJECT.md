@@ -791,3 +791,7 @@ Replay distinguishes a successful search with no recorded fix from an unavailabl
 ### Iteration 114 · archived wind and current bearings
 
 Replay shows wind origin and current set in degrees true when a saved forecast has vector data at the recorded position. Entering history retains the field displayed by Weather, including a field automatically selected when the preferred field is unavailable. Eight offline replay checks passed across the desktop, iPad landscape, iPad portrait and phone Chromium layouts. The checks cover both bearing conventions, loss of position coverage and recovery after a failed history request. Type checking, production build and preview verification passed. [Screenshots](evidence/iteration-114/)
+
+### Iteration 115 · nearest recorded fix at the replay cursor
+
+When more than one recorded fix falls within five seconds of the cursor, replay uses the closest timestamp. An exact tie selects the earlier fix. Position and instrument readings come from that same sample. The regression exercised a fix four seconds before the cursor and one second after it, then checked the tie case. Four Chromium viewport checks, type checking, the production build and preview verification passed. [Screenshots](evidence/iteration-115/)

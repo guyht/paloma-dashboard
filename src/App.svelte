@@ -50,6 +50,7 @@
   ] as const;
   let page = $state<(typeof pages)[number]>('Chart'),
     menu = $state(false),
+    strikes = $state.raw<Point[]>([]),
     overlay = $state.raw<Overlay | null>(null),
     picked = $state<Point>();
   const notes = new ChartNotes();
@@ -252,6 +253,7 @@
       planning={page === 'Chart' && mode === 'Plan'}
       {replay}
       {cursor}
+      strikes={page === 'Weather' ? strikes : []}
       overlay={page === 'Weather' || (page === 'History' && selectedInstant)
         ? overlay
         : null}
@@ -312,6 +314,7 @@
               }}
             />
           {:else}<WeatherPanel
+              onpoints={(points) => (strikes = points)}
               display={weatherViews[mode]}
               onchange={(patch) => {
                 weatherViews[mode] = { ...weatherViews[mode], ...patch };

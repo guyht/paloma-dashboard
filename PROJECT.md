@@ -93,7 +93,7 @@ A 60-case Chromium verification passed on the four layouts. The release rehearsa
 
 ### Outstanding coverage
 
-Lightning and satellite overlays remain open. Local replay of visited model frames is covered in iteration 10. The Signal K History API integration still needs a check against an onboard history database. Local chart annotations are covered in iteration 12. Upwind laylines are covered in iteration 11. Saved waypoint details are covered in iteration 9. Test coverage on physical iPads and phones, Safari, onboard hardware and non-simulated sensor and weather feeds remains outstanding.
+Satellite imagery remains open. Lightning observations and strike replay are covered in iteration 13. Local replay of visited model frames is covered in iteration 10. The Signal K History API integration still needs a check against an onboard history database. Local chart annotations are covered in iteration 12. Upwind laylines are covered in iteration 11. Saved waypoint details are covered in iteration 9. Test coverage on physical iPads and phones, Safari, onboard hardware and non-simulated sensor and weather feeds remains outstanding.
 
 ### Iteration 8 · shared weather and history timeline
 
@@ -157,3 +157,15 @@ The Chart notes page supports placement, editing, moving and confirmed deletion.
 Notes, routes and waypoints generate UUIDv4 identifiers with Web Crypto random bytes. This supports a helm served over plain HTTP on a boat's LAN. A mobile Chromium smoke check used an insecure origin, verified the browser omitted the secure-context UUID method and saved a note. The Signal K package installation check also loaded the chart and vessel speed.
 
 All 20 focused Chromium tests passed across desktop, iPad landscape, iPad portrait and phone. They covered note editing and concurrent writes, route editing, waypoint persistence and GPX export. Static checks returned zero errors and warnings.
+
+### Iteration 13 · lightning observations
+
+Weather can display a 15-minute lightning frame alongside the selected forecast. Gold markers show reported strikes. The panel gives the observation window and distinguishes an empty report, an expired frame and an unavailable feed. At Now, the manifest refreshes every minute. The chart clears an expired frame even when the next request fails. Moving to forecast time hides observations. Replay shows strikes in timestamp order through the 15-minute window, advancing one observation minute every 600 ms.
+
+The weather manifest accepts an optional lightning layer with bounds and dated frame URLs. Each frame contains a points array of longitude, latitude and UTC strike time. Point counts, coordinates, coverage and observation times are validated before rendering. A standalone lightning feed can load without forecast grids. The bench feed provides two simulated strikes near Colón.
+
+| Desktop | iPad landscape | iPad portrait | Phone |
+|---|---|---|---|
+| [Lightning](evidence/iteration-13/lightning-desktop.png) | [Lightning](evidence/iteration-13/lightning-ipad-landscape.png) | [Lightning](evidence/iteration-13/lightning-ipad-portrait.png) | [Lightning](evidence/iteration-13/lightning-phone.png) |
+
+The weather regression run passed 28 tests across four Chromium viewports. The subsequent lightning suite passed 12 cases covering replay controls, stale and invalid observations and expiry with the page open. The installed package loaded its chart and live vessel speed through Signal K. In the running preview, a separate check observed the rendered marker count advance from zero to one to two during strike replay.

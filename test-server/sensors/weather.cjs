@@ -23,11 +23,36 @@ module.exports = function weatherRoutes(router) {
           url: field + '/' + i + '.json',
         })),
       };
+    const observed = Math.floor(Date.now() / 60000) * 60000;
+    layers.lightning = {
+      bounds: [-81, 8.8, -79, 10.2],
+      frames: [
+        {
+          valid: new Date(observed).toISOString(),
+          url: 'observations/' + observed + '.json',
+        },
+      ],
+    };
     res.json({
       v: 1,
       source: 'Simulated coastal forecast',
       maxAgeMinutes: 720,
       layers,
+    });
+  });
+  router.get('/weather/observations/:time.json', (req, res) => {
+    const observed = Number(req.params.time);
+    if (
+      !Number.isSafeInteger(observed) ||
+      observed < Date.now() - 900000 ||
+      observed > Date.now()
+    )
+      return res.sendStatus(404);
+    res.json({
+      points: [
+        [-79.969, 9.422, new Date(observed - 180000).toISOString()],
+        [-79.843, 9.405, new Date(observed - 60000).toISOString()],
+      ],
     });
   });
   router.get('/weather/:field/:frame.json', (req, res) => {

@@ -1,3 +1,4 @@
+import { lightningLayer, type LightningLayer } from './lightning';
 import { forecastResponse } from './forecast-cache';
 import type { Point } from './traffic';
 export const fields = {
@@ -20,6 +21,7 @@ export const fields = {
 export type Field = keyof typeof fields;
 export interface WeatherDisplay {
   field: Field;
+  lightning: boolean;
   arrows: boolean;
   isobars: boolean;
   route: boolean;
@@ -29,6 +31,7 @@ export interface WeatherDisplay {
 export function weatherDisplay(field: Field): WeatherDisplay {
   return {
     field,
+    lightning: false,
     arrows: true,
     isobars: false,
     route: true,
@@ -45,6 +48,7 @@ export interface Layer {
   frames: { valid: string; url: string }[];
 }
 export interface Manifest {
+  lightning?: LightningLayer;
   source: string;
   maxAgeMinutes: number;
   cached: boolean;
@@ -112,11 +116,14 @@ export async function loadManifest(signal: AbortSignal): Promise<Manifest> {
         origin: { manifest: endpoint.href, source: raw.source, field: key },
       };
   }
-  if (!Object.keys(layers).length) throw Error('No supported weather fields');
+  const lightning = lightningLayer(raw.layers.lightning, endpoint);
+  if (!lightning && !Object.keys(layers).length)
+    throw Error('No supported weather fields');
   await save?.(raw);
   return {
     source: raw.source,
     cached,
+    lightning,
     maxAgeMinutes: raw.maxAgeMinutes,
     layers,
   };

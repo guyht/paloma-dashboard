@@ -29,6 +29,7 @@
   import { feature } from 'topojson-client';
   let {
     mark,
+    strikes,
     annotations,
     noteFocus,
     onnoteselect,
@@ -71,6 +72,7 @@
     onpick: (p: Point) => void;
     editor: RouteEditor;
     course: Course | null;
+    strikes: Point[];
     annotations: ChartNote[];
     noteFocus?: Point;
     onnoteselect: (id: string) => void;
@@ -137,6 +139,7 @@
     measurement.length === 2 ? leg(measurement[0], measurement[1]) : null,
   );
   let coastReady = $state(false);
+  let visibleStrikes = $state(0);
   let visibleRoutePoints = $state(0),
     visibleLaylines = $state(0);
   let charts = $state<RasterChart[]>([]);
@@ -233,6 +236,12 @@
         else editor.place([event.lngLat.wrap().lng, event.lngLat.lat]);
       });
       chart.on('idle', () => {
+        if (chart.getLayer('lightning'))
+          visibleStrikes = new Set(
+            chart
+              .queryRenderedFeatures({ layers: ['lightning'] })
+              .map((f) => f.properties.index),
+          ).size;
         if (chart.getLayer('layline-port')) {
           visibleLaylines = new Set(
             chart
@@ -380,6 +389,17 @@
         id === 'isobars' ? 0.85 : overlay.opacity,
       );
     }
+  });
+  $effect(() => {
+    if (!map || !coastReady) return;
+    map.getSource<GeoJSONSource>('lightning')?.setData({
+      type: 'FeatureCollection',
+      features: strikes.map((coordinates, index) => ({
+        type: 'Feature',
+        properties: { index },
+        geometry: { type: 'Point', coordinates },
+      })),
+    });
   });
   $effect(() => {
     if (!map || !coastReady) return;
@@ -568,6 +588,7 @@
 <section
   class="chart"
   data-ready={coastReady}
+  data-visible-strikes={visibleStrikes}
   data-visible-laylines={visibleLaylines}
   data-visible-route-points={visibleRoutePoints}
   aria-label="Vessel position map"

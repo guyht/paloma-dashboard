@@ -24,6 +24,18 @@ export function installChartLayers(chart: Map) {
       'line-dasharray': [4, 3],
     },
   });
+  addCollection('lightning');
+  chart.addLayer({
+    id: 'lightning',
+    type: 'circle',
+    source: 'lightning',
+    paint: {
+      'circle-radius': 5,
+      'circle-color': '#ffca4b',
+      'circle-stroke-width': 2,
+      'circle-stroke-color': '#52361d',
+    },
+  });
   addCollection('route');
   chart.addLayer({
     id: 'route-line',

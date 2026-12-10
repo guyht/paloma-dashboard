@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LightningOverlay from './LightningOverlay.svelte';
   import { drawIsobars } from './isobars';
   import { onMount } from 'svelte';
   import {
@@ -21,6 +22,7 @@
     onchange,
     point,
     instant,
+    onpoints,
     onoverlay,
   }: {
     now: number;
@@ -28,6 +30,7 @@
     onchange: (patch: Partial<WeatherDisplay>) => void;
     instant?: number;
     point?: Point;
+    onpoints: (p: Point[]) => void;
     onoverlay: (overlay: Overlay | null) => void;
   } = $props();
   let manifest = $state.raw<Manifest>(),
@@ -57,14 +60,25 @@
   );
   onMount(() => {
     const cancel = new AbortController();
-    loadManifest(cancel.signal)
-      .then((m) => {
-        manifest = m;
-      })
-      .catch(() => {
-        if (!cancel.signal.aborted) error = 'Weather feed unavailable';
-      });
+    async function refresh() {
+      try {
+        const next = await loadManifest(
+          AbortSignal.any([cancel.signal, AbortSignal.timeout(8000)]),
+        );
+        if (
+          !cancel.signal.aborted &&
+          JSON.stringify(manifest) !== JSON.stringify(next)
+        )
+          manifest = next;
+      } catch {
+        if (!cancel.signal.aborted && !manifest)
+          error = 'Weather feed unavailable';
+      }
+    }
+    refresh();
+    const timer = setInterval(refresh, 60000);
     return () => {
+      clearInterval(timer);
       cancel.abort();
       onoverlay(null);
     };
@@ -217,4 +231,15 @@
         ? 'No coverage'
         : '—'}
   </strong>
-{/if}{#if error}<p role="status">{error}</p>{/if}
+{/if}
+{#if manifest}
+  {#if !layer}<p>{manifest.source}</p>{/if}
+  <LightningOverlay
+    layer={manifest.lightning}
+    enabled={display.lightning}
+    onchange={(lightning) => onchange({ lightning })}
+    {now}
+    {instant}
+    {onpoints}
+  />{/if}
+{#if error}<p role="status">{error}</p>{/if}

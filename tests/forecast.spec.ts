@@ -179,3 +179,54 @@ test('Back to now clears forecasts outside the field coverage window', async ({
   await expect(legend).toHaveCount(0);
   await expect(panel.getByText(/Forecast valid/)).toHaveCount(0);
 });
+
+test('show the latest observed radar scan only at Now', async ({
+  page,
+}, info) => {
+  let fresh = true;
+  await page.route('**/weather/manifest.json', async (route) => {
+    const manifest = await (await route.fetch()).json();
+    const wind = manifest.layers.wind;
+    manifest.layers.radar = {
+      ...wind,
+      maxAgeMinutes: 15,
+      frames: [fresh ? -5 : -20, 2].map((minutes, i) => ({
+        valid: new Date(Date.now() + minutes * 60000).toISOString(),
+        url: 'radar-scan-' + i + '.json',
+      })),
+    };
+    await route.fulfill({ json: manifest });
+  });
+  await page.route('**/weather/radar-scan-*.json', (route) =>
+    route.fulfill({
+      json: {
+        values: Array(320).fill(
+          route.request().url().endsWith('0.json') ? 24 : 60,
+        ),
+      },
+    }),
+  );
+  const panel = page.getByRole('complementary', { name: 'Weather forecast' });
+  async function openRadar() {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Pages' }).click();
+    await page.getByRole('button', { name: 'Weather', exact: true }).click();
+    await panel.getByLabel('Weather field').selectOption('radar');
+  }
+  await openRadar();
+  const legend = page.getByLabel('Weather field legend');
+  await expect(panel).toContainText('Radar observed');
+  await expect(legend).toContainText('Observed radar · dBZ');
+  await expect(panel.locator('strong')).toHaveText('24.0 dBZ');
+  await panel.getByText(/Radar observed/).scrollIntoViewIfNeeded();
+  await captureChart(page, 'observed-radar-' + info.project.name);
+  await panel.getByLabel('Viewing time').fill('3');
+  await expect(panel).toContainText('Radar observations are available at Now');
+  await expect(legend).toHaveCount(0);
+  await panel.getByRole('button', { name: 'Back to now' }).click();
+  await expect(legend).toBeVisible();
+  fresh = false;
+  await openRadar();
+  await expect(panel).toContainText('No recent radar scan');
+  await expect(legend).toHaveCount(0);
+});

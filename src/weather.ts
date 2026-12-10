@@ -50,6 +50,7 @@ export interface Layer {
   width: number;
   height: number;
   run?: string;
+  maxAgeMinutes?: number;
   frames: { valid: string; url: string }[];
 }
 export interface Manifest {
@@ -161,7 +162,10 @@ export async function loadFrame(
     1800000;
   const { width, height, bounds, origin, run } = layer;
   const info =
-    origin && run && Number.isFinite(Date.parse(run))
+    origin &&
+    origin.field !== 'radar' &&
+    run &&
+    Number.isFinite(Date.parse(run))
       ? {
           ...origin,
           run,
@@ -279,6 +283,16 @@ export function coversForecastTime(layer: Layer, time: number) {
     time >= Date.parse(layer.frames[0].valid) &&
     time <= Date.parse(layer.frames.at(-1)!.valid)
   );
+}
+
+export function radarFrameIndex(layer: Layer, now: number) {
+  const maxAge = (layer.maxAgeMinutes ?? 30) * 60000;
+  if (!Number.isFinite(maxAge) || maxAge <= 0) return -1;
+  for (let i = layer.frames.length - 1; i >= 0; i--) {
+    const age = now - Date.parse(layer.frames[i].valid);
+    if (age >= 0) return age < maxAge ? i : -1;
+  }
+  return -1;
 }
 
 export function nearestFrame(layer: Layer, time: number) {

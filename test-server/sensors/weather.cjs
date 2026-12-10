@@ -34,6 +34,13 @@ module.exports = function weatherRoutes(router) {
       ],
     };
     const scan = Math.floor(observed / 600000) * 600000;
+    layers.radar = {
+      bounds: [-81, 8.8, -79, 10.2],
+      width: 20,
+      height: 16,
+      maxAgeMinutes: 30,
+      frames: [{ valid: new Date(scan).toISOString(), url: 'radar/' + scan + '.json' }],
+    };
     layers.satellite = {
       bounds: [-81, 8.8, -79, 10.2],
       minzoom: 7,
@@ -81,6 +88,16 @@ module.exports = function weatherRoutes(router) {
         [-79.843, 9.405, new Date(observed - 60000).toISOString()],
       ],
     });
+  });
+  router.get('/weather/radar/:scan.json', (req, res) => {
+    const scan = Number(req.params.scan);
+    const age = Date.now() - scan;
+    if (!Number.isSafeInteger(scan) || age < 0 || age >= 1800000)
+      return res.sendStatus(404);
+    const values = Array.from({ length: 320 }, (_, i) =>
+      Math.max(0, 48 - 8 * Math.hypot(i % 20 - 10, Math.floor(i / 20) - 8)),
+    );
+    res.json({ values });
   });
   router.get('/weather/:field/:frame.json', (req, res) => {
     const { field, frame } = req.params;

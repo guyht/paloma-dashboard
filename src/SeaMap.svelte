@@ -1022,7 +1022,7 @@
   {/if}
   {#if overlay}
     <div class="field-legend" aria-label="Weather field legend">
-      <strong>{overlay.field} · {fields[overlay.field]}</strong>
+      <strong>{overlay.field === 'radar' ? 'Observed radar' : overlay.field} · {fields[overlay.field]}</strong>
       <div class="legend-ramp" style:background={fieldGradient}></div>
       <div class="legend-limits">
         <span>{limits[overlay.field][0]}</span><span>

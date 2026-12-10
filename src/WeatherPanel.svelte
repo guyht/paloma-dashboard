@@ -12,6 +12,7 @@
     fieldImage,
     sample,
     nearestFrame,
+    radarFrameIndex,
     type Field,
     type WeatherDisplay,
     type Manifest,
@@ -50,12 +51,19 @@
       : display.field,
   );
   const layer = $derived(manifest?.layers[field]),
-    index = $derived(layer ? nearestFrame(layer, instant ?? now) : 0),
+    index = $derived(
+      !layer
+        ? -1
+        : field === 'radar'
+          ? instant === undefined
+            ? radarFrameIndex(layer, now)
+            : -1
+          : nearestFrame(layer, instant ?? now),
+    ),
     beyond = $derived(
       !!layer &&
         (field === 'radar'
-          ? instant !== undefined &&
-            instant > Date.parse(layer.frames.at(-1)!.valid)
+          ? index < 0
           : !coversForecastTime(layer, instant ?? now)),
     ),
     valid = $derived(layer?.frames[index]?.valid);
@@ -67,7 +75,8 @@
     timeZone: 'UTC',
   });
   const stale = $derived(
-    layer?.run &&
+    field !== 'radar' &&
+      layer?.run &&
       manifest &&
       now - Date.parse(layer.run) > manifest.maxAgeMinutes * 60000,
   );
@@ -188,9 +197,12 @@
 
 {#if manifest && layer}<p>{manifest.source}{stale ? ' · Stale run' : ''}</p>
   {#if manifest.cached || grid?.cached}<p role="status">
-      Cached forecast · {layer.run
-        ? new Date(layer.run).toLocaleString()
-        : 'Run time unknown'}
+      {field === 'radar'
+        ? 'Cached radar feed'
+        : 'Cached forecast'}{#if field !== 'radar'}
+        · {layer.run
+          ? new Date(layer.run).toLocaleString()
+          : 'Run time unknown'}{/if}
     </p>{/if}
   <label>
     Weather field<select
@@ -209,13 +221,21 @@
         </option>{/each}
     </select>
   </label>
-  {#if beyond}<p role="status">No forecast for this time</p>
+  {#if beyond}<p role="status">
+      {field === 'radar'
+        ? instant === undefined
+          ? 'No recent radar scan'
+          : 'Radar observations are available at Now'
+        : 'No forecast for this time'}
+    </p>
     {#if field !== 'radar'}<p>
         Forecast window · {utc.format(Date.parse(layer.frames[0].valid))} – {utc.format(
           Date.parse(layer.frames.at(-1)!.valid),
         )} UTC
       </p>{/if}{:else}<p>
-      Forecast valid · {utc.format(Date.parse(valid!))} UTC
+      {field === 'radar' ? 'Radar observed' : 'Forecast valid'} · {utc.format(
+        Date.parse(valid!),
+      )} UTC
     </p>{/if}
   <label>
     Overlay opacity<input

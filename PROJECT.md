@@ -571,3 +571,7 @@ Sail labels the active waypoint on the chart and draws the arrival boundary at t
 ### Iteration 59 · forecast coverage at the selected time
 
 Weather and Passage share the model coverage check. Returning the timeline to Now clears a model overlay when the current time precedes its first frame or follows its last. The panel shows the coverage window in UTC. Back to now returns keyboard focus to the timeline. Sixteen Chromium checks passed across all four layouts, covering both coverage boundaries, in-range inspection, passage sampling and cached forecast access. Type checking and the production build passed. [Screenshots](evidence/iteration-59/)
+
+### Iteration 60 · observed coastal radar
+
+Weather uses the newest radar scan at or before Now within the feed’s age limit (30 minutes by default). The panel labels the scan time in UTC and clears the overlay for an expired scan or a forecast time. The preview bench supplies simulated reflectivity in dBZ. Eight Chromium checks passed across desktop, iPad portrait and landscape, and phone. Type checking and the production build passed. The preview served the built app, radar manifest and scan grid. [Screenshots](evidence/iteration-60/)

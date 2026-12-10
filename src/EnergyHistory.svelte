@@ -1,7 +1,16 @@
 <script lang="ts">
   import { recordingInterval, type RecordPoint } from './records';
+  import {
+    readEnergyHistory,
+    energySampleInterval,
+    type EnergySample,
+  } from './energy-history';
   import { prettyValue } from './systems';
-  let { history, now }: { history: RecordPoint[]; now: number } = $props();
+  let {
+    history,
+    now,
+    vessel,
+  }: { history: RecordPoint[]; now: number; vessel: string } = $props();
   const channels = [
     {
       path: 'electrical.batteries.house.voltage',
@@ -21,21 +30,64 @@
   ];
   let channel = $state(channels[0]);
   const day = 86400000;
-  const end = $derived(Math.floor(now / recordingInterval) * recordingInterval);
   const clock = new Intl.DateTimeFormat('en-GB', {
     hour: '2-digit',
     minute: '2-digit',
     timeZone: 'UTC',
   });
+  let source = $state('This device');
+  let attempt = $state(0);
+  let remote = $state.raw<EnergySample[]>([]);
+  let loadState = $state<'loading' | 'ready' | 'error'>('loading');
+  const minute = $derived(
+    Math.floor(now / energySampleInterval) * energySampleInterval,
+  );
+  const end = $derived(
+    source === 'Signal K'
+      ? minute
+      : Math.floor(now / recordingInterval) * recordingInterval,
+  );
+  $effect(() => {
+    remote = [];
+    if (source !== 'Signal K' || !vessel) return;
+    void attempt;
+    const controller = new AbortController();
+    loadState = 'loading';
+    readEnergyHistory(
+      vessel,
+      channel.path,
+      minute,
+      AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
+    )
+      .then((samples) => {
+        if (controller.signal.aborted) return;
+        remote = samples;
+        loadState = 'ready';
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) loadState = 'error';
+      });
+    return () => controller.abort();
+  });
   const chart = $derived.by(() => {
-    const samples = history.filter(
-      (row) =>
-        row.time >= end - day &&
-        row.time <= end &&
-        Number.isFinite(row.readings[channel.path]),
-    );
+    const interval =
+      source === 'Signal K' ? energySampleInterval : recordingInterval;
+    const samples =
+      source === 'Signal K'
+        ? remote
+        : history
+            .filter(
+              (row) =>
+                row.time >= end - day &&
+                row.time <= end &&
+                Number.isFinite(row.readings[channel.path]),
+            )
+            .map((row) => ({
+              time: row.time,
+              value: row.readings[channel.path],
+            }));
     if (!samples.length) return;
-    const values = samples.map((row) => row.readings[channel.path]);
+    const values = samples.map((row) => row.value);
     const low = Math.min(...values),
       high = Math.max(...values);
     const segments: string[] = [];
@@ -47,7 +99,7 @@
       const point = x.toFixed(2) + ' ' + y.toFixed(2);
       // Round line caps keep even a single recorded sample visible.
       segments.push(
-        sample.time - previousTime > recordingInterval
+        sample.time - previousTime > interval
           ? 'M' + point + 'l0 0'
           : 'L' + point,
       );
@@ -57,6 +109,12 @@
   });
 </script>
 
+<label>
+  History source
+  <select bind:value={source}>
+    <option>This device</option><option disabled={!vessel}>Signal K</option>
+  </select>
+</label>
 <label>
   Last 24 hours
   <select bind:value={channel}>
@@ -87,12 +145,21 @@
       <span>24 h ago</span><span>12 h ago</span><span>Now</span>
     </div>
     <p>
-      Last recorded {prettyValue(
-        chart.latest.readings[channel.path],
-        channel.unit,
-      )} · {clock.format(chart.latest.time)} UTC
+      Last recorded {prettyValue(chart.latest.value, channel.unit)} · {clock.format(
+        chart.latest.time,
+      )} UTC
     </p>
   </figure>
+{:else if source === 'Signal K'}
+  {#if loadState === 'error'}<p role="status">
+      Signal K energy history unavailable
+    </p>
+    <button onclick={() => attempt++}>Retry energy history</button>
+  {:else}<p role="status">
+      {loadState === 'loading'
+        ? 'Loading energy history…'
+        : 'No recorded values for this channel'}
+    </p>{/if}
 {:else}<p>Awaiting recorded samples</p>{/if}
 
 <style>

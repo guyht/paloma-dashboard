@@ -77,6 +77,24 @@ test('adjust either end of a chart measurement and reset it', async ({
 test('plot recorded battery charge on a full day axis with gaps', async ({
   page,
 }, info) => {
+  // This scenario seeds charge history; a concurrent live SOC sample would
+  // legitimately change its expected high, last value and segment count.
+  await page.routeWebSocket('**/signalk/v1/stream*', (socket) => {
+    const server = socket.connectToServer();
+    server.onMessage((raw) => {
+      if (typeof raw !== 'string') return socket.send(raw);
+      const frame = JSON.parse(raw);
+      for (const update of frame.updates ?? []) {
+        if (Array.isArray(update.values))
+          update.values = update.values.filter(
+            (field: { path: string }) =>
+              field.path !==
+              'electrical.batteries.house.capacity.stateOfCharge',
+          );
+      }
+      socket.send(JSON.stringify(frame));
+    });
+  });
   await page.goto('/');
   await page.getByRole('button', { name: 'Pages' }).click();
   await page.getByRole('button', { name: 'Energy', exact: true }).click();
@@ -129,4 +147,55 @@ test('plot recorded battery charge on a full day axis with gaps', async ({
   expect(starts[1]).toBeCloseTo(223.5, 0);
   await figure.scrollIntoViewIfNeeded();
   await captureChart(page, 'energy-history-' + info.project.name);
+});
+
+test('read vessel energy history without a position and retry the selected channel', async ({
+  page,
+}, info) => {
+  let offline = false;
+  await page.route('**/signalk/v2/api/history/values?*', (route) => {
+    if (offline) return route.fulfill({ status: 503 });
+    const query = new URL(route.request().url()).searchParams;
+    const path = query.get('paths')!.split(':')[0];
+    const end = Date.parse(query.get('to')!);
+    const t = (minutes: number) =>
+      new Date(end - minutes * 60000).toISOString();
+    return route.fulfill({
+      json: {
+        context: query.get('context'),
+        values: [{ path }],
+        data: [
+          [t(2), 0],
+          [t(7), 99],
+          [t(7), 25],
+          [t(1), null],
+          [t(1500), 200],
+          [t(-10), 100],
+        ],
+      },
+    });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Pages' }).click();
+  await page.getByRole('button', { name: 'Energy', exact: true }).click();
+  const panel = page.getByRole('complementary', { name: 'Energy' });
+  await panel.getByLabel('History source').selectOption('Signal K');
+  const figure = panel.getByRole('figure', { name: 'Recorded energy history' });
+  await expect(figure).toContainText('Low 0 V · High 25 V');
+  await expect(figure).toContainText('Last recorded 0 V');
+  expect(
+    (await figure.locator('path').getAttribute('d'))?.match(/M/g),
+  ).toHaveLength(2);
+  offline = true;
+  await panel
+    .getByLabel('Last 24 hours')
+    .selectOption({ label: 'House power · W' });
+  await expect(panel.getByRole('status')).toHaveText(
+    'Signal K energy history unavailable',
+  );
+  offline = false;
+  await panel.getByRole('button', { name: 'Retry energy history' }).click();
+  await expect(figure).toContainText('Low 0 W · High 25 W');
+  await figure.scrollIntoViewIfNeeded();
+  await captureChart(page, 'server-energy-' + info.project.name);
 });

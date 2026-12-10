@@ -113,7 +113,7 @@
         </small>
       {:else}<p>{overnight?.message ?? 'Awaiting live readings'}</p>{/if}
     </article>
-    <EnergyHistory {history} {now} />
+    <EnergyHistory {history} {now} {vessel} />
     {#if historyError}<p role="status">Local recording unavailable</p>{/if}
   {/if}
   {#if !energy && view === 'Alerts'}

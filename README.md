@@ -70,7 +70,7 @@ In **Pages → Vessel**, choose **Alerts** in the View selector. Active Signal K
 
 After sunset, Pages → Energy estimates house-bank charge at local sunrise using the latest position, measured charge, signed net current and reported bank capacity. The estimate assumes the current stays constant.
 
-Pages → Energy plots recorded house voltage, power or charge percentage over the last 24 hours. A gap indicates a missing recording. The chart shows the lowest and highest values and the latest recorded value with its UTC time.
+Pages → Energy plots recorded house voltage, power or charge percentage over the last 24 hours. A gap indicates a missing recording. The chart shows the lowest and highest values and the latest recorded value with its UTC time. Choose **Signal K** under **History source** to read minute samples from the vessel’s history provider, including times when this device was closed or the vessel had no GPS fix.
 
 Pages → History lists the trips saved on this device over the last seven days. Each row shows its UTC time range, distance, average recorded speed over ground and fix count. Select a trip to review its fixes, rename it or export it as GPX.
 

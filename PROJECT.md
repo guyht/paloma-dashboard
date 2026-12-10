@@ -1063,3 +1063,9 @@ The review command packages the Playwright HTML report and its attachments into 
 Vessel → Alerts can show all reports, warnings and higher, or alarms and emergencies. The severity selection persists on this device and reports the visible and total active counts when reports are filtered. The selection controls this list only.
 
 The persistence, thresholds, active count and return to all reports passed on all four Chromium layouts. Strict checking and the production build passed. [Screenshots](evidence/iteration-178/)
+
+### Iteration 179 · vessel-side energy history
+
+Energy offers the local recording and a Signal K history provider as sources for the 24-hour graph. The provider request asks for minute samples of the selected electrical path without requiring a navigation fix. Gaps, missing channels and failed requests are shown explicitly. The local-history test now isolates its seeded charge values from live shunt readings.
+
+Eight local and server-history checks passed across the four Chromium viewports, using controlled server responses for unordered samples, zero readings, missing values and provider recovery. Strict checking and the production build passed. [Screenshots](evidence/iteration-179/)

@@ -13,6 +13,9 @@ const screens = [
   { name: 'phone', width: 390, height: 844 },
 ];
 export default defineConfig({
+  metadata: process.env.HELM_REVIEW_PROVENANCE
+    ? JSON.parse(process.env.HELM_REVIEW_PROVENANCE)
+    : {},
   testDir: './tests',
   workers: 1,
   timeout: 60000,

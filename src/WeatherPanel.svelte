@@ -152,28 +152,33 @@
     );
     return () => onsatellite(undefined);
   });
-  onMount(() => {
-    const cancel = new AbortController();
-    async function refresh() {
-      try {
-        const next = await loadManifest(
-          AbortSignal.any([cancel.signal, AbortSignal.timeout(8000)]),
-        );
-        if (
-          !cancel.signal.aborted &&
-          JSON.stringify(manifest) !== JSON.stringify(next)
-        )
-          manifest = next;
-      } catch {
-        if (!cancel.signal.aborted && !manifest)
-          error = 'Weather feed unavailable';
-      }
+  const feedController = new AbortController();
+  let refreshingFeed = $state(false);
+  let feedUnavailable = $state(false);
+
+  async function refreshFeed() {
+    if (refreshingFeed) return;
+    refreshingFeed = true;
+    try {
+      const next = await loadManifest(
+        AbortSignal.any([feedController.signal, AbortSignal.timeout(8000)]),
+      );
+      if (feedController.signal.aborted) return;
+      feedUnavailable = false;
+      if (JSON.stringify(manifest) !== JSON.stringify(next)) manifest = next;
+    } catch {
+      if (!feedController.signal.aborted && !manifest) feedUnavailable = true;
+    } finally {
+      refreshingFeed = false;
     }
-    refresh();
-    const timer = setInterval(refresh, 60000);
+  }
+
+  onMount(() => {
+    void refreshFeed();
+    const timer = setInterval(refreshFeed, 60000);
     return () => {
       clearInterval(timer);
-      cancel.abort();
+      feedController.abort();
       onoverlay(null);
     };
   });
@@ -422,6 +427,12 @@
     {#if satelliteFrame && satellite.attribution}<small>
         {satellite.attribution}
       </small>{/if}
+  {/if}
+{/if}
+{#if !manifest}
+  <p role="status">{refreshingFeed ? 'Loading weather feed…' : 'Weather feed unavailable'}</p>
+  {#if feedUnavailable}
+    <button disabled={refreshingFeed} onclick={refreshFeed}>Retry weather feed</button>
   {/if}
 {/if}
 {#if error}

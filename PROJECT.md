@@ -735,3 +735,7 @@ The wind inspector samples configured wave height, precipitation and pressure al
 ### Iteration 100 · retry the selected weather frame
 
 The inspector distinguishes loading, a failed frame request and a loaded grid with no reading at the chosen point. Retry frame requests the current selection again. The outage regression uses a cached frame, selects an uncached hour during a simulated outage, restores the feed and retries at the same hour. All four Chromium viewport checks passed, along with type checking, the production build and preview index verification. [Screenshots](evidence/iteration-100/)
+
+### Iteration 101 · recover weather on first visit
+
+When the first forecast request fails and the browser has no cached feed, Weather offers an immediate retry. The selected hour survives recovery. Manual retry and automatic refresh share one request at a time. Eight Chromium checks covered first-visit and cached-frame outages across all four viewports. Type checking, production build and preview verification passed. [Screenshots](evidence/iteration-101/)

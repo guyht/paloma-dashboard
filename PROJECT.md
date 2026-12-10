@@ -679,3 +679,7 @@ Passage retains the verified active route identifier when the saved resource has
 ### Iteration 86 · clear a destination when course coordinates are missing
 
 A direct course can retain its saved waypoint reference while the provider omits its position. The waypoint panel keeps the clear action available and rechecks the destination on confirmation. A regression changes the provider destination during confirmation and verifies zero clear commands. Four Chromium viewport checks passed. Type checking and the production build passed, and the preview served the rebuilt index. [Screenshots](evidence/iteration-86/)
+
+### Iteration 87 · planning time by leg and incomplete saved marks
+
+Plan shows the underway minutes for each leg at the entered planning speed. Clearing the speed hides duration estimates while preserving distance and bearing. Saved waypoint choices with unusable positions are disabled and labelled. The planner, waypoint details and chart snap targets share position validation. Two targeted Chromium runs passed eight checks each across desktop, iPad landscape, iPad portrait and phone. Type checking, production build and preview index verification passed. [Screenshots](evidence/iteration-87/)

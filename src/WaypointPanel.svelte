@@ -8,6 +8,7 @@
     removeWaypoint,
     validPoint,
     waypointResource,
+    waypointPosition,
     leg,
     type Resource,
   } from './routes.svelte';
@@ -73,12 +74,7 @@
     message = '';
   }
   const resource = $derived(catalogue[id]);
-  const point = $derived.by(() => {
-    const p = resource?.feature?.geometry?.coordinates;
-    return resource?.feature?.geometry?.type === 'Point' && validPoint(p)
-      ? p
-      : undefined;
-  });
+  const point = $derived(waypointPosition(resource));
   const distance = $derived(own && point ? leg(own, point) : null);
   const arrival = $derived.by(() => {
     if (!distance || !Number.isFinite(planningSpeed) || planningSpeed <= 0) return;

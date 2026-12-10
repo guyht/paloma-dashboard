@@ -6,7 +6,7 @@
     listResources,
     putResource,
     leg,
-    validPoint,
+    waypointPosition,
     waypointResource,
     waypointLocations,
     type Resource,
@@ -56,6 +56,7 @@
     editor.points.slice(1).map((point, i) => leg(editor.points[i], point)),
   );
   const length = $derived(legs.reduce((sum, item) => sum + item.nm, 0));
+  const hasPlanningSpeed = $derived(Number.isFinite(speed) && speed > 0);
   const namedLocations = $derived(waypointLocations(waypoints));
   $effect(() => {
     onsnapmarks([...namedLocations.values()]);
@@ -182,7 +183,7 @@
               ' nm · ' +
               Math.round(legs[i - 1].bearing) +
               '°T'
-            : 'Start'}
+            : 'Start'}{#if i && hasPlanningSpeed} · {Math.round((legs[i - 1].nm / speed) * 60)} min{/if}
         </span>
       </button>{/each}
     {#if editor.selected >= 0}<div class="plan-actions">
@@ -228,9 +229,8 @@
             : 'Add saved waypoint'}<select
           value=""
           onchange={(e) => {
-            const p =
-              waypoints[e.currentTarget.value]?.feature.geometry.coordinates;
-            if (validPoint(p)) editor.place(p);
+            const p = waypointPosition(waypoints[e.currentTarget.value]);
+            if (p) editor.place(p);
             e.currentTarget.value = '';
           }}
         >
@@ -238,8 +238,9 @@
             Choose waypoint
           </option>{#each Object.entries(waypoints) as [id, w]}<option
               value={id}
+              disabled={!waypointPosition(w)}
             >
-              {w.name}
+              {w.name || id}{waypointPosition(w) ? '' : ' · position unavailable'}
             </option>{/each}
         </select>
       </label>{/if}
@@ -253,7 +254,7 @@
     </label>
     <p>
       <b>{length.toFixed(2)} nm</b> · {editor.points.length} points
-      {#if legs.length && speed > 0}
+      {#if legs.length && hasPlanningSpeed}
         · {Math.round((length / speed) * 60)} min{/if}
     </p>
     <div class="plan-actions">

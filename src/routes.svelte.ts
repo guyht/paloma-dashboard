@@ -87,13 +87,17 @@ export function routeCoordinates(resource?: Resource): Point[] | undefined {
   )
     return coords;
 }
+export function waypointPosition(resource?: Resource): Point | undefined {
+  const geometry = resource?.feature?.geometry;
+  if (geometry?.type === 'Point' && validPoint(geometry.coordinates))
+    return geometry.coordinates;
+}
 export function waypointLocations(waypoints: Record<string, Resource>) {
   const locations = new Map<string, RouteSnapMark>();
   for (const waypoint of Object.values(waypoints)) {
-    const geometry = waypoint?.feature?.geometry;
-    if (geometry?.type !== 'Point' || !validPoint(geometry.coordinates))
-      continue;
-    const [lng, lat] = geometry.coordinates;
+    const position = waypointPosition(waypoint);
+    if (!position) continue;
+    const [lng, lat] = position;
     const key = [lng, lat].toString();
     const name = typeof waypoint.name === 'string' ? waypoint.name.trim() : '';
     if (!name) continue;

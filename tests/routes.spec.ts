@@ -75,9 +75,17 @@ test('plot, edit and reload a route and waypoint via Signal K', async ({
   await lastPoint.click();
   await page.getByRole('button', { name: 'Remove point' }).click();
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
-  await page.getByLabel('Planning speed (kn)').fill('7.5');
+  const speedInput = page.getByLabel('Planning speed (kn)');
+  await speedInput.fill('7.5');
+  const legNm = Number.parseFloat(lastLeg);
+  await expect(lastPoint).toContainText(/\d+ min/);
+  const minutes = Number((await lastPoint.innerText()).match(/(\d+) min/)![1]);
+  expect(Math.abs(minutes - legNm / 7.5 * 60)).toBeLessThan(0.55);
+  await speedInput.fill('');
+  await expect(lastPoint).not.toContainText('min');
+  await speedInput.fill('7.5');
   await expect(page.getByText(/3 points · \d+ min/)).toBeVisible();
-  await page.getByLabel('Planning speed (kn)').scrollIntoViewIfNeeded();
+  await lastPoint.scrollIntoViewIfNeeded();
   await captureChart(page, 'plan-' + info.project.name);
   await page.getByRole('button', { name: 'Review passage' }).click();
   await expect(page.getByLabel('Passage route')).toHaveValue(id);
@@ -252,6 +260,11 @@ test('snap a route stop to a charted saved waypoint, cancel and undo placement',
       ).ok(),
     ).toBeTruthy();
   }
+  await page.route('**/resources/waypoints', async (route) => {
+    const response = await route.fetch();
+    const saved = await response.json();
+    await route.fulfill({ json: { ...saved, incomplete: { name: 'Unlocated mark' } } });
+  });
   await page.goto('/');
   const button = (name: string) =>
     page.getByRole('button', { name, exact: true });
@@ -269,7 +282,9 @@ test('snap a route stop to a charted saved waypoint, cancel and undo placement',
   await expect(pin).toHaveCount(0);
   await expect(button('Undo')).toBeDisabled();
   await button('Insert after').click();
-  await page.getByLabel('Insert saved waypoint').selectOption(markId);
+  const picker = page.getByLabel('Insert saved waypoint');
+  await expect(picker.getByRole('option', { name: 'Unlocated mark · position unavailable' })).toBeDisabled();
+  await picker.selectOption(markId);
   await expect(page.getByRole('button', { name: /WP 4/ })).toBeVisible();
   await button('Undo').click();
   await expect(page.getByRole('button', { name: /WP 4/ })).toHaveCount(0);

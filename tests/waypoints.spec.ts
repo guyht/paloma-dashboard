@@ -66,6 +66,14 @@ test('persist waypoint details, export GPX, append and delete the selected mark'
     const go = page.getByRole('button', { name: 'Go to waypoint' });
     await radius.fill('0');
     await expect(go).toBeDisabled();
+    const chart = page.getByRole('region', { name: 'Vessel position map' });
+    await expect(chart).toHaveAttribute('data-arrival-boundary', 'false');
+    await radius.fill('200');
+    await expect(chart).toHaveAttribute('data-arrival-boundary', 'true');
+    await panel.getByRole('button', {name: 'Fit arrival circle'}).click();
+    await captureChart(page, 'proposed-radius-' + info.project.name);
+    await radius.fill('');
+    await expect(chart).toHaveAttribute('data-arrival-boundary', 'false');
     await radius.fill('200');
     await go.click();
     await expect(page.getByText('Waypoint destination active')).toBeVisible();

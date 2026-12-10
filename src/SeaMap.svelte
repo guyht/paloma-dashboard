@@ -33,6 +33,7 @@
   import { feature } from 'topojson-client';
   let {
     mark,
+    markRadius,
     tideSite,
     satellite,
     satelliteOpacity,
@@ -96,6 +97,7 @@
     noteFocus?: Point;
     onnoteselect: (id: string) => void;
     mark?: Point;
+    markRadius?: number;
     tideSite?: TideStation;
     sailChart: boolean;
     windFrom?: number;
@@ -546,6 +548,11 @@
       .addTo(map);
     return () => pin.remove();
   });
+  export function fitWaypointRadius() {
+    if (!map || !mark || !markRadius) return;
+    const ring = circle(mark, markRadius, { units: 'meters', steps: 72 });
+    frameTrack(map, ring.geometry.coordinates[0].map(([lon, lat]): Point => [lon, lat]), labelPadding(map));
+  }
   export function fitRoute() {
     if (map && editor.points.length) frameTrack(map, editor.points);
   }
@@ -615,8 +622,9 @@
   });
   $effect(() => {
     if (!map || !coastReady) return;
-    const target = sailChart && showWaypoints ? course?.next : undefined;
-    const radius = course?.arrivalRadius;
+    const next = sailChart && showWaypoints ? course?.next : undefined;
+    const target = mark ?? next;
+    const radius = mark ? markRadius : course?.arrivalRadius;
     const boundary = target && radius
       ? circle(target, radius, { units: 'meters', steps: 72 })
       : undefined;
@@ -627,13 +635,13 @@
     map.getSource<GeoJSONSource>('arrival-zone')?.setData(
       boundary ?? { type: 'FeatureCollection', features: [] },
     );
-    if (!target) return;
+    if (!next || mark) return;
     const label = document.createElement('div');
     label.className = 'active-waypoint-flag';
     label.textContent = course?.nextName ? 'Next · ' + course.nextName : 'Next waypoint';
     if (radius) label.textContent += ' · ' + radius + ' m radius';
     const pin = new Marker({ element: label, anchor: 'bottom', offset: [0, -9] })
-      .setLngLat(target).addTo(map);
+      .setLngLat(next).addTo(map);
     return () => pin.remove();
   });
   let framedTrip: number | undefined;

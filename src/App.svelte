@@ -66,6 +66,7 @@
     noteFocus = $state<Point>(),
     noteEditorOpen = $state(false);
   let passagePoints = $state.raw<Point[]>([]);
+  let inspectedRadius = $state<number>();
   let inspectedMark = $state<Point>();
   let pickWaypoint = $state<(p: Point) => void>();
   let course = $state.raw<Course | null>(null);
@@ -269,6 +270,7 @@
         expanded = false;
       }}
       mark={page === 'Waypoints' ? inspectedMark : undefined}
+      markRadius={inspectedRadius}
       reviewPoints={page === 'Passage' ? passagePoints : undefined}
       {snapMarks}
       planning={page === 'Chart' && mode === 'Plan'}
@@ -375,7 +377,8 @@
           {now}
           own={fresh(positionPath) ? position : undefined}
           onpickrequest={(handler) => (pickWaypoint = handler)}
-          onmark={(p) => (inspectedMark = p)}
+          onfitradius={() => seaMap.fitWaypointRadius()}
+          onmark={(p, radius) => { inspectedMark = p; inspectedRadius = radius; }}
           onappend={(p) => {
             editor.operation = 'append';
             editor.place(p);

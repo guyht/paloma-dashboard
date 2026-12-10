@@ -21,6 +21,7 @@
     planningSpeed,
     now,
     onmark,
+    onfitradius,
     onpickrequest,
     onappend,
   }: {
@@ -28,10 +29,12 @@
     course: Course | null;
     planningSpeed: number;
     now: number;
+    onfitradius: () => void;
     onpickrequest: (handler?: (p: Point) => void) => void;
-    onmark: (p: Point | undefined) => void;
+    onmark: (p: Point | undefined, radius?: number) => void;
     onappend: (p: Point) => void;
   } = $props();
+  let requestedRadius = $state<number>();
   let catalogue = $state.raw<Record<string, Resource>>({});
   let id = $state(''),
     name = $state(''),
@@ -84,8 +87,13 @@
   const description = $derived(
     typeof resource?.description === 'string' ? resource.description : '',
   );
+  const shownRadius = $derived(requestedRadius ?? (course?.nextHref === '/resources/waypoints/' + id ? course.arrivalRadius : undefined));
+  const validRadius = $derived(shownRadius !== undefined && Number.isFinite(shownRadius) && shownRadius > 0);
   $effect(() => {
-    onmark(editing ? (picked ?? (newWaypointId ? undefined : point)) : point);
+    onmark(
+      editing ? (picked ?? (newWaypointId ? undefined : point)) : point,
+      !editing && validRadius ? shownRadius : undefined,
+    );
     return () => onmark(undefined);
   });
   onMount(() => {
@@ -156,7 +164,6 @@
       busy = false;
     }
   }
-  let requestedRadius = $state<number>();
   async function navigate() {
     busy = true;
     try {
@@ -310,6 +317,7 @@
         placeholder="Use course setting" bind:value={requestedRadius} disabled={busy} /></label>
     </details>
     <div class="plan-actions">
+      {#if validRadius}<button onclick={onfitradius}>Fit arrival circle</button>{/if}
       <button onclick={navigate} disabled={busy || (requestedRadius !== undefined && !(requestedRadius > 0))}>Go to waypoint</button>
       <button onclick={edit} disabled={busy}>Edit waypoint</button><button
         onclick={() => exportWaypoint(resource.name, description, point!)}

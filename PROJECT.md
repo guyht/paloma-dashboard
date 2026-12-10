@@ -659,3 +659,7 @@ The curve labels station-predicted high and low water. Selecting an upcoming eve
 ### Iteration 81 · night at the tide station
 
 The tide curve shades sunset to sunrise using the selected station’s coordinates. Upcoming high and low water within those spans also carry a Night label. Eight focused checks passed across four Chromium profiles, covering station switching, partial nights, polar day and polar night. Type checking, the production build and the preview response check passed. [Screenshots](evidence/iteration-81/)
+
+### Iteration 82 · preview a waypoint arrival circle
+
+Entering a positive arrival radius draws the proposed circle around the selected waypoint. Fit arrival circle frames it on the chart before the skipper activates a destination. Clearing an uncommitted radius restores the current course radius for an active waypoint or removes the preview for an inactive mark. Four Chromium scenarios passed across desktop, both iPad orientations and phone, including preview, clearing, activation and course removal. Type checking, the production build and the live preview response check passed. [Screenshots](evidence/iteration-82/)

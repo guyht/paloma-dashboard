@@ -515,3 +515,42 @@ test('retain weather field opacity separately for each workspace', async ({ page
   await opacity.scrollIntoViewIfNeeded();
   await captureChart(page, 'weather-opacity-' + info.project.name);
 });
+
+test('inspect a chart point while the vessel fix is stale', async ({ page, request }, info) => {
+  const self = await (await request.get('/signalk/v1/api/self')).json();
+  let pauseFixes = false;
+  await page.routeWebSocket('**/signalk/v1/stream*', socket => {
+    const server = socket.connectToServer();
+    server.onMessage(raw => {
+      if (!pauseFixes || typeof raw !== 'string') return socket.send(raw);
+      const frame = JSON.parse(raw);
+      if (frame.context === self) {
+        for (const update of frame.updates ?? []) {
+          if (update.values) update.values = update.values.filter(
+            (value: { path: string }) => value.path !== 'navigation.position',
+          );
+        }
+      }
+      socket.send(JSON.stringify(frame));
+    });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Pages', exact: true }).click();
+  await page.getByRole('button', { name: 'Weather', exact: true }).click();
+  const panel = page.getByRole('complementary', { name: 'Weather forecast' });
+  const reading = panel.locator('strong');
+  const missing = panel.getByText('No current GPS fix. Tap the chart to inspect a point.');
+  await expect(reading).toHaveText(/^\d+\.\d kn$/);
+  pauseFixes = true;
+  await expect(missing).toBeVisible({ timeout: 16000 });
+  await expect(reading).toHaveText('—');
+  await missing.scrollIntoViewIfNeeded();
+  await captureChart(page, 'weather-fix-' + info.project.name);
+  await page.locator('.canvas').click({ position: { x: 170, y: 180 } });
+  await expect(reading).toHaveText(/^\d+\.\d kn$/);
+  await panel.getByRole('button', { name: 'Use vessel position' }).click();
+  await expect(missing).toBeVisible();
+  pauseFixes = false;
+  await expect(reading).toHaveText(/^\d+\.\d kn$/);
+  await expect(missing).toHaveCount(0);
+});

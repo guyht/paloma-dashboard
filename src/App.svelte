@@ -360,7 +360,7 @@
               }}
               {now}
               instant={selectedInstant}
-              point={picked ?? position}
+              point={picked ?? (fresh(positionPath) ? position : undefined)}
               onresetpoint={picked ? () => (picked = undefined) : undefined}
               onoverlay={(o) => (overlay = o)}
             />

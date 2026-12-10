@@ -743,3 +743,7 @@ When the first forecast request fails and the browser has no cached feed, Weathe
 ### Iteration 102 · locate a picked forecast on the chart
 
 Weather marks the tapped point with a ring and reports latitude and longitude in the same degrees-and-minutes format as saved waypoints. Use vessel position clears the ring and resumes sampling at the boat. Four Chromium tests exercised selection and reset at all supported viewport sizes. Type checking, production build and preview verification passed. [Screenshots](evidence/iteration-102/)
+
+### Iteration 103 · weather inspection during GPS loss
+
+The vessel weather inspector uses the helm’s existing fix freshness check. When position updates stop, the inspector clears the vessel reading and prompts for a chart point. Picking a point still works, and vessel readings resume after a fresh fix arrives. Four Chromium viewport checks exercised this sequence. Type checking, the production build and preview verification passed. [Screenshots](evidence/iteration-103/)

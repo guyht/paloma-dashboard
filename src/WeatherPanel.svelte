@@ -348,7 +348,7 @@
   </details>
   <h2>{onresetpoint ? 'Picked point' : 'Vessel position'}</h2>
   <p>
-    {point ? formatPosition(point) : 'Tap the chart'}
+    {point ? formatPosition(point) : 'No current GPS fix. Tap the chart to inspect a point.'}
   </p>
   {#if onresetpoint}<button onclick={onresetpoint}>Use vessel position</button>{/if}
   <strong>

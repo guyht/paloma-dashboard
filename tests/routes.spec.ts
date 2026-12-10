@@ -327,3 +327,48 @@ test('select the nearest plotted waypoint before moving it', async ({
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(second).toHaveText(previousLeg!);
 });
+
+test('insert on the closest leg of a crossing route', async ({
+  page,
+}, info) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  const chart = page.locator('.chart');
+  await expect(chart).toHaveAttribute('data-ready', 'true');
+  const canvas = page.locator('.canvas');
+  async function tap(dx: number, dy: number) {
+    const box = (await canvas.boundingBox())!;
+    const position = {
+      x: Math.round(box.width / 2) + dx,
+      y: Math.round(box.height / 2) + dy,
+    };
+    if (info.project.use.hasTouch) await canvas.tap({ position });
+    else await canvas.click({ position });
+  }
+  const points = [
+    [-68, -58],
+    [68, 58],
+    [-68, 58],
+    [68, -58],
+  ];
+  for (const [i, [x, y]] of points.entries()) {
+    await tap(x, y);
+    await expect(chart).toHaveAttribute(
+      'data-visible-route-points',
+      String(i + 1),
+    );
+  }
+  await tap(4, 3);
+  await expect(page.getByRole('button', { name: /^WP 2 / })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(page.getByRole('button', { name: /^WP 5 / })).toHaveCount(1);
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(chart).toHaveAttribute('data-visible-route-points', '4');
+  await tap(4, -3);
+  const inserted = page.getByRole('button', { name: /^WP 4 / });
+  await expect(inserted).toHaveAttribute('aria-pressed', 'true');
+  await inserted.scrollIntoViewIfNeeded();
+  await captureChart(page, 'crossing-route-' + info.project.name);
+});

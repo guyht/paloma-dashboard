@@ -603,3 +603,7 @@ Wave and swell bearings use a cyclic colour scale with matching north endpoints 
 ### Iteration 67 · touch selection in Plan
 
 Touch selection uses the closest visible route point within 22 CSS pixels. Rapid planning taps keep the chart at the same zoom. The route editor still supports pinch zoom, zoom controls and insertion on a plotted leg. Eight Chromium checks passed across all four layouts, exercising touch taps on the iPad and phone profiles, moving a point, undoing the move and inserting a leg point. Type checks and the production build passed, and the preview served the build. [Screenshots](evidence/iteration-67/)
+
+### Iteration 68 · inserting waypoints on crossing legs
+
+In Plan, tapping near a crossing inserts the new waypoint on the closest plotted leg. Waypoint selection takes priority. AIS markers stay visible and let taps through to the editor. Twelve Chromium checks passed across desktop, both iPad orientations and phone, covering both crossing legs, undo, ordinary insertion and vessel inspection in Sail. Type checks and the production build passed, and the preview served the updated build. [Screenshots](evidence/iteration-68/)

@@ -246,6 +246,18 @@
   function nearLongitude(longitude: number, reference: number) {
     return longitude + 360 * Math.round((reference - longitude) / 360);
   }
+  function distanceToLeg(
+    tap: { x: number; y: number },
+    start: { x: number; y: number },
+    end: { x: number; y: number },
+  ) {
+    const dx = end.x - start.x, dy = end.y - start.y;
+    const lengthSquared = dx * dx + dy * dy;
+    const along = lengthSquared
+      ? Math.max(0, Math.min(1, ((tap.x - start.x) * dx + (tap.y - start.y) * dy) / lengthSquared))
+      : 0;
+    return Math.hypot(tap.x - start.x - along * dx, tap.y - start.y - along * dy);
+  }
   export function recenter() {
     if (!position || !map) return;
     following = true;
@@ -382,15 +394,29 @@
             editor.selected = nearest;
             return;
           }
-          const segment = chart.queryRenderedFeatures(
-            [
-              [x - 5, y - 5],
-              [x + 5, y + 5],
-            ],
+          const legRadius = radius ? 14 : 7;
+          const segments = chart.queryRenderedFeatures(
+            [[x - legRadius, y - legRadius], [x + legRadius, y + legRadius]],
             { layers: ['route-line'] },
-          )[0];
-          if (segment) {
-            editor.selected = Number(segment.properties.index);
+          );
+          let leg = -1;
+          let legDistance = legRadius;
+          for (const segment of segments) {
+            const index = Number(segment.properties.index);
+            const start = editor.points[index], end = editor.points[index + 1];
+            if (!start || !end) continue;
+            const startLon = nearLongitude(start[0], event.lngLat.lng);
+            const distance = distanceToLeg(event.point,
+              chart.project([startLon, start[1]]),
+              chart.project([nearLongitude(end[0], startLon), end[1]]),
+            );
+            if (distance < legDistance || (distance === legDistance && (leg < 0 || index < leg))) {
+              leg = index;
+              legDistance = distance;
+            }
+          }
+          if (leg >= 0) {
+            editor.selected = leg;
             editor.operation = 'insert';
           }
         }
@@ -891,6 +917,7 @@
         contacts.set(target.id, marker);
       }
       const element = marker.getElement();
+      element.inert = planning;
       element.setAttribute('aria-label', 'Inspect ' + target.name);
       const motion = targetState(target, now);
       element.dataset.motion = motion;

@@ -15,6 +15,7 @@
     type Manifest,
   } from './weather';
 
+  let { speed = $bindable() }: { speed: number } = $props();
   let activating = $state(false),
     activation = $state('');
   async function activate() {
@@ -30,7 +31,6 @@
   }
   let routes = $state.raw<Record<string, Resource>>({}),
     id = $state(''),
-    speed = $state(6),
     offset = $state(0),
     start = $state(Date.now()),
     manifest = $state.raw<Manifest>(),

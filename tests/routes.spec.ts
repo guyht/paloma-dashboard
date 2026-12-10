@@ -41,5 +41,70 @@ test('plot, edit and reload a route and waypoint via Signal K', async ({
     'data-visible-route-points',
     '3',
   );
+  const redo = page.getByRole('button', { name: 'Redo', exact: true });
+  await expect(redo).toBeDisabled();
+  const lastPoint = page.getByRole('button', { name: /WP 3/ });
+  const lastLeg = await lastPoint.locator('span').innerText();
+  await page.getByRole('button', { name: 'Reverse', exact: true }).click();
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(lastPoint.locator('span')).toHaveText(lastLeg);
+  await redo.click();
+  await page.getByLabel('Route name', { exact: true }).fill('Changed draft');
+  await page
+    .getByRole('button', { name: 'Discard edits', exact: true })
+    .click();
+  const dialog = page.getByRole('dialog', { name: 'Discard route edits' });
+  await dialog.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(page.getByLabel('Route name', { exact: true })).toHaveValue(
+    'Changed draft',
+  );
+  await page.getByLabel('Saved routes').selectOption('');
+  await dialog.getByRole('button', { name: 'Discard changes' }).click();
+  await expect(page.getByLabel('Route name', { exact: true })).toHaveValue(
+    'New route',
+  );
+  await expect(lastPoint).toHaveCount(0);
+  await page.getByLabel('Saved routes').selectOption(id);
+  await expect(lastPoint.locator('span')).toHaveText(lastLeg);
+  await lastPoint.click();
+  await page.getByRole('button', { name: 'Remove point' }).click();
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await page.getByLabel('Planning speed (kn)').fill('7.5');
+  await expect(page.getByText(/3 points · \d+ min/)).toBeVisible();
+  await page.getByLabel('Planning speed (kn)').scrollIntoViewIfNeeded();
   await captureChart(page, 'plan-' + info.project.name);
+  await page.getByRole('button', { name: 'Pages', exact: true }).click();
+  await page.getByRole('button', { name: 'Passage', exact: true }).click();
+  await expect(page.getByLabel('Boat speed (kn)')).toHaveValue('7.5');
+});
+
+test('tap a plotted leg to insert a point and clear redo after a different edit', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  await expect(page.locator('.chart')).toHaveAttribute('data-ready', 'true');
+  const chart = page.locator('.canvas'),
+    bounds = (await chart.boundingBox())!;
+  const tap = (x: number, y: number) =>
+    chart.click({ position: { x: bounds.width * x, y: bounds.height * y } });
+  await tap(0.22, 0.4);
+  await tap(0.72, 0.4);
+  await expect(page.locator('.chart')).toHaveAttribute(
+    'data-visible-route-points',
+    '2',
+  );
+  await tap(0.47, 0.4);
+  const inserted = page.getByRole('button', { name: /WP 2/ });
+  await expect(inserted).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: /WP 3/ })).toHaveCount(1);
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  const redo = page.getByRole('button', { name: 'Redo', exact: true });
+  await expect(redo).toBeEnabled();
+  await tap(0.63, 0.65);
+  await expect(redo).toBeDisabled();
+  await expect(page.getByRole('button', { name: /WP 3/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
 });

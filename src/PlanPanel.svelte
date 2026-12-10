@@ -10,15 +10,32 @@
     waypointResource,
     type Resource,
   } from './routes.svelte';
-  let { editor }: { editor: RouteEditor } = $props();
+  let { editor, speed = $bindable() }: { editor: RouteEditor; speed: number } =
+    $props();
   let routes = $state.raw<Record<string, Resource>>({}),
     waypoints = $state.raw<Record<string, Resource>>({});
   let message = $state(''),
     waypointName = $state(''),
     waypointBusy = $state(false);
+  let pending = $state.raw<{ id: string; resource?: Resource }>();
+  let dialog: HTMLDialogElement;
+  $effect(() => {
+    if (pending) dialog.showModal();
+    else if (dialog?.open) dialog.close();
+  });
+  function loadRoute(id: string, resource?: Resource) {
+    try {
+      editor.load(id, resource);
+      message = '';
+    } catch (error) {
+      report(error);
+    }
+    pending = undefined;
+  }
   const legs = $derived(
     editor.points.slice(1).map((point, i) => leg(editor.points[i], point)),
   );
+  const length = $derived(legs.reduce((sum, item) => sum + item.nm, 0));
   async function reload() {
     [routes, waypoints] = await Promise.all([
       listResources('routes'),
@@ -63,18 +80,31 @@
 
 <aside class="plan-panel" aria-label="Route editor">
   <h1>Route planner</h1>
-  <fieldset disabled={editor.busy || waypointBusy}>
+  <dialog
+    bind:this={dialog}
+    aria-label="Discard route edits"
+    oncancel={() => (pending = undefined)}
+  >
+    <p>Discard unsaved changes to this route?</p>
+    <div class="plan-actions">
+      <button onclick={() => (pending = undefined)}>Keep editing</button>
+      <button
+        onclick={() => pending && loadRoute(pending.id, pending.resource)}
+      >
+        Discard changes
+      </button>
+    </div>
+  </dialog>
+  <fieldset disabled={editor.busy || waypointBusy || !!pending}>
     <label>
       Saved routes<select
         value={editor.id}
         onchange={(e) => {
           const id = e.currentTarget.value;
-          try {
-            editor.load(id, routes[id]);
-            message = '';
-          } catch (err) {
-            report(err);
-          }
+          if (editor.dirty) {
+            e.currentTarget.value = editor.id;
+            pending = { id, resource: routes[id] };
+          } else loadRoute(id, routes[id]);
         }}
       >
         <option value="">
@@ -92,7 +122,7 @@
         ? 'Tap the new position'
         : editor.operation === 'insert'
           ? 'Tap to insert after the selected point'
-          : 'Tap the chart to add a point'}
+          : 'Tap the chart to add a point or a route leg to insert one'}
     </p>
     {#each editor.points as p, i}<button
         class="target-row"
@@ -119,6 +149,7 @@
               editor.points.filter((_, i) => i !== editor.selected),
             );
             editor.selected = -1;
+            editor.operation = 'append';
           }}
         >
           Remove point
@@ -149,19 +180,48 @@
             </option>{/each}
         </select>
       </label>{/if}
+    <label>
+      Planning speed (kn)<input
+        type="number"
+        min=".1"
+        step=".1"
+        bind:value={speed}
+      />
+    </label>
     <p>
-      <b>{legs.reduce((total, l) => total + l.nm, 0).toFixed(2)} nm</b> · {editor
-        .points.length} points
+      <b>{length.toFixed(2)} nm</b> · {editor.points.length} points
+      {#if legs.length && speed > 0}
+        · {Math.round((length / speed) * 60)} min{/if}
     </p>
     <div class="plan-actions">
       <button disabled={!editor.history.length} onclick={() => editor.undo()}>
         Undo
-      </button><button
+      </button>
+      <button disabled={!editor.future.length} onclick={() => editor.redo()}>
+        Redo
+      </button>
+      <button
         disabled={editor.points.length < 2}
-        onclick={() => editor.replace([...editor.points].reverse())}
+        onclick={() => {
+          editor.replace([...editor.points].reverse());
+          if (editor.selected >= 0)
+            editor.selected = editor.points.length - 1 - editor.selected;
+          editor.operation = 'append';
+        }}
       >
         Reverse
-      </button><button
+      </button>
+      <button
+        disabled={!editor.dirty}
+        onclick={() =>
+          (pending = {
+            id: editor.original ? editor.id : '',
+            resource: editor.original,
+          })}
+      >
+        Discard edits
+      </button>
+      <button
         disabled={editor.points.length < 2 || !editor.name.trim()}
         onclick={save}
       >
@@ -171,3 +231,23 @@
   </fieldset>
   <span role="status">{message}</span>
 </aside>
+
+<style>
+  dialog {
+    width: min(24rem, calc(100vw - 2rem));
+    padding: 1rem;
+    color: inherit;
+    background-color: var(--dialog-background, #f5f7f5);
+    border: 1px solid #829696;
+    border-radius: 0.6rem;
+  }
+  :global(.night) dialog {
+    --dialog-background: #19292e;
+  }
+  dialog::backdrop {
+    background: rgb(8 19 24 / 55%);
+  }
+  dialog p {
+    margin-top: 0;
+  }
+</style>

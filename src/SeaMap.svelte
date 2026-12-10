@@ -277,15 +277,29 @@
           onpick([event.lngLat.wrap().lng, event.lngLat.lat]);
           return;
         }
-        if (!planning) return;
-        const hit =
-          chart.getLayer('route-points') &&
-          chart.queryRenderedFeatures(event.point, {
+        if (!planning || editor.busy) return;
+        if (editor.operation === 'append' && chart.getLayer('route-points')) {
+          const hit = chart.queryRenderedFeatures(event.point, {
             layers: ['route-points'],
           })[0];
-        if (hit && editor.operation === 'append')
-          editor.selected = Number(hit.properties.index);
-        else editor.place([event.lngLat.wrap().lng, event.lngLat.lat]);
+          if (hit) {
+            editor.selected = Number(hit.properties.index);
+            return;
+          }
+          const { x, y } = event.point;
+          const segment = chart.queryRenderedFeatures(
+            [
+              [x - 5, y - 5],
+              [x + 5, y + 5],
+            ],
+            { layers: ['route-line'] },
+          )[0];
+          if (segment) {
+            editor.selected = Number(segment.properties.index);
+            editor.operation = 'insert';
+          }
+        }
+        editor.place([event.lngLat.wrap().lng, event.lngLat.lat]);
       });
       chart.on('idle', () => {
         if (chart.getLayer('lightning'))
@@ -447,18 +461,22 @@
           : [];
     const features: GeoJSON.Feature[] = points.map((p, index) => ({
       type: 'Feature',
-      properties: { index },
+      properties: { index, selected: planning && editor.selected === index },
       geometry: { type: 'Point', coordinates: [...p] },
     }));
-    if (points.length > 1)
-      features.unshift({
+    for (let index = 0; index < points.length - 1; index++) {
+      const start = points[index],
+        end = points[index + 1];
+      const longitude = end[0] + 360 * Math.round((start[0] - end[0]) / 360);
+      features.push({
         type: 'Feature',
-        properties: {},
+        properties: { index },
         geometry: {
           type: 'LineString',
-          coordinates: points.map((p) => [...p]),
+          coordinates: [[...start], [longitude, end[1]]],
         },
       });
+    }
     map
       .getSource<GeoJSONSource>('route')
       ?.setData({ type: 'FeatureCollection', features });

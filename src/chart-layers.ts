@@ -51,7 +51,7 @@ export function installChartLayers(chart: Map) {
     filter: ['==', '$type', 'Point'],
     paint: {
       'circle-color': '#da4982',
-      'circle-radius': 8,
+      'circle-radius': ['case', ['boolean', ['get', 'selected'], false], 11, 8],
       'circle-stroke-color': 'white',
       'circle-stroke-width': 2,
     },

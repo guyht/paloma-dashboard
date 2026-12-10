@@ -231,3 +231,17 @@ Traffic distinguishes a moving contact, a stationary contact, unknown motion and
 | [Traffic](evidence/iteration-19/traffic-desktop.png) | [Traffic](evidence/iteration-19/traffic-ipad-landscape.png) | [Traffic](evidence/iteration-19/traffic-ipad-portrait.png) | [Traffic](evidence/iteration-19/traffic-phone.png) |
 
 The connected-helm and traffic suite passed 24 checks. Another 16 checks against the running preview covered streamed identity, all four marker states, stale fixes, coincident positions and bearings across the date line. The production package installed in an isolated Signal K instance. The hardware receiver and physical Safari devices still require commissioning.
+
+### Iteration 20 · editing route legs
+
+Plan accepts a tap on a plotted leg to insert a point between its endpoints. Tapping a plotted waypoint selects it and enlarges its chart symbol. Move and Insert after remain available from the list. Undo and Redo step through geometry changes. A new edit clears the redo history. Discard edits restores the last saved route or resets a new draft. Choosing another route while edits are pending offers Keep editing and Discard changes.
+
+Plan and Passage share the planning speed during the session. Plan calculates duration from the plotted route length and speed. The initial value is 6 kn, matching the existing passage calculator.
+
+| Desktop | iPad landscape | iPad portrait | Phone |
+|---|---|---|---|
+| [Route editor](evidence/iteration-20/planner-desktop.png) | [Route editor](evidence/iteration-20/planner-ipad-landscape.png) | [Route editor](evidence/iteration-20/planner-ipad-portrait.png) | [Route editor](evidence/iteration-20/planner-phone.png) |
+
+The screenshots exercise chart insertion, undo, redo and selection in an unsaved preview draft. The automated plan flows use an isolated Signal K server for route and waypoint writes.
+
+All 32 route, waypoint and forecast checks passed across four Chromium viewport profiles. Svelte reported zero errors and warnings. The production package installed in an isolated Signal K instance and rendered the coastline and live vessel speed.

@@ -97,7 +97,19 @@ export class RouteEditor {
   operation = $state<'append' | 'move' | 'insert'>('append');
   history = $state<Point[][]>([]);
   busy = $state(false);
-  original?: Resource;
+  future = $state<Point[][]>([]);
+  original = $state.raw<Resource>();
+  get dirty() {
+    const saved = this.original?.feature.geometry.coordinates ?? [];
+    return (
+      this.name !== (this.original?.name ?? 'New route') ||
+      !Array.isArray(saved) ||
+      saved.length !== this.points.length ||
+      this.points.some(
+        (point, i) => point[0] !== saved[i][0] || point[1] !== saved[i][1],
+      )
+    );
+  }
   load(id = '', resource?: Resource) {
     const coords = resource?.feature.geometry.coordinates;
     if (resource && (!Array.isArray(coords) || !coords.every(validPoint)))
@@ -109,9 +121,11 @@ export class RouteEditor {
     this.loadedPoints = $state.snapshot(this.points);
     this.selected = -1;
     this.history = [];
+    this.future = [];
     this.operation = 'append';
   }
   replace(next: Point[]) {
+    this.future = [];
     this.history = [...this.history.slice(-49), $state.snapshot(this.points)];
     this.points = next;
   }
@@ -133,11 +147,21 @@ export class RouteEditor {
   undo() {
     const last = this.history.at(-1);
     if (last) {
+      this.future = [...this.future, $state.snapshot(this.points)];
       this.points = last;
       this.history = this.history.slice(0, -1);
       this.selected = -1;
       this.operation = 'append';
     }
+  }
+  redo() {
+    const next = this.future.at(-1);
+    if (!next) return;
+    this.history = [...this.history, $state.snapshot(this.points)];
+    this.points = next;
+    this.future = this.future.slice(0, -1);
+    this.selected = -1;
+    this.operation = 'append';
   }
   async save() {
     this.busy = true;
@@ -161,7 +185,9 @@ export class RouteEditor {
       delete data.$source;
       await putResource('routes', id, data);
       this.original = data;
+      this.name = data.name;
       this.history = [];
+      this.future = [];
     } finally {
       this.busy = false;
     }

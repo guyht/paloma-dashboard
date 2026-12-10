@@ -39,6 +39,7 @@
   let lastBin = '',
     recording = false;
   let night = $state(false);
+  let planningSpeed = $state(6);
   const pages = [
     'Chart',
     'Weather',
@@ -367,9 +368,10 @@
           {now}
           depth={currentNumber('environment.depth.belowKeel')}
         />
-      {:else if page === 'Passage'}<PassagePanel />
+      {:else if page === 'Passage'}<PassagePanel bind:speed={planningSpeed} />
       {:else if mode === 'Plan'}<PlanPanel
           {editor}
+          bind:speed={planningSpeed}
         />{:else if showTraffic}<TrafficPanel
           {targets}
           {now}

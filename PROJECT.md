@@ -1137,3 +1137,9 @@ Eight Chromium checks passed across the four layouts, covering equipment readout
 The chart ruler, route legs and next-waypoint card show metres for positive distances under 0.01 nautical miles, including a sub-metre indication. Coincident points still have no bearing. The active ruler reserves double taps for placing points, so tapping two nearby positions leaves the chart at its chosen zoom.
 
 All 12 targeted Chromium cases passed across desktop, iPad landscape, iPad portrait and phone, including a desktop rerun after the chart exceeded the initial five-second startup wait. The initial portrait and phone cases reproduced the double-tap conflict. Both passed after the gesture change. Strict checks and installed-package offline/reconnect verification passed. [Screenshots](evidence/iteration-190/)
+
+### Iteration 191 · traceable screenshot reports
+
+Each review records its Git revision, whether its inputs contain uncommitted changes and a SHA-256 digest of the copied files. The HTML report shows these values and the archive includes them in source.json. Both clean and modified snapshots were verified. Chart startup checks across the browser suite now share a 25-second wait after concurrent runs exposed intermittent five-second startup timeouts.
+
+The final compass review passed on desktop, landscape and portrait iPad, and phone under Chromium. The archive contains the four screenshots, the HTML results and the metadata for commit 5220664. Strict checks passed and Playwright discovered 644 cases. [Download the report](evidence/iteration-191/helm-review.tar.gz).

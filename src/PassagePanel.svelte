@@ -3,7 +3,7 @@
   import { arrivalDaylight } from './arrival-daylight';
   import type { Point } from './traffic';
   import PassageWind from './PassageWind.svelte';
-  import { activateRoute } from './course';
+  import { activateRoute, clearActiveCourse } from './course';
   import { onMount } from 'svelte';
   import {
     leg,
@@ -19,6 +19,7 @@
     now,
     speed = $bindable(),
     preferredRoute,
+    activeRouteHref,
     draftChanged,
     editorBusy,
     onedit,
@@ -27,6 +28,7 @@
     now: number;
     speed: number;
     preferredRoute: string;
+    activeRouteHref?: string;
     draftChanged: boolean;
     editorBusy: boolean;
     onroute: (points: Point[]) => void;
@@ -35,18 +37,21 @@
   const start = $derived(Math.floor(now / 60000) * 60000);
   let activating = $state(false),
     activation = $state('');
-  async function activate() {
+  let stopRequested = $state(false);
+  async function changeCourse(stop = false) {
     if (!points.length || activating) return;
     const requestedId = id;
     activating = true;
     activation = '';
     try {
-      await activateRoute(requestedId);
-      if (id === requestedId) activation = 'Route active';
+      if (stop) await clearActiveCourse('routes', requestedId);
+      else await activateRoute(requestedId);
+      if (id === requestedId) activation = stop ? 'Route stopped' : 'Activation confirmed';
     } catch (e) {
       if (id === requestedId)
-        activation = e instanceof Error ? e.message : 'Activation unconfirmed';
+        activation = e instanceof Error ? e.message : 'Course change unconfirmed';
     } finally {
+      stopRequested = false;
       activating = false;
     }
   }
@@ -225,6 +230,7 @@
     Passage route<select
       bind:value={id}
       onchange={() => {
+        stopRequested = false;
         activation = '';
         error = '';
       }}
@@ -357,9 +363,17 @@
     >
       Edit route
     </button>
-    <button disabled={activating || !points.length} onclick={activate}>
-      Activate route
-    </button><span role="status">{activation}</span>{/if}
+    {#if activeRouteHref === '/resources/routes/' + id}
+      <p>Route active</p>
+      {#if stopRequested}
+        <button disabled={activating} onclick={() => changeCourse(true)}>Confirm stop route</button>
+        <button disabled={activating} onclick={() => (stopRequested = false)}>Keep following</button>
+      {:else}
+        <button disabled={activating} onclick={() => (stopRequested = true)}>Stop following route</button>
+      {/if}
+    {:else}
+      <button disabled={activating || !points.length} onclick={() => changeCourse()}>Activate route</button>
+    {/if}<span role="status">{activation}</span>{/if}
 </aside>
 
 <style>

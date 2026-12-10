@@ -94,21 +94,32 @@ export async function goToWaypoint(id: string, arrivalCircle?: number) {
     arrivalCircle,
   );
 }
-export async function isWaypointDestination(id: string, directOnly = false) {
+async function currentCourseState() {
   const response = await fetch(coursePath, {
     cache: 'no-store',
     signal: AbortSignal.timeout(6000),
   });
   if (!response.ok) throw Error('Unable to verify the active destination');
-  const course = await response.json();
+  return response.json();
+}
+export async function isWaypointDestination(id: string) {
   return (
-    (!directOnly || !course.activeRoute) &&
-    course.nextPoint?.href === '/resources/waypoints/' + id
+    (await currentCourseState()).nextPoint?.href ===
+    '/resources/waypoints/' + id
   );
 }
-export async function clearWaypointDestination(id: string) {
-  if (!(await isWaypointDestination(id, true)))
+export async function clearActiveCourse(
+  collection: 'routes' | 'waypoints',
+  id: string,
+) {
+  const course = await currentCourseState();
+  const expected = '/resources/' + collection + '/' + id;
+  if (collection === 'routes') {
+    if (course.activeRoute?.href !== expected)
+      throw Error('The active route has changed.');
+  } else if (course.activeRoute || course.nextPoint?.href !== expected) {
     throw Error('The active destination has changed.');
+  }
   const response = await fetch(coursePath, {
     method: 'DELETE',
     signal: AbortSignal.timeout(6000),

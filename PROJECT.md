@@ -635,3 +635,7 @@ Waypoint details show the radius reported for the active destination, matched by
 ### Iteration 75 · clearing a waypoint destination
 
 The active direct waypoint offers a confirmed Clear destination action. The helm checks the current course immediately before issuing the clear command. The provider course API exposes separate read and clear operations. Eight Chromium checks covered cancel, successful clear with the waypoint retained, and a destination change before confirmation across desktop, tablet and phone. Type checking, the production build and the live preview check passed. [Screenshots](evidence/iteration-75/)
+
+### Iteration 76 · stopping an active passage
+
+Passage review identifies the selected route as active from the live Signal K course. The skipper can keep following it or confirm a stop. The clear command rechecks the active route identifier before submission and preserves the saved route. Eight Chromium checks covered activation, cancel and confirmed stop plus the existing waypoint destination-change regression across four viewport profiles. Type checking, the production build and the live preview check passed. [Screenshots](evidence/iteration-76/)

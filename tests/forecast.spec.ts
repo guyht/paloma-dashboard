@@ -133,11 +133,28 @@ test('activate a saved route on the simulator course service', async ({
   await page.getByRole('button', { name: 'Passage', exact: true }).click();
   await page.getByLabel('Passage route').selectOption(id);
   await page.getByRole('button', { name: 'Activate route' }).click();
-  await expect(page.getByText('Route active', { exact: true })).toBeVisible();
+  await expect(page.getByText('Route active', { exact: true })).toBeVisible({
+    timeout: 12000,
+  });
   const result = await (
     await request.get('/signalk/v2/api/vessels/self/navigation/course')
   ).json();
   expect(result.activeRoute.href).toBe('/resources/routes/' + id);
+  const stop = page.getByRole('button', { name: 'Stop following route' });
+  await stop.click();
+  await page.getByRole('button', { name: 'Keep following' }).click();
+  await stop.click();
+  const confirm = page.getByRole('button', { name: 'Confirm stop route' });
+  await confirm.scrollIntoViewIfNeeded();
+  await captureChart(page, 'stop-route-' + info.project.name);
+  await confirm.click();
+  await expect(page.getByText('Route stopped', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Activate route' }),
+  ).toBeVisible({ timeout: 12000 });
+  expect(
+    (await request.get('/signalk/v2/api/resources/routes/' + id)).ok(),
+  ).toBe(true);
 });
 
 test('Back to now clears forecasts outside the field coverage window', async ({

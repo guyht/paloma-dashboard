@@ -391,7 +391,7 @@
           {now}
           depth={currentNumber('environment.depth.belowKeel')}
         />
-      {:else if page === 'Passage'}<PassagePanel {now} bind:speed={planningSpeed}
+      {:else if page === 'Passage'}<PassagePanel activeRouteHref={course?.id} {now} bind:speed={planningSpeed}
           onroute={(points) => (passagePoints = points)}
           preferredRoute={mode === 'Plan' ? editor.id : ''}
           draftChanged={editor.dirty}

@@ -12,7 +12,7 @@
     type Resource,
   } from './routes.svelte';
   import type { Point } from './traffic';
-  import { clearWaypointDestination, goToWaypoint, isWaypointDestination, type Course } from './course';
+  import { clearActiveCourse, goToWaypoint, isWaypointDestination, type Course } from './course';
   import { exportWaypoint } from './gpx';
 
   let {
@@ -173,7 +173,7 @@
     if (confirming !== 'clear' || busy) return;
     busy = true;
     try {
-      await clearWaypointDestination(id);
+      await clearActiveCourse('waypoints', id);
       message = 'Destination cleared';
     } catch (error) {
       message = error instanceof Error ? error.message : 'Course change unconfirmed';

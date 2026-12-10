@@ -80,10 +80,14 @@
         frame.info.valid,
       )}
     </p>
-    {#if reading !== null}<p>
+    {#if reading !== null}
+      <p>
         Forecast at recorded position · {weatherNumber(reading, fields[field])}
         {fields[field]}
-      </p>{/if}
+      </p>
+    {:else if position}
+      <p>No forecast value at the recorded position.</p>
+    {/if}
   {:else}<p role="status">
       {error ||
         (loading

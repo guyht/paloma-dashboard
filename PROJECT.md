@@ -779,3 +779,7 @@ The weather legend identifies a cached frame next to its valid time. Recovery te
 ### Iteration 111 · identify historical forecast sources on the chart
 
 The chart legend labels a replayed forecast as archived and includes the source saved with its frame. The offline regression checked selection of the model available at the replay cursor, its source label and legend removal outside the archive window. Four Chromium viewport checks passed along with type checking, production build and preview verification. [Screenshots](evidence/iteration-111/)
+
+### Iteration 112 · archived forecast coverage at the recorded position
+
+When a saved forecast covers the selected hour but has no value at the recorded fix, replay explains the missing reading and keeps the available grid on the chart. The offline test moved the fix outside the grid, checked that the previous point reading cleared and verified that replay made no additional weather requests. Four Chromium viewport checks passed, along with type checking, the production build and the preview check. [Screenshots](evidence/iteration-112/)

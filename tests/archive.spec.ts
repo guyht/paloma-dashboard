@@ -13,6 +13,7 @@ test('replay a visited forecast issued before the cursor when the feed is offlin
   let newer = false;
   let offline = false;
   let requests = 0;
+  let recordedPosition = [-79.92, 9.36];
   await page.route('**/signalk/v2/api/history/values?**', (route) => {
     const query = new URL(route.request().url()).searchParams;
     const time = new Date(
@@ -22,7 +23,7 @@ test('replay a visited forecast issued before the cursor when the feed is offlin
       json: {
         context: query.get('context'),
         values: [{ path: 'navigation.position' }],
-        data: [[time, [-79.92, 9.36]]],
+        data: [[time, recordedPosition]],
       },
     });
   });
@@ -82,5 +83,15 @@ test('replay a visited forecast issued before the cursor when the feed is offlin
     page.getByText('No archived forecast for this hour'),
   ).toBeVisible();
   await expect(page.getByLabel('Weather field legend')).toHaveCount(0);
+  recordedPosition = [-78, 9.36];
+  await page.getByLabel('Viewing time').fill('-2');
+  await expect(
+    page.getByText('No forecast value at the recorded position.'),
+  ).toBeVisible();
+  await expect(
+    page.getByText('Forecast at recorded position · 16.0 kn'),
+  ).toHaveCount(0);
+  await expect(legend).toContainText('Archived forecast · Earlier model');
+  await captureChart(page, 'archive-coverage-' + info.project.name);
   expect(requests).toBe(before);
 });

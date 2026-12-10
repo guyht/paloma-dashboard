@@ -811,3 +811,20 @@ main.night {
 .track-legend > div { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .track-legend span { white-space: nowrap; }
 .track-legend i { display:inline-block; width:0.7rem; height:0.25rem; margin-right:0.2rem; vertical-align:middle; }
+
+.instrument-trend {
+  display: block;
+  width: 100%;
+  height: 18px;
+  margin-top: 4px;
+  color: #337f79;
+}
+.night .instrument-trend {
+  color: #65beb1;
+}
+@media (max-width: 850px) and (orientation: portrait) {
+  .instrument-trend {
+    height: 12px;
+    color: #65beb1;
+  }
+}

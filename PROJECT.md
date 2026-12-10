@@ -178,6 +178,8 @@ The Weather panel supports dated XYZ satellite scans with provider attribution, 
 |---|---|---|---|
 | [Satellite](evidence/iteration-14/satellite-desktop.png) | [Satellite](evidence/iteration-14/satellite-ipad-landscape.png) | [Satellite](evidence/iteration-14/satellite-ipad-portrait.png) | [Satellite](evidence/iteration-14/satellite-phone.png) |
 
+The full satellite-build regression passed all 128 checks across the four Chromium viewports.
+
 ### Iteration 15 · saved tracks
 
 History lets the crew select a locally recorded trip, see its speed over ground along the charted track, rename it, export the named track to GPX and confirm deletion of its recorded interval. Opening a trip frames the chart once. Back to live returns to the boat. A missing speed reading uses a separate neutral band. Tracks crossing the date line follow the short arc. Names survive reload and further recording. Concurrent edits are checked within an IndexedDB transaction.
@@ -187,3 +189,13 @@ History lets the crew select a locally recorded trip, see its speed over ground 
 | [Tracks](evidence/iteration-15/tracks-desktop.png) | [Tracks](evidence/iteration-15/tracks-ipad-landscape.png) | [Tracks](evidence/iteration-15/tracks-ipad-portrait.png) | [Tracks](evidence/iteration-15/tracks-phone.png) |
 
 All 16 focused Chromium checks passed across the four viewport sizes. They exercised GPX download, edit conflicts between tabs, delete confirmation, retained fixes, speed bands and date-line geometry. The package installation check loaded the coastline and vessel speed in Signal K. Physical iPad and iPhone Safari checks remain open.
+
+### Iteration 16 · instrument trends
+
+The live instrument rail plots true wind, apparent wind, boat speed over ground and keel depth for the last minute. The most recent sample in each second is retained. Missing readings and intervals of ten seconds or more break the line. The plot disappears when its source becomes stale. Switching pages preserves recent vessel samples. Desktop and landscape iPad show the trends inside the docked cards. Phone and portrait iPad use shorter plots in the instrument strip.
+
+| Desktop | iPad landscape | iPad portrait | Phone |
+|---|---|---|---|
+| [Instruments](evidence/iteration-16/instrument-trends-desktop.png) | [Instruments](evidence/iteration-16/instrument-trends-ipad-landscape.png) | [Instruments](evidence/iteration-16/instrument-trends-ipad-portrait.png) | [Instruments](evidence/iteration-16/instrument-trends-phone.png) |
+
+The latest package installed on the bench Signal K server and rendered the coastline and vessel speed. All 24 focused Chromium cases passed on that build, covering the instrument window, missing readings, recording, replay and track management across all four sizes. The trend screenshots include a scripted true-wind sequence and simulator data on the other channels.

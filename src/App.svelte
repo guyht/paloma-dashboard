@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { PanelRightClose, PanelRightOpen } from '@lucide/svelte';
+  import { appendTrends, type Trends } from './instrument-trends';
   import InstrumentRail from './InstrumentRail.svelte';
   import AnchorWatch from './AnchorWatch.svelte';
   import type { Watch } from './anchor';
@@ -89,6 +90,7 @@
     showTraffic = true;
     expanded = false;
   }
+  let trends = $state.raw<Trends>({});
   let samples = $state<Samples>({});
   let status = $state('Connecting');
   let now = $state(Date.now());
@@ -129,6 +131,7 @@
     pollCourse();
     const stop = connect(
       (values, id) => {
+        trends = appendTrends(vessel === id ? trends : {}, values, Date.now());
         samples = values;
         vessel = id;
         const bin =
@@ -372,7 +375,7 @@
           ownCourse={courseRadians}
           onselect={selectTarget}
           onclose={() => (showTraffic = false)}
-        />{:else}<InstrumentRail {samples} {fresh} />{/if}
+        />{:else}<InstrumentRail {samples} {fresh} {trends} {now} />{/if}
     </div>
   </div>
   <footer>

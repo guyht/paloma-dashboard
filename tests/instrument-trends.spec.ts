@@ -1,0 +1,86 @@
+import { test, expect } from '@playwright/test';
+import { appendTrends, trendPath, type Trends } from '../src/instrument-trends';
+import { captureChart } from './capture';
+
+const wind = 'environment.wind.speedTrue';
+
+test('bound the instrument window and break the plot across unavailable readings', () => {
+  let trends: Trends = {};
+  for (let time = 0; time <= 120000; time += 250)
+    trends = appendTrends(trends, { [wind]: { time, value: 4 } }, time);
+  expect(trends[wind].length).toBeLessThanOrEqual(61);
+  expect(
+    appendTrends(trends, { [wind]: { time: 119500, value: 10 } }, 120000),
+  ).toBe(trends);
+  const plot = trendPath(
+    [0, 1000, 11000, 12000, 13000, 14000, 15000].map((time) => ({
+      time,
+      value: time === 13000 ? null : 2,
+    })),
+    15000,
+  );
+  expect(plot.match(/M/g)).toHaveLength(3);
+  expect(plot.match(/L/g)).toHaveLength(3);
+  expect(trendPath(trends[wind], 200000)).toBe('');
+});
+
+test('show received instrument trends and remove unavailable readings', async ({
+  page,
+  request,
+}, info) => {
+  const self = await (await request.get('/signalk/v1/api/self')).json();
+  let publish: ((missing: boolean) => void) | undefined;
+  await page.routeWebSocket('**/signalk/v1/stream*', (route) => {
+    const upstream = route.connectToServer();
+    upstream.onMessage((message) => {
+      if (typeof message !== 'string') {
+        route.send(message);
+        return;
+      }
+      const delta = JSON.parse(message);
+      if (delta.context === self)
+        for (const update of delta.updates ?? [])
+          update.values = (update.values ?? []).filter(
+            (field: { path: string }) => field.path !== wind,
+          );
+      route.send(JSON.stringify(delta));
+    });
+    publish = (missing) => {
+      const now = Date.now() - 250;
+      for (const offset of missing ? [0] : [56, 48, 40, 32, 24, 16, 8, 0])
+        route.send(
+          JSON.stringify({
+            context: self,
+            updates: [
+              {
+                timestamp: new Date(now - offset * 1000).toISOString(),
+                values: [
+                  {
+                    path: wind,
+                    value: missing ? null : 7 + Math.cos(offset / 12),
+                  },
+                ],
+              },
+            ],
+          }),
+        );
+    };
+  });
+  await page.goto('/');
+  await expect.poll(() => !!publish).toBe(true);
+  publish!(false);
+  const graph = page.getByRole('img', {
+    name: 'True wind over the last minute',
+  });
+  await expect(graph).toBeVisible();
+  await expect(graph.locator('path')).toHaveAttribute('d', /L/);
+  await expect(
+    page.locator('[data-path="navigation.speedOverGround"] .reading b'),
+  ).toHaveText(/^\d+\.\d$/);
+  await captureChart(page, 'instrument-trends-' + info.project.name);
+  publish!(true);
+  await expect(graph).toHaveCount(0);
+  await expect(page.locator('[data-path="' + wind + '"] .source')).toHaveText(
+    'Unavailable',
+  );
+});

@@ -1,9 +1,17 @@
 <script lang="ts">
   import { instrumentGroups, formatReading, type Samples } from './telemetry';
+  import { trendPath, type Trends } from './instrument-trends';
   let {
     samples,
     fresh,
-  }: { samples: Samples; fresh: (path: string) => boolean } = $props();
+    trends,
+    now,
+  }: {
+    samples: Samples;
+    trends: Trends;
+    now: number;
+    fresh: (path: string) => boolean;
+  } = $props();
 </script>
 
 <aside aria-label="Instruments">
@@ -17,6 +25,10 @@
             {@const reading = fresh(path)
               ? formatReading(samples[path]?.value, unit)
               : '—'}
+            {@const line =
+              trends[path] && reading !== '—'
+                ? trendPath(trends[path], now)
+                : ''}
             <article data-path={path}>
               <h3>{name}</h3>
               <div class="reading"><b>{reading}</b><small>{unit}</small></div>
@@ -27,8 +39,26 @@
                     ? 'Awaiting source'
                     : fresh(path)
                       ? 'Unavailable'
-                      : 'Stale'}
+                      : 'Stale'}{line ? ' · 1 min' : ''}
               </span>
+              {#if line}
+                <svg
+                  class="instrument-trend"
+                  viewBox="0 0 100 18"
+                  preserveAspectRatio="none"
+                  role="img"
+                  aria-label={name + ' over the last minute'}
+                >
+                  <title>{name} over the last minute</title>
+                  <path
+                    d={line}
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    vector-effect="non-scaling-stroke"
+                  />
+                </svg>
+              {/if}
             </article>
           {/each}
         </div>

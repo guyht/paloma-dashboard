@@ -401,3 +401,15 @@ Regression cases cover equatorial arrivals crossing sunset as boat speed changes
 | [Daylight](evidence/iteration-34/arrival-daylight-desktop.png) | [Daylight](evidence/iteration-34/arrival-daylight-ipad-landscape.png) | [Daylight](evidence/iteration-34/arrival-daylight-ipad-portrait.png) | [Daylight](evidence/iteration-34/arrival-daylight-phone.png) |
 
 All 20 passage checks passed against the preview build across the four Chromium profiles, including the weather outage scenario. The broader passage and forecast run passed 32 checks. The strict checker found zero errors and warnings, and the installed Signal K package displayed the chart and live speed.
+
+### Iteration 35 · forecast current on passage legs
+
+Pages → Passage samples the forecast current at each leg endpoint at its estimated arrival time. It projects the east and north components onto the leg course and shows fair or foul current in knots. A scalar speed, missing vector component, out-of-coverage arrival or zero-length leg yields no directional reading. Once all nonzero legs have coverage, the planner identifies the strongest foul sample. Passage timing continues to use the entered speed over ground. Reference 21 shows an adverse current on an individual leg.
+
+The regression supplies a 2-knot eastward current on an out-and-back route, checks opposite signs and identifies the return leg as the strongest foul sample. It then supplies speed alone and checks that the current readings and adverse-leg summary clear while wind remains available.
+
+| Desktop | iPad landscape | iPad portrait | Phone |
+|---|---|---|---|
+| [Current](evidence/iteration-35/leg-current-desktop.png) | [Current](evidence/iteration-35/leg-current-ipad-landscape.png) | [Current](evidence/iteration-35/leg-current-ipad-portrait.png) | [Current](evidence/iteration-35/leg-current-phone.png) |
+
+The preview build passed 24 passage checks and 20 forecast and offline checks across the four Chromium profiles. Type checking reported zero errors and warnings. The installed production package displayed the chart and live vessel speed.

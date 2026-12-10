@@ -1,5 +1,11 @@
 import type { Point } from './traffic';
-import { loadFrame, nearestFrame, sample, type Manifest } from './weather';
+import {
+  currentAlongCourse,
+  loadFrame,
+  nearestFrame,
+  sample,
+  type Manifest,
+} from './weather';
 
 export interface PassageLeg {
   nm: number;
@@ -16,10 +22,14 @@ export async function passageWeather(
 ) {
   const nextSamples = new Map<string, number>();
   const frames = new Map<string, ReturnType<typeof loadFrame>>();
-  async function forecast(field: 'wind' | 'gust' | 'wave', leg: PassageLeg) {
+  async function forecast(
+    field: 'wind' | 'gust' | 'wave' | 'current',
+    leg: PassageLeg,
+  ) {
     const layer = manifest.layers[field];
     if (
       !layer ||
+      (field === 'current' && !leg.nm) ||
       leg.eta < Date.parse(layer.frames[0].valid) ||
       leg.eta > Date.parse(layer.frames.at(-1)!.valid)
     )
@@ -33,6 +43,7 @@ export async function passageWeather(
       frame.valid,
       frame.url,
       leg.point,
+      field === 'current' ? leg.bearing : null,
     ]);
     const previous = previousSamples.get(sampleKey);
     if (previous !== undefined) {
@@ -46,7 +57,10 @@ export async function passageWeather(
     }
     try {
       const grid = await pending;
-      const value = sample(layer, grid, leg.point);
+      const value =
+        field === 'current'
+          ? currentAlongCourse(layer, grid, leg.point, leg.bearing)
+          : sample(layer, grid, leg.point);
       if (value !== null && !grid.cached) nextSamples.set(sampleKey, value);
       return value === null ? null : { value, cached: !!grid.cached };
     } catch {
@@ -55,12 +69,13 @@ export async function passageWeather(
   }
   const result = await Promise.all(
     legs.map(async (leg) => {
-      const [wind, gust, wave] = await Promise.all([
+      const [wind, gust, wave, current] = await Promise.all([
         forecast('wind', leg),
         forecast('gust', leg),
         forecast('wave', leg),
+        forecast('current', leg),
       ]);
-      return { wind, gust, wave };
+      return { wind, gust, wave, current };
     }),
   );
   if (!signal.aborted) {

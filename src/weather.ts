@@ -183,12 +183,30 @@ function intensity(grid: Grid, i: number) {
       ? u
       : Math.hypot(u, v);
 }
-export function sample(layer: Layer, grid: Grid, p: Point) {
+function cellAt(layer: Layer, p: Point) {
   const [w, s, e, n] = layer.bounds;
   if (p[0] < w || p[0] > e || p[1] < s || p[1] > n) return null;
   const x = Math.round(((p[0] - w) / (e - w)) * (layer.width - 1)),
     y = Math.round(((n - p[1]) / (n - s)) * (layer.height - 1));
-  return intensity(grid, y * layer.width + x);
+  return y * layer.width + x;
+}
+export function sample(layer: Layer, grid: Grid, p: Point) {
+  const index = cellAt(layer, p);
+  return index === null ? null : intensity(grid, index);
+}
+export function currentAlongCourse(
+  layer: Layer,
+  grid: Grid,
+  p: Point,
+  bearing: number,
+) {
+  const index = cellAt(layer, p);
+  if (index === null) return null;
+  const east = grid.values[index],
+    north = grid.north?.[index];
+  if (east == null || north == null) return null;
+  const radians = (bearing * Math.PI) / 180;
+  return east * Math.sin(radians) + north * Math.cos(radians);
 }
 export const limits: Record<Field, [number, number]> = {
   wind: [0, 45],

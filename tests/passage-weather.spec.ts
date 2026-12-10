@@ -277,3 +277,54 @@ test('compare daylight without a forecast and recalculate when planned speed cha
   await expect(now).toContainText('After sunset');
   await expect(page.getByText('Forecast unavailable')).toBeVisible();
 });
+
+test('show fair and foul current for reciprocal legs and require a direction', async ({
+  page,
+}, info) => {
+  const west = [-79.91, 9.36],
+    east = [-79.88, 9.36];
+  await page.route('**/signalk/v2/api/resources/routes', (route) =>
+    route.fulfill({
+      json: {
+        test: {
+          name: 'Harbour return',
+          feature: {
+            type: 'Feature',
+            properties: {},
+            geometry: { type: 'LineString', coordinates: [west, east, west] },
+          },
+        },
+      },
+    }),
+  );
+  let vector = true;
+  await page.route('**/weather/current/*.json', async (route) => {
+    const grid = await (await route.fetch()).json();
+    const values = grid.values.map(() => 2);
+    await route.fulfill({
+      json: vector ? { values, north: values.map(() => 0) } : { values },
+    });
+  });
+  const open = async () => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Pages' }).click();
+    await page.getByRole('button', { name: 'Passage', exact: true }).click();
+  };
+  await open();
+  const legs = page
+    .getByRole('complementary', { name: 'Passage planning' })
+    .locator('article');
+  await expect(legs.first()).toContainText('Current along leg · 2.0 kn fair');
+  await expect(legs.last()).toContainText('Current along leg · 2.0 kn foul');
+  const summary = page.getByText(
+    /Strongest foul current · Leg 2 · 2.0 kn foul/,
+  );
+  await expect(summary).toBeVisible();
+  await summary.scrollIntoViewIfNeeded();
+  await captureChart(page, 'leg-current-' + info.project.name);
+  vector = false;
+  await open();
+  await expect(legs.first()).toContainText(/Wind \d+\.\d kn/);
+  await expect(legs.first()).toContainText('Current along leg · —');
+  await expect(summary).toHaveCount(0);
+});

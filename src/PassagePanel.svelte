@@ -37,7 +37,7 @@
     error = $state(''),
     forecastError = $state('');
   const staleFields = $derived(
-    (['wind', 'gust', 'wave'] as const).filter((field) => {
+    (['wind', 'gust', 'wave', 'current'] as const).filter((field) => {
       const run = manifest?.layers[field]?.run;
       return (
         run &&
@@ -98,6 +98,22 @@
   const previousSamples = new Map<string, number>();
   let forecasts = $state.raw<Forecast[]>([]);
   const forecast = $derived(forecasts[selection] ?? []);
+  const strongestFoul = $derived.by(() => {
+    let worst: { leg: number; value: number } | undefined;
+    for (const [index, leg] of legs.entries()) {
+      if (!leg.nm) continue;
+      const value = forecast[index]?.current?.value;
+      if (value === undefined) return;
+      if (value <= -0.05 && (!worst || value < worst.value))
+        worst = { leg: index + 1, value };
+    }
+    return worst;
+  });
+  function currentLabel(value?: number) {
+    if (value === undefined) return '—';
+    if (Math.abs(value) < 0.05) return '0.0 kn';
+    return Math.abs(value).toFixed(1) + (value > 0 ? ' kn fair' : ' kn foul');
+  }
   function maxWind(readings?: Forecast) {
     if (!readings?.length) return '—';
     let max = 0;
@@ -202,6 +218,13 @@
         {/each}
       </tbody>
     </table>
+    {#if strongestFoul}
+      <p>
+        <b>Strongest foul current</b> · Leg {strongestFoul.leg} · {currentLabel(
+          strongestFoul.value,
+        )}
+      </p>
+    {/if}
     {#if selectedLight}
       <p aria-label="Destination daylight">
         {#if selectedLight.sunrise || selectedLight.sunset}
@@ -233,7 +256,8 @@
           1,
         ) ?? '—'} kn · Waves {weather?.wave?.value.toFixed(1) ?? '—'} m
       </p>
-      {#if weather?.wind?.cached || weather?.gust?.cached || weather?.wave?.cached}<small>
+      <p>Current along leg · {currentLabel(weather?.current?.value)}</p>
+      {#if weather?.current?.cached || weather?.wind?.cached || weather?.gust?.cached || weather?.wave?.cached}<small>
           Includes cached forecast
         </small>{/if}
     </article>

@@ -1,8 +1,8 @@
 <script lang="ts">
   import {
-    recent,
+    trafficList,
+    type TrafficOrder,
     targetState,
-    relativeMotion,
     type Point,
     type Target,
   } from './traffic';
@@ -10,6 +10,7 @@
   let {
     targets,
     vectorMinutes = $bindable(),
+    order = $bindable(),
     now,
     own,
     ownSpeed,
@@ -20,6 +21,7 @@
   }: {
     targets: Target[];
     vectorMinutes: number;
+    order: TrafficOrder;
     now: number;
     own?: Point;
     ownSpeed?: number;
@@ -28,41 +30,34 @@
     onselect: (id: string) => void;
     onclose: () => void;
   } = $props();
-  const target = $derived(targets.find((t) => t.id === selected));
-  const metrics = $derived(
-    target && own && recent(target.time, now)
-      ? relativeMotion(
-          own,
-          target.position,
-          ownSpeed,
-          ownCourse,
-          target.speed,
-          target.course,
-        )
-      : undefined,
+  const contacts = $derived(
+    trafficList(targets, now, own, ownSpeed, ownCourse, order),
   );
+  const current = $derived(contacts.find((row) => row.target.id === selected));
+  const target = $derived(current?.target);
+  const metrics = $derived(current?.metrics);
+  const nauticalMiles = (metres: number | undefined) =>
+    metres === undefined ? '—' : (metres / 1852).toFixed(2) + ' nm';
+  const minutesToApproach = (seconds: number | undefined) =>
+    seconds === undefined
+      ? '—'
+      : seconds === 0
+        ? 'now'
+        : seconds < 60
+          ? '<1 min'
+          : Math.round(seconds / 60) + ' min';
   const readings = $derived(
     target
       ? [
-          ['Range', metrics ? (metrics.range / 1852).toFixed(2) + ' nm' : '—'],
+          ['Range', nauticalMiles(metrics?.range)],
           [
             'Bearing true',
             metrics?.bearing === undefined
               ? '—'
               : (Math.round(metrics.bearing) % 360) + '°T',
           ],
-          [
-            'CPA',
-            metrics?.cpa !== undefined
-              ? (metrics.cpa / 1852).toFixed(2) + ' nm'
-              : '—',
-          ],
-          [
-            'TCPA',
-            metrics?.seconds !== undefined
-              ? Math.round(metrics.seconds / 60) + ' min'
-              : '—',
-          ],
+          ['CPA', nauticalMiles(metrics?.cpa)],
+          ['TCPA', minutesToApproach(metrics?.seconds)],
           [
             'Speed',
             target.speed === undefined
@@ -100,17 +95,32 @@
       {/each}
     </select>
   </label>
-  {#each targets as entry (entry.id)}
-    <button
-      class="target-row"
-      aria-pressed={entry.id === selected}
-      onclick={() => onselect(entry.id)}
-    >
-      {entry.name}<small>
-        {targetState(entry, now)}
-      </small>
-    </button>
-  {:else}<p>Awaiting vessel reports</p>{/each}
+  <label class="vector-duration">
+    Sort contacts
+    <select bind:value={order}>
+      <option value="cpa">Closest approach</option>
+      <option value="range">Current range</option>
+      <option value="seconds">Time to CPA</option>
+    </select>
+  </label>
+  <div class="contact-list" role="group" aria-label="Reported contacts">
+    {#each contacts as { target: entry, metrics: approach } (entry.id)}
+      <button
+        class="target-row"
+        aria-pressed={entry.id === selected}
+        onclick={() => onselect(entry.id)}
+      >
+        <span class="identity">
+          <strong>{entry.name}</strong><small>{targetState(entry, now)}</small>
+        </span>
+        <small>
+          Range {nauticalMiles(approach?.range)} · CPA {nauticalMiles(
+            approach?.cpa,
+          )} · TCPA {minutesToApproach(approach?.seconds)}
+        </small>
+      </button>
+    {:else}<p>Awaiting vessel reports</p>{/each}
+  </div>
   {#if target}
     <section class="instrument-group">
       <h2>{target.name}</h2>
@@ -140,6 +150,28 @@
 </aside>
 
 <style>
+  .contact-list {
+    max-height: 32dvh;
+    overflow-y: auto;
+    padding: 2px;
+  }
+  .target-row {
+    display: grid;
+    gap: 4px;
+    text-align: left;
+    justify-content: stretch;
+  }
+  .identity {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px;
+    overflow-wrap: anywhere;
+  }
+  .target-row small {
+    font-weight: 500;
+  }
+
   .vector-duration {
     display: flex;
     align-items: center;

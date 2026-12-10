@@ -13,7 +13,6 @@
   import TidePanel from './TidePanel.svelte';
   import PassagePanel from './PassagePanel.svelte';
   import { weatherDisplay, type Overlay } from './weather';
-  import type { Point } from './traffic';
   import { Menu } from '@lucide/svelte';
   import SystemsPanel from './SystemsPanel.svelte';
   import HistoryPanel from './HistoryPanel.svelte';
@@ -24,7 +23,7 @@
   import WaypointPanel from './WaypointPanel.svelte';
   import PlanPanel from './PlanPanel.svelte';
   import TrafficPanel from './TrafficPanel.svelte';
-  import { targetsFrom } from './traffic';
+  import { targetsFrom, type Point, type TrafficOrder } from './traffic';
   import SeaMap from './SeaMap.svelte';
   import {
     connect,
@@ -93,7 +92,8 @@
   let traffic = $state<Record<string, Samples>>({}),
     showTraffic = $state(false),
     selected = $state(''),
-    vectorMinutes = $state(6);
+    vectorMinutes = $state(6),
+    trafficOrder = $state<TrafficOrder>('cpa');
   function selectTarget(id: string) {
     page = 'Chart';
     mode = 'Sail';
@@ -393,6 +393,7 @@
           onfit={() => seaMap.fitRoute()}
           bind:speed={planningSpeed}
         />{:else if showTraffic}<TrafficPanel
+          bind:order={trafficOrder}
           bind:vectorMinutes
           {targets}
           {now}

@@ -134,3 +134,41 @@ export function relativeMotion(
     cpa: Math.hypot(east + vx * seconds, north + vy * seconds),
   };
 }
+
+export type TrafficOrder = 'cpa' | 'range' | 'seconds';
+
+export function trafficList(
+  targets: Target[],
+  now: number,
+  own: Point | undefined,
+  speed: number | undefined,
+  course: number | undefined,
+  order: TrafficOrder,
+) {
+  const rows = targets.map((target) => ({
+    target,
+    metrics:
+      own && recent(target.time, now)
+        ? relativeMotion(
+            own,
+            target.position,
+            speed,
+            course,
+            target.speed,
+            target.course,
+          )
+        : undefined,
+  }));
+  return rows.sort((a, b) => {
+    const first = a.metrics?.[order] ?? Infinity;
+    const second = b.metrics?.[order] ?? Infinity;
+    if (first !== second) return first - second;
+    const rangeA = a.metrics?.range ?? Infinity;
+    const rangeB = b.metrics?.range ?? Infinity;
+    if (rangeA !== rangeB) return rangeA - rangeB;
+    return (
+      a.target.name.localeCompare(b.target.name) ||
+      a.target.id.localeCompare(b.target.id)
+    );
+  });
+}

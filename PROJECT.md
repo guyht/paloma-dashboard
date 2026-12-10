@@ -447,3 +447,15 @@ The geometry regression uses an eastbound vessel with a southward heading crossi
 | [Course vectors](evidence/iteration-38/ais-vectors-desktop.png) | [Course vectors](evidence/iteration-38/ais-vectors-ipad-landscape.png) | [Course vectors](evidence/iteration-38/ais-vectors-ipad-portrait.png) | [Course vectors](evidence/iteration-38/ais-vectors-phone.png) |
 
 The 24 traffic checks passed across four Chromium profiles. A follow-up on all four layouts verified that the vector stays visible after zooming and captured the close-up screenshots. Type checking reported zero errors and warnings. The installed production package displayed the chart and live vessel speed.
+
+### Iteration 39 · comparing AIS contacts
+
+Traffic shows current range, projected closest approach (CPA), and time to that point (TCPA) on every contact row. The list initially orders contacts by smallest CPA. Sort contacts also offers current range or time to CPA. Missing values sort last, with range, name and vessel ID resolving ties. Selecting a new sort preserves the inspected vessel. Reopening Traffic in the same session preserves the sort order. The inspector uses the same motion calculation as the list.
+
+The comparison regression covers an approaching vessel, a nearer receding vessel, an old fix and loss of own position. The browser test changes the sort with two live contacts, checks the row’s readings and selection, then closes and reopens Traffic.
+
+| Desktop | iPad landscape | iPad portrait | Phone |
+|---|---|---|---|
+| [Traffic list](evidence/iteration-39/traffic-list-desktop.png) | [Traffic list](evidence/iteration-39/traffic-list-ipad-landscape.png) | [Traffic list](evidence/iteration-39/traffic-list-ipad-portrait.png) | [Traffic list](evidence/iteration-39/traffic-list-phone.png) |
+
+All 28 traffic checks passed across four Chromium profiles. The strict checker reported zero errors and warnings, and the installed package rendered the coastline and live vessel speed.

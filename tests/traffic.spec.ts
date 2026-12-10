@@ -1,12 +1,44 @@
 import { test, expect } from '@playwright/test';
 import {
   courseVectors,
+  trafficList,
   relativeMotion,
   recent,
   targetsFrom,
   targetState,
 } from '../src/traffic';
 import { captureChart } from './capture';
+test('sort AIS contacts by approach or range with stale reports last', () => {
+  const base = {
+    time: 1000,
+    speed: 5,
+    course: Math.PI * 1.5,
+    position: [0.01, 0] as [number, number],
+  };
+  const targets = [
+    {
+      ...base,
+      id: 'near',
+      name: 'Near',
+      position: [0, 0.001] as [number, number],
+      course: 0,
+    },
+    { ...base, id: 'old', name: 'Old', time: -200000 },
+    { ...base, id: 'far', name: 'Far' },
+  ];
+  const sorted = (order: 'cpa' | 'range' | 'seconds') =>
+    trafficList(targets, 1000, [0, 0], 0, undefined, order).map(
+      (row) => row.target.id,
+    );
+  expect(sorted('cpa')).toEqual(['far', 'near', 'old']);
+  expect(sorted('range')).toEqual(['near', 'far', 'old']);
+  expect(sorted('seconds')).toEqual(['near', 'far', 'old']);
+  expect(
+    trafficList(targets, 1000, undefined, 0, undefined, 'range').every(
+      (row) => !row.metrics,
+    ),
+  ).toBe(true);
+});
 test('project moving contacts along course over ground at the chosen duration', () => {
   const contact = {
     id: 'east',
@@ -209,9 +241,22 @@ test('update a chart contact from stationary to moving and withhold stale approa
   await expect(heading).toHaveText('180°T');
   await expect(course).toHaveText('90°T');
   await expect(marker).toHaveAttribute('style', /rotateZ?\(180deg\)/);
+  const sort = panel.getByLabel('Sort contacts');
+  await sort.selectOption('range');
+  const selectedRow = panel.getByRole('button', { name: /Harbour tug/ });
+  await expect(selectedRow).toHaveAttribute('aria-pressed', 'true');
+  await expect(selectedRow).toContainText(
+    /Range [\d.]+ nm · CPA [\d.]+ nm · TCPA/,
+  );
+  await sort.scrollIntoViewIfNeeded();
+  await captureChart(page, 'traffic-list-' + info.project.name);
   await heading.scrollIntoViewIfNeeded();
   await captureChart(page, 'ais-heading-' + info.project.name);
   publish!(0, 3, Math.PI / 2);
   await expect(heading).toHaveText('—');
   await expect(marker).toHaveAttribute('style', /rotateZ?\(90deg\)/);
+  await panel.getByRole('button', { name: 'Instruments' }).click();
+  await page.locator('.traffic-toggle').click();
+  await expect(sort).toHaveValue('range');
+  await expect(selectedRow).toHaveAttribute('aria-pressed', 'true');
 });

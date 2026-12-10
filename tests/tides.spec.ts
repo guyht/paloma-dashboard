@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { increasingTimeline, tideAt } from '../src/tides';
+import { increasingTimeline, lowestTideTomorrow, tideAt } from '../src/tides';
 import { captureChart } from './capture';
 
 test('interpolate metres above datum only within continuous station coverage', () => {
@@ -18,6 +18,22 @@ test('interpolate metres above datum only within continuous station coverage', (
     expect(tideAt(levels, minute * 60000)).toBeUndefined();
 });
 
+test('choose the lowest reported low inside the next UTC day at year end', () => {
+  const now = Date.parse('2026-12-31T19:30:00Z');
+  const events = [
+    { time: '2026-12-31T23:59:00Z', level: -2, high: false },
+    { time: '2027-01-01T00:00:00Z', level: -0.4, high: false },
+    { time: '2027-01-01T05:00:00Z', level: 3, high: true },
+    { time: '2027-01-01T13:00:00Z', level: -0.6, high: false },
+    { time: '2027-01-02T00:00:00Z', level: -1.2, high: false },
+  ];
+  expect(lowestTideTomorrow(events, now)).toEqual(events[3]);
+  expect(lowestTideTomorrow(events.slice(0, 2), now)).toEqual(events[1]);
+  expect(
+    lowestTideTomorrow([events[0], events[2], events[4]], now),
+  ).toBeUndefined();
+});
+
 test('derive next-low keel clearance and withhold it when the sounder is unavailable', async ({
   page,
 }, info) => {
@@ -33,6 +49,8 @@ test('derive next-low keel clearance and withhold it when the sounder is unavail
     time: new Date(now + minutes * 60000).toISOString(),
     level,
   });
+  const tomorrow = new Date(now);
+  tomorrow.setUTCHours(36, 0, 0, 0);
   const timeline = [
     level(-30, 1.5),
     level(30, 2.5),
@@ -51,6 +69,7 @@ test('derive next-low keel clearance and withhold it when the sounder is unavail
           ? {
               ...base,
               extremes: [
+                { time: tomorrow.toISOString(), level: -0.1, low: true },
                 { ...timeline[5], low: true },
                 { ...timeline[2], high: true },
               ],
@@ -77,10 +96,19 @@ test('derive next-low keel clearance and withhold it when the sounder is unavail
   await expect(panel).toContainText('Height now · 2.00 m');
   await expect(panel).toContainText('Rising · 1.00 m/h');
   await expect(panel).toContainText('Estimated at next low · 6.7 m');
+  await expect(panel).toContainText('Next high ·');
+  await expect(panel).toContainText(
+    'Estimated at tomorrow’s lowest tide · 6.1 m',
+  );
+  await panel
+    .getByText('Estimated at tomorrow’s lowest tide', { exact: false })
+    .first()
+    .scrollIntoViewIfNeeded();
   await captureChart(page, 'tides-' + info.project.name);
   missing = true;
   await expect(panel).toContainText('Awaiting sounder');
   await expect(panel).not.toContainText('Estimated at next low');
+  await expect(panel).not.toContainText('Estimated at tomorrow’s lowest tide');
   await expect(
     panel.getByRole('img', { name: 'Predicted tide heights' }),
   ).toBeVisible();

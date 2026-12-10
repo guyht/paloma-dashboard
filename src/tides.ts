@@ -46,3 +46,24 @@ export function tideAt(series: Level[], time: number) {
   }
   if (exact) return { height: sample.level, rate: undefined };
 }
+
+export function lowestTideTomorrow(
+  events: (Level & { high: boolean })[],
+  now: number,
+) {
+  const midnight = new Date(now);
+  const start = midnight.setUTCHours(24, 0, 0, 0);
+  const end = start + 86400000;
+  let lowest: Level | undefined;
+  for (const event of events) {
+    const time = Date.parse(event.time);
+    if (
+      !event.high &&
+      time >= start &&
+      time < end &&
+      (!lowest || event.level < lowest.level)
+    )
+      lowest = event;
+  }
+  return lowest;
+}

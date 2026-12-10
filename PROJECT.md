@@ -355,3 +355,13 @@ On Pages → Tides, use the time slider to inspect the selected station’s pred
 | [Portobelo](evidence/iteration-30/portobelo-prediction-desktop.png) | [Portobelo](evidence/iteration-30/portobelo-prediction-ipad-landscape.png) | [Portobelo](evidence/iteration-30/portobelo-prediction-ipad-portrait.png) | [Portobelo](evidence/iteration-30/portobelo-prediction-phone.png) |
 
 Forty tide and forecast checks passed across the four Chromium layouts. The production build passed all 24 tide checks and a separate four-profile run of pointer, touch and keyboard interaction. The installed Signal K package also rendered its chart and live speed.
+
+### Iteration 31 · high water and overnight keel clearance
+
+The tide report shows the next high-water time in UTC and its predicted height above station datum. With a fresh sounder reading and a local station, it estimates the clearance below the keel at the next low and at the lowest reported low on the next UTC calendar day. If both refer to the same event, the report identifies it once. Station heights remain visible when the sounder drops out. See tide report reference 25.
+
+| Desktop | iPad landscape | iPad portrait | Phone |
+|---|---|---|---|
+| [Clearance](evidence/iteration-31/tides-desktop.png) | [Clearance](evidence/iteration-31/tides-ipad-landscape.png) | [Clearance](evidence/iteration-31/tides-ipad-portrait.png) | [Clearance](evidence/iteration-31/tides-phone.png) |
+
+The regression scenario starts with 8.2 m below keel and a current tide of 2.0 m. Predicted lows of 0.5 m and −0.1 m give clearances of 6.7 m and 6.1 m. The scenario removes the sounder reading and checks that both estimates disappear. The calendar test covers midnight, multiple lows and year rollover.

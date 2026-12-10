@@ -4,6 +4,7 @@
   import {
     tideAt,
     increasingTimeline,
+    lowestTideTomorrow,
     type Level,
     type TideStation,
   } from './tides';
@@ -168,6 +169,14 @@
   const current = $derived(tideAt(series, now));
   const upcoming = $derived(events.filter((e) => Date.parse(e.time) >= now));
   const nextLow = $derived(upcoming.find((e) => !e.high));
+  const nextHigh = $derived(upcoming.find((e) => e.high));
+  const tomorrowLow = $derived(lowestTideTomorrow(upcoming, now));
+  const eventTime = new Intl.DateTimeFormat('en-GB', {
+    weekday: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'UTC',
+  });
   const selectedSite = $derived(sites.find((s) => s.id === station));
   $effect(() => {
     onstation(selectedSite);
@@ -180,9 +189,9 @@
         1.852 <=
         100,
   );
-  const clearance = $derived(
-    current && nextLow && inStationArea && depth !== undefined
-      ? depth + nextLow.level - current.height
+  const keelAtDatum = $derived(
+    current && inStationArea && depth !== undefined
+      ? depth - current.height
       : undefined,
   );
 </script>
@@ -216,6 +225,13 @@
               : 'Falling'} · {Math.abs(current.rate).toFixed(2)} m/h{/if}
       </p>
     {/if}
+    {#if nextHigh}
+      <p>
+        <strong>
+          Next high · {eventTime.format(Date.parse(nextHigh.time))} UTC
+        </strong><br />{nextHigh.level.toFixed(2)} m above {datum}
+      </p>
+    {/if}
     {#if nextLow}
       <h2>At this position</h2>
       <p>
@@ -223,10 +239,22 @@
           ? 'Awaiting sounder'
           : depth.toFixed(1) + ' m'}
       </p>
-      {#if clearance !== undefined}
+      {#if keelAtDatum !== undefined}
         <p>
-          <strong>Estimated at next low · {clearance.toFixed(1)} m</strong><br
-          />
+          <strong>
+            Estimated at next low · {(keelAtDatum + nextLow.level).toFixed(1)} m
+          </strong>
+          · {eventTime.format(Date.parse(nextLow.time))} UTC<br />
+          {#if tomorrowLow && tomorrowLow.time !== nextLow.time}
+            <strong>
+              Estimated at tomorrow’s lowest tide · {(
+                keelAtDatum + tomorrowLow.level
+              ).toFixed(1)} m
+            </strong>
+            · {eventTime.format(Date.parse(tomorrowLow.time))} UTC<br />
+          {:else if tomorrowLow}
+            Tomorrow’s lowest predicted tide.<br />
+          {/if}
           Assumes the boat stays here and the tide follows the station prediction.
         </p>
       {/if}

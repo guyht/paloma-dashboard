@@ -60,10 +60,11 @@ test('arm, edit, acknowledge and disarm a provider watch across workspaces', asy
 });
 
 test('show the remaining circular watch margin and the distance outside', async ({ page }, info) => {
+  let droppedAt = new Date(Date.now() - (4 * 60 + 41) * 60000 - 10000).toISOString();
   let distance = 23;
   let circular = true;
   await page.route('**/hoekens-anchor-alarm/sessions', route => route.fulfill({
-    json: { sessions: [{ id: 'watch-test', droppedAt: new Date().toISOString() }] },
+    json: { sessions: [{ id: 'watch-test', droppedAt }] },
   }));
   await page.route('**/vessels/self/notifications/navigation/anchor', route => route.fulfill({ status: 404 }));
   await page.route('**/vessels/self/navigation/anchor', route => route.fulfill({
@@ -78,14 +79,24 @@ test('show the remaining circular watch margin and the distance outside', async 
   const watch = page.getByRole('region', { name: 'Anchor watch' });
   const remaining = watch.getByText('TO BOUNDARY', { exact: true });
   await expect(remaining.locator('..')).toContainText('22.0 m');
+  const age = watch.getByText('WATCH AGE', { exact: true }).locator('..');
+  await expect(age).toContainText('4 h 41 min');
+  const swing = watch.getByText('SWING USED', { exact: true }).locator('..');
+  await expect(swing).toContainText('51%');
+  await captureChart(page, 'watch-age-' + info.project.name);
   distance = 45;
   await expect(remaining.locator('..')).toContainText('0.0 m');
   await expect(watch).toContainText('Watch armed');
+  await expect(swing).toContainText('100%');
   distance = 51.5;
   await expect(watch.getByText('OUTSIDE BY').locator('..')).toContainText('6.5 m');
+  await expect(swing).toContainText('114%');
   await captureChart(page, 'watch-boundary-' + info.project.name);
+  droppedAt = 'unknown';
   circular = false;
   await expect(watch).toContainText('Custom zone');
+  await expect(age).toContainText('—');
   await expect(remaining).toHaveCount(0);
+  await expect(swing).toHaveCount(0);
   await expect(watch.getByText('OUTSIDE BY')).toHaveCount(0);
 });

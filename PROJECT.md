@@ -823,3 +823,7 @@ Calendar days divide the 72-hour axis at UTC midnight and retain their positions
 ### Iteration 122 · distance to the anchor watch boundary
 
 Circular watches display the remaining distance to the boundary, changing to “Outside by” after a crossing. The reading clears during loss of position, connection or current distance. Custom zones omit the circular calculation. Regression fixtures place the vessel at 23, 45 and 51.5 metres from an anchor with a 45-metre radius. Twelve Chromium checks passed across the four layouts, including provider commands and GPS loss. Type checking and production build passed. The running preview served the current build. [Screenshots](evidence/iteration-122/)
+
+### Iteration 123 · elapsed watch time and swing used
+
+The watch band reports elapsed hours and minutes from the provider’s drop timestamp. Circular zones also show the percentage of radius used, including values above 100% outside the boundary. Coverage includes an invalid timestamp, a custom zone, and 51%, 100% and 114% readings. All twelve Chromium checks on the four viewport profiles passed. Type checking and the production build passed, and the preview served the current build. [Screenshots](evidence/iteration-123/)

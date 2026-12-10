@@ -34,6 +34,9 @@
       ? watch.distance
       : undefined,
   );
+  const ageMinutes = $derived(
+    available && connected && watch ? Math.floor((now - Date.parse(watch.droppedAt)) / 60000) : NaN,
+  );
   const boundaryMargin = $derived(
     knownDistance !== undefined && watch?.radius !== undefined
       ? watch.radius - knownDistance
@@ -122,6 +125,12 @@
     </div>
     {#if watch}
       <div>
+        <small>WATCH AGE</small>
+        <b>{Number.isFinite(ageMinutes) && ageMinutes >= 0
+          ? Math.floor(ageMinutes / 60) + ' h ' + (ageMinutes % 60) + ' min'
+          : '—'}</b>
+      </div>
+      <div>
         <small>FROM ANCHOR</small><b>{knownDistance?.toFixed(1) ?? '—'} m</b>
       </div>
       <div>
@@ -133,6 +142,10 @@
         <div>
           <small>{outside ? 'OUTSIDE BY' : 'TO BOUNDARY'}</small>
           <b>{boundaryMargin === undefined ? '—' : Math.abs(boundaryMargin).toFixed(1)} m</b>
+        </div>
+        <div>
+          <small>SWING USED</small>
+          <b>{knownDistance === undefined ? '—' : Math.round((knownDistance / watch.radius) * 100) + '%'}</b>
         </div>
       {/if}
       {#if incident}<button

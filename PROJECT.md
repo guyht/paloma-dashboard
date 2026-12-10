@@ -675,3 +675,7 @@ Passage planning shows the source and lets the skipper expand Forecast issue tim
 ### Iteration 85 · stop an incomplete active route
 
 Passage retains the verified active route identifier when the saved resource has invalid geometry or fewer than two points. The skipper can cancel or confirm a stop, and the provider identity check still runs before the clear command. Activation requires usable geometry. Twelve Chromium checks passed across desktop, both iPad orientations and phone. Type checking, the production build and the live preview response check passed. [Screenshots](evidence/iteration-85/)
+
+### Iteration 86 · clear a destination when course coordinates are missing
+
+A direct course can retain its saved waypoint reference while the provider omits its position. The waypoint panel keeps the clear action available and rechecks the destination on confirmation. A regression changes the provider destination during confirmation and verifies zero clear commands. Four Chromium viewport checks passed. Type checking and the production build passed, and the preview served the rebuilt index. [Screenshots](evidence/iteration-86/)

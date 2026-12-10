@@ -232,9 +232,9 @@ for (const entry of ['Plan', 'Waypoints']) {
   );
 }
 
-test('clearing a waypoint rechecks the live destination before sending the command', async ({
+test('clearing a waypoint with missing course coordinates rechecks the live destination', async ({
   page,
-}) => {
+}, info) => {
   const id = randomUUID();
   const position = { latitude: 9.36, longitude: -79.92 };
   let destination = '/resources/waypoints/' + id;
@@ -259,7 +259,7 @@ test('clearing a waypoint rechecks the live destination before sending the comma
   await page.route('**/vessels/self/navigation/course', (route) => {
     if (route.request().method() === 'DELETE') commands.push('clear');
     return route.fulfill({
-      json: { nextPoint: { position, href: destination } },
+      json: { nextPoint: { href: destination } },
     });
   });
   await page.goto('/');
@@ -268,6 +268,7 @@ test('clearing a waypoint rechecks the live destination before sending the comma
   await page
     .getByRole('button', { name: 'Clear destination', exact: true })
     .click();
+  await captureChart(page, 'incomplete-destination-' + info.project.name);
   destination = '/resources/waypoints/' + randomUUID();
   await page.getByRole('button', { name: 'Confirm clear destination' }).click();
   await expect(

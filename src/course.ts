@@ -27,7 +27,7 @@ export async function readCourse(signal: AbortSignal): Promise<Course | null> {
   const nextName =
     typeof nextPoint?.name === 'string' ? nextPoint.name.trim() : undefined;
   if (!activeRoute)
-    return next
+    return next || (nextHref && /^\/resources\/waypoints\/[\w:-]+$/.test(nextHref))
       ? {
           id: '',
           name: '',

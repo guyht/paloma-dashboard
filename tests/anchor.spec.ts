@@ -132,3 +132,28 @@ test('show the remaining circular watch margin and the distance outside', async 
   await expect(swing).toHaveCount(0);
   await expect(watch.getByText('OUTSIDE BY')).toHaveCount(0);
 });
+
+test('display provider sector and polygon watch boundaries', async ({ page }, info) => {
+  let zone: object = { type: 'sector', startAngle: 315, endAngle: 45, radius: 60 };
+  await page.route('**/hoekens-anchor-alarm/sessions', route => route.fulfill({
+    json: { sessions: [{ id: 'custom-zone', droppedAt: new Date().toISOString() }] },
+  }));
+  await page.route('**/vessels/self/navigation/anchor', route => route.fulfill({
+    json: {
+      state: { value: 'on', $source: 'hoekens-anchor-alarm' },
+      position: { value: { longitude: -79.95, latitude: 9.38 } },
+      watchZone: { value: zone },
+    },
+  }));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Anchor', exact: true }).click();
+  const watch = page.getByRole('region', { name: 'Anchor watch' });
+  await expect(watch).toContainText('Sector');
+  await expect(watch.getByText('TO BOUNDARY')).toHaveCount(0);
+  await captureChart(page, 'watch-sector-' + info.project.name);
+  zone = { type: 'polygon', vertices: [
+    { bearing: 305, distance: 65 }, { bearing: 45, distance: 55 }, { bearing: 155, distance: 30 },
+  ] };
+  await expect(watch).toContainText('Polygon');
+  await captureChart(page, 'watch-polygon-' + info.project.name);
+});

@@ -1,3 +1,5 @@
+import { projectDistance } from './navigation';
+import type { Point } from './traffic';
 import { coordinates } from './telemetry';
 
 const plugin = '/plugins/hoekens-anchor-alarm';
@@ -7,11 +9,38 @@ export interface Watch {
   droppedAt: string;
   position: [number, number];
   radius?: number;
+  customBoundary?: { name: 'Polygon' | 'Sector'; ring: Point[] };
   distance?: number;
   distanceTime: number;
   bearingToAnchor?: { degrees: number; time: number };
   alert?: string;
 }
+export function customBoundary(position: Point, zone: unknown): Watch['customBoundary'] {
+  if (!zone || typeof zone !== 'object' || !('type' in zone)) return;
+  const project = (bearing: number, metres: number) =>
+    projectDistance(position, bearing * Math.PI / 180, metres);
+  if (zone.type === 'polygon' && 'vertices' in zone && Array.isArray(zone.vertices)) {
+    if (zone.vertices.length < 3 || zone.vertices.length > 24) return;
+    const ring: Point[] = [];
+    for (const vertex of zone.vertices) {
+      if (!Number.isFinite(vertex?.bearing) || !Number.isFinite(vertex?.distance) || vertex.distance <= 0) return;
+      ring.push(project(vertex.bearing, vertex.distance));
+    }
+    return { name: 'Polygon', ring: [...ring, ring[0]] };
+  }
+  if (zone.type === 'sector' && 'startAngle' in zone && 'endAngle' in zone && 'radius' in zone) {
+    const { startAngle, endAngle, radius } = zone;
+    if (typeof startAngle !== 'number' || typeof endAngle !== 'number' || typeof radius !== 'number' ||
+        ![startAngle, endAngle, radius].every(Number.isFinite) || radius <= 0) return;
+    const arc = ((endAngle - startAngle) % 360 + 360) % 360;
+    if (!arc) return;
+    const steps = Math.ceil(arc / 5);
+    const ring = [position];
+    for (let i = 0; i <= steps; i++) ring.push(project(startAngle + arc * i / steps, radius));
+    return { name: 'Sector', ring: [...ring, position] };
+  }
+}
+
 export async function readWatch(signal: AbortSignal): Promise<Watch | null> {
   const request = { signal, cache: 'no-store' as const };
   const response = await fetch(plugin + '/sessions', request);
@@ -47,6 +76,7 @@ export async function readWatch(signal: AbortSignal): Promise<Watch | null> {
     id: session.id,
     droppedAt: session.droppedAt,
     position,
+    customBoundary: customBoundary(position, zone),
     radius:
       zone?.type === 'circle' && Number.isFinite(zone.radius) && zone.radius > 0
         ? zone.radius

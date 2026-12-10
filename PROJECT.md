@@ -847,3 +847,7 @@ The chart’s center control uses the displayed vessel marker. During a GPS outa
 ### Iteration 128 · chart warning for a circular watch crossing
 
 The anchor watch band and chart share the measured boundary margin. The chart highlights a crossed circle in red and labels the anchor with the distance outside. The label clears when the vessel returns inside or its GPS fix becomes unavailable. Three simulator-backed scenarios passed across all four Chromium viewport profiles, including provider commands, a measured crossing and GPS loss. Type checking and production build passed. The running preview served the current build. [Screenshots](evidence/iteration-128/)
+
+### Iteration 129 · polygon and sector anchor watches
+
+The chart renders the anchor provider’s polygon vertices and clockwise sector limits, and entering Anchor mode fits the boundary. Only circular watches display radius-based margins. Twelve Chromium checks passed across the desktop, iPad landscape, iPad portrait and phone profiles. A geometry regression check covered true north, longitude continuity at the date line, ring closure and incomplete input. Type checking and the production build passed, and the simulator preview served that build. Reviewed both shapes across all four layouts. [Screenshots](evidence/iteration-129/)

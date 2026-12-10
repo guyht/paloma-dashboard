@@ -152,8 +152,8 @@
         <small>BEARING TO ANCHOR</small><b>{trueBearing}</b>
       </div>
       <div>
-        <small>WATCH RADIUS</small><b>
-          {watch.radius ?? 'Custom zone'}{watch.radius ? ' m' : ''}
+        <small>{watch.radius !== undefined ? 'WATCH RADIUS' : 'WATCH ZONE'}</small><b>
+          {watch.radius ?? watch.customBoundary?.name ?? 'Custom zone'}{watch.radius ? ' m' : ''}
         </b>
       </div>
       {#if watch.radius !== undefined}

@@ -44,7 +44,7 @@ export function projectCourse(
   return projectDistance(start, bearing, speed * seconds);
 }
 
-function projectDistance(start: Point, bearing: number, metres: number): Point {
+export function projectDistance(start: Point, bearing: number, metres: number): Point {
   const distance = metres / 6371008.8;
   const rad = Math.PI / 180;
   const lat = start[1] * rad;

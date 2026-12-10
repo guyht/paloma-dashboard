@@ -959,25 +959,21 @@
     if (watch) anchorPin.setLngLat(watch.position).addTo(map);
     else anchorPin.remove();
     const source = map.getSource<GeoJSONSource>('watch-zone');
-    source?.setData(
-      watch?.radius
-        ? circle(watch.position, watch.radius, {
-            units: 'meters', steps: 72, properties: { outside: outsideBy !== undefined },
-          })
-        : { type: 'FeatureCollection', features: [] },
-    );
-    if (watch && anchorMode && watch.radius && focusedId !== watch.id) {
+    const ring = watch?.customBoundary?.ring ?? (watch?.radius
+      ? circle(watch.position, watch.radius, { units: 'meters', steps: 72 }).geometry.coordinates[0]
+      : undefined);
+    source?.setData(ring
+      ? { type: 'Feature', properties: { outside: outsideBy !== undefined },
+          geometry: { type: 'Polygon', coordinates: [ring] } }
+      : { type: 'FeatureCollection', features: [] });
+    if (watch && anchorMode && ring && focusedId !== watch.id) {
       following = false;
-      const [lon, lat] = watch.position;
-      const dy = watch.radius / 111195,
-        dx = dy / Math.max(0.01, Math.cos((lat * Math.PI) / 180));
-      map.fitBounds(
-        [
-          [lon - dx, lat - dy],
-          [lon + dx, lat + dy],
-        ],
-        { padding: 65, maxZoom: 18, duration: 0 },
-      );
+      const bounds = new LngLatBounds(watch.position, watch.position);
+      for (const [lon, lat] of ring) {
+        const offset = ((lon - watch.position[0] + 540) % 360) - 180;
+        bounds.extend([watch.position[0] + offset, lat]);
+      }
+      map.fitBounds(bounds, { padding: 65, maxZoom: 18, duration: 0 });
       focusedId = watch.id;
     }
     if (!anchorMode || !watch) focusedId = '';

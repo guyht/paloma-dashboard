@@ -1085,6 +1085,7 @@
   {#if overlay}
     <div class="field-legend weather-legend" aria-label="Weather field legend">
       <strong>{overlay.field === 'radar' ? 'Observed radar' : overlay.field.replace(/([A-Z])/g, ' $1').toLowerCase()} · {fields[overlay.field]}</strong>
+      {#if overlay.archivedSource}<small>Archived forecast · {overlay.archivedSource}</small>{/if}
       <div class="legend-ramp" style:background={fieldGradient(overlay.field)}></div>
       <div class="legend-limits">
         {#each scaleLabels(overlay.field) as label}<span>{label}</span>{/each}

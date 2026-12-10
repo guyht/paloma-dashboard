@@ -775,3 +775,7 @@ The pressure contour label identifies a frame recovered from local cache indepen
 ### Iteration 110 · label cached chart frames
 
 The weather legend identifies a cached frame next to its valid time. Recovery tests verify the label during a simulated outage and its removal on receiving a network frame while feed metadata is still cached. Four Chromium viewport checks passed along with type checking, production build and preview verification. [Screenshots](evidence/iteration-110/)
+
+### Iteration 111 · identify historical forecast sources on the chart
+
+The chart legend labels a replayed forecast as archived and includes the source saved with its frame. The offline regression checked selection of the model available at the replay cursor, its source label and legend removal outside the archive window. Four Chromium viewport checks passed along with type checking, production build and preview verification. [Screenshots](evidence/iteration-111/)

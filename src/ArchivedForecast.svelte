@@ -61,6 +61,7 @@
         opacity: 0.55,
         field: frame.info.field,
         valid: frame.info.valid,
+        archivedSource: frame.info.source,
         run: frame.info.run,
       });
     }

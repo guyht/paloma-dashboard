@@ -66,13 +66,14 @@ test('replay a visited forecast issued before the cursor when the feed is offlin
   await page.getByLabel('Viewing time').fill('-2');
   await page.getByLabel('Show archived forecast').check();
   await expect(
-    page.getByText('Archived forecast · Earlier model'),
+    page.locator('strong').filter({ hasText: 'Archived forecast · Earlier model' }),
   ).toBeVisible();
   await expect(page.getByLabel('Weather field legend')).toContainText('wind');
   await expect(
     page.getByText('Forecast at recorded position · 16.0 kn'),
   ).toBeVisible();
   const legend = page.getByLabel('Weather field legend');
+  await expect(legend).toContainText('Archived forecast · Earlier model');
   await expect(legend).toContainText('Issued ·');
   await expect(legend).toContainText('UTC');
   await captureChart(page, 'archive-' + info.project.name);

@@ -9,6 +9,7 @@
   import {
     coversForecastTime,
     weatherTime,
+    weatherNumber,
     fields,
     loadManifest,
     loadFrame,
@@ -339,7 +340,9 @@
   </p>
   <strong>
     {picked !== null
-      ? picked.toFixed(1) + ' ' + fields[field]
+      ? weatherNumber(picked, fields[field]) +
+        (fields[field] === '°' ? '' : ' ') +
+        fields[field]
       : beyond
         ? '—'
         : point

@@ -16,7 +16,7 @@
   import { savedTrackFeatures, speedBands } from './track-display';
   import type { TideStation } from './tides';
   import type { RecordPoint } from './records';
-  import { fields, limits, fieldGradient, weatherTime, type Overlay } from './weather';
+  import { fields, scaleLabels, fieldGradient, weatherTime, type Overlay } from './weather';
   import type { Point } from './traffic';
   import type { SatelliteImage } from './satellite';
   import type { ChartNote } from './chart-notes.svelte';
@@ -1021,13 +1021,11 @@
     </div>
   {/if}
   {#if overlay}
-    <div class="field-legend" aria-label="Weather field legend">
-      <strong>{overlay.field === 'radar' ? 'Observed radar' : overlay.field} · {fields[overlay.field]}</strong>
-      <div class="legend-ramp" style:background={fieldGradient}></div>
+    <div class="field-legend weather-legend" aria-label="Weather field legend">
+      <strong>{overlay.field === 'radar' ? 'Observed radar' : overlay.field.replace(/([A-Z])/g, ' $1').toLowerCase()} · {fields[overlay.field]}</strong>
+      <div class="legend-ramp" style:background={fieldGradient(overlay.field)}></div>
       <div class="legend-limits">
-        <span>{limits[overlay.field][0]}</span><span>
-          {limits[overlay.field][1]}
-        </span>
+        {#each scaleLabels(overlay.field) as label}<span>{label}</span>{/each}
       </div>
       <small>
         {overlay.field === 'radar' ? 'Observed' : 'Valid'} · {weatherTime(overlay.valid)}

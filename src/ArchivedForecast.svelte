@@ -3,6 +3,7 @@
   import {
     fields,
     weatherTime,
+    weatherNumber,
     fieldImage,
     sample,
     type Field,
@@ -79,7 +80,7 @@
       )}
     </p>
     {#if reading !== null}<p>
-        Forecast at recorded position · {reading.toFixed(1)}
+        Forecast at recorded position · {weatherNumber(reading, fields[field])}
         {fields[field]}
       </p>{/if}
   {:else}<p role="status">

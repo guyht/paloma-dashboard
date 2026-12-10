@@ -259,17 +259,46 @@ export const limits: Record<Field, [number, number]> = {
   temp: [0, 40],
   sst: [0, 35],
 };
-const ramp = [
+const magnitudeRamp = [
   [40, 77, 122],
   [59, 165, 164],
   [214, 217, 113],
   [233, 137, 85],
   [153, 68, 150],
 ];
-export const fieldGradient =
-  'linear-gradient(to right,' +
-  ramp.map((c) => 'rgb(' + c.join(',') + ')').join(',') +
-  ')';
+// Bearings wrap back to north at the right edge of the legend.
+const directionRamp = [
+  [55, 119, 177],
+  [52, 164, 134],
+  [228, 184, 87],
+  [168, 89, 151],
+  [55, 119, 177],
+];
+function compassDegrees(value: number) {
+  return ((value % 360) + 360) % 360;
+}
+export function weatherNumber(value: number, unit: string) {
+  return unit === '°'
+    ? String(compassDegrees(Math.round(value)))
+    : value.toFixed(1);
+}
+function fieldRamp(field: Field) {
+  return fields[field] === '°' ? directionRamp : magnitudeRamp;
+}
+export function fieldGradient(field: Field) {
+  return (
+    'linear-gradient(to right,' +
+    fieldRamp(field)
+      .map((color) => 'rgb(' + color.join(',') + ')')
+      .join(',') +
+    ')'
+  );
+}
+export function scaleLabels(field: Field) {
+  if (fields[field] === '°') return ['N', 'E', 'S', 'W', 'N'];
+  const [low, high] = limits[field];
+  return [low, (low + high) / 2, high];
+}
 export function fieldImage(
   layer: Layer,
   grid: Grid,
@@ -282,11 +311,14 @@ export function fieldImage(
   const ctx = canvas.getContext('2d')!,
     pixels = ctx.createImageData(layer.width, layer.height);
   const [lo, hi] = limits[field];
+  const ramp = fieldRamp(field);
+  const angular = fields[field] === '°';
   for (let i = 0; i < grid.values.length; i++) {
     const v = intensity(grid, i);
     if (v === null) continue;
+    const value = angular ? compassDegrees(v) : v;
     const t =
-        Math.max(0, Math.min(1, (v - lo) / (hi - lo))) * (ramp.length - 1),
+        Math.max(0, Math.min(1, (value - lo) / (hi - lo))) * (ramp.length - 1),
       a = Math.floor(t),
       b = Math.min(a + 1, ramp.length - 1);
     for (let k = 0; k < 3; k++)

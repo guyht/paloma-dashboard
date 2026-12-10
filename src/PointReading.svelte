@@ -1,5 +1,12 @@
 <script lang="ts">
-  import { frameAt, loadFrame, sample, type Grid, type Layer } from './weather';
+  import {
+    frameAt,
+    loadFrame,
+    sample,
+    weatherNumber,
+    type Grid,
+    type Layer,
+  } from './weather';
   import type { Point } from './traffic';
 
   let {
@@ -45,9 +52,7 @@
 
 <p>
   {label} · {value !== null
-    ? unit === '°'
-      ? (Math.round(value) % 360) + '°'
-      : value.toFixed(1) + ' ' + unit
+    ? weatherNumber(value, unit) + (unit === '°' ? '' : ' ') + unit
     : loading
       ? 'Loading…'
       : 'Unavailable'}{grid?.cached ? ' · cached' : ''}

@@ -595,3 +595,7 @@ Wind includes gust speed when the feed supplies a matching frame. Wave and swell
 ### Iteration 65 · forecast issue and valid times
 
 The chart legend and weather panel identify the forecast valid time and model issue time in UTC. The panel reports the run age. A stale run also carries a text label on the chart. Radar uses its observation time, and archived forecasts retain their original issue time. Twelve Chromium checks passed across four layouts, including a non-UTC browser timezone, scrubbing, unknown issue times and offline replay. Type checks and the production build passed, and the preview served the build. [Screenshots](evidence/iteration-65/)
+
+### Iteration 66 · weather chart scales
+
+Wave and swell bearings use a cyclic colour scale with matching north endpoints and compass labels. Angular readings wrap into compass degrees in the point inspector, outlook and archive. Scalar field legends include the midpoint and both limits. Twelve Chromium checks covered chart inspection, the outlook and legend switching. Four additional layout checks verified the final chart legend across desktop, iPad and phone. Type checking and the production build passed, and the preview served the updated build. [Screenshots](evidence/iteration-66/)

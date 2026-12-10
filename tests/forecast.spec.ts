@@ -425,3 +425,40 @@ test.describe('forecast clock labels', () => {
     await expect(panel).toContainText('Model issue time unknown');
   });
 });
+
+test('read magnitude and circular bearing scales on the chart', async ({
+  page,
+}, info) => {
+  await page.route('**/weather/swellDirection/*.json', (route) =>
+    route.fulfill({
+      json: { values: Array(320).fill(-10) },
+    }),
+  );
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Pages' }).click();
+  await page.getByRole('button', { name: 'Weather', exact: true }).click();
+  const panel = page.getByRole('complementary', { name: 'Weather forecast' });
+  const legend = page.getByLabel('Weather field legend');
+  const labels = legend.locator('.legend-limits span');
+  const ramp = legend.locator('.legend-ramp');
+  const field = panel.getByLabel('Weather field');
+  await expect(labels).toHaveText(['0', '22.5', '45']);
+  const windGradient = await ramp.evaluate(
+    (el) => getComputedStyle(el).backgroundImage,
+  );
+  await field.selectOption('pressure');
+  await expect(labels).toHaveText(['980', '1010', '1040']);
+  await field.selectOption('precip');
+  await expect(labels).toHaveText(['0', '7.5', '15']);
+  await field.selectOption('swellDirection');
+  await expect(labels).toHaveText(['N', 'E', 'S', 'W', 'N']);
+  await expect(panel.locator('strong')).toHaveText('350°');
+  const gradient = await ramp.evaluate(
+    (el) => getComputedStyle(el).backgroundImage,
+  );
+  const stops = gradient.match(/rgb\([^)]+\)/g);
+  expect(stops).toHaveLength(5);
+  expect(stops![0]).toBe(stops!.at(-1));
+  expect(gradient).not.toBe(windGradient);
+  await captureChart(page, 'bearing-scale-' + info.project.name);
+});

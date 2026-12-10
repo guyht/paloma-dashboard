@@ -1,6 +1,12 @@
 <script lang="ts">
   import type { Point } from './traffic';
-  import { cellAt, intensity, loadFrame, type Layer } from './weather';
+  import {
+    cellAt,
+    intensity,
+    loadFrame,
+    weatherNumber,
+    type Layer,
+  } from './weather';
 
   let {
     layer,
@@ -86,9 +92,9 @@
                   ></span>{/if}
               </td>{/if}
             <td>
-              {row.value?.toFixed(1) ?? 'Unavailable'}{row.cached
-                ? ' · cached'
-                : ''}
+              {row.value !== null
+                ? weatherNumber(row.value, unit)
+                : 'Unavailable'}{row.cached ? ' · cached' : ''}
             </td>
           </tr>{/each}
       </tbody>

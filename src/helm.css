@@ -760,6 +760,9 @@ main.night {
     monospace;
   pointer-events: none;
 }
+.weather-legend {
+  width: min(184px, 50%);
+}
 .field-legend strong {
   text-transform: uppercase;
 }

@@ -36,7 +36,10 @@
   const contacts = $derived(
     trafficList(targets, now, own, ownSpeed, ownCourse, order),
   );
-  const current = $derived(contacts.find((row) => row.target.id === selected));
+  const selectedIndex = $derived(
+    contacts.findIndex((row) => row.target.id === selected),
+  );
+  const current = $derived(contacts[selectedIndex]);
   const target = $derived(current?.target);
   const metrics = $derived(current?.metrics);
   const nauticalMiles = (metres: number | undefined) =>
@@ -161,6 +164,27 @@
   {#if target}
     <section class="instrument-group">
       <h2>{target.name}</h2>
+      {#if contacts.length > 1}
+        <div
+          class="contact-navigation"
+          role="group"
+          aria-label="Browse contacts"
+        >
+          <button
+            disabled={selectedIndex === 0}
+            onclick={() => onselect(contacts[selectedIndex - 1].target.id)}
+          >
+            Previous contact
+          </button>
+          <span>{selectedIndex + 1} of {contacts.length}</span>
+          <button
+            disabled={selectedIndex === contacts.length - 1}
+            onclick={() => onselect(contacts[selectedIndex + 1].target.id)}
+          >
+            Next contact
+          </button>
+        </div>
+      {/if}
       <p>
         {[
           target.shipType,
@@ -197,6 +221,15 @@
 </aside>
 
 <style>
+  .contact-navigation {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .contact-navigation button:disabled {
+    opacity: 0.55;
+  }
   .contact-list {
     max-height: 32dvh;
     overflow-y: auto;

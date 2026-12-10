@@ -137,6 +137,9 @@ test('inspect a crossing vessel on the live chart', async ({ page }, info) => {
     panel.getByText('Range', { exact: true }).locator('..').locator('dd'),
   ).toContainText('nm');
   await expect(panel).toContainText('MMSI 999000001');
+  await expect(
+    panel.getByRole('group', { name: 'Browse contacts' }),
+  ).toHaveCount(0);
   await expect(panel).toContainText('Bearing true');
   await expect(panel.getByText('Big Bay', { exact: true })).toBeVisible();
   await expect(panel.getByText('motoring', { exact: true })).toBeVisible();
@@ -303,6 +306,23 @@ test('update a chart contact from stationary to moving and withhold stale approa
   const panel = page.getByRole('complementary', { name: 'AIS traffic' });
   await panel.getByRole('button', { name: /Harbour tug/ }).click();
   await expect(panel).toContainText('Tug · TUG1 · MMSI 111222333');
+  const browse = panel.getByRole('group', { name: 'Browse contacts' });
+  const previous = browse.getByRole('button', { name: 'Previous contact' });
+  const next = browse.getByRole('button', { name: 'Next contact' });
+  await expect(browse).toContainText('2 of 2');
+  await expect(next).toBeDisabled();
+  await previous.click();
+  await expect(
+    panel.getByRole('heading', { name: 'Crossing simulator' }),
+  ).toBeVisible();
+  await expect(previous).toBeDisabled();
+  await expect(browse).toContainText('1 of 2');
+  await next.click();
+  await expect(
+    panel.getByRole('heading', { name: 'Harbour tug' }),
+  ).toBeVisible();
+  await browse.scrollIntoViewIfNeeded();
+  await captureChart(page, 'browse-contacts-' + info.project.name);
   await expect(
     panel.getByText('CPA', { exact: true }).locator('..').locator('dd'),
   ).toHaveText('—');
@@ -377,6 +397,18 @@ test('update a chart contact from stationary to moving and withhold stale approa
   const sort = panel.getByLabel('Sort contacts');
   await sort.selectOption('range');
   const selectedRow = panel.getByRole('button', { name: /Harbour tug/ });
+  await expect(selectedRow).toHaveAttribute('aria-pressed', 'true');
+  const rows = panel
+    .getByRole('group', { name: 'Reported contacts' })
+    .getByRole('button');
+  const firstSelected =
+    (await rows.first().getAttribute('aria-pressed')) === 'true';
+  await expect(browse).toContainText(firstSelected ? '1 of 2' : '2 of 2');
+  await (firstSelected ? next : previous).click();
+  await expect(
+    panel.getByRole('heading', { name: 'Crossing simulator' }),
+  ).toBeVisible();
+  await (firstSelected ? previous : next).click();
   await expect(selectedRow).toHaveAttribute('aria-pressed', 'true');
   await expect(selectedRow).toContainText(
     /Range [\d.]+ nm · CPA [\d.]+ nm · TCPA/,

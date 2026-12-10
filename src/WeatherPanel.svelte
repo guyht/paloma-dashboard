@@ -24,6 +24,7 @@
     type Field,
     type WeatherDisplay,
     forecastAge,
+    staleForecast,
     type Manifest,
     type Grid,
     type Overlay,
@@ -129,12 +130,7 @@
   const issueTime = $derived(weatherTime(layer?.run));
   const age = $derived(forecastAge(layer?.run, now));
   const stale = $derived(
-    !!(
-      field !== 'radar' &&
-      layer?.run &&
-      manifest &&
-      now - Date.parse(layer.run) > manifest.maxAgeMinutes * 60000
-    ),
+    field !== 'radar' && staleForecast(layer, manifest?.maxAgeMinutes, now),
   );
   const picked = $derived(
     point && grid && layer ? sample(layer, grid, point) : null,

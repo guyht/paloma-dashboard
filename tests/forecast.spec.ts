@@ -446,6 +446,8 @@ test.describe('forecast clock labels', () => {
     await page.route('**/weather/manifest.json', async (route) => {
       const manifest = await (await route.fetch()).json();
       const wind = manifest.layers.wind;
+      manifest.maxAgeMinutes = 1440;
+      wind.maxAgeMinutes = 360;
       wind.run = '2026-12-09T12:00Z';
       wind.frames = [0, 3].map((h, i) => ({
         ...wind.frames[i],

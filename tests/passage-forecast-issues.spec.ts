@@ -10,6 +10,7 @@ test('identify shared, separate and undated forecast runs in passage planning', 
     manifest.layers.wind.run = '2026-12-10T16:00:00Z';
     manifest.layers.gust.run = '2026-12-10T11:00:00-05:00';
     manifest.layers.wave.run = '2026-12-09T18:00:00Z';
+    manifest.layers.gust.maxAgeMinutes = 15;
     delete manifest.layers.current.run;
     await route.fulfill({ json: manifest });
   });
@@ -28,7 +29,7 @@ test('identify shared, separate and undated forecast runs in passage planning', 
     panel.getByText('waves · 9 Dec, 18:00 UTC · 22 h old'),
   ).toBeVisible();
   await expect(panel.getByText('current · Issue time unknown')).toBeVisible();
-  await expect(panel.getByText('Stale run (wave)')).toBeVisible();
-  await panel.getByText('Stale run (wave)').scrollIntoViewIfNeeded();
+  await expect(panel.getByText('Stale run (gust, wave)')).toBeVisible();
+  await panel.getByText('Stale run (gust, wave)').scrollIntoViewIfNeeded();
   await captureChart(page, 'passage-forecast-issues-' + info.project.name);
 });

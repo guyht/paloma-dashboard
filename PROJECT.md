@@ -759,3 +759,7 @@ Each row in the 12-hour point forecast shows the UTC date and time. The regressi
 ### Iteration 106 · match pressure contours to the forecast run
 
 Weather clears pressure contours when both feeds specify different issue times, even if their frames have the same valid time. Switching back to a matching forecast restores the overlay. The point inspector and contour overlay share the run comparison. Four Chromium viewport checks passed along with type checking, production build and preview verification. [Screenshots](evidence/iteration-106/)
+
+### Iteration 107 · field-specific forecast freshness
+
+Weather and Passage use each field’s maximum model age when supplied and otherwise use the feed default. The regressions exercise wind exceeding its own limit and a passage with stale gust and wave forecasts. Eight Chromium viewport checks passed, along with type checking, the production build and preview verification. [Screenshots](evidence/iteration-107/)

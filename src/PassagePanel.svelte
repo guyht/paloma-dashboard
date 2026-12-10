@@ -12,7 +12,7 @@
     waypointLocations,
     type Resource,
   } from './routes.svelte';
-  import { forecastAge, loadManifest, weatherTime, type Manifest } from './weather';
+  import { forecastAge, staleForecast, loadManifest, weatherTime, type Manifest } from './weather';
   import { passageWeather, type PassageLeg } from './passage-weather';
 
   let {
@@ -98,14 +98,9 @@
     return groups;
   });
   const staleFields = $derived(
-    passageFields.filter((field) => {
-      const run = manifest?.layers[field]?.run;
-      return (
-        run &&
-        manifest &&
-        start - Date.parse(run) > manifest.maxAgeMinutes * 60000
-      );
-    }),
+    passageFields.filter(field =>
+      staleForecast(manifest?.layers[field], manifest?.maxAgeMinutes, now),
+    ),
   );
   const departureOptions = [
     { hours: 0, label: 'Now' },

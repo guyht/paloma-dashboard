@@ -364,6 +364,13 @@ export function radarFrameIndex(layer: Layer, now: number) {
   return -1;
 }
 
+export function staleForecast(layer: Layer | undefined, defaultMinutes: number | undefined, now: number) {
+  if (!layer?.run) return false;
+  const limit = typeof layer.maxAgeMinutes === 'number' && layer.maxAgeMinutes > 0
+    && Number.isFinite(layer.maxAgeMinutes) ? layer.maxAgeMinutes : defaultMinutes;
+  return typeof limit === 'number' && limit > 0 && now - Date.parse(layer.run) > limit * 60000;
+}
+
 export function forecastRunsDiffer(first?: string, second?: string): boolean {
   return !!first && !!second && Date.parse(first) !== Date.parse(second);
 }

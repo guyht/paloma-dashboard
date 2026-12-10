@@ -547,3 +547,7 @@ Passage enables activation for saved lines containing at least two valid positio
 ### Iteration 53 · active course updates
 
 Sail revalidates the active route resource on each course poll. Editing a saved route under its existing ID updates the plotted points. A malformed update clears the overlay and valid geometry restores it on the next successful poll. Twenty navigation and layline checks passed across four Chromium layouts. [Screenshots](evidence/iteration-53/)
+
+### Iteration 54 · distance and bearing to the active waypoint
+
+The Sail instrument rail shows great-circle distance and initial true bearing from a fresh vessel fix to the current Signal K destination. Portrait layouts place the reading above the compact instruments. Ending navigation removes the reading. The four targeted Chromium checks passed, the Svelte checker reported zero diagnostics and the preview served the verified production build. [Screenshots](evidence/iteration-54/)

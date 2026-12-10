@@ -60,3 +60,25 @@ test('refresh active route edits and recover from invalid geometry', async ({
   geometry = { type: 'LineString', coordinates: points.slice(0, 2) };
   await visible(2);
 });
+
+test('Sail instruments show distance and true bearing to the active destination', async ({
+  page,
+}, info) => {
+  let active = true;
+  await page.route(
+    '**/signalk/v2/api/vessels/self/navigation/course',
+    (route) =>
+      route.fulfill({
+        json: active
+          ? { nextPoint: { position: { longitude: -79.9, latitude: 9.4 } } }
+          : {},
+      }),
+  );
+  await page.goto('/');
+  const next = page.getByRole('region', { name: 'Next waypoint' });
+  await expect(next).toContainText(/\d+\.\d{2} nm/);
+  await expect(next).toContainText(/\d{3}° T/);
+  await captureChart(page, 'next-waypoint-' + info.project.name);
+  active = false;
+  await expect(next).toHaveCount(0, { timeout: 12000 });
+});

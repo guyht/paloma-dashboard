@@ -1,21 +1,46 @@
 <script lang="ts">
   import { instrumentGroups, formatReading, type Samples } from './telemetry';
   import { trendPath, type Trends } from './instrument-trends';
+  import { leg } from './routes.svelte';
+  import type { Point } from './traffic';
   let {
+    destination,
+    position,
     samples,
     fresh,
     trends,
     now,
   }: {
+    destination?: Point;
+    position?: Point;
     samples: Samples;
     trends: Trends;
     now: number;
     fresh: (path: string) => boolean;
   } = $props();
+  const nextLeg = $derived(
+    position && destination ? leg(position, destination) : undefined,
+  );
 </script>
 
 <aside aria-label="Instruments">
   <div class="rail-title"><h1>Instruments</h1></div>
+  {#if destination}
+    <section class="next-waypoint" aria-label="Next waypoint">
+      <h2>Next waypoint</h2>
+      {#if nextLeg}
+        <b>{nextLeg.nm.toFixed(2)} nm</b>
+        <span>
+          {nextLeg.nm > 0
+            ? (Math.round(nextLeg.bearing) % 360).toString().padStart(3, '0') +
+              '° T'
+            : 'At waypoint'}
+        </span>
+      {:else}
+        <span>Awaiting position</span>
+      {/if}
+    </section>
+  {/if}
   <div class="readings">
     {#each instrumentGroups as group}
       <section class="instrument-group">

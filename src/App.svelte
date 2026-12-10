@@ -418,7 +418,7 @@
           ownCourse={courseRadians}
           onselect={selectTarget}
           onclose={() => (showTraffic = false)}
-        />{:else}<InstrumentRail {samples} {fresh} {trends} {now} />{/if}
+        />{:else}<InstrumentRail destination={mode === 'Sail' ? course?.next : undefined} position={fresh(positionPath) ? position : undefined} {samples} {fresh} {trends} {now} />{/if}
     </div>
   </div>
   <footer>

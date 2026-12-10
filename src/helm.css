@@ -933,3 +933,13 @@ main.night {
   cursor: pointer;
 }
 .night .route-snap-pin { background: #16302d; color: #a4d6ce; }
+
+.next-waypoint {
+  display: flex;
+  align-items: baseline;
+  gap: 0.7rem;
+  padding: 0.6rem;
+  border-bottom: 1px solid #778a8d;
+  font-variant-numeric: tabular-nums;
+}
+.next-waypoint h2 { margin-right: auto; }

@@ -1149,3 +1149,9 @@ The final compass review passed on desktop, landscape and portrait iPad, and pho
 Selecting a live target displays its name, estimated closest point of approach and reported speed on the chart, as shown in the supplied underway chart. The contact list, inspector and label share the motion calculation and distance formatting. A stale position displays the contact name and stale-fix status. A missing own course while under way suppresses CPA until the course returns.
 
 Eight Chromium scenarios passed across desktop, iPad landscape, iPad portrait and phone. The checks exercised stale fixes, a stationary target, missing motion and recovery after a fresh course report. Strict checks and the installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-192/)
+
+### Iteration 193 · destination changes during confirmation
+
+Waypoints cancels a pending clear when a live course update can no longer confirm the selected waypoint as the active destination. A status message explains the cancellation. If the original waypoint becomes active again, the operator must select Clear destination again. Confirmation also rechecks the provider immediately before issuing the request.
+
+The older full review exposed the background-poll race. The regression now independently exercises a change before confirmation and one discovered by the final read. Neither scenario issued a clear command. Eight targeted Chromium checks passed across the four layouts, including marine unit and position validation. Strict checks and installed-package offline/reconnect passed. The pinned WebKit binary download still returned HTTP 403. [Screenshots](evidence/iteration-193/)

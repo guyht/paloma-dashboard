@@ -177,6 +177,13 @@
       busy = false;
     }
   }
+  const isActiveDestination = $derived(!course?.id && course?.nextHref === '/resources/waypoints/' + id);
+  $effect(() => {
+    if (confirming === 'clear' && !busy && !isActiveDestination) {
+      confirming = undefined;
+      message = 'Clear cancelled. The selected waypoint is no longer confirmed as the active destination.';
+    }
+  });
   async function clearDestination() {
     if (confirming !== 'clear' || busy) return;
     busy = true;
@@ -334,12 +341,12 @@
       </button>
     </div>
     <div class="plan-actions">
-      {#if !course?.id && course?.nextHref === '/resources/waypoints/' + id}
+      {#if isActiveDestination}
         {#if confirming === 'clear'}
           <button disabled={busy} onclick={clearDestination}>Confirm clear destination</button>
           <button disabled={busy} onclick={() => (confirming = undefined)}>Keep destination</button>
         {:else}
-          <button disabled={busy} onclick={() => (confirming = 'clear')}>Clear destination</button>
+          <button disabled={busy} onclick={() => { message = ''; confirming = 'clear'; }}>Clear destination</button>
         {/if}
       {/if}
       {#if confirming === 'delete'}<button disabled={busy} onclick={erase}>

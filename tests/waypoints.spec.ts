@@ -254,6 +254,7 @@ test('clearing a waypoint with missing course coordinates rechecks the live dest
   const position = { latitude: 9.36, longitude: -79.92 };
   let destination = '/resources/waypoints/' + id;
   const commands: string[] = [];
+  let pendingRead: Promise<void> | undefined;
   await page.route('**/resources/waypoints', (route) =>
     route.fulfill({
       json: {
@@ -271,8 +272,9 @@ test('clearing a waypoint with missing course coordinates rechecks the live dest
       },
     }),
   );
-  await page.route('**/vessels/self/navigation/course', (route) => {
+  await page.route('**/vessels/self/navigation/course', async (route) => {
     if (route.request().method() === 'DELETE') commands.push('clear');
+    await pendingRead;
     return route.fulfill({
       json: { nextPoint: { href: destination } },
     });
@@ -285,7 +287,22 @@ test('clearing a waypoint with missing course coordinates rechecks the live dest
     .click();
   await captureChart(page, 'incomplete-destination-' + info.project.name);
   destination = '/resources/waypoints/' + randomUUID();
-  await page.getByRole('button', { name: 'Confirm clear destination' }).click();
+  const confirm = page.getByRole('button', { name: 'Confirm clear destination' });
+  const clear = page.getByRole('button', { name: 'Clear destination', exact: true });
+  await expect(page.getByRole('status').filter({ hasText: 'Clear cancelled.' })).toBeVisible({ timeout: 15000 });
+  await expect(confirm).toHaveCount(0);
+  await captureChart(page, 'destination-changed-' + info.project.name);
+  destination = '/resources/waypoints/' + id;
+  await clear.click();
+  // Hold new course reads until the operator has confirmed, including any background poll.
+  let release!: () => void;
+  pendingRead = new Promise<void>((resolve) => { release = resolve; });
+  destination = '/resources/waypoints/' + randomUUID();
+  try {
+    await confirm.click();
+  } finally {
+    release();
+  }
   await expect(
     page.getByText('The active destination has changed.'),
   ).toBeVisible();

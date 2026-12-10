@@ -695,3 +695,7 @@ The planner keeps a new route in draft state until Signal K confirms the save. A
 ### Iteration 90 · retry an unconfirmed new route after refresh
 
 The tab draft now retains the ID allocated for a new route save. If the reply is interrupted, refreshing restores the pending save and the planner explains how to retry. The Signal K regression verifies that the retry addresses the same resource and leaves one catalogue entry. The separate recovery path for edits to existing routes continues to create a copy. All 20 route-recovery checks passed across four Chromium viewport layouts. Type checking, production build and preview index verification passed. [Screenshots](evidence/iteration-90/)
+
+### Iteration 91 · export a planned route as GPX
+
+Plan exports the current route as GPX 1.1, including unsaved edits, point order and matching saved waypoint names. Browser tests parsed the actual download after reversing and renaming a route and compared all coordinates with the expected reversed geometry. Eight targeted route and waypoint checks passed across desktop, both iPad orientations and phone. Type checking, production build and preview index verification passed. [Screenshots](evidence/iteration-91/)

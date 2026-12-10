@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { test, expect } from '@playwright/test';
 import { captureChart } from './capture';
@@ -55,6 +56,25 @@ test('plot, edit and reload a route and waypoint via Signal K', async ({
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(lastPoint.locator('span')).toHaveText(lastLeg);
   await redo.click();
+  const exportButton = page.getByRole('button', { name: 'Export route GPX' });
+  await page.getByLabel('Route name', { exact: true }).fill('Pilot & Harbour');
+  const download = page.waitForEvent('download');
+  await exportButton.click();
+  const xml = await readFile((await (await download).path())!, 'utf8');
+  const exported = await page.evaluate((source) => {
+    const doc = new DOMParser().parseFromString(source, 'application/xml');
+    return {
+      name: doc.querySelector('rte > name')?.textContent,
+      points: Array.from(doc.querySelectorAll('rtept'), (p) => [
+        Number(p.getAttribute('lon')), Number(p.getAttribute('lat')),
+      ]),
+      names: Array.from(doc.querySelectorAll('rtept > name'), (n) => n.textContent),
+    };
+  }, xml);
+  expect(exported.name).toBe('Pilot & Harbour');
+  expect(exported.points).toEqual([...catalog[id].feature.geometry.coordinates].reverse());
+  expect(exported.names[1]).toContain('Approach ' + info.project.name);
+  await captureChart(page, 'export-route-' + info.project.name);
   await page.getByLabel('Route name', { exact: true }).fill('Changed draft');
   await page
     .getByRole('button', { name: 'Discard edits', exact: true })

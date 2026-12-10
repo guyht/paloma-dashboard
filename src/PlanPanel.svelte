@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { exportRoute } from './gpx';
   import { resourceId } from './resource-id';
   import { onMount } from 'svelte';
   import {
@@ -88,6 +89,13 @@
     } catch (e) {
       report(e);
     }
+  }
+  function downloadRoute() {
+    const stops = editor.points.map((position, index) => ({
+      position,
+      name: namedLocations.get([position[0], position[1]].toString())?.name ?? 'WP ' + (index + 1),
+    }));
+    exportRoute(editor.name.trim() || 'Route', stops);
   }
   async function saveMark() {
     const p = editor.points[editor.selected];
@@ -294,6 +302,7 @@
       >
         Save route
       </button>
+      <button disabled={editor.points.length < 2} onclick={downloadRoute}>Export route GPX</button>
       {#if editor.id && !editor.dirty}
         <button onclick={onreview}>Review passage</button>
       {/if}

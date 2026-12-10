@@ -747,3 +747,7 @@ Weather marks the tapped point with a ring and reports latitude and longitude in
 ### Iteration 103 · weather inspection during GPS loss
 
 The vessel weather inspector uses the helm’s existing fix freshness check. When position updates stop, the inspector clears the vessel reading and prompts for a chart point. Picking a point still works, and vessel readings resume after a fresh fix arrives. Four Chromium viewport checks exercised this sequence. Type checking, the production build and preview verification passed. [Screenshots](evidence/iteration-103/)
+
+### Iteration 104 · consistent UTC on weather observations
+
+Satellite imagery, lightning observation windows and strike replay use the same dated UTC clock as forecast frames. A regression in the Panama browser time zone checked a 00:05 UTC observation and a replay beginning the previous day at 23:50 UTC. Four Chromium viewport checks passed, along with type checking, production build and preview verification. [Screenshots](evidence/iteration-104/)

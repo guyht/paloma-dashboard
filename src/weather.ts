@@ -13,8 +13,8 @@ const weatherClock = new Intl.DateTimeFormat('en-GB', {
   minute: '2-digit',
   timeZone: 'UTC',
 });
-export function weatherTime(timestamp?: string) {
-  const time = Date.parse(timestamp ?? '');
+export function weatherTime(timestamp?: string | number) {
+  const time = typeof timestamp === 'number' ? timestamp : Date.parse(timestamp ?? '');
   return Number.isFinite(time) ? weatherClock.format(time) + ' UTC' : undefined;
 }
 export function forecastAge(run: string | undefined, now: number) {

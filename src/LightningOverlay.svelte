@@ -1,6 +1,7 @@
 <script lang="ts">
   import { loadStrikes, strikeWindowMs, type Strike } from './lightning';
   import { recentFrame, type ObservationLayer } from './observations';
+  import { weatherTime } from './weather';
   import type { Point } from './traffic';
   let {
     layer,
@@ -87,7 +88,7 @@
         : status}
   </p>
   {#if frame}<small>
-      15 min ending {new Date(frame.valid).toLocaleTimeString()}
+      15 min ending {weatherTime(frame.valid)}
     </small>{/if}
   {#if frame && observations.length}
     <button
@@ -98,7 +99,7 @@
       {replayTime === undefined ? 'Replay strikes' : 'Stop replay'}
     </button>
     {#if replayTime !== undefined}<small>
-        Strike replay · {new Date(replayTime).toLocaleTimeString()}
+        Strike replay · {weatherTime(replayTime)}
       </small>{/if}
   {/if}
 {/if}

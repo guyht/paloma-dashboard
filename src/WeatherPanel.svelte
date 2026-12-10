@@ -412,7 +412,7 @@
         ? 'Satellite observations are available at Now'
         : satelliteFrame
           ? 'Satellite observed · ' +
-            new Date(satelliteFrame.valid).toLocaleString()
+            weatherTime(satelliteFrame.valid)
           : 'No recent satellite imagery'}
     </p>
     {#if satelliteFrame}

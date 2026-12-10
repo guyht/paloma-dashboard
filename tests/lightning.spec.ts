@@ -117,3 +117,34 @@ test('a displayed strike frame expires while the chart stays open', async ({
     '0',
   );
 });
+
+test.describe('observation times', () => {
+  test.use({ timezoneId: 'America/Panama' });
+
+  test('show satellite and lightning times in UTC across midnight', async ({ page }, info) => {
+    await page.clock.setFixedTime(new Date('2026-12-10T00:06:00Z'));
+    const valid = '2026-12-10T00:05:00Z';
+    await page.route('**/weather/manifest.json', async route => {
+      const manifest = await (await route.fetch()).json();
+      for (const key of ['lightning', 'satellite']) {
+        const layer = manifest.layers[key];
+        layer.frames = [{ ...layer.frames.at(-1), valid }];
+      }
+      manifest.layers.lightning.frames[0].url = 'utc-strikes.json';
+      await route.fulfill({ json: manifest });
+    });
+    await page.route('**/weather/utc-strikes.json', route => route.fulfill({
+      json: { points: [[-79.99, 9.38, valid]] },
+    }));
+    await openWeather(page);
+    await page.getByLabel('Observed lightning').check();
+    await expect(page.getByText('15 min ending 10 Dec, 00:05 UTC')).toBeVisible();
+    await page.getByLabel('Satellite imagery').check();
+    const time = page.getByText('Satellite observed · 10 Dec, 00:05 UTC');
+    await expect(time).toBeVisible();
+    await time.scrollIntoViewIfNeeded();
+    await captureChart(page, 'observation-time-' + info.project.name);
+    await page.getByRole('button', { name: 'Replay strikes' }).click();
+    await expect(page.getByText('Strike replay · 9 Dec, 23:50 UTC')).toBeVisible();
+  });
+});

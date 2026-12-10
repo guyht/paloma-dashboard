@@ -3,6 +3,7 @@
   import type { Point } from './traffic';
   import { onMount } from 'svelte';
   import {
+    equipmentLabel,
     houseReading,
     numericReading,
     prettyValue,
@@ -68,7 +69,7 @@
         : view === 'Sensors'
           ? s.path.toLowerCase().includes(query) ||
             s.source.toLowerCase().includes(query)
-          : /^(tanks|propulsion|steering|design|watermaker|generator|electrical\.switches|environment\.inside)\./.test(
+          : /^(tanks|propulsion|steering|design|watermaker|generator|electrical\.(switches|generator)|environment\.inside)\./.test(
               s.path,
             ),
     ),
@@ -183,7 +184,13 @@
   {:else}
     {#if error}<p role="status">{error}</p>{/if}
     {#each relevant as sensor (sensor.path)}
-      <SensorReading {sensor} {now} />
+      <SensorReading
+        {sensor}
+        {now}
+        label={!energy && view === 'Systems'
+          ? equipmentLabel(sensor.path)
+          : undefined}
+      />
     {:else}<p>
         {view === 'Sensors' && query
           ? 'No matching sensors'

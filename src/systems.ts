@@ -36,6 +36,54 @@ const solarUnits = new Map(
   }),
 );
 
+const equipmentReadings = new Map<string, { label: string; unit?: string }>([
+  ['tanks.freshWater.watermaker.state', { label: 'Watermaker state' }],
+  [
+    'tanks.freshWater.watermaker.runTimeHours',
+    { label: 'Watermaker runtime', unit: 'h' },
+  ],
+  [
+    'tanks.freshWater.watermaker.totalProduced',
+    { label: 'Water produced', unit: 'L' },
+  ],
+  ['tanks.freshWater.watermaker.session', { label: 'Watermaker session' }],
+  ['propulsion.generator.state', { label: 'Generator state' }],
+  [
+    'propulsion.generator.runTimeHours',
+    { label: 'Generator runtime', unit: 'h' },
+  ],
+  [
+    'propulsion.generator.fuelUsed',
+    { label: 'Generator fuel used', unit: 'L' },
+  ],
+  ['propulsion.generator.session', { label: 'Generator session' }],
+]);
+
+export function equipmentLabel(path: string) {
+  return equipmentReadings.get(path)?.label;
+}
+
+export function equipmentSession(sensor: Sensor) {
+  const watermaker = sensor.path === 'tanks.freshWater.watermaker.session';
+  if (!watermaker && sensor.path !== 'propulsion.generator.session') return;
+  if (!sensor.value || typeof sensor.value !== 'object') return;
+  const session = sensor.value as Record<string, unknown>;
+  const state =
+    session.running === true
+      ? 'Running'
+      : session.complete === true
+        ? 'Completed'
+        : session.running === false
+          ? 'Stopped'
+          : undefined;
+  const amount = session.amountLitres;
+  const quantity =
+    typeof amount === 'number' && Number.isFinite(amount) && amount >= 0
+      ? prettyValue(amount, 'L') + (watermaker ? ' produced' : ' fuel used')
+      : undefined;
+  return [state, quantity].filter(Boolean).join(' · ');
+}
+
 function electricalUnit(path: string) {
   if (path === 'electrical.venus.totalPanelPower') return 'W';
   if (path === 'electrical.venus.totalPanelCurrent') return 'A';
@@ -55,7 +103,10 @@ export function sensorList(tree: Record<string, unknown>): Sensor[] {
       list.push({
         path,
         value: item.value,
-        unit: meta?.units || electricalUnit(path),
+        unit:
+          meta?.units ||
+          equipmentReadings.get(path)?.unit ||
+          electricalUnit(path),
         time: Date.parse(item.timestamp),
         source: String(item.$source ?? ''),
       });

@@ -1,12 +1,14 @@
 <script lang="ts">
   import { coordinates } from './telemetry';
-  import { prettyValue, type Sensor } from './systems';
-  let { sensor, now }: { sensor: Sensor; now: number } = $props();
+  import { equipmentSession, prettyValue, type Sensor } from './systems';
+  let { sensor, now, label }: { sensor: Sensor; now: number; label?: string } =
+    $props();
   const position = $derived(
     sensor.path === 'navigation.position'
       ? coordinates(sensor.value)
       : undefined,
   );
+  const session = $derived(equipmentSession(sensor));
   const structured = $derived(
     sensor.value !== null && typeof sensor.value === 'object',
   );
@@ -14,7 +16,7 @@
 </script>
 
 <article class="instrument-group">
-  <h3>{sensor.path.split('.').join(' / ')}</h3>
+  <h3>{label ?? sensor.path.split('.').join(' / ')}</h3>
   {#if position}
     <b>
       {position[1].toFixed(5)}° latitude · {position[0].toFixed(5)}° longitude
@@ -23,6 +25,8 @@
     <b>Position unavailable</b>
   {:else if sensor.path.startsWith('notifications.')}
     <b>{(sensor.value as { message?: string } | null)?.message ?? '—'}</b>
+  {:else if session}
+    <b>{session}</b>
   {:else if !structured}
     <b>{prettyValue(sensor.value, sensor.unit)}</b>
   {/if}

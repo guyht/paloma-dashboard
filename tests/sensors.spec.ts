@@ -227,3 +227,31 @@ test('keep valid instrument updates when the stream includes malformed messages'
   await expect(depth.locator('.source')).toHaveText('Unavailable');
   expect(errors).toEqual([]);
 });
+
+test('inspect watermaker and generator measurements on Vessel systems', async ({ page }, info) => {
+  const leaf = (value: unknown) => ({ value, timestamp: new Date().toISOString() });
+  await page.route('**/signalk/v1/api/vessels/self', route => route.fulfill({ json: {
+    tanks: { freshWater: { watermaker: { state: leaf('stopped'), runTimeHours: leaf(2), totalProduced: leaf(200), session: leaf({ amountLitres: 35, complete: true, running: false }) } } },
+    propulsion: { generator: { runTimeHours: leaf(3), fuelUsed: leaf(0), session: leaf({ amountLitres: 0, running: true }) } },
+    electrical: { generator: { 0: { stateNumber: leaf(1) } }, switches: { bilgePump: { state: leaf(false) } } },
+  } }));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Pages' }).click();
+  await page.getByRole('button', { name: 'Vessel', exact: true }).click();
+  const panel = page.getByRole('complementary', { name: 'Vessel systems' });
+  const reading = (label: string) => panel.getByRole('heading', { name: label, exact: true }).locator('..').locator('b');
+  await expect(reading('Water produced')).toHaveText('200 L');
+  await expect(reading('Watermaker session')).toHaveText('Completed · 35 L produced');
+  await expect(reading('Generator session')).toHaveText('Running · 0 L fuel used');
+  await expect(reading('Watermaker state')).toHaveText('stopped');
+  await expect(reading('Watermaker runtime')).toHaveText('2 h');
+  await expect(reading('Generator runtime')).toHaveText('3 h');
+  await expect(reading('Generator fuel used')).toHaveText('0 L');
+  await expect(reading('electrical / generator / 0 / stateNumber')).toHaveText('1');
+  await expect(reading('electrical / switches / bilgePump / state')).toHaveText('Off');
+  await reading('Water produced').scrollIntoViewIfNeeded();
+  await captureChart(page, 'vessel-equipment-' + info.project.name);
+  await panel.getByLabel('View').selectOption('Sensors');
+  await panel.getByLabel('Find sensor').fill('watermaker.totalProduced');
+  await expect(reading('tanks / freshWater / watermaker / totalProduced')).toHaveText('200 L');
+});

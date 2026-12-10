@@ -55,17 +55,25 @@ test('inspect a server-recorded fix and its matching instruments', async ({
           { path: 'navigation.speedOverGround' },
           { path: 'environment.wind.speedTrue' },
         ],
-        data: Array.from({ length: 181 }, (_, i) => {
-          const offset = (i - 120) * 10;
-          const seconds = offset === -10 ? earlierOffset : offset === 0 ? laterOffset : offset;
-          return [
-            new Date(t + seconds * 1000).toISOString(),
-            [-79.99 + seconds * 0.00003, 9.38 + seconds * 0.000015],
-            seconds === earlierOffset ? 11.3 : seconds < -5 ? 12 + Math.sin(seconds / 120) : 12.7,
-            3.4,
-            8.5,
-          ];
-        }),
+        data: [
+          [new Date(t - 3700000).toISOString(), [-80, 9.38], 1.2, 3.4, 8.5],
+          [new Date(t - 2400000).toISOString(), [-80, 9.38], 6.4, 3.4, 8.5],
+          ...Array.from({ length: 181 }, (_, i) => {
+            const offset = (i - 120) * 10;
+            const seconds = offset === -10 ? earlierOffset : offset === 0 ? laterOffset : offset;
+            let depth = 12.7;
+            if (seconds === earlierOffset) depth = 11.3;
+            else if (seconds < -5) depth = 12 + Math.sin(seconds / 120);
+            else if (seconds > laterOffset) depth = 2.1;
+            return [
+              new Date(t + seconds * 1000).toISOString(),
+              [-79.99 + seconds * 0.00003, 9.38 + seconds * 0.000015],
+              depth,
+              3.4,
+              8.5,
+            ];
+          }),
+        ],
       },
     });
   });
@@ -86,7 +94,9 @@ test('inspect a server-recorded fix and its matching instruments', async ({
   const depthTrend = page.getByRole('img', { name: 'Depth below keel in the two hours before the recorded fix' });
   await expect(depthTrend.locator('path')).toHaveAttribute('d', /L100\.00 /);
   await expect(page.getByRole('img', { name: /Apparent wind in the two hours/ })).toHaveCount(0);
-  await depthTrend.scrollIntoViewIfNeeded();
+  const minimum = page.getByText('Minimum depth · last hour');
+  await expect(minimum.locator('..').locator('dd')).toHaveText('6.4 m');
+  await minimum.scrollIntoViewIfNeeded();
   await captureChart(page, 'recorded-' + info.project.name);
   earlierOffset = -laterOffset;
   await page.getByLabel('Viewing time').fill('-3');

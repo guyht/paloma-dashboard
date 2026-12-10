@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { appendTrends, recordedTrendPaths, trendPath, type Trends } from '../src/instrument-trends';
+import { appendTrends, recordedDepthMinimum, recordedTrendPaths, trendPath, type Trends } from '../src/instrument-trends';
 import { captureChart } from './capture';
 
 const wind = 'environment.wind.speedTrue';
@@ -22,6 +22,15 @@ test('bound the instrument window and break the plot across unavailable readings
   expect(plot.match(/M/g)).toHaveLength(3);
   expect(plot.match(/L/g)).toHaveLength(3);
   expect(trendPath(trends[wind], 200000)).toBe('');
+});
+
+test('hourly depth minimum includes zero and excludes future and expired samples', () => {
+  const rows = [-1, 0, 1000, 3600001].map((time, index) => ({
+    vessel: 'test', time, position: [0, 0] as [number, number],
+    readings: { 'environment.depth.belowKeel': [-1, 0, 2, -2][index] },
+  }));
+  expect(recordedDepthMinimum(rows, 3600000)).toBe(0);
+  expect(recordedDepthMinimum(rows, 7200002)).toBeUndefined();
 });
 
 test('plot recorded samples up to the fix and leave missing intervals empty', () => {

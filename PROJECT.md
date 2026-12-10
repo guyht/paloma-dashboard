@@ -803,3 +803,7 @@ The history panel reports distance and elapsed time from the first displayed tra
 ### Iteration 117 · recorded instrument trends
 
 Scrubbing history shows two-hour trend plots for recorded true and apparent wind speeds, speed over ground and depth below keel. Each plot ends at the selected fix and breaks across missing readings or skipped sample intervals. Live and recorded views share the plot renderer. Twelve trend checks and four replay checks passed in Chromium across desktop, both iPad orientations and phone. Type checking, the production build and preview verification passed. [Screenshots](evidence/iteration-117/)
+
+### Iteration 118 · minimum recorded depth in the preceding hour
+
+History shows the shallowest recorded depth below keel in the hour ending at the selected fix. Earlier readings across a recording gap can contribute to the minimum, while the plotted track stays split at the gap. The minimum uses finite readings, includes zero and shows a dash for an empty window. Eight focused Chromium checks passed across the four viewport profiles, including older and later soundings outside the window. Type checking, production build and preview verification passed. [Screenshots](evidence/iteration-118/)

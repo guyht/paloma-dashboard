@@ -1,6 +1,6 @@
 <script lang="ts">
   import InstrumentTrend from './InstrumentTrend.svelte';
-  import { recordedTrendPaths } from './instrument-trends';
+  import { recordedDepthMinimum, recordedTrendPaths } from './instrument-trends';
   import { formatPosition } from './navigation';
   import { exportTrack } from './gpx';
   import TrackPicker from './TrackPicker.svelte';
@@ -105,10 +105,18 @@
   );
   const matched = $derived.by(() => {
     if (instant === undefined) return null;
-    if (serverMatch) return serverMatch;
+    if (serverMatch) return { ...serverMatch, sourceRows: serverRows };
     for (const track of tracks) {
       const local = atInstant(track, instant);
-      if (local) return local;
+      if (local) {
+        const end = local.track[local.sample].time;
+        // Saved trips are newest first. Trend points need chronological order.
+        const sourceRows = tracks
+          .filter(trip => trip[0].time <= end && trip[trip.length - 1].time >= end - 7200000)
+          .reverse()
+          .flat();
+        return { ...local, sourceRows };
+      }
     }
     return null;
   });
@@ -124,7 +132,10 @@
     index = next;
   }
   const trends = $derived(
-    matched && record ? recordedTrendPaths(rows, record.time) : {},
+    matched && record ? recordedTrendPaths(matched.sourceRows, record.time) : {},
+  );
+  const depthMinimum = $derived(
+    matched && record ? recordedDepthMinimum(matched.sourceRows, record.time) : undefined,
   );
   const summary = $derived(
     trackSummary(matched ? rows.slice(0, matched.sample + 1) : rows),
@@ -276,7 +287,11 @@
               {/if}
             </dt>
             <dd>{formatReading(record.readings[path], unit)} {unit}</dd>
-          </div>{/each}{/each}
+          </div>
+          {#if path === 'environment.depth.belowKeel' && matched}
+            <div><dt>Minimum depth · last hour</dt><dd>{formatReading(depthMinimum, 'm')} m</dd></div>
+          {/if}
+        {/each}{/each}
     </dl>{/if}
 {:else if historyUnavailable}
   <p role="status">Signal K history unavailable. No local fix for this time.</p>

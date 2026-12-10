@@ -80,3 +80,15 @@ export function recordedTrendPaths(rows: RecordPoint[], end: number) {
   }
   return lines;
 }
+
+export function recordedDepthMinimum(rows: RecordPoint[], end: number) {
+  const start = end - 3600000;
+  let minimum = Infinity;
+  for (const { time, readings } of rows) {
+    const depth = readings['environment.depth.belowKeel'];
+    if (time >= start && time <= end && Number.isFinite(depth)) {
+      minimum = Math.min(minimum, depth);
+    }
+  }
+  return Number.isFinite(minimum) ? minimum : undefined;
+}

@@ -16,7 +16,7 @@
     trackStartDate,
     type RecordPoint,
   } from './records';
-  import { formatReading, instrumentGroups } from './telemetry';
+  import { formatReading, visibleInstrumentGroups } from './telemetry';
   let {
     field,
     onoverlay,
@@ -278,7 +278,7 @@
     {#if Object.values(trends).some(Boolean)}<p>Instrument trends · preceding 2 h</p>{/if}
     <dl>
       <div><dt>Recorded position</dt><dd>{formatPosition(record.position)}</dd></div>
-      {#each instrumentGroups as group}{#each group.channels as [label, path, unit]}<div>
+      {#each visibleInstrumentGroups(record.readings) as group}{#each group.channels as [label, path, unit]}<div>
             <dt class:with-trend={!!trends[path]}>{label}
               {#if trends[path]}
                 <InstrumentTrend line={trends[path]} label={label + ' in the two hours before the recorded fix'} />

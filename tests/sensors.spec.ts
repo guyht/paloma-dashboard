@@ -49,3 +49,32 @@ test('inspect GPS fields, find instruments by source and handle missing coordina
   await search.fill('absent');
   await expect(panel.getByText('No matching sensors')).toBeVisible();
 });
+
+test('read climate sensors in Celsius and percent', async ({ page, request }, info) => {
+  const self = await (await request.get('/signalk/v1/api/self')).json();
+  let sendClimate: (humidity: number) => void;
+  await page.routeWebSocket('**/signalk/v1/stream*', route => {
+    const server = route.connectToServer();
+    server.onMessage(message => route.send(message));
+    sendClimate = humidity => route.send(JSON.stringify({
+      context: self,
+      updates: [{
+        timestamp: new Date().toISOString(),
+        values: [
+          { path: 'environment.outside.temperature', value: 297.95 },
+          { path: 'environment.water.temperature', value: 307.55 },
+          { path: 'environment.outside.humidity', value: humidity },
+        ],
+      }],
+    }));
+  });
+  await page.goto('/');
+  await expect(page.getByText('Signal K · Connected')).toBeVisible();
+  sendClimate!(0.69);
+  const climate = page.locator('.instrument-group').filter({ has: page.locator('h2', { hasText: 'Climate' }) });
+  await expect(climate.locator('.reading b')).toHaveText(['24.8', '34.4', '69']);
+  await climate.getByText('Humidity', { exact: true }).scrollIntoViewIfNeeded();
+  await captureChart(page, 'climate-' + info.project.name);
+  sendClimate!(1.8);
+  await expect(climate.locator('.reading b').last()).toHaveText('—');
+});

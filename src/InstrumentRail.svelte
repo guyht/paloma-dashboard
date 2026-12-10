@@ -1,7 +1,7 @@
 <script lang="ts">
   import {
     crossTrackPaths,
-    instrumentGroups,
+    visibleInstrumentGroups,
     formatReading,
     type Samples,
   } from './telemetry';
@@ -117,7 +117,7 @@
     </section>
   {/if}
   <div class="readings">
-    {#each instrumentGroups as group}
+    {#each visibleInstrumentGroups(samples) as group}
       <section class="instrument-group">
         <h2>{group.title}</h2>
         <div class="group-values">

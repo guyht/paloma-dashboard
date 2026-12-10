@@ -153,3 +153,43 @@ test('keeps the coastline available when the chart catalogue is offline', async 
     page.getByRole('button', { name: 'Center on vessel' }),
   ).toBeEnabled();
 });
+
+test('reset live readings when Signal K reconnects to another vessel', async ({ page }, info) => {
+  let vessel = 'vessels.urn:mrn:imo:mmsi:111111111';
+  await page.route('**/signalk/v1/api/self', route => route.fulfill({ json: vessel }));
+  let disconnect: () => void;
+  let report: (path: string, value: unknown, timestamp?: number) => void;
+  await page.routeWebSocket('**/signalk/v1/stream*', route => {
+    disconnect = () => route.close();
+    report = (path, value, timestamp = Date.now()) => route.send(JSON.stringify({
+      context: vessel,
+      updates: [{ timestamp: new Date(timestamp).toISOString(), values: [{ path, value }] }],
+    }));
+    report('navigation.gnss.satellites', 8);
+  });
+  await page.goto('/');
+  await expect(page.getByText('Signal K · Connected')).toBeVisible();
+  report!('navigation.position', { latitude: 9.365, longitude: -79.915 });
+  report!('environment.depth.belowKeel', 8.2);
+  const depth = page.locator('[data-path="environment.depth.belowKeel"] .reading b');
+  await expect(depth).toHaveText('8.2');
+  await expect(page.getByLabel('Vessel position', { exact: true })).toBeVisible();
+  vessel = 'vessels.urn:mrn:imo:mmsi:222222222';
+  disconnect!();
+  await expect(page.getByText('Signal K · Disconnected')).toBeVisible();
+  await expect(page.getByText('Signal K · Connected')).toBeVisible();
+  await expect(page.getByText('GPS FIX', { exact: true }).locator('..')).toContainText('Waiting');
+  await expect(page.getByLabel('Last known position', { exact: true })).toHaveCount(0);
+  await expect(depth).toHaveText('—');
+  await captureChart(page, 'reconnected-vessel-' + info.project.name);
+  // A new source may have a slightly earlier clock than the previous vessel.
+  report!('navigation.position', { latitude: 9.375, longitude: -79.925 }, Date.now() - 5000);
+  await expect(page.getByLabel('Vessel position', { exact: true })).toBeVisible();
+  await expect(page.locator('footer .coords')).toContainText('9.3750°');
+  for (const offset of [-60000, 60000]) {
+    report!('navigation.position', { latitude: 10, longitude: -80 }, Date.now() + offset);
+  }
+  report!('environment.depth.belowKeel', 6.4);
+  await expect(depth).toHaveText('6.4');
+  await expect(page.locator('footer .coords')).toContainText('9.3750°');
+});

@@ -29,10 +29,23 @@ export const instrumentGroups = [
     ],
   },
   {
+    title: 'Climate',
+    channels: [
+      ['Air temperature', 'environment.outside.temperature', '°C'],
+      ['Water temperature', 'environment.water.temperature', '°C'],
+      ['Humidity', 'environment.outside.humidity', '%'],
+    ],
+  },
+  {
     title: 'Position fix',
     channels: [['Satellites', 'navigation.gnss.satellites', '']],
   },
 ] as const;
+export function visibleInstrumentGroups(readings: Record<string, unknown>) {
+  return instrumentGroups.filter(group =>
+    group.title !== 'Climate' || group.channels.some(([, path]) => path in readings),
+  );
+}
 export const positionPath = 'navigation.position';
 export const crossTrackPaths = [
   ['Great circle', 'navigation.courseGreatCircle.crossTrackError'],
@@ -57,6 +70,8 @@ export function formatReading(value: unknown, unit: string) {
   if (typeof value !== 'number' || !Number.isFinite(value)) return '—';
   if (unit === '°T')
     return String(((Math.round((value * 180) / Math.PI) % 360) + 360) % 360);
+  if (unit === '°C') return value >= 0 ? (value - 273.15).toFixed(1) : '—';
+  if (unit === '%') return value >= 0 && value <= 1 ? String(Math.round(value * 100)) : '—';
   if (unit === 'kn') return ((value * 3600) / 1852).toFixed(1);
   return unit ? value.toFixed(1) : String(value);
 }
@@ -75,6 +90,7 @@ export function connect(
   onStatus: (s: string) => void,
   onTraffic: (values: Record<string, Samples>) => void,
 ) {
+  let vesselId: string | undefined;
   let samples: Samples = {};
   let traffic: Record<string, Samples> = {};
   let socket: WebSocket | undefined;
@@ -105,6 +121,14 @@ export function connect(
       if (!res.ok) throw Error('Vessel unavailable');
       const self = await res.json();
       if (signal.aborted) return;
+      if (typeof self !== 'string' || !self) throw Error('Vessel identity unavailable');
+      if (vesselId !== self) {
+        vesselId = self;
+        samples = {};
+        traffic = {};
+        onChange({}, self);
+        onTraffic({});
+      }
       const url = new URL('/signalk/v1/stream?subscribe=all', location.href);
       url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
       socket = new WebSocket(url);

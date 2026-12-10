@@ -967,3 +967,7 @@ A point reading from an expired model run shows its UTC issue time beside the va
 ### Iteration 158 · diagnose GPS loss from the anchor watch
 
 The armed watch exposes Check GPS when its current fix is unavailable. The disclosure shows connection status, last valid coordinates and their age, and the latest available satellite count. The live simulator test interrupted position updates and verified recovery across all four Chromium layouts. Type checking and the production build passed. [GPS-loss screenshots](evidence/iteration-158/)
+
+### Iteration 159 · vessel reconnect and climate instruments
+
+When the Signal K self identifier changes, the helm clears the previous vessel's position, instrument samples and AIS contacts. The reconnect test checks the first valid fix, out-of-order updates and future timestamps. Climate sensors appear in the rail and recorded history when available, with Kelvin converted to Celsius and relative humidity converted to percent. The helm suite passed 16 checks in Chromium. Climate and recorded-history checks passed across the four layouts, including the recorded water temperature assertion. Type checking and the production build passed. The climate screenshots use injected Signal K sensor readings. [Screenshots](evidence/iteration-159/)

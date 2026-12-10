@@ -17,6 +17,11 @@ export function weatherTime(timestamp?: string) {
   const time = Date.parse(timestamp ?? '');
   return Number.isFinite(time) ? weatherClock.format(time) + ' UTC' : undefined;
 }
+export function forecastAge(run: string | undefined, now: number) {
+  const minutes = Math.floor((now - Date.parse(run ?? '')) / 60000);
+  if (!(minutes >= 0)) return;
+  return (minutes < 60 ? minutes + ' min' : Math.floor(minutes / 60) + ' h') + ' old';
+}
 export const fields = {
   wind: 'kn',
   gust: 'kn',

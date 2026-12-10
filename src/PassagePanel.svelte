@@ -12,7 +12,7 @@
     waypointLocations,
     type Resource,
   } from './routes.svelte';
-  import { loadManifest, type Manifest } from './weather';
+  import { forecastAge, loadManifest, weatherTime, type Manifest } from './weather';
   import { passageWeather, type PassageLeg } from './passage-weather';
 
   let {
@@ -83,8 +83,22 @@
         marks.get([point[0], point[1]].toString())?.name || 'WP' + (index + 1),
     ),
   );
+  const passageFields = ['wind', 'gust', 'wave', 'current'] as const;
+  const runs = $derived.by(() => {
+    const groups = new Map<string | undefined, string[]>();
+    for (const field of passageFields) {
+      const layer = manifest?.layers[field];
+      if (!layer) continue;
+      const timestamp = Date.parse(layer.run ?? '');
+      const run = Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : undefined;
+      const labels = groups.get(run) ?? [];
+      labels.push(field === 'wave' ? 'waves' : field);
+      groups.set(run, labels);
+    }
+    return groups;
+  });
   const staleFields = $derived(
-    (['wind', 'gust', 'wave', 'current'] as const).filter((field) => {
+    passageFields.filter((field) => {
       const run = manifest?.layers[field]?.run;
       return (
         run &&
@@ -273,6 +287,17 @@
       <div><dt>Arrival UTC</dt><dd>{arrival === undefined ? '—' : arrivalClock.format(arrival)}</dd></div>
     </dl>
   {/if}
+  {#if manifest}
+    <p>{manifest.source}{manifest.cached ? ' · Cached run' : ''}</p>
+    {#if runs.size}<details>
+      <summary>Forecast issue times</summary>
+      {#each runs as [run, labels]}
+        {@const age = forecastAge(run, now)}
+        <p>{labels.join(', ')} · {weatherTime(run) ?? 'Issue time unknown'}{age ? ' · ' + age : ''}</p>
+      {/each}
+    </details>{/if}
+    {#if staleFields.length}<p role="status">Stale run ({staleFields.join(', ')})</p>{/if}
+  {/if}
   {#if legs.length}
     <table aria-label="Departure comparison">
       <thead>
@@ -364,11 +389,7 @@
         </small>{/if}
     </article>
   {/each}
-  {#if manifest}<p>
-      {manifest.source}{manifest.cached ? ' · Cached run' : ''}
-      {#if staleFields.length}
-        · Stale run ({staleFields.join(', ')}){/if}
-    </p>{/if}<span role="status">
+  <span role="status">
     {[error, forecastError].filter(Boolean).join(' · ')}
   </span>
   {#if id}<button

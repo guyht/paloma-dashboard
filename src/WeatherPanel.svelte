@@ -21,6 +21,7 @@
     radarFrameIndex,
     type Field,
     type WeatherDisplay,
+    forecastAge,
     type Manifest,
     type Grid,
     type Overlay,
@@ -117,9 +118,7 @@
     ),
     valid = $derived(layer?.frames[index]?.valid);
   const issueTime = $derived(weatherTime(layer?.run));
-  const ageMinutes = $derived(
-    layer?.run ? Math.floor((now - Date.parse(layer.run)) / 60000) : NaN,
-  );
+  const age = $derived(forecastAge(layer?.run, now));
   const stale = $derived(
     !!(
       field !== 'radar' &&
@@ -251,10 +250,7 @@
     <p>
       {issueTime
         ? 'Model issued · ' + issueTime
-        : 'Model issue time unknown'}{#if ageMinutes >= 0}
-        {' · '}{ageMinutes < 60
-          ? ageMinutes + ' min'
-          : Math.floor(ageMinutes / 60) + ' h'} old{/if}
+        : 'Model issue time unknown'}{#if age}{' · ' + age}{/if}
     </p>
   {/if}
   {#if manifest.cached || grid?.cached}<p role="status">

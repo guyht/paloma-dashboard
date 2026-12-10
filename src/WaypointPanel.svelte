@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { arrivalClock, formatPosition } from './navigation';
+  import { arrivalClock, formatLeg, formatPosition } from './navigation';
   import { resourceId } from './resource-id';
   import { onMount } from 'svelte';
   import {
@@ -294,7 +294,7 @@
     <p>{formatPosition(point)}</p>
     {#if distance}<p>
         From vessel · <b>
-          {distance.nm.toFixed(2)} nm · {Math.round(distance.bearing) % 360}°T
+          {formatLeg(distance)}
         </b>
       </p>
       {#if arrival}<p>

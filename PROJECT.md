@@ -919,3 +919,7 @@ The passage wind chart identifies the first available departure or leg-arrival s
 ### Iteration 146 · selected route point on the chart
 
 Selecting a point in Plan shows its ordinal and any matching saved waypoint name above the chart symbol. The label shows Start for the first point and incoming distance and true bearing for subsequent points. A zero-length leg omits the bearing. Twelve Chromium checks passed across desktop, both iPad orientations and phone, covering chart and list selection, named waypoint placement, undo, switching workspaces and selecting a crossing leg. Type checking, the production build and preview verification passed. [Screenshots](evidence/iteration-146/)
+
+### Iteration 147 · consistent leg bearings
+
+Plan, Passage, waypoint details and the chart ruler now show rounded north as 000°T and omit the bearing for coincident points. Navigation tests also cover equivalent date-line and polar coordinates and an eastbound date-line crossing. Sixteen focused Chromium checks passed across desktop, both iPad orientations and phone, plus the coordinate regression. Type checking, the production build and preview verification passed. [Screenshots](evidence/iteration-147/)

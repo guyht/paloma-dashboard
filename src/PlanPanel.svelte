@@ -1,6 +1,7 @@
 <script lang="ts">
   import { GripVertical } from '@lucide/svelte';
   import type { Point } from './traffic';
+  import { formatLeg } from './navigation';
   import { exportRoute } from './gpx';
   import { resourceId } from './resource-id';
   import { onMount } from 'svelte';
@@ -258,12 +259,7 @@
           onclick={() => (editor.selected = i)}
         >
           <b>WP {i + 1}{mark ? ' · ' + mark.name : ''}</b><span>
-            {i
-              ? legs[i - 1].nm.toFixed(2) +
-                ' nm · ' +
-                Math.round(legs[i - 1].bearing) +
-                '°T'
-              : 'Start'}{#if i && hasPlanningSpeed} · {Math.round((legs[i - 1].nm / speed) * 60)} min{/if}
+            {i ? formatLeg(legs[i - 1]) : 'Start'}{#if i && hasPlanningSpeed} · {Math.round((legs[i - 1].nm / speed) * 60)} min{/if}
           </span>
         </button>
       </div>{/each}

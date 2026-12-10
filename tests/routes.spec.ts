@@ -548,3 +548,33 @@ test('drag a route stop across two rows and undo it in one step', async ({ page,
   await editor.getByRole('button', { name: 'Redo', exact: true }).click();
   await expect.poll(order).toEqual([points[2], points[0], points[1]]);
 });
+
+test('show north consistently and omit bearings for coincident route points', async ({ page }, info) => {
+  const route = {
+    name: 'North channel',
+    feature: {
+      type: 'Feature', properties: {},
+      geometry: { type: 'LineString', coordinates: [[-79.9, 9.36], [-79.90001, 9.37], [-79.90001, 9.37]] },
+    },
+  };
+  await page.route('**/signalk/v2/api/resources/routes', request => request.fulfill({ json: { channel: route } }));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  await page.getByLabel('Saved routes').selectOption('channel');
+  const north = page.getByRole('button', { name: /^WP 2/ });
+  const duplicate = page.getByRole('button', { name: /^WP 3/ });
+  const label = page.getByLabel('Selected route point');
+  await north.click();
+  await expect(north).toContainText('0.60 nm · 000° T');
+  await expect(label).toContainText('0.60 nm · 000° T');
+  await duplicate.click();
+  await expect(duplicate).toContainText('0.00 nm');
+  await expect(duplicate).not.toContainText('°');
+  await expect(label).toHaveText('WP 3 · 0.00 nm');
+  await north.click();
+  await captureChart(page, 'north-leg-' + info.project.name);
+  await page.getByRole('button', { name: 'Review passage' }).click();
+  const legs = page.getByLabel('Passage planning').locator('article');
+  await expect(legs.nth(0).locator('b').first()).toHaveText('0.60 nm · 000° T');
+  await expect(legs.nth(1).locator('b').first()).toHaveText('0.00 nm');
+});

@@ -1,3 +1,4 @@
+import { nearLongitude } from './navigation';
 import { resourceId } from './resource-id';
 import type { Point } from './traffic';
 export interface RouteSnapMark {
@@ -108,10 +109,11 @@ export function waypointLocations(waypoints: Record<string, Resource>) {
   return locations;
 }
 export function leg(a: Point, b: Point) {
+  if (a[1] === b[1] && Math.abs(a[1]) === 90) return { nm: 0, bearing: 0 };
   const radians = Math.PI / 180;
   const lat1 = a[1] * radians,
     lat2 = b[1] * radians,
-    lon = (b[0] - a[0]) * radians;
+    lon = (nearLongitude(b[0], a[0]) - a[0]) * radians;
   const h =
     Math.sin((lat2 - lat1) / 2) ** 2 +
     Math.cos(lat1) * Math.cos(lat2) * Math.sin(lon / 2) ** 2;

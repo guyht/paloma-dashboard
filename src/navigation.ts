@@ -17,6 +17,11 @@ export function formatTrueBearing(degrees: number): string {
   return String(normalized).padStart(3, '0') + '° T';
 }
 
+export function formatLeg({ nm, bearing }: { nm: number; bearing: number }): string {
+  const distance = nm.toFixed(2) + ' nm';
+  return nm > 0 ? distance + ' · ' + formatTrueBearing(bearing) : distance;
+}
+
 export function formatPosition([longitude, latitude]: Point): string {
   const lat = degreesMinutes(latitude, 2) + (latitude < 0 ? ' S' : ' N');
   const lon = degreesMinutes(longitude, 3) + (longitude < 0 ? ' W' : ' E');

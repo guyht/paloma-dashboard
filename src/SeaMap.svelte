@@ -1,6 +1,6 @@
 <script lang="ts">
   import { installChartLayers } from './chart-layers';
-  import { nearLongitude, formatPosition, formatTrueBearing, projectCourse, upwindLaylines } from './navigation';
+  import { nearLongitude, formatPosition, formatLeg, projectCourse, upwindLaylines } from './navigation';
   import { onMount } from 'svelte';
   import {
     Map,
@@ -838,8 +838,7 @@
     if (index === 0) parts.push('Start');
     else {
       const incoming = leg(editor.points[index - 1], point);
-      parts.push(incoming.nm.toFixed(2) + ' nm');
-      if (incoming.nm > 0) parts.push(formatTrueBearing(incoming.bearing));
+      parts.push(formatLeg(incoming));
     }
     label.textContent = parts.join(' · ');
     const pin = new Marker({ element: label, anchor: 'bottom', offset: [0, -10] })
@@ -1139,10 +1138,7 @@
         {movingEndpoint
           ? 'Tap new ' + movingEndpoint + ' point'
           : measured
-            ? measured.nm.toFixed(2) +
-              ' nm · ' +
-              (Math.round(measured.bearing) % 360) +
-              '°T'
+            ? formatLeg(measured)
             : measurement.length
               ? 'Tap end point'
               : 'Tap start point'}

@@ -17,7 +17,7 @@ test('measure the chart, inspect house voltage and persist night display', async
     .click();
   await page.locator('.canvas').click({ position: { x: 100, y: 140 } });
   await page.locator('.canvas').click({ position: { x: 180, y: 180 } });
-  await expect(page.locator('.measure-result')).toHaveText(/nm · \d+°T/);
+  await expect(page.locator('.measure-result')).toHaveText(/nm · \d+° T/);
   await page.getByRole('button', { name: 'Pages' }).click();
   await page.getByRole('button', { name: 'Energy', exact: true }).click();
   await expect(
@@ -49,18 +49,18 @@ test('adjust either end of a chart measurement and reset it', async ({
   const result = page.locator('.measure-result [role=status]');
   await place(0.2, 0.7);
   await place(0.7, 0.72);
-  await expect(result).toHaveText(/nm · \d+°T/);
+  await expect(result).toHaveText(/nm · \d+° T/);
   const original = await result.innerText();
   await page.getByRole('button', { name: 'Move start' }).click();
   await expect(result).toHaveText('Tap new start point');
   await place(0.45, 0.7);
-  await expect(result).toHaveText(/nm · \d+°T/);
+  await expect(result).toHaveText(/nm · \d+° T/);
   expect(parseFloat(await result.innerText())).toBeLessThan(
     parseFloat(original),
   );
   await page.getByRole('button', { name: 'Move end' }).click();
   await place(0.2, 0.7);
-  await expect(result).toHaveText(/nm · 2[67]\d°T/);
+  await expect(result).toHaveText(/nm · 2[67]\d° T/);
   await captureChart(page, 'measure-' + info.project.name);
   await page.getByRole('button', { name: 'Reset', exact: true }).click();
   await expect(result).toHaveText('Tap start point');

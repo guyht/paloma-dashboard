@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
+import { leg } from '../src/routes.svelte';
 import { captureChart } from './capture';
 import {
+  formatLeg,
   formatPosition,
   projectCourse,
   waypointTravelSeconds,
@@ -14,6 +16,12 @@ test('marine coordinates include hemispheres and carry rounded minutes', () => {
     '90° 00.000′ S · 180° 00.000′ E',
   );
   expect(formatPosition([0, 0])).toBe('00° 00.000′ N · 000° 00.000′ E');
+});
+
+test('equivalent date-line and polar coordinates have no leg bearing', () => {
+  expect(formatLeg(leg([180, 8], [-180, 8]))).toBe('0.00 nm');
+  expect(formatLeg(leg([5, -90], [120, -90]))).toBe('0.00 nm');
+  expect(formatLeg(leg([179.99, 0], [-179.99, 0]))).toBe('1.20 nm · 090° T');
 });
 
 test('six-minute course predictor respects units and crosses the date line', () => {

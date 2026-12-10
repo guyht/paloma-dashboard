@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { arrivalClock, formatTrueBearing } from './navigation';
+  import { arrivalClock, formatLeg, formatTrueBearing } from './navigation';
   import { arrivalDaylight } from './arrival-daylight';
   import type { Point } from './traffic';
   import PassageWind from './PassageWind.svelte';
@@ -376,7 +376,7 @@
     {@const weather = forecast[i]}
     <article class="instrument-group">
       <h2>Leg {i + 1} · {endpointNames[i]} → {endpointNames[i + 1]}</h2>
-      <b>{row.nm.toFixed(2)} nm · {Math.round(row.bearing) % 360}°T</b>
+      <b>{formatLeg(row)}</b>
       <p>ETA {arrivalClock.format(row.eta)} UTC</p>
       <p>
         Wind {weather?.wind?.value.toFixed(1) ?? '—'} kn · Gust {weather?.gust?.value.toFixed(

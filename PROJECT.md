@@ -377,3 +377,15 @@ The regression starts with three known positions, moves the last stop to the fro
 | [Route order](evidence/iteration-32/reordered-desktop.png) | [Route order](evidence/iteration-32/reordered-ipad-landscape.png) | [Route order](evidence/iteration-32/reordered-ipad-portrait.png) | [Route order](evidence/iteration-32/reordered-phone.png) |
 
 All 24 route editing and recovery checks passed across the four Chromium profiles. The installed package rendered the coastline and live speed, and the strict checker reported zero errors and warnings.
+
+### Iteration 33 · snap route stops to saved waypoints
+
+While moving a stop or inserting after one, Plan shows the saved Signal K waypoints as named chart targets. Selecting a target places the stop at the stored coordinates. Resources sharing a longitude and latitude share a chart target and remain individually available in the waypoint selector. Cancel placement returns to normal chart editing. Reference 24 illustrates snapping a route stop to Anchorage A.
+
+The regression seeds a three-stop route and two names for one saved position. It cancels a move, inserts from the selector, undoes the insertion, and moves the middle stop using the chart target. After undo and redo, it checks the saved Signal K coordinates for all three stops.
+
+| Desktop | iPad landscape | iPad portrait | Phone |
+|---|---|---|---|
+| [Snap to waypoint](evidence/iteration-33/snap-desktop.png) | [Snap to waypoint](evidence/iteration-33/snap-ipad-landscape.png) | [Snap to waypoint](evidence/iteration-33/snap-ipad-portrait.png) | [Snap to waypoint](evidence/iteration-33/snap-phone.png) |
+
+All 28 route editing and recovery checks passed against the preview build in Chromium across the four screen profiles. Type checking reported zero errors and warnings. The installed package rendered the coastline and live speed in Signal K.

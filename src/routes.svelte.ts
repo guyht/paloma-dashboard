@@ -1,5 +1,9 @@
 import { resourceId } from './resource-id';
 import type { Point } from './traffic';
+export interface RouteSnapMark {
+  name: string;
+  position: Point;
+}
 export interface Resource {
   name: string;
   feature: {

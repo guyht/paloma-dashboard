@@ -917,3 +917,19 @@ main.night {
   background: #174457;
   outline: 1px solid white;
 }
+
+.route-snap-pin {
+  max-width: 13rem;
+  min-height: 44px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 6px 10px;
+  border-radius: 8px 8px 8px 0;
+  border: 1px solid #397f77;
+  background: #f3fffc;
+  color: #215e57;
+  font: 600 13px system-ui, sans-serif;
+  cursor: pointer;
+}
+.night .route-snap-pin { background: #16302d; color: #a4d6ce; }

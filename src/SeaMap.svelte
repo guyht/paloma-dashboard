@@ -22,7 +22,7 @@
   import type { ChartNote } from './chart-notes.svelte';
   import type { Course } from './course';
   import { leg } from './routes.svelte';
-  import type { RouteEditor } from './routes.svelte';
+  import type { RouteEditor, RouteSnapMark } from './routes.svelte';
   import circle from '@turf/circle';
   import { targetState, type Target } from './traffic';
   import type { Watch } from './anchor';
@@ -48,6 +48,7 @@
     watch,
     anchorMode,
     planning,
+    snapMarks,
     browseTracks,
     onrecordpick,
     replay,
@@ -74,6 +75,7 @@
     watch: Watch | null;
     anchorMode: boolean;
     planning: boolean;
+    snapMarks: RouteSnapMark[];
     browseTracks: boolean;
     onrecordpick: (index: number) => void;
     replay: RecordPoint[];
@@ -721,6 +723,26 @@
     map
       .getSource<GeoJSONSource>('prediction')
       ?.setData({ type: 'FeatureCollection', features });
+  });
+  $effect(() => {
+    const chart = map;
+    if (!chart || !coastReady || !planning || editor.operation === 'append' || editor.busy)
+      return;
+    const pins = snapMarks.map(({ name, position }) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'route-snap-pin';
+      button.textContent = 'Snap to ' + name;
+      button.title = button.textContent;
+      button.onclick = (event) => {
+        event.stopPropagation();
+        editor.place(position);
+      };
+      return new Marker({ element: button, anchor: 'bottom-left' })
+        .setLngLat(position)
+        .addTo(chart);
+    });
+    return () => pins.forEach(pin => pin.remove());
   });
   $effect(() => {
     if (!map || !coastReady || !mark) return;

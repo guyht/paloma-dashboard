@@ -9,12 +9,19 @@
     validPoint,
     waypointResource,
     type Resource,
+    type RouteSnapMark,
   } from './routes.svelte';
   let {
     editor,
     speed = $bindable(),
     onfit,
-  }: { editor: RouteEditor; speed: number; onfit: () => void } = $props();
+    onsnapmarks,
+  }: {
+    editor: RouteEditor;
+    speed: number;
+    onfit: () => void;
+    onsnapmarks: (marks: RouteSnapMark[]) => void;
+  } = $props();
   let routes = $state.raw<Record<string, Resource>>({}),
     waypoints = $state.raw<Record<string, Resource>>({});
   let message = $state(''),
@@ -45,6 +52,21 @@
       listResources('waypoints'),
     ]);
   }
+  $effect(() => {
+    const locations = new Map<string, RouteSnapMark>();
+    for (const waypoint of Object.values(waypoints)) {
+      const geometry = waypoint.feature?.geometry;
+      if (geometry?.type !== 'Point' || !validPoint(geometry.coordinates))
+        continue;
+      const [lng, lat] = geometry.coordinates;
+      const key = lng + ',' + lat;
+      const previous = locations.get(key);
+      if (previous) previous.name += ' / ' + waypoint.name;
+      else locations.set(key, { name: waypoint.name, position: [lng, lat] });
+    }
+    onsnapmarks([...locations.values()]);
+    return () => onsnapmarks([]);
+  });
   function report(error: unknown) {
     message = error instanceof Error ? error.message : 'Provider unavailable';
   }
@@ -123,11 +145,16 @@
     <label>Route name<input bind:value={editor.name} /></label>
     <p>
       {editor.operation === 'move'
-        ? 'Tap the new position'
+        ? 'Tap the new position or choose a saved waypoint'
         : editor.operation === 'insert'
           ? 'Tap to insert after the selected point'
           : 'Tap the chart to add a point or a route leg to insert one'}
     </p>
+    {#if editor.operation !== 'append'}<button
+        onclick={() => (editor.operation = 'append')}
+      >
+        Cancel placement
+      </button>{/if}
     {#each editor.points as p, i}<button
         class="target-row"
         aria-pressed={editor.selected === i}
@@ -178,7 +205,11 @@
         Save waypoint
       </button>{/if}
     {#if Object.keys(waypoints).length}<label>
-        Add saved waypoint<select
+        {editor.operation === 'move'
+          ? 'Move to saved waypoint'
+          : editor.operation === 'insert'
+            ? 'Insert saved waypoint'
+            : 'Add saved waypoint'}<select
           value=""
           onchange={(e) => {
             const p =

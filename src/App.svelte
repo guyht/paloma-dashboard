@@ -5,7 +5,7 @@
   import InstrumentRail from './InstrumentRail.svelte';
   import AnchorWatch from './AnchorWatch.svelte';
   import type { Watch } from './anchor';
-  import { RouteEditor } from './routes.svelte';
+  import { RouteEditor, type RouteSnapMark } from './routes.svelte';
   import TimeAxis from './TimeAxis.svelte';
   import type { SatelliteImage } from './satellite';
   import WeatherPanel from './WeatherPanel.svelte';
@@ -77,6 +77,7 @@
     page = hours < 0 ? 'History' : 'Weather';
   }
   const editor = new RouteEditor();
+  let snapMarks = $state.raw<RouteSnapMark[]>([]);
   const draftKey =
     'paloma-route-draft-v1:' + location.pathname.replace(/\/$/, '');
   editor.restoreDraft(draftKey);
@@ -266,6 +267,7 @@
         expanded = false;
       }}
       mark={page === 'Waypoints' ? inspectedMark : undefined}
+      {snapMarks}
       planning={page === 'Chart' && mode === 'Plan'}
       browseTracks={page === 'History' && selectedInstant === undefined}
       onrecordpick={(index) => historyPanel?.seek(index)}
@@ -385,6 +387,7 @@
       {:else if page === 'Passage'}<PassagePanel {now} bind:speed={planningSpeed} />
       {:else if mode === 'Plan'}<PlanPanel
           {editor}
+          onsnapmarks={(marks) => snapMarks = marks}
           onfit={() => seaMap.fitRoute()}
           bind:speed={planningSpeed}
         />{:else if showTraffic}<TrafficPanel

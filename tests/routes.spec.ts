@@ -210,3 +210,80 @@ test('reorder route stops, undo, redo and reload the saved sailing order', async
   await page.getByLabel('Saved routes').selectOption(id);
   await expect(lastPoint.locator('span')).toHaveText(reorderedLeg);
 });
+
+test('snap a route stop to a charted saved waypoint, cancel and undo placement', async ({
+  page,
+  request,
+}, info) => {
+  const id = randomUUID(),
+    markId = randomUUID(),
+    aliasId = randomUUID();
+  const base = '/signalk/v2/api/resources/';
+  const stops = [
+    [-79.94, 9.37],
+    [-79.91, 9.4],
+    [-79.88, 9.38],
+  ];
+  const mark = [-79.91642, 9.38571];
+  const markName = 'Pilot station ' + info.project.name;
+  for (const [url, name, type, coordinates] of [
+    ['routes/' + id, 'Bay approach', 'LineString', stops],
+    ['waypoints/' + markId, markName, 'Point', mark],
+    ['waypoints/' + aliasId, 'Pilot boarding', 'Point', mark],
+  ]) {
+    expect(
+      (
+        await request.put(base + url, {
+          data: {
+            name,
+            feature: {
+              type: 'Feature',
+              properties: {},
+              geometry: { type, coordinates },
+            },
+          },
+        })
+      ).ok(),
+    ).toBeTruthy();
+  }
+  await page.goto('/');
+  const button = (name: string) =>
+    page.getByRole('button', { name, exact: true });
+  await button('Plan').click();
+  await page.getByLabel('Saved routes').selectOption(id);
+  await button('Fit route').click();
+  const second = page.getByRole('button', { name: /WP 2/ });
+  const leg = await second.locator('span').innerText();
+  await second.click();
+  await button('Move').click();
+  const pin = page.getByRole('button', { name: /^Snap to .*Pilot station/ });
+  await expect(pin).toHaveAccessibleName(/Pilot boarding/);
+  await expect(pin).toBeInViewport();
+  await button('Cancel placement').click();
+  await expect(pin).toHaveCount(0);
+  await expect(button('Undo')).toBeDisabled();
+  await button('Insert after').click();
+  await page.getByLabel('Insert saved waypoint').selectOption(markId);
+  await expect(page.getByRole('button', { name: /WP 4/ })).toBeVisible();
+  await button('Undo').click();
+  await expect(page.getByRole('button', { name: /WP 4/ })).toHaveCount(0);
+  await second.click();
+  await button('Move').click();
+  await page.getByLabel('Move to saved waypoint').scrollIntoViewIfNeeded();
+  await captureChart(page, 'snap-' + info.project.name);
+  if (info.project.use.hasTouch) await pin.tap();
+  else await pin.click();
+  await expect(pin).toHaveCount(0);
+  await expect(second.locator('span')).not.toHaveText(leg);
+  await button('Undo').click();
+  await expect(second.locator('span')).toHaveText(leg);
+  await button('Redo').click();
+  await button('Save route').click();
+  await expect(page.getByText('Route saved', { exact: true })).toBeVisible();
+  expect(
+    (await (await request.get(base + 'routes/' + id)).json()).feature.geometry
+      .coordinates,
+  ).toEqual([stops[0], mark, stops[2]]);
+  for (const key of [markId, aliasId])
+    expect((await request.delete(base + 'waypoints/' + key)).ok()).toBeTruthy();
+});

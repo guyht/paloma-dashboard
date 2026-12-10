@@ -98,19 +98,22 @@
     { hours: 2, label: 'In 2 hours' },
     { hours: 12, label: 'In 12 hours' },
   ];
+  const routeLegs = $derived(
+    points.slice(1).map((point, i) => ({ ...leg(points[i], point), point })),
+  );
+  const departure = $derived(start + offset * 3600000);
   const baseLegs = $derived.by((): PassageLeg[] => {
     if (!(speed > 0) || !Number.isFinite(speed)) return [];
     let eta = start;
-    const result = points.slice(1).map((point, i) => {
-      const geometry = leg(points[i], point);
+    const result = routeLegs.map((geometry) => {
       eta += (geometry.nm / speed) * 3600000;
-      return { ...geometry, eta, point };
+      return { ...geometry, eta };
     });
     const latestArrival = eta + departureOptions.at(-1)!.hours * 3600000;
     return Number.isFinite(new Date(latestArrival).getTime()) ? result : [];
   });
   const distance = $derived(
-    baseLegs.reduce((total, item) => total + item.nm, 0),
+    routeLegs.reduce((total, item) => total + item.nm, 0),
   );
   const schedules = $derived(
     departureOptions.map(({ hours }) =>
@@ -121,6 +124,8 @@
     departureOptions.findIndex((option) => option.hours === offset),
   );
   const legs = $derived(schedules[selection]);
+  const arrival = $derived(legs.at(-1)?.eta);
+  const minutes = $derived(arrival === undefined ? undefined : Math.round((arrival - departure) / 60000));
   const daylight = $derived(
     schedules.map((schedule) => {
       const arrival = schedule.at(-1);
@@ -258,11 +263,17 @@
       {/each}
     </select>
   </label>
+  {#if routeLegs.length}
+    <dl class="passage-summary" aria-label="Selected passage summary">
+      <div><dt>Total distance</dt><dd>{distance.toFixed(2)} nm</dd></div>
+      <div><dt>Time under way</dt><dd>
+        {#if minutes === undefined}—{:else if minutes >= 60}{Math.floor(minutes / 60)} h {minutes % 60} min{:else}{minutes} min{/if}
+      </dd></div>
+      <div><dt>Departure UTC</dt><dd>{arrivalClock.format(departure)}</dd></div>
+      <div><dt>Arrival UTC</dt><dd>{arrival === undefined ? '—' : arrivalClock.format(arrival)}</dd></div>
+    </dl>
+  {/if}
   {#if legs.length}
-    <p>
-      <b>{distance.toFixed(2)} nm</b> · {Math.round((distance / speed) * 60)} min
-      under way
-    </p>
     <table aria-label="Departure comparison">
       <thead>
         <tr>
@@ -377,6 +388,16 @@
 </aside>
 
 <style>
+  .passage-summary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.8rem 1rem;
+    padding-block: 0.75rem;
+    border-block: 1px solid #82969655;
+  }
+  dl.passage-summary > div { display: block; border: 0; padding: 0; }
+  .passage-summary dt { font-size: 0.8rem; }
+  .passage-summary dd { margin: 0.2rem 0 0; font-weight: 700; font-variant-numeric: tabular-nums; }
   h2 {
     overflow-wrap: anywhere;
   }

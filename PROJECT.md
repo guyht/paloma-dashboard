@@ -639,3 +639,7 @@ The active direct waypoint offers a confirmed Clear destination action. The helm
 ### Iteration 76 · stopping an active passage
 
 Passage review identifies the selected route as active from the live Signal K course. The skipper can keep following it or confirm a stop. The clear command rechecks the active route identifier before submission and preserves the saved route. Eight Chromium checks covered activation, cancel and confirmed stop plus the existing waypoint destination-change regression across four viewport profiles. Type checking, the production build and the live preview check passed. [Screenshots](evidence/iteration-76/)
+
+### Iteration 77 · selected passage summary
+
+Passage review groups total distance, time under way, departure and arrival for the selected departure option. Distance comes from the saved route geometry even when no usable planning speed is available. The UTC clocks use the same schedule as the departure comparison. Eight Chromium checks covered the four layouts, departure changes, missing speed and advancing the planning clock. Type checking, the production build and the live preview check passed. [Screenshots](evidence/iteration-77/)

@@ -76,7 +76,10 @@ test('show passage conditions independently at each leg arrival', async ({
   );
   await leg.scrollIntoViewIfNeeded();
   await captureChart(page, 'passage-leg-names-' + info.project.name);
-  await expect(panel).toContainText(/\d+\.\d{2} nm · \d+ min\s+under way/);
+  const summary = panel.getByLabel('Selected passage summary');
+  const values = summary.locator('dd');
+  const distance = await values.nth(0).innerText();
+  await expect(values.nth(1)).toHaveText(/min$/);
   const comparison = panel.getByRole('table', { name: 'Departure comparison' });
   await expect(comparison.getByRole('row')).toHaveCount(4);
   await expect(
@@ -87,6 +90,12 @@ test('show passage conditions independently at each leg arrival', async ({
     .getByRole('combobox', { name: 'Departure', exact: true })
     .selectOption({ label: 'In 2 hours' });
   await expect(leg.locator('p').first()).not.toHaveText(eta);
+  const selected = comparison.getByRole('row', { name: /^In 2 hours/ });
+  await expect(values.nth(3)).toHaveText(
+    await selected.getByRole('cell').first().innerText(),
+  );
+  await summary.scrollIntoViewIfNeeded();
+  await captureChart(page, 'passage-summary-' + info.project.name);
   await expect(
     comparison.getByRole('columnheader', { name: 'Daylight left' }),
   ).toBeVisible();
@@ -141,6 +150,10 @@ test('show passage conditions independently at each leg arrival', async ({
   ).toHaveCount(3);
   await expect(leg).toContainText('ETA');
   await expect(profile).toHaveCount(0);
+  await panel.getByLabel('Boat speed (kn)').fill('');
+  await expect(values.nth(0)).toHaveText(distance);
+  await expect(values.nth(1)).toHaveText('—');
+  await expect(values.nth(3)).toHaveText('—');
 });
 
 test('keep a delayed activation reply attached to the requested route', async ({

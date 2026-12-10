@@ -45,6 +45,7 @@
     windFrom,
     onmarkpick,
     position,
+    lastFix,
     fresh,
     watch,
     anchorMode,
@@ -105,6 +106,7 @@
     windFrom?: number;
     onmarkpick?: (p: Point) => void;
     position?: [number, number];
+    lastFix?: { position: Point; time: number };
     fresh: boolean;
     speed?: number;
     courseRadians?: number;
@@ -976,17 +978,18 @@
   });
   $effect(() => {
     if (!map || !marker) return;
-    if (!position) {
+    const markerPosition = position ?? lastFix?.position;
+    if (!markerPosition) {
       marker.remove();
       return;
     }
     marker
-      .setLngLat(position)
-      .setRotation(heading ?? 0)
+      .setLngLat(markerPosition)
+      .setRotation(fresh ? heading ?? 0 : 0)
       .addTo(map);
     // A position update can arrive during a zoom or compass reset.
     // setCenter stops the camera animation, so follow on the next fix.
-    if (following && !planning && !map.isMoving()) map.setCenter(position);
+    if (following && fresh && position && !planning && !map.isMoving()) map.setCenter(position);
   });
 </script>
 
@@ -1017,7 +1020,7 @@
     bind:this={symbol}
     aria-label={fresh ? 'Vessel position' : 'Last known position'}
   >
-    <Navigation2 size={32} fill="currentColor" />
+    {#if fresh}<Navigation2 size={32} fill="currentColor" />{:else}<Crosshair size={28} />{/if}
   </div>
   <div class="map-caption">
     <button
@@ -1034,6 +1037,9 @@
         </small>
       </span>
     </button>
+    {#if !fresh && lastFix}
+      <small class="fix-age">Last fix {Math.max(0, Math.floor((now - lastFix.time) / 1000))} s ago</small>
+    {/if}
     {#if chooser}
       <div class="source-list">
         <small>{catalogueStatus}</small>

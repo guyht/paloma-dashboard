@@ -36,6 +36,7 @@
     storageError = $state(false),
     replay = $state.raw<RecordPoint[]>([]),
     cursor = $state(-1);
+  let lastFix = $state.raw<{ position: Point; time: number }>();
   let lastBin = '',
     recording = false;
   let night = $state(false);
@@ -134,7 +135,7 @@
     selected = id;
   }
   let trends = $state.raw<Trends>({});
-  let samples = $state<Samples>({});
+  let samples = $state.raw<Samples>({});
   let status = $state('Connecting');
   let now = $state(Date.now());
   const targets = $derived(targetsFrom(traffic, now));
@@ -174,6 +175,12 @@
     const stop = connect(
       (values, id) => {
         trends = appendTrends(vessel === id ? trends : {}, values, Date.now());
+        const sample = values[positionPath];
+        if (vessel !== id) lastFix = undefined;
+        if (sample && (vessel !== id || sample !== samples[positionPath])) {
+          const point = coordinates(sample.value);
+          if (point) lastFix = { position: point, time: sample.time };
+        }
         samples = values;
         vessel = id;
         const bin =
@@ -321,6 +328,7 @@
       onselect={selectTarget}
       {watch}
       {anchorMode}
+      {lastFix}
       {position}
       fresh={!!position && fresh(positionPath)}
       {speed}

@@ -835,3 +835,7 @@ The anchor band displays the provider’s true bearing to the anchor in degrees,
 ### Iteration 125 · cancelling radius edits and replacing an active watch
 
 Cancel restores the saved radius immediately. A provider update that replaces the watch or changes its circular radius dismisses pending edits and disarm confirmations. The radius field is locked while a command is in flight, and confirmation compares the server response with the submitted value. Twelve simulator-backed Chromium checks passed across all four layouts. Type checking, production build and preview verification passed. [Screenshots](evidence/iteration-125/)
+
+### Iteration 126 · last known vessel position during GPS loss
+
+The chart retains the last valid fix for the current vessel and marks it with a dimmed crosshair and its age while live positioning is unavailable. The live arrow returns on recovery. Anchor-watch distance and boundary readings clear during the outage. Eight Chromium checks across all four viewport profiles covered explicit GPS loss, recovery and live-feed reconnection. Type checking, production build and preview verification passed. [Screenshots](evidence/iteration-126/)

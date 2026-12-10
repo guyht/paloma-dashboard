@@ -1,8 +1,9 @@
+import { captureChart } from './capture';
 import { test, expect } from '@playwright/test';
 test('withhold current distance and keep the watch armed during GPS loss', async ({
   request,
   page,
-}) => {
+}, info) => {
   await request.post('/plugins/hoekens-anchor-alarm/raiseAnchor', { data: {} });
   await expect
     .poll(async () =>
@@ -39,8 +40,14 @@ test('withhold current distance and keep the watch armed during GPS loss', async
       page.getByRole('region', { name: 'Anchor watch' }),
     ).toContainText('— m');
     await expect(page.getByText('TO BOUNDARY', { exact: true }).locator('..')).toContainText('— m');
+    await expect(page.getByLabel('Last known position', { exact: true })).toBeVisible();
+    const fixAge = page.getByText(/^Last fix \d+ s ago$/);
+    await expect(fixAge).toBeVisible();
+    await captureChart(page, 'last-fix-' + info.project.name);
     lose = false;
     await expect(page.getByText('Watch armed', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('Vessel position', { exact: true })).toBeVisible();
+    await expect(fixAge).toHaveCount(0);
   } finally {
     await request.post('/plugins/hoekens-anchor-alarm/raiseAnchor', {
       data: {},

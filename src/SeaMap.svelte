@@ -1,6 +1,7 @@
 <script lang="ts">
   import { installChartLayers } from './chart-layers';
   import { nearLongitude, formatPosition, formatLeg, projectCourse, upwindLaylines } from './navigation';
+  import { drawWindFlow } from './wind-flow';
   import { onMount } from 'svelte';
   import {
     Map,
@@ -193,6 +194,11 @@
   let catalogueStatus = $state('Loading local charts');
   let satelliteError = $state(false);
   let satelliteLoaded = $state(false);
+  $effect(() => {
+    if (map && coastReady && overlay?.windFlow) {
+      return drawWindFlow(map, overlay.windFlow.layer, overlay.windFlow.grid);
+    }
+  });
   $effect(() => {
     const chart = map,
       frame = satellite;

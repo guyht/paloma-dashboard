@@ -64,6 +64,7 @@ export interface WeatherDisplay {
   fieldOpacity: number;
   lightning: boolean;
   arrows: boolean;
+  windFlow: boolean;
   isobars: boolean;
   route: boolean;
   waypoints: boolean;
@@ -77,6 +78,7 @@ export function weatherDisplay(field: Field): WeatherDisplay {
     fieldOpacity: 0.6,
     lightning: false,
     arrows: true,
+    windFlow: true,
     isobars: false,
     route: true,
     waypoints: true,
@@ -110,6 +112,7 @@ export interface ChartImage {
   corners: [Point, Point, Point, Point];
 }
 export interface Overlay extends ChartImage {
+  windFlow?: { layer: Layer; grid: Grid };
   archivedSource?: string;
   cached?: boolean;
   run?: string;

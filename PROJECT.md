@@ -1081,3 +1081,9 @@ All eight sunrise checks passed across four Chromium profiles, including equival
 Energy shows charging, discharging or idle from the fresh signed shunt measurement. During discharge it shows the provider’s reported time to the discharge limit in hours and minutes. Missing or stale current clears both readings. Shunt readings and the sunrise estimate share the same unit and freshness validation.
 
 All twelve Energy checks passed across the four Chromium profiles. The integration test cycles the shunt through discharge, charge, zero and stale input. The production package reopened offline and reconnected on the isolated Signal K server. [Screenshots](evidence/iteration-181/)
+
+### Iteration 182 · animated forecast wind
+
+The Weather chart draws moving trails from the selected wind frame’s east and north components. Trails follow chart bearing, skip missing and calm cells, and resize with the viewport. Their density and refresh rate are capped. Reduced motion and hidden tabs pause the animation, and stale wind or a change of field clears it. The Wind trails and Direction arrows controls are independent.
+
+Four Chromium checks sampled changing canvas pixels and exercised reduced motion, field selection, the operator toggle and stale data. Strict checking and installed-package verification passed. [Screenshots](evidence/iteration-182/)

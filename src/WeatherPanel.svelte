@@ -260,6 +260,7 @@
       image
         ? {
             ...image,
+            windFlow: display.windFlow && field === 'wind' && grid?.north && layer && !stale && display.fieldOpacity > 0 ? { layer, grid } : undefined,
             field,
             valid: valid!,
             cached: grid?.cached,
@@ -331,6 +332,9 @@
       oninput={(event) => onchange({ fieldOpacity: event.currentTarget.valueAsNumber })}
     />
   </label>
+  {#if field === 'wind' && grid?.north}<label>
+      <input type="checkbox" checked={display.windFlow} disabled={stale} onchange={e => onchange({windFlow:e.currentTarget.checked})} /> Animated wind trails
+    </label>{/if}
   {#if grid?.north}<label>
       <input
         type="checkbox"

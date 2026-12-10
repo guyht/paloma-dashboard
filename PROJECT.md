@@ -1029,3 +1029,9 @@ All 44 Chromium traffic checks passed. Eight additional checks covered mixed sou
 Traffic identifies the vessel and missing input when closest approach cannot be calculated. Fresh positions still provide range and bearing during a course outage. A vessel reporting zero speed needs no course for the calculation. If relative speed is too low to determine a time of closest approach, the inspector identifies that condition.
 
 All 52 Chromium traffic checks and four GPS-loss checks passed across desktop, iPad landscape, iPad portrait and phone. The end-to-end regression removes the own-vessel course from the incoming stream, checks range and the unavailable prediction, restores the live course and verifies that the estimate returns. The production preview serves the updated build. [Screenshots](evidence/iteration-172/)
+
+### Iteration 173 · weather and history playback transitions
+
+The shared timeline keeps the instant at which the operator left Now as the reference for subsequent forecast and recorded selections. Going back to Now releases that reference. Opening saved tracks or explicitly changing pages stops timeline playback. The live vessel continues receiving telemetry while the timeline is scrubbed.
+
+Both new desktop scenarios reproduced the faults before the fixes. The timeline suite then passed 39 Chromium checks across desktop, iPad landscape, iPad portrait and phone, with the touch-only desktop case skipped. On all four live-preview layouts, opening saved tracks during playback kept History open at Now with Play available. [Screenshots](evidence/iteration-173/)

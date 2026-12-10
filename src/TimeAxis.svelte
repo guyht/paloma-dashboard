@@ -3,9 +3,15 @@
     offset,
     now,
     instant,
+    playing = $bindable(false),
     onchange,
-  }: { offset: number; now: number; instant?: number; onchange: (hours: number) => void } =
-    $props();
+  }: {
+    offset: number;
+    now: number;
+    instant?: number;
+    playing?: boolean;
+    onchange: (hours: number) => void;
+  } = $props();
   const dateFormat = new Intl.DateTimeFormat('en-GB', {
     weekday: 'short',
     day: 'numeric',
@@ -45,7 +51,6 @@
     return segments;
   });
   let slider: HTMLInputElement;
-  let playing = $state(false);
   let drag: { hour: number; time: number; precise: boolean } | undefined;
 
   function scrubInput(input: HTMLInputElement, time: number) {

@@ -76,8 +76,12 @@
   let inspectedMark = $state<Point>();
   let pickWaypoint = $state<(p: Point) => void>();
   let course = $state.raw<Course | null>(null);
-  let offset = $state(0),
-    selectedInstant = $state<number>();
+  let offset = $state(0);
+  let timelineOrigin = $state<number>();
+  let timelinePlaying = $state(false);
+  const selectedInstant = $derived(
+    timelineOrigin === undefined ? undefined : timelineOrigin + offset * 3600000,
+  );
   let pageList = $state<HTMLDivElement>();
   let anchorPanel = $state<ReturnType<typeof AnchorWatch>>();
   async function toggleMore() {
@@ -89,7 +93,8 @@
   }
   function openPage(destination: (typeof pages)[number]) {
     offset = 0;
-    selectedInstant = undefined;
+    timelineOrigin = undefined;
+    timelinePlaying = false;
     page = destination;
     menu = false;
     showTraffic = false;
@@ -101,7 +106,7 @@
       historyField = weatherPanel?.activeField() ?? weatherViews[mode].field;
     }
     offset = hours;
-    selectedInstant = hours === 0 ? undefined : Date.now() + hours * 3600000;
+    timelineOrigin = hours === 0 ? undefined : (timelineOrigin ?? Date.now());
     page = hours < 0 ? 'History' : 'Weather';
   }
   const editor = new RouteEditor();
@@ -377,16 +382,14 @@
             <h1>{page === 'History' ? 'Recorded tracks' : 'Weather'}</h1>
             {#if page === 'History'}<button
                 onclick={() => {
-                  offset = 0;
-                  selectedInstant = undefined;
-                  page = 'Chart';
+                  openPage('Chart');
                   seaMap.recenter();
                 }}
               >
                 Back to live
               </button>{/if}
           </div>
-          <TimeAxis {now} {offset} instant={selectedInstant} onchange={scrub} />
+          <TimeAxis {now} {offset} instant={selectedInstant} bind:playing={timelinePlaying} onchange={scrub} />
           {#if page === 'History'}
             {#if selectedInstant !== undefined && historyLightning}
               <LightningOverlay
@@ -403,10 +406,7 @@
               field={historyField ?? weatherViews[mode].field}
               onoverlay={(o) => (overlay = o)}
               instant={selectedInstant}
-              onbrowse={() => {
-                selectedInstant = undefined;
-                offset = 0;
-              }}
+              onbrowse={() => openPage('History')}
               {vessel}
               {storageError}
               onplan={planRoute}

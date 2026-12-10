@@ -251,6 +251,39 @@ test('touch the timeline to select a three-hour interval', async ({
   await expect(slider).toHaveValue('6');
 });
 
+test('keep the selected time origin until returning to now', async ({ page }, info) => {
+  const start = new Date('2026-12-10T12:00:00Z');
+  await page.clock.setFixedTime(start);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Pages' }).click();
+  await page.getByRole('button', { name: 'Weather', exact: true }).click();
+  const axis = page.getByRole('region', { name: 'Weather and history timeline' });
+  const slider = axis.getByLabel('Viewing time');
+  const instant = axis.locator('time');
+  await slider.fill('3');
+  await page.clock.setFixedTime(new Date('2026-12-10T12:07:00Z'));
+  await slider.fill('-3');
+  await expect(instant).toHaveAttribute('datetime', '2026-12-10T09:00:00.000Z');
+  await captureChart(page, 'recorded-clock-' + info.project.name);
+  await axis.getByRole('button', { name: 'Back to now' }).click();
+  await slider.fill('3');
+  await expect(instant).toHaveAttribute('datetime', '2026-12-10T15:07:00.000Z');
+});
+
+test('stop timeline playback when browsing saved tracks', async ({ page }, info) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Pages' }).click();
+  await page.getByRole('button', { name: 'History', exact: true }).click();
+  const axis = page.getByRole('region', { name: 'Weather and history timeline' });
+  await axis.getByLabel('Viewing time').fill('-12');
+  await axis.getByRole('button', { name: 'Play', exact: true }).click();
+  await page.getByRole('button', { name: 'Browse saved tracks' }).click();
+  await expect(axis.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+  await expect(axis.getByLabel('Viewing time')).toHaveValue('0');
+  await expect(page.getByRole('complementary', { name: 'Recorded tracks' })).toBeVisible();
+  await captureChart(page, 'browse-stopped-' + info.project.name);
+});
+
 test('UTC calendar labels stay aligned when scrubbing across a new year', async ({ page }, info) => {
   await page.clock.setFixedTime(new Date('2026-12-31T23:00:00Z'));
   await page.goto('/');

@@ -1093,3 +1093,5 @@ Four Chromium checks sampled changing canvas pixels and exercised reduced motion
 The 580-case baseline exposed three phone weather checks in which a moving AIS target intercepted a chart tap and opened Traffic. Targets now pass taps through while inspecting weather, measuring, browsing recorded tracks or placing marks. Chart notes also pass measurement taps through. Normal chart inspection returns when the tool closes.
 
 All sixteen targeted forecast, radar, GPS-loss and overlapping-contact scenarios passed across the four Chromium layouts. Eight chart-note checks passed, including placing a measurement over a note and reopening the note after closing the tool. Type checking and installed-package verification passed. [Screenshots](evidence/iteration-183/)
+
+The full pre-change Chromium baseline completed with 575 passes, two desktop skips for touch-only scenarios and three phone failures. The three failures all involved weather taps over AIS. Rebuilding the updated dashboard and running the harness with `--last-failed` passed all three on the isolated simulator. The expanded suite now contains 612 cases.

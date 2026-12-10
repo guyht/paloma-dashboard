@@ -1,9 +1,10 @@
 <script lang="ts">
   let {
     offset,
+    now,
     instant,
     onchange,
-  }: { offset: number; instant?: number; onchange: (hours: number) => void } =
+  }: { offset: number; now: number; instant?: number; onchange: (hours: number) => void } =
     $props();
   const dateFormat = new Intl.DateTimeFormat('en-GB', {
     weekday: 'short',
@@ -13,6 +14,22 @@
     minute: '2-digit',
     timeZone: 'UTC',
     hourCycle: 'h23',
+  });
+  const hourMs = 3600000;
+  const dayMs = 24 * hourMs;
+  const dayFormat = new Intl.DateTimeFormat('en-GB', {
+    weekday: 'short', day: 'numeric', timeZone: 'UTC',
+  });
+  // Use the same reference instant as the cursor while inspecting a frame.
+  const start = $derived((instant === undefined ? now : instant - offset * hourMs) - dayMs);
+  const days = $derived.by(() => {
+    const end = start + 3 * dayMs;
+    const segments = [];
+    for (let day = Math.floor(start / dayMs) * dayMs; day < end; day += dayMs) {
+      const duration = Math.min(end, day + dayMs) - Math.max(start, day);
+      segments.push({ day, duration, label: duration >= 8 * hourMs ? dayFormat.format(day) : '' });
+    }
+    return segments;
   });
   let slider: HTMLInputElement;
   let playing = $state(false);
@@ -97,6 +114,11 @@
   </label>
   <div class="axis-scale">
     <span>−24 h</span><span>Now</span><span>+48 h</span>
+  </div>
+  <div class="axis-days" role="group" aria-label="Timeline dates in UTC">
+    {#each days as segment (segment.day)}
+      <span style:flex-grow={segment.duration / dayMs}>{segment.label}</span>
+    {/each}
   </div>
   <div class="plan-actions">
     <button onclick={() => (playing = !playing)}>

@@ -815,3 +815,7 @@ Portrait phones up to 540 CSS pixels wide have bottom shortcuts for Chart, Passa
 ### Iteration 120 · inspecting traffic at anchor
 
 Selecting an AIS vessel in Anchor mode keeps the watch controls accessible. The phone Anchor shortcut returns from the traffic panel to the chart and focuses the watch. Eight simulator-backed Chromium tests passed across desktop, iPad landscape, iPad portrait and phone. Type checking, production build and preview verification passed. [Screenshots](evidence/iteration-120/)
+
+### Iteration 121 · UTC dates on the weather and history timeline
+
+Calendar days divide the 72-hour axis at UTC midnight and retain their positions while the cursor moves. Short portions of an edge day retain their width and omit their label. Tests cover the December–January rollover, forecast and recorded scrubbing, and phone navigation. Twelve Chromium checks passed across four viewport profiles. Type checking and the production build passed, and the preview served the current build. [Screenshots](evidence/iteration-121/)

@@ -13,8 +13,11 @@ test('scrub across recorded and forecast time while keeping the live vessel', as
   await page.getByRole('button', { name: 'Pages' }).click();
   await page.getByRole('button', { name: 'Weather', exact: true }).click();
   const axis = page.getByLabel('Viewing time', { exact: true });
+  const dates = page.getByRole('group', { name: 'Timeline dates in UTC' });
   await axis.focus();
   await axis.fill('-8');
+  const today = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', timeZone: 'UTC' }).format(Date.now());
+  await expect(dates).toContainText(today);
   await expect(axis).toBeFocused();
   await expect(page.getByText('No recorded fix for this time')).toBeVisible();
   await expect(boat).toBeVisible();
@@ -206,4 +209,19 @@ test('touch the timeline to select a three-hour interval', async ({
     position: { x: 8 + ((box.width - 16) * 31) / 72, y: box.height / 2 },
   });
   await expect(slider).toHaveValue('6');
+});
+
+test('UTC calendar labels stay aligned when scrubbing across a new year', async ({ page }, info) => {
+  await page.clock.setFixedTime(new Date('2026-12-31T23:00:00Z'));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Pages' }).click();
+  await page.getByRole('button', { name: 'Weather', exact: true }).click();
+  const dates = page.getByRole('group', { name: 'Timeline dates in UTC' });
+  const labels = dates.locator('span');
+  await expect(labels).toHaveText(['', 'Thu 31', 'Fri 1', 'Sat 2']);
+  const slider = page.getByLabel('Viewing time', { exact: true });
+  await slider.fill('24');
+  await expect(labels).toHaveText(['', 'Thu 31', 'Fri 1', 'Sat 2']);
+  await expect(page.locator('.time-axis time')).toHaveAttribute('datetime', '2027-01-01T23:00:00.000Z');
+  await captureChart(page, 'utc-calendar-' + info.project.name);
 });

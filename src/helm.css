@@ -705,6 +705,21 @@ main.night {
     monospace;
 }
 
+.axis-days {
+  display: flex;
+  margin: 0 8px 8px;
+  font: 0.75rem ui-monospace, monospace;
+}
+.axis-days span {
+  flex-basis: 0;
+  min-width: 0;
+  text-align: center;
+  white-space: nowrap;
+}
+.axis-days span + span {
+  border-inline-start: 1px solid currentColor;
+}
+
 .weather-panel label:has(> input[type='checkbox']) {
   display: flex;
   align-items: center;

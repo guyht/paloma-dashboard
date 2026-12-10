@@ -23,7 +23,7 @@ test('reach the main helm pages from the phone navigation', async ({ page }, inf
 
   await nav.getByRole('button', { name: /Traffic/ }).tap();
   await expect(nav.getByRole('button', { name: /Traffic/ })).toHaveAttribute('aria-pressed', 'true');
-  await nav.getByRole('button', { name: 'More pages' }).tap();
+  await nav.getByRole('button', { name: 'More', exact: true }).tap();
   await expect(page.locator('.pages button').first()).toBeFocused();
   await page.locator('.pages').getByRole('button', { name: 'Tides', exact: true }).tap();
   await chart.tap();

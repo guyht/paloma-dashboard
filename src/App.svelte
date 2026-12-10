@@ -357,7 +357,7 @@
                 Back to live
               </button>{/if}
           </div>
-          <TimeAxis {offset} instant={selectedInstant} onchange={scrub} />
+          <TimeAxis {now} {offset} instant={selectedInstant} onchange={scrub} />
           {#if page === 'History'}<HistoryPanel
               bind:this={historyPanel}
               field={historyField ?? weatherViews[mode].field}
@@ -505,7 +505,7 @@
       >
         <Radar class="quick-icon" size={20} aria-hidden="true" />Traffic · {targets.length}
       </button>
-      <button class="quick-link" aria-label="More pages" aria-expanded={menu} onclick={toggleMore}>
+      <button class="quick-link" aria-label="More" aria-expanded={menu} onclick={toggleMore}>
         <Ellipsis size={20} aria-hidden="true" />More
       </button>
     </nav>

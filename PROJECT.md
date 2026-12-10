@@ -495,3 +495,15 @@ The initial view waits for a successful response before reporting that there are
 | [Vessel alerts](evidence/iteration-42/vessel-alerts-desktop.png) | [Vessel alerts](evidence/iteration-42/vessel-alerts-ipad-landscape.png) | [Vessel alerts](evidence/iteration-42/vessel-alerts-ipad-portrait.png) | [Vessel alerts](evidence/iteration-42/vessel-alerts-phone.png) |
 
 All 20 vessel-alert and tools checks passed across four Chromium layouts, including notification ordering, outage retention and clearance on recovery. The strict checker reported zero errors and warnings, and the installed Signal K package rendered the chart and live vessel speed.
+
+### Iteration 43 · inspecting vessel sensors
+
+The vessel sensor directory accepts a Signal K path or source in the search field. A validated position displays latitude and longitude to five decimal places, with the supplied fields available in a disclosure. Other structured sensor readings, including vessel dimensions, use the same disclosure. A position outside the coordinate bounds is marked unavailable. Scalar readings retain their unit conversions.
+
+The browser regression searches a simulated receiver by source, opens its reported altitude, waits for an invalid position update and inspects a length report found by path. It also verifies the empty search result.
+
+| Desktop | iPad landscape | iPad portrait | Phone |
+|---|---|---|---|
+| [Sensor fields](evidence/iteration-43/sensor-fields-desktop.png) | [Sensor fields](evidence/iteration-43/sensor-fields-ipad-landscape.png) | [Sensor fields](evidence/iteration-43/sensor-fields-ipad-portrait.png) | [Sensor fields](evidence/iteration-43/sensor-fields-phone.png) |
+
+All 24 sensor, vessel-alert and tools checks passed across four Chromium layouts. The strict checker reported zero errors and warnings. The installed Signal K package rendered the chart and vessel speed, and the preview served the verified build.

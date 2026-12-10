@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { sensorList, prettyValue, type Sensor } from './systems';
+  import { sensorList, type Sensor } from './systems';
+  import SensorReading from './SensorReading.svelte';
   import VesselAlerts from './VesselAlerts.svelte';
   import EnergyHistory from './EnergyHistory.svelte';
   import { readRecordingWindow, type RecordPoint } from './records';
@@ -17,12 +18,14 @@
   let history = $state.raw<RecordPoint[]>([]);
   let received = $state<number | null>(null);
   let historyError = $state(false);
+  const query = $derived(search.trim().toLowerCase());
   const relevant = $derived(
     sensors.filter((s) =>
       energy
         ? s.path.startsWith('electrical.')
         : view === 'Sensors'
-          ? s.path.toLowerCase().includes(search.toLowerCase())
+          ? s.path.toLowerCase().includes(query) ||
+            s.source.toLowerCase().includes(query)
           : /^(tanks|propulsion|steering|design|watermaker|generator|electrical\.switches|environment\.inside)\./.test(
               s.path,
             ),
@@ -78,7 +81,11 @@
         <option>Systems</option><option>Sensors</option><option>Alerts</option>
       </select>
     </label>{#if view === 'Sensors'}<label>
-        Find sensor<input type="search" bind:value={search} />
+        Find sensor<input
+          type="search"
+          placeholder="Path or source"
+          bind:value={search}
+        />
       </label>{/if}
   {:else}
     <EnergyHistory {history} {now} />
@@ -89,19 +96,11 @@
   {:else}
     {#if error}<p role="status">{error}</p>{/if}
     {#each relevant as sensor (sensor.path)}
-      <article class="instrument-group">
-        <h3>{sensor.path.split('.').join(' / ')}</h3>
-        {#if sensor.path.startsWith('notifications.')}<b>
-            {(sensor.value as { message?: string })?.message ?? '—'}
-          </b>
-        {:else}<b>{prettyValue(sensor.value, sensor.unit)}</b>{/if}
-        <small>
-          {sensor.source} · updated {Math.max(
-            0,
-            Math.floor((now - sensor.time) / 1000),
-          )} s ago
-        </small>
-      </article>
-    {:else}<p>No reported readings</p>{/each}
+      <SensorReading {sensor} {now} />
+    {:else}<p>
+        {view === 'Sensors' && query
+          ? 'No matching sensors'
+          : 'No reported readings'}
+      </p>{/each}
   {/if}
 </aside>

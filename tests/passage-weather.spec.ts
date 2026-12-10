@@ -609,3 +609,59 @@ test('disable activation of malformed routes and allow repairing short routes', 
   await expect(page.getByLabel('Saved routes')).toHaveValue('short');
   await expect(page.getByRole('button', { name: /^WP 1/ })).toBeVisible();
 });
+
+test('stop a confirmed active route when its saved geometry is unusable', async ({
+  page,
+}, info) => {
+  let active = true;
+  let stops = 0;
+  const route = {
+    name: 'Incomplete approach',
+    feature: {
+      type: 'Feature',
+      properties: {},
+      geometry: { type: 'LineString', coordinates: [[-79.9, 9.3]] },
+    },
+  };
+  await page.route('**/signalk/v2/api/resources/routes', (req) =>
+    req.fulfill({ json: { incomplete: route } }),
+  );
+  await page.route('**/signalk/v2/api/resources/routes/incomplete', (req) =>
+    req.fulfill({ json: route }),
+  );
+  await page.route(
+    '**/signalk/v2/api/vessels/self/navigation/course',
+    (req) => {
+      if (req.request().method() === 'DELETE') {
+        stops++;
+        active = false;
+        return req.fulfill({ json: { state: 'COMPLETED' } });
+      }
+      return req.fulfill({
+        json: active
+          ? { activeRoute: { href: '/resources/routes/incomplete' } }
+          : {},
+      });
+    },
+  );
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Pages' }).click();
+  await page.getByRole('button', { name: 'Passage', exact: true }).click();
+  const panel = page.getByRole('complementary', { name: 'Passage planning' });
+  await expect(
+    panel.getByText(/A passage needs two route points/),
+  ).toBeVisible();
+  await panel.getByRole('button', { name: 'Stop following route' }).click();
+  await panel.getByRole('button', { name: 'Keep following' }).click();
+  expect(stops).toBe(0);
+  await panel.getByRole('button', { name: 'Stop following route' }).click();
+  const confirm = panel.getByRole('button', { name: 'Confirm stop route' });
+  await confirm.scrollIntoViewIfNeeded();
+  await captureChart(page, 'incomplete-active-route-' + info.project.name);
+  await confirm.click();
+  await expect(panel.getByText('Route stopped', { exact: true })).toBeVisible();
+  await expect(
+    panel.getByRole('button', { name: 'Activate route' }),
+  ).toBeDisabled({ timeout: 12000 });
+  expect(stops).toBe(1);
+});

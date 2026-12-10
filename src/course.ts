@@ -48,7 +48,10 @@ export async function readCourse(signal: AbortSignal): Promise<Course | null> {
   if (!res.ok) throw Error('Active route unavailable');
   const resource = await res.json();
   const points = routeCoordinates(resource);
-  if (!points || points.length < 2) throw Error('Invalid route geometry');
+  const name = [resource?.name, activeRoute.name].find(
+    (value) => typeof value === 'string' && value.trim(),
+  ) || 'Active route';
+  if (!points || points.length < 2) return { id: href, name, points: [] };
   // Signal K numbers points in sailing order, including a reversed course.
   if (activeRoute.reverse === true) points.reverse();
   const index = activeRoute.pointIndex;
@@ -66,10 +69,7 @@ export async function readCourse(signal: AbortSignal): Promise<Course | null> {
   }
   return {
     id: href,
-    name:
-      [resource?.name, activeRoute.name].find(
-        (value) => typeof value === 'string' && value.trim(),
-      ) || 'Active route',
+    name,
     nextName,
     nextHref,
     arrivalRadius,

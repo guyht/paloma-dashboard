@@ -39,7 +39,7 @@
     activation = $state('');
   let stopRequested = $state(false);
   async function changeCourse(stop = false) {
-    if (!points.length || activating) return;
+    if (!id || activating || (!stop && !points.length)) return;
     const requestedId = id;
     activating = true;
     activation = '';

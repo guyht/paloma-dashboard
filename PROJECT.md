@@ -671,3 +671,7 @@ The Waypoints page offers an in-place retry when the resource provider fails or 
 ### Iteration 84 · passage forecast issue times and regression check
 
 Passage planning shows the source and lets the skipper expand Forecast issue times to compare the wind, gust, wave and current runs. Fields sharing one issue instant are grouped, including equivalent timezone offsets. Missing timestamps are explicit and stale fields are identified. The previous build passed all 96 passage, waypoint and tide regression cases. The updated build passed 12 focused weather and passage checks across four Chromium layouts, plus four production-preview checks. Type checking and the production build passed. [Screenshots](evidence/iteration-84/)
+
+### Iteration 85 · stop an incomplete active route
+
+Passage retains the verified active route identifier when the saved resource has invalid geometry or fewer than two points. The skipper can cancel or confirm a stop, and the provider identity check still runs before the clear command. Activation requires usable geometry. Twelve Chromium checks passed across desktop, both iPad orientations and phone. Type checking, the production build and the live preview response check passed. [Screenshots](evidence/iteration-85/)

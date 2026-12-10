@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
+import { captureChart } from './capture';
 
 test('save a recovered edit independently of its source route', async ({
   page,
   request,
-}) => {
+}, info) => {
   const id = randomUUID();
   const catalogue = '/signalk/v2/api/resources/routes';
   const source = {
@@ -32,10 +33,17 @@ test('save a recovered edit independently of its source route', async ({
   const copyName = 'Revised ' + id;
   await name.fill(copyName);
   await page.getByRole('button', { name: 'Reverse' }).click();
+  const stop = page.getByRole('button', { name: /^WP 2/ });
+  await stop.click();
+  await page.getByRole('button', { name: 'Move', exact: true }).click();
   await page.reload();
   await plan.click();
   await expect(name).toHaveValue(copyName);
   await expect(selector).toHaveValue('');
+  await expect(stop).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Cancel placement' })).toHaveCount(0);
+  await stop.scrollIntoViewIfNeeded();
+  await captureChart(page, 'restored-selection-' + info.project.name);
   await page.getByRole('button', { name: 'Save route', exact: true }).click();
   await expect(page.getByText('Route saved', { exact: true })).toBeVisible();
   const stored = await (await request.get(catalogue)).json();
@@ -64,4 +72,24 @@ test('ignore invalid stored draft geometry', async ({ page }) => {
     'New route',
   );
   await expect(page.getByText(/Draft recovered/)).toHaveCount(0);
+});
+
+test('recover draft points when the selected stop is unavailable', async ({ page }) => {
+  await page.goto('/');
+  for (const selected of [undefined, 9]) {
+    await page.evaluate((index) => {
+      sessionStorage.setItem('paloma-route-draft-v1:', JSON.stringify({
+        name: 'Coastal approach',
+        points: [[-61, 12], [-61.1, 12.1]],
+        selected: index,
+      }));
+    }, selected);
+    await page.reload();
+    await page.getByRole('button', { name: 'Plan', exact: true }).click();
+    await expect(page.getByLabel('Route name', { exact: true })).toHaveValue('Coastal approach');
+    const points = page.getByRole('button', { name: /^WP \d/ });
+    await expect(points).toHaveCount(2);
+    await expect(points.first()).toHaveAttribute('aria-pressed', 'false');
+    await expect(points.last()).toHaveAttribute('aria-pressed', 'false');
+  }
 });

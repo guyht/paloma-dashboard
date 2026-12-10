@@ -153,6 +153,12 @@ export class RouteEditor {
         return;
       this.name = draft.name;
       this.points = draft.points;
+      if (
+        Number.isInteger(draft.selected) &&
+        draft.selected >= 0 &&
+        draft.selected < draft.points.length
+      )
+        this.selected = draft.selected;
       this.loadedPoints = $state.snapshot(this.points);
       this.draftNotice =
         'Draft recovered in this tab. Save route creates a new route.';
@@ -165,7 +171,7 @@ export class RouteEditor {
       if (this.dirty) {
         sessionStorage.setItem(
           key,
-          JSON.stringify({ name: this.name, points: this.points }),
+          JSON.stringify({ name: this.name, points: this.points, selected: this.selected }),
         );
       } else {
         sessionStorage.removeItem(key);

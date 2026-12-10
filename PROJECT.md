@@ -683,3 +683,7 @@ A direct course can retain its saved waypoint reference while the provider omits
 ### Iteration 87 · planning time by leg and incomplete saved marks
 
 Plan shows the underway minutes for each leg at the entered planning speed. Clearing the speed hides duration estimates while preserving distance and bearing. Saved waypoint choices with unusable positions are disabled and labelled. The planner, waypoint details and chart snap targets share position validation. Two targeted Chromium runs passed eight checks each across desktop, iPad landscape, iPad portrait and phone. Type checking, production build and preview index verification passed. [Screenshots](evidence/iteration-87/)
+
+### Iteration 88 · resume editing the selected route stop
+
+Refreshing a dirty route draft restores its selected stop when that index exists. An unfinished move or insertion ends on reload. Drafts with missing or out-of-range selections recover their points without selecting a stop. The provider test confirms that saving a recovered draft creates a separate route and preserves the original geometry. Twelve Chromium recovery checks passed across the four supported viewport layouts, alongside type checking, the production build and the preview index check. [Screenshots](evidence/iteration-88/)

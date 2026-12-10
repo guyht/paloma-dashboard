@@ -1,8 +1,8 @@
-import { instrumentGroups, coordinates, positionPath, previousHumidityPath } from './telemetry';
+import { instrumentGroups, coordinates, positionPath, previousHumidityPath, solarOutput } from './telemetry';
 import { validPoint } from './routes.svelte';
 import { maxFixInterval, type RecordPoint } from './records';
 
-const paths = [
+const standardPaths = [
   positionPath,
   previousHumidityPath,
   ...new Set(
@@ -23,9 +23,25 @@ export async function readHistoryWindow(
     context: vessel,
     from: new Date(from).toISOString(),
     to: new Date(to).toISOString(),
-    resolution: '10',
-    paths: paths.map((path) => path + ':last').join(','),
   });
+  const paths = new Set(standardPaths);
+  try {
+    const catalogue = await fetch('/signalk/v2/api/history/paths?' + query, {
+      signal: AbortSignal.any([signal, AbortSignal.timeout(1000)]),
+    });
+    if (catalogue.ok) {
+      const available: unknown = await catalogue.json();
+      if (Array.isArray(available))
+        for (const path of available)
+          if (typeof path === 'string' && solarOutput.test(path) && !/[:,|]/.test(path))
+            paths.add(path);
+    }
+  } catch {
+    // Providers without a path catalogue can still serve the standard instruments.
+    signal.throwIfAborted();
+  }
+  query.set('resolution', '10');
+  query.set('paths', [...paths].map(path => path + ':last').join(','));
   const response = await fetch('/signalk/v2/api/history/values?' + query, {
     signal,
   });
@@ -54,7 +70,7 @@ export async function readHistoryWindow(
     for (let i = 0; i < columns.length; i++) {
       const path = columns[i],
         value = row[i + 1];
-      if (paths.includes(path) && Number.isFinite(value))
+      if (paths.has(path) && Number.isFinite(value))
         readings[path] = value;
     }
     points.set(time, { vessel, time, position, readings });

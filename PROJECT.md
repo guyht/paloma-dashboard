@@ -995,3 +995,7 @@ The Wind group and portrait Sensors strip display the direction the wind comes f
 ### Iteration 165 · course, heading and wind direction trends
 
 The instrument rail and recorded history plot course over ground, true heading and true wind direction. Successive bearings use the shortest turn through north, with gaps preserved for missing readings. All 20 trend checks and four compass checks passed across the Chromium profiles. Type checking and the production build passed. Live preview checks confirmed the course trend on desktop, iPad in both orientations and phone. [Screenshots](evidence/iteration-165/)
+
+### Iteration 166 · recorded solar output
+
+History looks up solar controller paths for the selected vessel and time range before requesting instrument values. Standard readings remain available when the path catalogue is missing. All four responsive Chromium tests passed with a history API fixture that exercises a stopped controller, duplicate paths and a missing catalogue. Type checking and the production build passed. The running preview served the updated build and reported an empty server history provider registry. [Screenshots](evidence/iteration-166/)

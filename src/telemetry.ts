@@ -1,7 +1,7 @@
 export const houseChargePath = 'electrical.batteries.house.capacity.stateOfCharge';
 export const apparentAnglePath = 'environment.wind.angleApparent';
 export const windDirectionPath = 'environment.wind.directionTrue';
-const solarOutput = /^electrical\.solar\.([^.]+)\.power$/;
+export const solarOutput = /^electrical\.solar\.([^.]+)\.power$/;
 type InstrumentGroup = { title: string; channels: readonly (readonly [string, string, string])[] };
 
 export const previousHumidityPath = 'environment.outside.humidity';

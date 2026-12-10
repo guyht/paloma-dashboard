@@ -53,8 +53,20 @@ test('inspect a server-recorded fix and its matching instruments', async ({
   let earlierOffset = -4;
   const laterOffset = 1;
   let selectedTime = 0;
+  let catalogueRange = '';
+  const solar = 'electrical.solar.arch.power';
+  await page.route('**/signalk/v2/api/history/paths?**', route => {
+    const q = new URL(route.request().url()).searchParams;
+    catalogueRange = [q.get('context'), q.get('from'), q.get('to')].join('/');
+    return earlierOffset === -4
+      ? route.fulfill({ json: [solar, solar, 'navigation.position'] })
+      : route.fulfill({ status: 404 });
+  });
   await page.route('**/signalk/v2/api/history/values?**', (route) => {
     const q = new URL(route.request().url()).searchParams;
+    expect([q.get('context'), q.get('from'), q.get('to')].join('/')).toBe(catalogueRange);
+    const hasSolar = earlierOffset === -4;
+    expect(q.get('paths')!.split(',').filter(path => path === solar + ':last')).toHaveLength(hasSolar ? 1 : 0);
     const t = Date.parse(q.get('from')!) + 7200000;
     selectedTime = t + (Math.abs(earlierOffset) <= laterOffset ? earlierOffset : laterOffset) * 1000;
     return route.fulfill({
@@ -67,10 +79,11 @@ test('inspect a server-recorded fix and its matching instruments', async ({
           { path: 'environment.wind.speedTrue' },
           { path: 'environment.water.temperature' },
           { path: 'environment.outside.humidity' },
+          ...(hasSolar ? [{ path: solar }] : []),
         ],
         data: [
-          [new Date(t - 3700000).toISOString(), [-80, 9.38], 1.2, 3.4, 8.5, null, null],
-          [new Date(t - 2400000).toISOString(), [-80, 9.38], 6.4, 3.4, 8.5, null, null],
+          [new Date(t - 3700000).toISOString(), [-80, 9.38], 1.2, 3.4, 8.5, null, null, ...(hasSolar ? [0] : [])],
+          [new Date(t - 2400000).toISOString(), [-80, 9.38], 6.4, 3.4, 8.5, null, null, ...(hasSolar ? [0] : [])],
           ...Array.from({ length: 181 }, (_, i) => {
             const offset = (i - 120) * 10;
             const seconds = offset === -10 ? earlierOffset : offset === 0 ? laterOffset : offset;
@@ -86,6 +99,7 @@ test('inspect a server-recorded fix and its matching instruments', async ({
               8.5,
               293.15,
               0.68,
+              ...(hasSolar ? [0] : []),
             ];
           }),
         ],
@@ -119,11 +133,14 @@ test('inspect a server-recorded fix and its matching instruments', async ({
   await expect(page.getByRole('img', { name: /Apparent wind in the two hours/ })).toHaveCount(0);
   const minimum = page.getByText('Minimum depth · last hour');
   await expect(minimum.locator('..').locator('dd')).toHaveText('6.4 m');
-  await minimum.scrollIntoViewIfNeeded();
+  const controller = page.getByText('Solar · arch', { exact: true });
+  await expect(controller.locator('..')).toContainText('0.0 W');
+  await controller.scrollIntoViewIfNeeded();
   await captureChart(page, 'recorded-' + info.project.name);
   earlierOffset = -laterOffset;
   await page.getByLabel('Viewing time').fill('-3');
   await expect(page.getByText('11.3 m', { exact: true })).toBeVisible();
+  await expect(controller).toHaveCount(0);
   await expect(chartFix).toHaveText(expectedLabel());
   await expect(
     page.getByLabel('Vessel position', { exact: true }),

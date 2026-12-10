@@ -66,7 +66,7 @@ The weather inspector caches the last successfully validated manifest and up to 
 
 In **Pages → Vessel → Sensors**, search by Signal K path or source. The position row displays latitude and longitude. Expand **Reported fields** to inspect the original values in a structured report, including additional GPS fields when supplied.
 
-In **Pages → Vessel**, choose **Alerts** in the View selector. Active Signal K notifications appear by severity, with their message, source and UTC update time. If a refresh fails, the page keeps the last received alerts and shows when it last checked the vessel.
+In **Pages → Vessel**, choose **Alerts** in the View selector. Active Signal K notifications appear by severity, with their message, source and UTC update time. The severity filter is saved on this device. When it hides reports, the panel shows both the visible and total active counts. If a refresh fails, the page keeps the last received alerts and shows when it last checked the vessel.
 
 After sunset, Pages → Energy estimates house-bank charge at local sunrise using the latest position, measured charge, signed net current and reported bank capacity. The estimate assumes the current stays constant.
 

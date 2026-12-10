@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { vesselAlerts, type Sensor } from './systems';
   let {
     sensors,
@@ -7,6 +8,36 @@
   }: { sensors: Sensor[]; received: number | null; unavailable: boolean } =
     $props();
   const alerts = $derived(vesselAlerts(sensors));
+  const filters = [
+    'All active',
+    'Warnings and higher',
+    'Alarms and emergencies',
+  ] as const;
+  type Filter = (typeof filters)[number];
+  let filter = $state<Filter>('All active');
+  function isFilter(value: string | null): value is Filter {
+    return filters.some((option) => option === value);
+  }
+  onMount(() => {
+    try {
+      const saved = localStorage.getItem('paloma-vessel-alert-filter');
+      if (isFilter(saved)) filter = saved;
+    } catch {}
+  });
+  function choose(value: string) {
+    if (!isFilter(value)) return;
+    filter = value;
+    try {
+      localStorage.setItem('paloma-vessel-alert-filter', value);
+    } catch {}
+  }
+  const visible = $derived(
+    alerts.filter(
+      (alert) =>
+        filter === 'All active' ||
+        alert.priority <= (filter === 'Warnings and higher' ? 2 : 1),
+    ),
+  );
   const clock = new Intl.DateTimeFormat('en-GB', {
     day: 'numeric',
     month: 'short',
@@ -17,6 +48,18 @@
   });
 </script>
 
+<label>
+  Show vessel alerts
+  <select
+    value={filter}
+    onchange={(event) => choose(event.currentTarget.value)}
+  >
+    {#each filters as option}<option>{option}</option>{/each}
+  </select>
+</label>
+{#if visible.length < alerts.length}
+  <p>{visible.length} of {alerts.length} active alerts shown</p>
+{/if}
 {#if unavailable}
   <p role="status">
     Alert updates unavailable{received !== null
@@ -28,7 +71,7 @@
 {:else if !alerts.length}
   <p role="status">No active alerts</p>
 {/if}
-{#each alerts as alert (alert.path)}
+{#each visible as alert (alert.path)}
   <article class="instrument-group" data-severity={alert.severity}>
     <strong>{alert.severity === 'warn' ? 'Warning' : alert.severity}</strong>
     <h3>{alert.message || alert.path.slice('notifications.'.length)}</h3>

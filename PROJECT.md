@@ -1057,3 +1057,9 @@ All eight projection and interface checks passed across the four Chromium profil
 ### Iteration 177 · portable test reviews
 
 The review command packages the Playwright HTML report and its attachments into one compressed archive. Browser failures automatically capture a screenshot alongside the retained trace. An isolated live-preview run passed eight Energy checks, and all four screenshot hashes matched their extracted report attachments. A deliberately failing browser check confirmed that the archive retained its screenshot and trace and that the review command preserved the failure exit status. [Energy review](evidence/iteration-177/energy-review.tar.gz)
+
+### Iteration 178 · local vessel alert preferences
+
+Vessel → Alerts can show all reports, warnings and higher, or alarms and emergencies. The severity selection persists on this device and reports the visible and total active counts when reports are filtered. The selection controls this list only.
+
+The persistence, thresholds, active count and return to all reports passed on all four Chromium layouts. Strict checking and the production build passed. [Screenshots](evidence/iteration-178/)

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { PanelRightClose, PanelRightOpen } from '@lucide/svelte';
   import { appendTrends, type Trends } from './instrument-trends';
   import InstrumentRail from './InstrumentRail.svelte';
@@ -76,6 +76,7 @@
     page = hours < 0 ? 'History' : 'Weather';
   }
   const editor = new RouteEditor();
+  let planPanel = $state<ReturnType<typeof PlanPanel>>();
   let snapMarks = $state.raw<RouteSnapMark[]>([]);
   const draftKey =
     'paloma-route-draft-v1:' + location.pathname.replace(/\/$/, '');
@@ -386,8 +387,17 @@
           {now}
           depth={currentNumber('environment.depth.belowKeel')}
         />
-      {:else if page === 'Passage'}<PassagePanel {now} bind:speed={planningSpeed} />
+      {:else if page === 'Passage'}<PassagePanel {now} bind:speed={planningSpeed}
+          editorBusy={editor.busy}
+          onedit={async (id, route) => {
+            page = 'Chart';
+            mode = 'Plan';
+            await tick();
+            planPanel?.openRoute(id, route);
+          }}
+        />
       {:else if mode === 'Plan'}<PlanPanel
+          bind:this={planPanel}
           {editor}
           onsnapmarks={(marks) => snapMarks = marks}
           onfit={() => seaMap.fitRoute()}

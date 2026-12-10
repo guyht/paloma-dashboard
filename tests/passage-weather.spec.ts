@@ -372,3 +372,51 @@ test('show fair and foul current for reciprocal legs and require a direction', a
   await expect(legs.first()).toContainText('Current along leg · —');
   await expect(summary).toHaveCount(0);
 });
+
+test('edit a passage route while preserving unsaved work', async ({
+  page,
+}, info) => {
+  await page.route('**/signalk/v2/api/resources/routes', (route) =>
+    route.fulfill({
+      json: {
+        harbour: {
+          name: 'Harbour approach',
+          feature: {
+            type: 'Feature',
+            properties: {},
+            geometry: {
+              type: 'LineString',
+              coordinates: [
+                [-79.9, 9.36],
+                [-79.86, 9.4],
+              ],
+            },
+          },
+        },
+      },
+    }),
+  );
+  const openPassage = async () => {
+    await page.getByRole('button', { name: 'Pages' }).click();
+    await page.getByRole('button', { name: 'Passage', exact: true }).click();
+    await page.getByRole('button', { name: 'Edit route', exact: true }).click();
+  };
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  const name = page.getByLabel('Route name', { exact: true });
+  await name.fill('Unsaved draft');
+  await openPassage();
+  const dialog = page.getByRole('dialog', { name: 'Discard route edits' });
+  await dialog.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(name).toHaveValue('Unsaved draft');
+  await openPassage();
+  await dialog.getByRole('button', { name: 'Discard changes' }).click();
+  await expect(name).toHaveValue('Harbour approach');
+  await expect(page.getByLabel('Saved routes')).toHaveValue('harbour');
+  await expect(page.getByRole('button', { name: /^WP 2/ })).toBeVisible();
+  await captureChart(page, 'passage-edit-' + info.project.name);
+  await name.fill('Revised approach');
+  await openPassage();
+  await expect(dialog).toHaveCount(0);
+  await expect(name).toHaveValue('Revised approach');
+});

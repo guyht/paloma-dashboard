@@ -527,3 +527,7 @@ Passage shows the highest sustained wind, gust and wave height sampled at leg en
 ### Iteration 48 · named endpoints in Passage
 
 Each leg identifies its start and destination using the saved waypoint catalogue. Plan and Passage share the exact-coordinate lookup. Unmatched stops and catalogue outages use numbered endpoints. Eight browser checks covered leg labels, nearby marks, offline fallback and route snapping across all four Chromium profiles. [Screenshots](evidence/iteration-48/)
+
+### Iteration 49 · opening a passage in Plan
+
+Edit route opens the selected saved passage in Plan. Reopening the current dirty route keeps its draft. Switching routes with unsaved work uses the same discard dialog as the saved route selector. Twelve Chromium checks passed across the desktop, iPad and phone profiles, covering handoff, save and reload, and draft recovery. [Screenshots](evidence/iteration-49/)

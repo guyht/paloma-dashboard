@@ -13,7 +13,17 @@
   import { loadManifest, type Manifest } from './weather';
   import { passageWeather, type PassageLeg } from './passage-weather';
 
-  let { now, speed = $bindable() }: { now: number; speed: number } = $props();
+  let {
+    now,
+    speed = $bindable(),
+    editorBusy,
+    onedit,
+  }: {
+    now: number;
+    speed: number;
+    editorBusy: boolean;
+    onedit: (id: string, route: Resource) => void;
+  } = $props();
   const start = $derived(Math.floor(now / 60000) * 60000);
   let activating = $state(false),
     activation = $state('');
@@ -317,7 +327,13 @@
     </p>{/if}<span role="status">
     {[error, forecastError].filter(Boolean).join(' · ')}
   </span>
-  {#if id}<button disabled={activating} onclick={activate}>
+  {#if id}<button
+      disabled={activating || editorBusy}
+      onclick={() => onedit(id, routes[id])}
+    >
+      Edit route
+    </button>
+    <button disabled={activating} onclick={activate}>
       Activate route
     </button><span role="status">{activation}</span>{/if}
 </aside>

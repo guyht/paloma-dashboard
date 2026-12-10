@@ -43,6 +43,11 @@
     }
     pending = undefined;
   }
+  export function openRoute(id: string, resource?: Resource) {
+    if (editor.busy || (id === editor.id && editor.dirty)) return;
+    if (editor.dirty) pending = { id, resource };
+    else loadRoute(id, resource);
+  }
   const legs = $derived(
     editor.points.slice(1).map((point, i) => leg(editor.points[i], point)),
   );
@@ -117,10 +122,8 @@
         value={editor.id}
         onchange={(e) => {
           const id = e.currentTarget.value;
-          if (editor.dirty) {
-            e.currentTarget.value = editor.id;
-            pending = { id, resource: routes[id] };
-          } else loadRoute(id, routes[id]);
+          e.currentTarget.value = editor.id;
+          openRoute(id, routes[id]);
         }}
       >
         <option value="">

@@ -309,6 +309,8 @@ test('update a chart contact from stationary to moving and withhold stale approa
           context,
           updates: [
             {
+              $source: offset < -2000 ? 'ais.receiver.1' : undefined,
+              source: offset ? { label: 'Harbour AIS' } : undefined,
               timestamp: new Date(Date.now() + offset).toISOString(),
               values: [
                 { path: 'name', value: 'Harbour tug' },
@@ -337,6 +339,11 @@ test('update a chart contact from stationary to moving and withhold stale approa
                 },
               ],
             },
+            {
+              timestamp: new Date(Date.now() + offset).toISOString(),
+              $source: 'vessel-directory',
+              values: [{ path: 'name', value: 'Harbour tug' }],
+            },
           ],
         }),
       );
@@ -354,6 +361,17 @@ test('update a chart contact from stationary to moving and withhold stale approa
   await expect(
     panel.getByText('AIS class', { exact: true }).locator('..').locator('dd'),
   ).toHaveText('B');
+  const sourceRow = panel
+    .getByText('Position source', { exact: true })
+    .locator('..');
+  await expect(sourceRow.locator('dd')).toHaveText('ais.receiver.1');
+  for (const label of ['Speed', 'Course over ground']) {
+    await expect(
+      panel.getByText(label, { exact: true }).locator('..').locator('dd'),
+    ).toHaveText('— · report 4 min ago');
+  }
+  await panel.getByText('Course over ground', { exact: true }).scrollIntoViewIfNeeded();
+  await captureChart(page, 'ais-motion-age-' + info.project.name);
   const browse = panel.getByRole('group', { name: 'Browse contacts' });
   const previous = browse.getByRole('button', { name: 'Previous contact' });
   const next = browse.getByRole('button', { name: 'Next contact' });
@@ -411,6 +429,9 @@ test('update a chart contact from stationary to moving and withhold stale approa
     panel.getByRole('button', { name: 'Center on contact' }),
   ).toBeVisible();
   await expect(chartLabel).toHaveText('Harbour tug');
+  await expect(sourceRow.locator('dd')).toHaveText('Harbour AIS');
+  await sourceRow.scrollIntoViewIfNeeded();
+  await captureChart(page, 'ais-position-source-' + info.project.name);
   await captureChart(page, 'selected-contact-' + info.project.name);
   await expect(status).toHaveText('moored');
   await expect(turn).toHaveText('0.0°/min');
@@ -484,6 +505,7 @@ test('update a chart contact from stationary to moving and withhold stale approa
   await heading.scrollIntoViewIfNeeded();
   await captureChart(page, 'ais-heading-' + info.project.name);
   publish!(0, 3, Math.PI / 2);
+  await expect(sourceRow).toHaveCount(0);
   await expect(status).toHaveText('—');
   await expect(turn).toHaveText('—');
   await expect(eta).toHaveText('—');

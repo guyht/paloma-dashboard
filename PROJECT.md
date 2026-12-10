@@ -1017,3 +1017,9 @@ A phone drag reproduced the displacement failure when an incoming sounding tempo
 The AIS inspector shows the class reported by Signal K. The chart gives moving Class A and B contacts distinct bow shapes while preserving the same selection target. Negative speeds and directions outside the AIS true-bearing range are discarded independently. A valid northbound course remains usable if only the heading is unavailable.
 
 All 44 Chromium traffic checks passed across desktop, iPad landscape, iPad portrait and phone. Four additional checks exercised the simulator’s Class A report through the real Signal K subscription. The WebSocket regression covers a Class B report, unavailable course and heading codes, and recovery when valid motion returns. Class and missing-motion screenshots are in evidence/iteration-170. Physical-device Safari remains unverified.
+
+### Iteration 171 · AIS position source and motion report age
+
+The selected contact shows the Signal K source of its accepted position fix. The inspector prefers the source identifier and falls back to the sender’s label. An update to the contact name leaves the fix attribution intact. A newer fix without a source clears it. Speed and course age independently, and an expired reading shows how many minutes have passed since its report.
+
+All 44 Chromium traffic checks passed. Eight additional checks covered mixed sources and reconnecting to another vessel. On the live preview, all four viewport sizes showed the crossing vessel’s position from paloma-test-sensors. [Screenshots](evidence/iteration-171/)

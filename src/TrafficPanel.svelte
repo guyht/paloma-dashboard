@@ -1,6 +1,7 @@
 <script lang="ts">
   import CopyMmsi from './CopyMmsi.svelte';
   import {
+    recent,
     trafficList,
     type TrafficOrder,
     targetState,
@@ -58,6 +59,19 @@
     if (knots === '0.0') return 'Steady · 0.0 kn';
     return (rate < 0 ? 'Closing' : 'Opening') + ' · ' + knots + ' kn';
   }
+  function motionReading(
+    value: number | undefined,
+    unit: string,
+    time: number | undefined,
+    at: number,
+  ) {
+    if (value !== undefined)
+      return formatReading(value, unit) + (unit === 'kn' ? ' kn' : unit);
+    if (time !== undefined && time <= at && !recent(time, at)) {
+      return '— · report ' + Math.floor((at - time) / 60000) + ' min ago';
+    }
+    return '—';
+  }
   function formatTurn(rate: number | undefined) {
     if (rate === undefined) return '—';
     const degreesPerMinute = ((Math.abs(rate) * 180 * 60) / Math.PI).toFixed(1);
@@ -67,6 +81,9 @@
   const readings = $derived(
     target
       ? [
+          ...(target.positionSource
+            ? [['Position source', target.positionSource]]
+            : []),
           ...(target.aisClass ? [['AIS class', target.aisClass]] : []),
           ['Reported navigation status', target.navigationState ?? '—'],
           ['Rate of turn', formatTurn(target.turnRate)],
@@ -90,17 +107,10 @@
           ],
           ['CPA', nauticalMiles(metrics?.cpa)],
           ['TCPA', minutesToApproach(metrics?.seconds)],
-          [
-            'Speed',
-            target.speed === undefined
-              ? '—'
-              : formatReading(target.speed, 'kn') + ' kn',
-          ],
+          ['Speed', motionReading(target.speed, 'kn', target.speedTime, now)],
           [
             'Course over ground',
-            target.course === undefined
-              ? '—'
-              : formatReading(target.course, '°T') + '°T',
+            motionReading(target.course, '°T', target.courseTime, now),
           ],
           [
             'True heading',

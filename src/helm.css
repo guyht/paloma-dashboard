@@ -491,6 +491,7 @@ footer .quick-pages + button {
   border-bottom: 1px solid #dbe3df;
 }
 .traffic-panel dd {
+  overflow-wrap: anywhere;
   font-family: ui-monospace, monospace;
 }
 .traffic-marker {

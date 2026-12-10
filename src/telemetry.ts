@@ -87,6 +87,7 @@ const paths = [
   ),
 ];
 export interface Sample {
+  source?: string;
   value: unknown;
   time: number;
 }
@@ -178,6 +179,9 @@ export function connect(
           const fields = traffic[delta.context] ?? {};
           for (const update of delta.updates ?? []) {
             const time = Date.parse(update.timestamp);
+            const source = [update.$source, update.source?.label].find(
+              (value): value is string => typeof value === 'string' && !!value.trim(),
+            )?.trim();
             for (const field of update.values ?? []) {
               if (
                 ![
@@ -204,7 +208,7 @@ export function connect(
                 time < (fields[field.path]?.time ?? 0)
               )
                 continue;
-              fields[field.path] = { value: field.value, time };
+              fields[field.path] = { value: field.value, time, source };
             }
           }
           traffic[delta.context] = fields;

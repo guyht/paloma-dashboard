@@ -16,9 +16,12 @@ export interface Target {
   destination?: string;
   eta?: number;
   position: Point;
+  positionSource?: string;
   time: number;
   speed?: number;
+  speedTime?: number;
   course?: number;
+  courseTime?: number;
   heading?: number;
 }
 const limit = 180000;
@@ -123,7 +126,10 @@ export function targetsFrom(
       shipType:
         text(fields['design.aisShipType.name']?.value) ?? text(type?.name),
       position,
+      positionSource: fix.source,
       time: fix.time,
+      speedTime: fields['navigation.speedOverGround']?.time,
+      courseTime: fields['navigation.courseOverGroundTrue']?.time,
       speed: speed !== undefined && speed >= 0 ? speed : undefined,
       course: direction('navigation.courseOverGroundTrue'),
       heading: direction('navigation.headingTrue'),

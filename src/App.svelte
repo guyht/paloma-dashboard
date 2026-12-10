@@ -370,6 +370,7 @@
           onfocus={(p) => (noteFocus = p)}
         />
       {:else if page === 'Waypoints'}<WaypointPanel
+          {course}
           {planningSpeed}
           {now}
           own={fresh(positionPath) ? position : undefined}

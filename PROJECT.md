@@ -627,3 +627,7 @@ Waypoint details show a direct ETA beside range and true bearing using the curre
 ### Iteration 73 · waypoint and recorded coordinates
 
 Waypoint details and the selected history fix display latitude and longitude in degrees and decimal minutes with hemisphere letters. Coordinates remain numeric for editing and GPX export. Twelve checks passed across the four Chromium viewport profiles, covering saved waypoints, Signal K history playback, hemisphere selection and minute rounding at degree boundaries. Type checking, the production build and the live preview check passed. [Screenshots](evidence/iteration-73/)
+
+### Iteration 74 · waypoint arrival radius
+
+Waypoint details show the radius reported for the active destination, matched by resource identifier. Arrival settings can send a positive radius in metres with a destination change. An empty field uses the existing course setting. Four Chromium checks exercised the Signal K course API with a 200 m radius on desktop, iPad in both orientations and phone. Type checking, the production build and the live preview check passed. [Screenshots](evidence/iteration-74/)

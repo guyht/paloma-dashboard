@@ -8,6 +8,7 @@ export interface Course {
   points: Point[];
   next?: Point;
   nextName?: string;
+  nextHref?: string;
   arrivalRadius?: number;
   index?: number;
   afterNextNm?: number;
@@ -20,6 +21,8 @@ export async function readCourse(signal: AbortSignal): Promise<Course | null> {
     Number.isFinite(arrivalCircle) && arrivalCircle > 0
       ? arrivalCircle
       : undefined;
+  const nextHref =
+    typeof nextPoint?.href === 'string' ? nextPoint.href : undefined;
   const next = coordinates(nextPoint?.position);
   const nextName =
     typeof nextPoint?.name === 'string' ? nextPoint.name.trim() : undefined;
@@ -29,6 +32,7 @@ export async function readCourse(signal: AbortSignal): Promise<Course | null> {
           id: '',
           name: '',
           nextName,
+          nextHref,
           arrivalRadius,
           points: [],
           next,
@@ -67,6 +71,7 @@ export async function readCourse(signal: AbortSignal): Promise<Course | null> {
         (value) => typeof value === 'string' && value.trim(),
       ) || 'Active route',
     nextName,
+    nextHref,
     arrivalRadius,
     points,
     next,
@@ -77,8 +82,17 @@ export async function readCourse(signal: AbortSignal): Promise<Course | null> {
 export async function activateRoute(id: string) {
   return setCourseResource('activeRoute', '/resources/routes/' + id);
 }
-export async function goToWaypoint(id: string) {
-  return setCourseResource('destination', '/resources/waypoints/' + id);
+export async function goToWaypoint(id: string, arrivalCircle?: number) {
+  if (
+    arrivalCircle !== undefined &&
+    (!Number.isFinite(arrivalCircle) || arrivalCircle <= 0)
+  )
+    throw Error('Arrival radius must be positive');
+  return setCourseResource(
+    'destination',
+    '/resources/waypoints/' + id,
+    arrivalCircle,
+  );
 }
 export async function isWaypointDestination(id: string) {
   const response = await fetch(coursePath, {
@@ -89,11 +103,15 @@ export async function isWaypointDestination(id: string) {
   const course = await response.json();
   return course.nextPoint?.href === '/resources/waypoints/' + id;
 }
-async function setCourseResource(operation: string, href: string) {
+async function setCourseResource(
+  operation: string,
+  href: string,
+  arrivalCircle?: number,
+) {
   const res = await fetch(coursePath + '/' + operation, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ href }),
+    body: JSON.stringify({ href, arrivalCircle }),
     signal: AbortSignal.timeout(6000),
   });
   const result = await res.json();

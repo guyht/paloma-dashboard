@@ -12,11 +12,12 @@
     type Resource,
   } from './routes.svelte';
   import type { Point } from './traffic';
-  import { goToWaypoint, isWaypointDestination } from './course';
+  import { goToWaypoint, isWaypointDestination, type Course } from './course';
   import { exportWaypoint } from './gpx';
 
   let {
     own,
+    course,
     planningSpeed,
     now,
     onmark,
@@ -24,6 +25,7 @@
     onappend,
   }: {
     own?: Point;
+    course: Course | null;
     planningSpeed: number;
     now: number;
     onpickrequest: (handler?: (p: Point) => void) => void;
@@ -55,6 +57,7 @@
   });
   function newMark() {
     newWaypointId = resourceId();
+    requestedRadius = undefined;
     editing = true;
     name = '';
     notes = '';
@@ -153,10 +156,12 @@
       busy = false;
     }
   }
+  let requestedRadius = $state<number>();
   async function navigate() {
     busy = true;
     try {
-      await goToWaypoint(id);
+      await goToWaypoint(id, requestedRadius);
+      requestedRadius = undefined;
       message = 'Waypoint destination active';
     } catch (e) {
       message = e instanceof Error ? e.message : 'Destination unconfirmed';
@@ -203,6 +208,7 @@
         disabled={busy || editing}
         onchange={() => {
           confirming = false;
+          requestedRadius = undefined;
           message = '';
         }}
       >
@@ -280,10 +286,18 @@
           · at {planningSpeed} kn planned
         </p>{/if}
     {:else}<p>Distance and ETA need a current vessel position.</p>{/if}
+    {#if course?.nextHref === '/resources/waypoints/' + id && course.arrivalRadius}
+      <p>Active arrival radius · <b>{course.arrivalRadius} m</b></p>
+    {/if}
     <h3>Notes</h3>
     <p class="waypoint-notes">{description || 'No notes'}</p>
+    <details>
+      <summary>Arrival settings</summary>
+      <label>Arrival radius (m)<input type="number" min="0" step="any"
+        placeholder="Use course setting" bind:value={requestedRadius} disabled={busy} /></label>
+    </details>
     <div class="plan-actions">
-      <button onclick={navigate} disabled={busy}>Go to waypoint</button>
+      <button onclick={navigate} disabled={busy || (requestedRadius !== undefined && !(requestedRadius > 0))}>Go to waypoint</button>
       <button onclick={edit} disabled={busy}>Edit waypoint</button><button
         onclick={() => exportWaypoint(resource.name, description, point!)}
       >

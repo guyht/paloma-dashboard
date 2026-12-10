@@ -61,8 +61,19 @@ test('persist waypoint details, export GPX, append and delete the selected mark'
     const stored = await (await request.get(url)).json();
     expect(stored.feature.properties.survey).toBe('2025');
     expect(stored.feature.geometry.coordinates).toEqual([-79.9201, 9.369]);
-    await page.getByRole('button', { name: 'Go to waypoint' }).click();
+    await page.getByText('Arrival settings', { exact: true }).click();
+    const radius = page.getByLabel('Arrival radius (m)');
+    const go = page.getByRole('button', { name: 'Go to waypoint' });
+    await radius.fill('0');
+    await expect(go).toBeDisabled();
+    await radius.fill('200');
+    await go.click();
     await expect(page.getByText('Waypoint destination active')).toBeVisible();
+    await expect(panel.getByText(/Active arrival radius/)).toContainText(
+      '200 m',
+      { timeout: 12000 },
+    );
+    await panel.getByText(/Active arrival radius/).scrollIntoViewIfNeeded();
     await captureChart(page, 'waypoint-' + info.project.name);
     const download = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Export GPX' }).click();

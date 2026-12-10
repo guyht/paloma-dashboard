@@ -7,10 +7,12 @@
     legs,
     forecast,
     departure,
+    endpointNames,
   }: {
     legs: PassageLeg[];
     forecast: Forecast;
     departure?: Forecast[number];
+    endpointNames: string[];
   } = $props();
 
   const samples = $derived.by(() => {
@@ -32,6 +34,24 @@
       ? reefingWind
       : undefined,
   );
+  const referenceSummary = $derived.by(() => {
+    if (reference === undefined) return;
+    let incomplete = false;
+    for (const [index, { wind, gust }] of samples.entries()) {
+      const readings: string[] = [];
+      if (wind != null && wind >= reference) readings.push('wind ' + wind.toFixed(1) + ' kn');
+      if (gust != null && gust >= reference) readings.push('gust ' + gust.toFixed(1) + ' kn');
+      incomplete ||= wind == null || gust == null;
+      if (readings.length) {
+        const location = index === 0 ? 'departure' : 'leg ' + index + ' arrival';
+        return 'First available sample at or above reference · ' + location + ' · ' +
+          endpointNames[index] + ' · ' + readings.join(' · ') +
+          (incomplete ? '. Incomplete forecast coverage.' : '');
+      }
+    }
+    return incomplete ? 'Available samples are below reference. Incomplete forecast coverage.' :
+      'Wind and gusts are below reference at all sampled points.';
+  });
   const ceiling = $derived.by(() => {
     let peak = reference ?? 0;
     for (const s of samples) peak = Math.max(peak, s.wind ?? 0, s.gust ?? 0);
@@ -62,6 +82,7 @@
     <p>
       At departure · Wind {departure?.wind?.value.toFixed(1) ?? '—'} kn · Gust {departure?.gust?.value.toFixed(1) ?? '—'} kn{#if departure?.wind?.windFrom !== undefined} · Wind from {formatTrueBearing(departure.wind.windFrom)}{/if}{#if departure?.wind?.cached || departure?.gust?.cached} · Cached forecast{/if}
     </p>
+    {#if referenceSummary}<p aria-label="Reefing reference comparison">{referenceSummary}</p>{/if}
     <svg
       viewBox="0 0 258 117"
       role="img"

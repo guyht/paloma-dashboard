@@ -32,6 +32,14 @@ test('show passage conditions independently at each leg arrival', async ({
     grid.north = Array(grid.values.length).fill(0);
     await route.fulfill({ json: grid });
   });
+  await page.route('**/weather/manifest.json', async (route) => {
+    const manifest = await (await route.fetch()).json();
+    manifest.layers.gust.bounds = [-79.90, 9.30, -79.82, 9.46];
+    await route.fulfill({ json: manifest });
+  });
+  await page.route('**/weather/gust/*.json', route =>
+    route.fulfill({ json: { values: Array.from({ length: 320 }, (_, i) => i % 20 < 5 ? 15 : 25) } }),
+  );
   const route = {
     name: 'Colón harbour approach',
     feature: {
@@ -154,6 +162,15 @@ test('show passage conditions independently at each leg arrival', async ({
   await expect(referenceLine).toHaveCount(0);
   await reefingWind.fill('25');
   await expect(panel.getByText('Reef at 25 kn', { exact: true })).toBeVisible();
+  const comparisonText = panel.getByLabel('Reefing reference comparison');
+  await expect(comparisonText).toHaveText(
+    'First available sample at or above reference · leg 1 arrival · Channel mark · gust 25.0 kn',
+  );
+  await comparisonText.scrollIntoViewIfNeeded();
+  await captureChart(page, 'first-reefing-sample-' + info.project.name);
+  await reefingWind.fill('10');
+  await expect(comparisonText).toContainText('departure · Harbour exit · wind 10.0 kn · gust 15.0 kn');
+  await reefingWind.fill('25');
   const y = Number(await referenceLine.getAttribute('y1'));
   expect(y).toBeGreaterThanOrEqual(16);
   expect(y).toBeLessThan(91);
@@ -161,6 +178,7 @@ test('show passage conditions independently at each leg arrival', async ({
   await captureChart(page, 'reefing-reference-' + info.project.name);
   await reefingWind.fill('75');
   await expect(referenceLine).toHaveAttribute('y1', '16');
+  await expect(comparisonText).toContainText('below reference at all sampled points');
   await reefingWind.fill('0');
   await expect(referenceLine).toHaveCount(0);
   await expect(panel.getByText('Enter a wind speed greater than zero.')).toBeVisible();
@@ -183,6 +201,8 @@ test('show passage conditions independently at each leg arrival', async ({
   await expect(leg.getByRole('heading')).toHaveText('Leg 1 · WP1 → WP2');
   await expect(gustPeak.getByRole('cell')).toHaveText(['—', '—']);
   await expect(profile.locator('circle')).toHaveCount(3);
+  await reefingWind.fill('25');
+  await expect(comparisonText).toContainText('Incomplete forecast coverage');
   await panel.getByLabel('Boat speed (kn)').fill('0.01');
   await expect(leg).toContainText('Wind — kn · Gust — kn · Waves — m');
   await expect(

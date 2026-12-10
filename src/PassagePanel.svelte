@@ -371,7 +371,7 @@
       </p>
     {/if}
   {/if}
-  <PassageWind {legs} {forecast} departure={forecasts[selection]?.departure} />
+  <PassageWind {endpointNames} {legs} {forecast} departure={forecasts[selection]?.departure} />
   {#each legs as row, i}
     {@const weather = forecast[i]}
     <article class="instrument-group">

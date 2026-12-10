@@ -911,3 +911,7 @@ The planner has a drag handle beside each route stop. Dropping onto a visible ro
 ### Iteration 144 · reefing reference on the passage wind chart
 
 The passage wind chart accepts an optional reefing wind speed in knots. Its dotted reference line and legend follow the entered value, and the scale expands if necessary. Clearing the field removes the reference. Clearing a proposed waypoint radius also restores the course-default option. Eight simulator-backed Chromium checks passed across desktop, both iPad orientations and phone. Type checking, the production build and preview verification passed. [Screenshots](evidence/iteration-144/)
+
+### Iteration 145 · first passage sample reaching the reefing reference
+
+The passage wind chart identifies the first available departure or leg-arrival sample where forecast wind or gust reaches the selected threshold. It names the waypoint and reports each qualifying reading. Missing samples are taken into account when reporting coverage. A controlled forecast verified a gust reaching the threshold exactly on leg one, both readings reaching a lower reference at departure, a complete below-reference passage and an unavailable gust field. The scenario passed on all four Chromium layouts. Type checking, production build and preview verification passed. [Screenshots](evidence/iteration-145/)

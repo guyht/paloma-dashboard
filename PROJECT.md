@@ -687,3 +687,7 @@ Plan shows the underway minutes for each leg at the entered planning speed. Clea
 ### Iteration 88 · resume editing the selected route stop
 
 Refreshing a dirty route draft restores its selected stop when that index exists. An unfinished move or insertion ends on reload. Drafts with missing or out-of-range selections recover their points without selecting a stop. The provider test confirms that saving a recovered draft creates a separate route and preserves the original geometry. Twelve Chromium recovery checks passed across the four supported viewport layouts, alongside type checking, the production build and the preview index check. [Screenshots](evidence/iteration-88/)
+
+### Iteration 89 · retry a route after an interrupted save reply
+
+The planner keeps a new route in draft state until Signal K confirms the save. An interrupted or unreadable reply displays a retry message. Retrying in the open editor uses the same resource ID. The regression interrupts the reply after the simulator stores the route and verifies that the catalogue contains one matching route after retry. All sixteen route-recovery checks passed across four Chromium viewports. Type checking, production build and preview index verification passed. [Screenshots](evidence/iteration-89/)

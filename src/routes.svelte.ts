@@ -53,9 +53,9 @@ export async function putResource(
     throw Error('Save unconfirmed. Check the connection and retry.');
   });
   if (!res.ok) throw Error('Save refused (HTTP ' + res.status + ')');
-  const result = await res.json();
-  if (result.state !== 'COMPLETED')
-    throw Error(result.message || 'Save unconfirmed');
+  const result = await res.json().catch(() => null);
+  if (result?.state !== 'COMPLETED')
+    throw Error(result?.message || 'Save unconfirmed. Check the connection and retry.');
 }
 export async function removeWaypoint(id: string) {
   const res = await fetch(base + 'waypoints/' + encodeURIComponent(id), {
@@ -133,6 +133,7 @@ export class RouteEditor {
   loadedPoints = $state.raw<Point[]>([]);
   name = $state('New route');
   id = $state('');
+  private pendingRouteId = '';
   selected = $state(-1);
   operation = $state<'append' | 'move' | 'insert'>('append');
   history = $state<Point[][]>([]);
@@ -196,6 +197,7 @@ export class RouteEditor {
     const coords = routeCoordinates(resource);
     if (resource && !coords) throw Error('Unsupported route geometry');
     this.draftNotice = '';
+    this.pendingRouteId = '';
     this.original = resource;
     this.id = id;
     this.name = resource?.name ?? 'New route';
@@ -265,8 +267,8 @@ export class RouteEditor {
   async save() {
     this.busy = true;
     try {
-      const id = this.id || resourceId();
-      this.id = id;
+      if (!this.id && !this.pendingRouteId) this.pendingRouteId = resourceId();
+      const id = this.id || this.pendingRouteId;
       const data: Resource = {
         ...this.original,
         name: this.name.trim(),
@@ -283,6 +285,8 @@ export class RouteEditor {
       delete data.timestamp;
       delete data.$source;
       await putResource('routes', id, data);
+      this.id = id;
+      this.pendingRouteId = '';
       this.draftNotice = '';
       this.original = data;
       this.name = data.name;

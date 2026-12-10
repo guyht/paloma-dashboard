@@ -30,15 +30,16 @@
   let revision = 0;
   const controller = new AbortController();
   const knownDistance = $derived(
-    available && fix && watch && now - watch.distanceTime < 10000
+    available && connected && fix && watch && now - watch.distanceTime < 10000
       ? watch.distance
       : undefined,
   );
-  const outside = $derived(
-    knownDistance !== undefined &&
-      watch?.radius !== undefined &&
-      knownDistance > watch.radius,
+  const boundaryMargin = $derived(
+    knownDistance !== undefined && watch?.radius !== undefined
+      ? watch.radius - knownDistance
+      : undefined,
   );
+  const outside = $derived(boundaryMargin !== undefined && boundaryMargin < 0);
   const incident = $derived(
     watch && (watch.alert || outside)
       ? watch.id + (watch.alert ? ' alarm' : ' outside')
@@ -128,6 +129,12 @@
           {watch.radius ?? 'Custom zone'}{watch.radius ? ' m' : ''}
         </b>
       </div>
+      {#if watch.radius !== undefined}
+        <div>
+          <small>{outside ? 'OUTSIDE BY' : 'TO BOUNDARY'}</small>
+          <b>{boundaryMargin === undefined ? '—' : Math.abs(boundaryMargin).toFixed(1)} m</b>
+        </div>
+      {/if}
       {#if incident}<button
           disabled={ack === incident}
           onclick={() => (ack = incident)}

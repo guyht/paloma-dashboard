@@ -38,6 +38,7 @@ test('withhold current distance and keep the watch armed during GPS loss', async
     await expect(
       page.getByRole('region', { name: 'Anchor watch' }),
     ).toContainText('— m');
+    await expect(page.getByText('TO BOUNDARY', { exact: true }).locator('..')).toContainText('— m');
     lose = false;
     await expect(page.getByText('Watch armed', { exact: true })).toBeVisible();
   } finally {

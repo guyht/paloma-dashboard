@@ -819,3 +819,7 @@ Selecting an AIS vessel in Anchor mode keeps the watch controls accessible. The 
 ### Iteration 121 · UTC dates on the weather and history timeline
 
 Calendar days divide the 72-hour axis at UTC midnight and retain their positions while the cursor moves. Short portions of an edge day retain their width and omit their label. Tests cover the December–January rollover, forecast and recorded scrubbing, and phone navigation. Twelve Chromium checks passed across four viewport profiles. Type checking and the production build passed, and the preview served the current build. [Screenshots](evidence/iteration-121/)
+
+### Iteration 122 · distance to the anchor watch boundary
+
+Circular watches display the remaining distance to the boundary, changing to “Outside by” after a crossing. The reading clears during loss of position, connection or current distance. Custom zones omit the circular calculation. Regression fixtures place the vessel at 23, 45 and 51.5 metres from an anchor with a 45-metre radius. Twelve Chromium checks passed across the four layouts, including provider commands and GPS loss. Type checking and production build passed. The running preview served the current build. [Screenshots](evidence/iteration-122/)

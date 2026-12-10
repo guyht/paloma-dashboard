@@ -58,3 +58,34 @@ test('arm, edit, acknowledge and disarm a provider watch across workspaces', asy
   await expect(page.getByText('Anchor watch off')).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('show the remaining circular watch margin and the distance outside', async ({ page }, info) => {
+  let distance = 23;
+  let circular = true;
+  await page.route('**/hoekens-anchor-alarm/sessions', route => route.fulfill({
+    json: { sessions: [{ id: 'watch-test', droppedAt: new Date().toISOString() }] },
+  }));
+  await page.route('**/vessels/self/notifications/navigation/anchor', route => route.fulfill({ status: 404 }));
+  await page.route('**/vessels/self/navigation/anchor', route => route.fulfill({
+    json: {
+      state: { value: 'on', $source: 'hoekens-anchor-alarm' },
+      position: { value: { longitude: -79.95, latitude: 9.38 } },
+      watchZone: { value: circular ? { type: 'circle', radius: 45 } : { type: 'polygon' } },
+      currentRadius: { value: distance, timestamp: new Date().toISOString() },
+    },
+  }));
+  await page.goto('/');
+  const watch = page.getByRole('region', { name: 'Anchor watch' });
+  const remaining = watch.getByText('TO BOUNDARY', { exact: true });
+  await expect(remaining.locator('..')).toContainText('22.0 m');
+  distance = 45;
+  await expect(remaining.locator('..')).toContainText('0.0 m');
+  await expect(watch).toContainText('Watch armed');
+  distance = 51.5;
+  await expect(watch.getByText('OUTSIDE BY').locator('..')).toContainText('6.5 m');
+  await captureChart(page, 'watch-boundary-' + info.project.name);
+  circular = false;
+  await expect(watch).toContainText('Custom zone');
+  await expect(remaining).toHaveCount(0);
+  await expect(watch.getByText('OUTSIDE BY')).toHaveCount(0);
+});

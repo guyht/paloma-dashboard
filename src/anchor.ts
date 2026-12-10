@@ -41,10 +41,10 @@ export async function readWatch(signal: AbortSignal): Promise<Watch | null> {
     droppedAt: session.droppedAt,
     position,
     radius:
-      zone?.type === 'circle' && Number.isFinite(zone.radius)
+      zone?.type === 'circle' && Number.isFinite(zone.radius) && zone.radius > 0
         ? zone.radius
         : undefined,
-    distance: Number.isFinite(data.currentRadius?.value)
+    distance: Number.isFinite(data.currentRadius?.value) && data.currentRadius.value >= 0
       ? data.currentRadius.value
       : undefined,
     distanceTime: Date.parse(data.currentRadius?.timestamp),

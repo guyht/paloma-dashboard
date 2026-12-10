@@ -134,6 +134,17 @@ export function installChartLayers(chart: Map) {
       },
     });
   }
+  addCollection('traffic-vectors');
+  chart.addLayer({
+    id: 'traffic-vectors',
+    source: 'traffic-vectors',
+    type: 'line',
+    paint: {
+      'line-color': '#337f80',
+      'line-width': 2.5,
+      'line-dasharray': [3, 2],
+    },
+  });
   addCollection('prediction');
   chart.addLayer({
     id: 'prediction',

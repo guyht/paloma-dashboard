@@ -24,7 +24,7 @@
   import { leg } from './routes.svelte';
   import type { RouteEditor, RouteSnapMark } from './routes.svelte';
   import circle from '@turf/circle';
-  import { targetState, type Target } from './traffic';
+  import { courseVectors, targetState, type Target } from './traffic';
   import type { Watch } from './anchor';
   import type { GeoJSONSource, PaddingOptions } from 'maplibre-gl';
   import { discoverCharts, type RasterChart } from './charts';
@@ -59,6 +59,7 @@
     editor,
     course,
     targets,
+    vectorMinutes,
     showRoute,
     showWaypoints,
     now,
@@ -68,6 +69,7 @@
     heading,
   }: {
     targets: Target[];
+    vectorMinutes: number;
     showRoute: boolean;
     showWaypoints: boolean;
     now: number;
@@ -169,7 +171,8 @@
   let coastReady = $state(false);
   let visibleStrikes = $state(0);
   let visibleRoutePoints = $state(0),
-    visibleLaylines = $state(0);
+    visibleLaylines = $state(0),
+    visibleVectors = $state(0);
   let charts = $state<RasterChart[]>([]);
   let selected = $state<RasterChart>();
   let chooser = $state(false);
@@ -381,6 +384,12 @@
             chart
               .queryRenderedFeatures({ layers: ['lightning'] })
               .map((f) => f.properties.index),
+          ).size;
+        if (chart.getLayer('traffic-vectors'))
+          visibleVectors = new Set(
+            chart
+              .queryRenderedFeatures({ layers: ['traffic-vectors'] })
+              .map((feature) => feature.properties.target),
           ).size;
         if (chart.getLayer('layline-port')) {
           visibleLaylines = new Set(
@@ -787,6 +796,12 @@
     const pin = new Marker({ element }).setLngLat(noteFocus).addTo(map);
     return () => pin.remove();
   });
+  $effect(() => {
+    if (!map || !coastReady) return;
+    map
+      .getSource<GeoJSONSource>('traffic-vectors')
+      ?.setData(courseVectors(targets, now, vectorMinutes));
+  });
   const contacts = new globalThis.Map<string, Marker>();
   $effect(() => {
     if (!map) return;
@@ -870,6 +885,7 @@
   data-ready={coastReady}
   data-satellite-loaded={satelliteLoaded}
   data-visible-strikes={visibleStrikes}
+  data-visible-vectors={visibleVectors}
   data-visible-laylines={visibleLaylines}
   data-visible-route-points={visibleRoutePoints}
   aria-label="Vessel position map"

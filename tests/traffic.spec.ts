@@ -1,11 +1,37 @@
 import { test, expect } from '@playwright/test';
 import {
+  courseVectors,
   relativeMotion,
   recent,
   targetsFrom,
   targetState,
 } from '../src/traffic';
 import { captureChart } from './capture';
+test('project moving contacts along course over ground at the chosen duration', () => {
+  const contact = {
+    id: 'east',
+    name: 'Eastbound',
+    position: [179.99, 0] as [number, number],
+    speed: 10,
+    course: Math.PI / 2,
+    heading: Math.PI,
+    time: 1000,
+  };
+  const contacts = [
+    contact,
+    { ...contact, speed: 0 },
+    { ...contact, course: undefined },
+    { ...contact, time: -200000 },
+  ];
+  for (const minutes of [3, 6, 12]) {
+    const { features } = courseVectors(contacts, 1000, minutes);
+    expect(features).toHaveLength(1);
+    const [lon, lat] = features[0].geometry.coordinates[1];
+    expect(lat).toBeCloseTo(0, 5);
+    expect(lon).toBeCloseTo(179.99 + (minutes * 600) / 111195, 5);
+  }
+  expect(courseVectors(contacts, 1000, 0).features).toHaveLength(0);
+});
 test('relative motion, passing targets and stale reports', () => {
   const approach = relativeMotion([0, 0], [0.01, 0], 0, 0, 5, Math.PI * 1.5);
   expect(approach.seconds).toBeCloseTo(222.39, 1);
@@ -62,7 +88,24 @@ test('inspect a crossing vessel on the live chart', async ({ page }, info) => {
   await expect(
     page.getByRole('button', { name: 'Inspect Crossing simulator' }),
   ).toHaveAttribute('data-motion', 'Moving');
+  const vectors = panel.getByLabel('Course vectors');
+  const chart = page.locator('.chart');
+  await expect(vectors).toHaveValue('6');
+  await expect(chart).toHaveAttribute('data-visible-vectors', /[1-9]/);
+  await vectors.selectOption('0');
+  await expect(chart).toHaveAttribute('data-visible-vectors', '0');
+  await vectors.selectOption('12');
+  await expect(chart).toHaveAttribute('data-visible-vectors', /[1-9]/);
   await captureChart(page, 'traffic-' + info.project.name);
+  const zoom = page.getByRole('button', { name: 'Zoom in', exact: true });
+  const scale = page.locator('.maplibregl-ctrl-scale');
+  for (let i = 0; i < 2; i++) {
+    const before = await scale.textContent();
+    await zoom.click();
+    await expect(scale).not.toHaveText(before!);
+  }
+  await expect(chart).toHaveAttribute('data-visible-vectors', /[1-9]/);
+  await captureChart(page, 'ais-vectors-' + info.project.name);
   await panel.getByRole('button', { name: 'Instruments' }).click();
   await expect(
     page.getByRole('complementary', { name: 'Instruments' }),

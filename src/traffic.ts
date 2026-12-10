@@ -1,3 +1,4 @@
+import { projectCourse } from './navigation';
 import { coordinates, type Samples } from './telemetry';
 export type Point = [number, number];
 export interface Target {
@@ -21,6 +22,32 @@ export function targetState(target: Target, now: number) {
   if (target.speed === undefined || target.speed < 0) return 'Motion unknown';
   if (target.speed < (0.5 * 1852) / 3600) return 'Stationary';
   return target.course === undefined ? 'Motion unknown' : 'Moving';
+}
+
+export function courseVectors(
+  targets: Target[],
+  now: number,
+  minutes: number,
+): GeoJSON.FeatureCollection<GeoJSON.LineString> {
+  const features: GeoJSON.Feature<GeoJSON.LineString>[] = [];
+  if (minutes > 0) {
+    for (const target of targets) {
+      if (targetState(target, now) !== 'Moving') continue;
+      const end = projectCourse(
+        target.position,
+        target.speed,
+        target.course,
+        minutes * 60,
+      );
+      if (end)
+        features.push({
+          type: 'Feature',
+          properties: { target: target.id },
+          geometry: { type: 'LineString', coordinates: [target.position, end] },
+        });
+    }
+  }
+  return { type: 'FeatureCollection', features };
 }
 
 export function targetsFrom(

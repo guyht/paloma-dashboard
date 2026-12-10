@@ -435,3 +435,15 @@ The browser regression injects an eastbound contact with its bow pointing south,
 | [AIS heading](evidence/iteration-37/ais-heading-desktop.png) | [AIS heading](evidence/iteration-37/ais-heading-ipad-landscape.png) | [AIS heading](evidence/iteration-37/ais-heading-ipad-portrait.png) | [AIS heading](evidence/iteration-37/ais-heading-phone.png) |
 
 All 20 traffic checks passed across the four Chromium layouts. The combined traffic and compass run passed 28 checks. The strict checker reported zero errors and warnings, and the installed Signal K package displayed the chart and live speed.
+
+### Iteration 38 · AIS course vectors
+
+Traffic offers 3, 6 and 12 minute projections and an Off setting. Moving contacts draw a dashed course vector from their last reported position using speed and course over ground. The hull retains its separate heading. The chart uses the same geographic projection as the own-vessel course predictor, including longitude continuity at the date line. A stale fix, a stationary contact or missing motion data clears the contact’s vector. The initial horizon is six minutes.
+
+The geometry regression uses an eastbound vessel with a southward heading crossing the date line, verifies distance for each horizon and covers stale and incomplete reports. Browser checks count rendered chart features while switching the projection off and on.
+
+| Desktop | iPad landscape | iPad portrait | Phone |
+|---|---|---|---|
+| [Course vectors](evidence/iteration-38/ais-vectors-desktop.png) | [Course vectors](evidence/iteration-38/ais-vectors-ipad-landscape.png) | [Course vectors](evidence/iteration-38/ais-vectors-ipad-portrait.png) | [Course vectors](evidence/iteration-38/ais-vectors-phone.png) |
+
+The 24 traffic checks passed across four Chromium profiles. A follow-up on all four layouts verified that the vector stays visible after zooming and captured the close-up screenshots. Type checking reported zero errors and warnings. The installed production package displayed the chart and live vessel speed.

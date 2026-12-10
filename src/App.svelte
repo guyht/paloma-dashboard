@@ -92,7 +92,8 @@
   let watch = $state<Watch | null>(null);
   let traffic = $state<Record<string, Samples>>({}),
     showTraffic = $state(false),
-    selected = $state('');
+    selected = $state(''),
+    vectorMinutes = $state(6);
   function selectTarget(id: string) {
     page = 'Chart';
     mode = 'Sail';
@@ -284,6 +285,7 @@
       onpick={(p) => (picked = p)}
       {course}
       {editor}
+      {vectorMinutes}
       targets={page === 'Weather' && !weatherViews[mode].traffic ? [] : targets}
       showRoute={page !== 'Weather' || weatherViews[mode].route}
       showWaypoints={page !== 'Weather' || weatherViews[mode].waypoints}
@@ -391,6 +393,7 @@
           onfit={() => seaMap.fitRoute()}
           bind:speed={planningSpeed}
         />{:else if showTraffic}<TrafficPanel
+          bind:vectorMinutes
           {targets}
           {now}
           {selected}

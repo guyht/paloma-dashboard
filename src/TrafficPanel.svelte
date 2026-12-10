@@ -9,6 +9,7 @@
   import { formatReading } from './telemetry';
   let {
     targets,
+    vectorMinutes = $bindable(),
     now,
     own,
     ownSpeed,
@@ -18,6 +19,7 @@
     onclose,
   }: {
     targets: Target[];
+    vectorMinutes: number;
     now: number;
     own?: Point;
     ownSpeed?: number;
@@ -89,6 +91,15 @@
     <h1>AIS traffic</h1>
     <button onclick={onclose}>Instruments</button>
   </div>
+  <label class="vector-duration">
+    Course vectors
+    <select bind:value={vectorMinutes}>
+      <option value={0}>Off</option>
+      {#each [3, 6, 12] as minutes}
+        <option value={minutes}>{minutes} min</option>
+      {/each}
+    </select>
+  </label>
   {#each targets as entry (entry.id)}
     <button
       class="target-row"
@@ -127,3 +138,17 @@
       </dl>
     </section>{/if}
 </aside>
+
+<style>
+  .vector-duration {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 10px 0;
+  }
+  select {
+    min-height: 44px;
+    font: inherit;
+    padding: 0 8px;
+  }
+</style>

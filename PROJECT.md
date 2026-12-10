@@ -583,3 +583,7 @@ Malformed weather frame entries are skipped individually so other scans and fiel
 ### Iteration 62 · twelve-hour point forecast
 
 The Weather inspector shows upcoming model values at the selected point. Opening **Next 12 hours** loads dated frames after the displayed frame, up to one reading per hour. A failed frame has its own unavailable reading. Scrubbing to the end shows the end of coverage. Eight Chromium checks passed across desktop, both iPad layouts, and phone. Type checks and the production build passed, and the preview served the build. [Screenshots](evidence/iteration-62/)
+
+### Iteration 63 · wind and current direction at a picked point
+
+Weather displays true bearings from the eastward and northward forecast components. Wind reports the bearing it comes from and current reports the bearing it flows toward. Calm, speed-only and incomplete vector samples omit the bearing. The field selector groups wind and air, sea, and sky fields and labels unavailable feeds. Eight final Chromium checks passed across all four layouts. Type checks and the production build passed, and the live preview served the updated build. [Screenshots](evidence/iteration-63/)

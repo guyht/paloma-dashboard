@@ -12,6 +12,7 @@
     loadFrame,
     fieldImage,
     sample,
+    pointDirection,
     nearestFrame,
     radarFrameIndex,
     type Field,
@@ -46,6 +47,38 @@
     pressureError = $state(''),
     error = $state(''),
     opacity = $state(0.6);
+  const fieldGroups = [
+    {
+      name: 'Wind and air',
+      options: [
+        ['wind', 'Wind'],
+        ['gust', 'Gusts'],
+        ['pressure', 'Pressure'],
+        ['temp', 'Air temperature'],
+      ],
+    },
+    {
+      name: 'Sea',
+      options: [
+        ['wave', 'Wave height'],
+        ['wavePeriod', 'Wave period'],
+        ['waveDirection', 'Wave direction'],
+        ['swell', 'Swell height'],
+        ['swellPeriod', 'Swell period'],
+        ['swellDirection', 'Swell direction'],
+        ['current', 'Current'],
+        ['sst', 'Sea temperature'],
+      ],
+    },
+    {
+      name: 'Sky',
+      options: [
+        ['precip', 'Precipitation'],
+        ['radar', 'Weather radar'],
+        ['cloud', 'Cloud cover'],
+      ],
+    },
+  ] as const;
   const field = $derived(
     manifest && !manifest.layers[display.field]
       ? (Object.keys(manifest.layers)[0] as Field)
@@ -83,6 +116,9 @@
   );
   const picked = $derived(
     point && grid && layer ? sample(layer, grid, point) : null,
+  );
+  const bearing = $derived(
+    point && grid && layer ? pointDirection(layer, grid, point, field) : null,
   );
   const satellite = $derived(manifest?.satellite);
   const satelliteFrame = $derived(
@@ -214,12 +250,15 @@
         onchange({ field: next });
       }}
     >
-      {#each Object.keys(fields) as key}<option
-          value={key}
-          disabled={!manifest.layers[key as Field]}
-        >
-          {key} · {fields[key as Field]}
-        </option>{/each}
+      {#each fieldGroups as group}
+        <optgroup label={group.name}>
+          {#each group.options as [key, name]}
+            <option value={key} disabled={!manifest.layers[key]}>
+              {name} · {fields[key]}{manifest.layers[key] ? '' : ' · No feed'}
+            </option>
+          {/each}
+        </optgroup>
+      {/each}
     </select>
   </label>
   {#if beyond}<p role="status">
@@ -289,6 +328,9 @@
           ? 'No coverage'
           : '—'}
   </strong>
+  {#if bearing !== null}
+    <p>{field === 'wind' ? 'Wind from' : 'Current toward'} {bearing}° true</p>
+  {/if}
   {#if field !== 'radar' && !beyond && point}
     <PointForecast {layer} {index} {point} unit={fields[field]} />
   {/if}

@@ -273,3 +273,59 @@ test('inspect the next twelve hours at a weather point', async ({
   await panel.getByLabel('Viewing time').fill('15');
   await expect(panel).toContainText('No later frames in this forecast window');
 });
+
+test('read wind origin and current direction at a point', async ({
+  page,
+}, info) => {
+  const start = Date.now();
+  await page.clock.setFixedTime(new Date(start));
+  await page.route('**/weather/manifest.json', async (route) => {
+    const manifest = await (await route.fetch()).json();
+    for (const field of ['wind', 'current']) {
+      manifest.layers[field].frames = [0, 3, 6, 9].map((h) => ({
+        valid: new Date(start + h * 3600000).toISOString(),
+        url: 'vector-' + h + '.json',
+      }));
+    }
+    await route.fulfill({ json: manifest });
+  });
+  await page.route('**/weather/vector-*.json', (route) => {
+    const h = Number(
+      route
+        .request()
+        .url()
+        .match(/vector-(\d+)/)![1],
+    );
+    const values = Array(320).fill(h === 3 ? 0 : 3);
+    const north =
+      h === 6 ? undefined : Array(320).fill(h === 3 ? 0 : h === 9 ? null : 4);
+    return route.fulfill({ json: { values, north } });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Pages' }).click();
+  await page.getByRole('button', { name: 'Weather', exact: true }).click();
+  const panel = page.getByRole('complementary', { name: 'Weather forecast' });
+  const field = panel.getByLabel('Weather field');
+  const time = panel.getByLabel('Viewing time');
+  await expect(field.locator('optgroup')).toHaveCount(3);
+  await expect(field.locator('option[value="wavePeriod"]')).toBeDisabled();
+  await expect(field.locator('option[value="wavePeriod"]')).toContainText(
+    'No feed',
+  );
+  const direction = panel.getByText(/^(Wind from|Current toward)/);
+  await expect(panel.locator('strong')).toHaveText('5.0 kn');
+  await expect(direction).toHaveText('Wind from 217° true');
+  await direction.scrollIntoViewIfNeeded();
+  await captureChart(page, 'wind-direction-' + info.project.name);
+  await field.selectOption('current');
+  await expect(direction).toHaveText('Current toward 37° true');
+  for (const [hour, value] of [
+    ['3', '0.0 kn'],
+    ['6', '3.0 kn'],
+    ['9', 'No coverage'],
+  ]) {
+    await time.fill(hour);
+    await expect(panel.locator('strong')).toHaveText(value);
+    await expect(direction).toHaveCount(0);
+  }
+});

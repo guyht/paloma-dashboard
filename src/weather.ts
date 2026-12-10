@@ -200,6 +200,21 @@ export function sample(layer: Layer, grid: Grid, p: Point) {
   const index = cellAt(layer, p);
   return index === null ? null : intensity(grid, index);
 }
+export function pointDirection(
+  layer: Layer,
+  grid: Grid,
+  point: Point,
+  field: Field,
+) {
+  if (field !== 'wind' && field !== 'current') return null;
+  const index = cellAt(layer, point);
+  if (index === null) return null;
+  const east = grid.values[index],
+    north = grid.north?.[index];
+  if (east == null || north == null || (east === 0 && north === 0)) return null;
+  const toward = (Math.atan2(east, north) * 180) / Math.PI;
+  return Math.round(toward + (field === 'wind' ? 180 : 0) + 360) % 360;
+}
 export function currentAlongCourse(
   layer: Layer,
   grid: Grid,

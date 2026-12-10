@@ -9,6 +9,9 @@ export interface Sensor {
 const batteryUnits = new Map(
   Object.entries({
     voltage: 'V',
+    power: 'W',
+    temperature: 'K',
+    'capacity.consumedCharge': 'C',
     current: 'A',
     'capacity.nominal': 'J',
     'capacity.actual': 'J',

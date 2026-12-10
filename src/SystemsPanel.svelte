@@ -37,6 +37,11 @@
   const arrayAmps = $derived(
     numericReading(sensors, now, 'electrical.venus.totalPanelCurrent', 'A'),
   );
+  const bankMeasurements = [
+    ['Voltage', 'voltage', 'V'],
+    ['Power', 'power', 'W'],
+    ['Temperature', 'temperature', 'K'],
+  ] as const;
   const dischargeTime = $derived.by(() => {
     if (amps === undefined || amps >= 0) return;
     const seconds = houseReading(sensors, now, 'capacity.timeRemaining', 's');
@@ -134,6 +139,14 @@
             'A',
           )}
         </b>{/if}
+      {#if !error}
+        {#each bankMeasurements as [label, field, unit]}
+          {@const reading = houseReading(sensors, now, field, unit)}
+          {#if reading !== undefined}
+            <small>{label} · {prettyValue(reading, unit)}</small>
+          {/if}
+        {/each}
+      {/if}
       {#if dischargeTime}<small>
           To discharge limit · {dischargeTime}
         </small>{/if}

@@ -1119,3 +1119,9 @@ Four GPS-loss integration checks passed against an isolated simulator. Four focu
 Review runs now copy the working application, tests, configuration and simulator scenario before the build starts. Playwright workers for later devices read that same copy. Installed dependencies are shared. The review simulator and preview use separate ports from the regular suite. The review directory retains the tested source, screenshots, report and archive.
 
 The instrument-age review passed on all four Chromium layouts alongside the older full suite. Strict checking passed.
+
+### Iteration 188 · house bank measurements
+
+The House bank summary displays fresh measured voltage, signed power and temperature when present. The Energy sensor list recognises battery watts, kelvin and consumed charge in coulombs when the source omits inline units. A reported unit overrides the fallback.
+
+Four Chromium checks covered negative power, kelvin conversion, signed amp-hours and a sensor already reporting Celsius. Strict checking and the installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-188/)

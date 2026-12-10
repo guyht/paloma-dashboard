@@ -199,3 +199,28 @@ test('read vessel energy history without a position and retry the selected chann
   await figure.scrollIntoViewIfNeeded();
   await captureChart(page, 'server-energy-' + info.project.name);
 });
+
+test('read signed house power, bank temperature and consumed charge with their units', async ({ page }, info) => {
+  const now = Date.now();
+  await page.clock.setFixedTime(new Date(now));
+  const leaf = (value: number) => ({value, timestamp: new Date(now).toISOString()});
+  await page.route('**/signalk/v1/api/vessels/self', route => route.fulfill({
+    json: { electrical: { batteries: {
+      house: { power: leaf(-1260), temperature: leaf(300.15), voltage: leaf(26.1), current: leaf(-48) },
+      smartshunt: { capacity: { consumedCharge: leaf(-36000) } },
+      auxiliary: { temperature: { ...leaf(21), meta: { units: '°C' } } },
+    } } },
+  }));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Pages' }).click();
+  await page.getByRole('button', { name: 'Energy', exact: true }).click();
+  const panel = page.getByRole('complementary', { name: 'Energy' });
+  const bank = panel.getByRole('article').filter({ has: page.getByRole('heading', { name: 'House bank', exact: true }) });
+  await expect(bank).toContainText('Power · -1,260 W');
+  await expect(bank).toContainText('Voltage · 26.1 V');
+  await expect(bank).toContainText('Temperature · 27 °C');
+  await expect(panel.getByText('-10 Ah', { exact: true })).toBeVisible();
+  await expect(panel.getByText('21 °C', { exact: true })).toBeVisible();
+  await bank.scrollIntoViewIfNeeded();
+  await captureChart(page, 'house-readings-' + info.project.name);
+});

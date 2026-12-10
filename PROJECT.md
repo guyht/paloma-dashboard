@@ -947,3 +947,7 @@ Traffic provides Copy MMSI for the selected contact when a nine-digit identifier
 ### Iteration 153 · browse nearby AIS contacts
 
 Previous contact and Next contact follow the selected sort order. The inspector shows the current ordinal, disables the control at each end and hides the navigation group for a single contact. All 40 Chromium traffic checks passed across desktop, iPad landscape, iPad portrait and phone. Four additional runs checked stepping through contacts after sorting by current range. Type checking, production build and preview verification passed. The standard preview fixture reports one contact. The two-contact scenario is pictured in the [screenshots](evidence/iteration-153/).
+
+### Iteration 154 · two contacts in the live preview
+
+The live simulator on port 5174 includes a moored harbour launch and the moving crossing vessel. Desktop, both iPad orientations and phone Chromium profiles opened Traffic, sorted by range, advanced to the second contact and inspected the launch’s reported status. The preview’s route and waypoint catalogues matched their snapshots after the simulator restart. The default single-contact fixture passed four separate acceptance checks. [Live preview screenshots](evidence/iteration-154/)

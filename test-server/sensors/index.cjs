@@ -40,6 +40,25 @@ module.exports = (app) => {
         },
       ],
     });
+    if (process.env.PALOMA_MOORED_CONTACT === '1') {
+      app.handleMessage(id, {
+        context: 'vessels.urn:mrn:imo:mmsi:999000002',
+        updates: [
+          {
+            timestamp: new Date(now).toISOString(),
+            values: [
+              { path: 'name', value: 'Harbour launch simulator' },
+              { path: 'navigation.state', value: 'moored' },
+              {
+                path: 'navigation.position',
+                value: { longitude: -79.925, latitude: 9.361 },
+              },
+              { path: 'navigation.speedOverGround', value: 0 },
+            ],
+          },
+        ],
+      });
+    }
     app.handleMessage(id, {
       updates: [
         {

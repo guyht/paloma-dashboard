@@ -3,6 +3,7 @@ import { appendTrends, recordedDepthMinimum, recordedTrendPaths, trendPath, type
 import { captureChart } from './capture';
 
 const wind = 'environment.wind.speedTrue';
+const course = 'navigation.courseOverGroundTrue';
 
 test('bound the instrument window and break the plot across unavailable readings', () => {
   let trends: Trends = {};
@@ -13,6 +14,7 @@ test('bound the instrument window and break the plot across unavailable readings
     appendTrends(trends, { [wind]: { time: 119500, value: 10 } }, 120000),
   ).toBe(trends);
   const plot = trendPath(
+    wind,
     [0, 1000, 11000, 12000, 13000, 14000, 15000].map((time) => ({
       time,
       value: time === 13000 ? null : 2,
@@ -21,7 +23,22 @@ test('bound the instrument window and break the plot across unavailable readings
   );
   expect(plot.match(/M/g)).toHaveLength(3);
   expect(plot.match(/L/g)).toHaveLength(3);
-  expect(trendPath(trends[wind], 200000)).toBe('');
+  expect(trendPath(wind, trends[wind], 200000)).toBe('');
+});
+
+test('live and recorded compass trends cross north in either direction', () => {
+  for (const degrees of [[359, 0, 1], [1, 0, 359]]) {
+    const points = degrees.map((degree, index) => ({
+      time: index * 1000, value: degree * Math.PI / 180,
+    }));
+    const rows = points.map(({ time, value }) => ({
+      time, vessel: 'Paloma', position: [0, 0] as [number, number], readings: { [course]: value },
+    }));
+    for (const line of [trendPath(course, points, 2000), recordedTrendPaths(rows, 2000)[course]]) {
+      const heights = [...line.matchAll(/[ML][\d.]+ ([\d.]+)/g)].map(match => Number(match[1]));
+      expect(heights).toEqual(degrees[0] === 359 ? [16, 9, 2] : [2, 9, 16]);
+    }
+  }
 });
 
 test('hourly depth minimum includes zero and excludes future and expired samples', () => {
@@ -65,7 +82,7 @@ test('show received instrument trends and remove unavailable readings', async ({
       if (delta.context === self)
         for (const update of delta.updates ?? [])
           update.values = (update.values ?? []).filter(
-            (field: { path: string }) => field.path !== wind,
+            (field: { path: string }) => field.path !== wind && field.path !== course,
           );
       route.send(JSON.stringify(delta));
     });
@@ -79,6 +96,10 @@ test('show received instrument trends and remove unavailable readings', async ({
               {
                 timestamp: new Date(now - offset * 1000).toISOString(),
                 values: [
+                  {
+                    path: course,
+                    value: missing ? null : ((357 + (56 - offset) / 8) % 360) * Math.PI / 180,
+                  },
                   {
                     path: wind,
                     value: missing ? null : 7 + Math.cos(offset / 12),
@@ -101,6 +122,7 @@ test('show received instrument trends and remove unavailable readings', async ({
   await expect(
     page.locator('[data-path="navigation.speedOverGround"] .reading b'),
   ).toHaveText(/^\d+\.\d$/);
+  await expect(page.getByRole('img', {name: 'Course over ground over the last minute'})).toBeVisible();
   await captureChart(page, 'instrument-trends-' + info.project.name);
   publish!(true);
   await expect(graph).toHaveCount(0);

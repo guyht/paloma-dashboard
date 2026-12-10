@@ -1,7 +1,10 @@
 import { recordingInterval, type RecordPoint } from './records';
-import type { Samples } from './telemetry';
+import { windDirectionPath, type Samples } from './telemetry';
+
+const bearings = new Set([windDirectionPath, 'navigation.courseOverGroundTrue', 'navigation.headingTrue']);
 
 const paths = [
+  ...bearings,
   'environment.wind.speedTrue',
   'environment.wind.speedApparent',
   'navigation.speedOverGround',
@@ -40,10 +43,21 @@ export function appendTrends(
   return result;
 }
 
-export function trendPath(points: TrendPoint[], now: number, duration = windowMs, gap = 10000) {
-  const recent = points.filter(
+export function trendPath(path: string, points: TrendPoint[], now: number, duration = windowMs, gap = 10000) {
+  let recent = points.filter(
     (p) => p.time >= now - duration && p.time <= now,
   );
+  if (bearings.has(path)) {
+    // Plot successive bearings on their nearest turn so crossing north is continuous.
+    let last: number | undefined;
+    recent = recent.map(point => {
+      if (point.value === null) return point;
+      const value: number = last === undefined ? point.value :
+        point.value + 2 * Math.PI * Math.round((last - point.value) / (2 * Math.PI));
+      last = value;
+      return { time: point.time, value };
+    });
+  }
   const values = recent.flatMap((p) => (p.value === null ? [] : [p.value]));
   if (values.length < 2) return '';
   const min = Math.min(...values),
@@ -76,7 +90,7 @@ export function recordedTrendPaths(rows: RecordPoint[], end: number) {
   const lines: Record<string, string> = {};
   for (const path of paths) {
     const points = recent.map(row => ({ time: row.time, value: row.readings[path] ?? null }));
-    lines[path] = trendPath(points, end, duration, 2 * recordingInterval);
+    lines[path] = trendPath(path, points, end, duration, 2 * recordingInterval);
   }
   return lines;
 }

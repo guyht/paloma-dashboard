@@ -135,7 +135,7 @@
               : '—'}
             {@const line =
               trends[path] && reading !== '—'
-                ? trendPath(trends[path], now)
+                ? trendPath(path, trends[path], now)
                 : ''}
             <article data-path={path} class:secondary-reading={group.title === 'Climate' ||
               path === windDirectionPath || path === apparentAnglePath || path.startsWith('electrical.solar.') || path === houseChargePath || path === 'navigation.headingTrue' || path === 'environment.water.waves.significantHeight'}>

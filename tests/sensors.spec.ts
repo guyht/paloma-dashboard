@@ -139,12 +139,12 @@ test('show signed apparent wind angle relative to the bow', async ({ page, reque
     await expect(angle).toHaveText(label);
   }
   const windFrom = page.locator('[data-path="environment.wind.directionTrue"]');
-  await expect(windFrom.getByRole('img')).toHaveAccessibleName('Wind from 90 degrees true');
+  await expect(windFrom.getByRole('img', { name: /degrees true$/ })).toHaveAccessibleName('Wind from 90 degrees true');
   send(-Math.PI / 4, null);
   await expect(windFrom.locator('b')).toHaveText('—');
-  await expect(windFrom.getByRole('img')).toHaveCount(0);
+  await expect(windFrom.getByRole('img', { name: /degrees true$/ })).toHaveCount(0);
   send(-Math.PI / 4, 2 * Math.PI);
-  await expect(windFrom.getByRole('img')).toHaveAccessibleName('Wind from 0 degrees true');
+  await expect(windFrom.getByRole('img', { name: /degrees true$/ })).toHaveAccessibleName('Wind from 0 degrees true');
   await windFrom.scrollIntoViewIfNeeded();
   await captureChart(page, 'wind-compass-' + info.project.name);
 });

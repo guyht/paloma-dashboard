@@ -991,3 +991,7 @@ The Wind group and portrait Sensors strip show apparent wind angle relative to t
 ### Iteration 164 · true wind direction
 
 The Wind group and portrait Sensors strip display the direction the wind comes from, in degrees true, alongside a north-up compass. A missing direction clears the arrow. Four Chromium profiles passed checks for east, north across the 360° boundary and missing readings. Type checking and the production build passed. Separate live preview checks used simulator wind readings on all four layouts. [Screenshots](evidence/iteration-164/)
+
+### Iteration 165 · course, heading and wind direction trends
+
+The instrument rail and recorded history plot course over ground, true heading and true wind direction. Successive bearings use the shortest turn through north, with gaps preserved for missing readings. All 20 trend checks and four compass checks passed across the Chromium profiles. Type checking and the production build passed. Live preview checks confirmed the course trend on desktop, iPad in both orientations and phone. [Screenshots](evidence/iteration-165/)

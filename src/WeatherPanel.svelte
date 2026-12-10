@@ -84,7 +84,12 @@
     },
   ] as const;
   const companions = {
-    wind: [['gust', 'Gust']],
+    wind: [
+      ['gust', 'Gust'],
+      ['wave', 'Wave height'],
+      ['precip', 'Precipitation'],
+      ['pressure', 'Pressure'],
+    ],
     wave: [
       ['wavePeriod', 'Wave period'],
       ['waveDirection', 'Wave direction'],

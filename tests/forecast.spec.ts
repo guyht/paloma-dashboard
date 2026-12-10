@@ -358,14 +358,14 @@ test('pair point readings only at matching forecast times and runs', async ({
   await page.route('**/weather/manifest.json', async (route) => {
     const manifest = await (await route.fetch()).json();
     const model = manifest.layers.wind;
-    for (const key of ['wind', 'gust', 'wave', 'waveDirection', 'wavePeriod']) {
-      const hours = key === 'gust' ? [0, 4] : [0, 3];
+    for (const key of ['wind', 'gust', 'wave', 'waveDirection', 'wavePeriod', 'pressure', 'precip']) {
+      const hours = key === 'gust' || key === 'pressure' ? [0, 4] : [0, 3];
       manifest.layers[key] = {
         ...model,
         width: 2,
         height: 2,
         run:
-          key === 'waveDirection'
+          (key === 'waveDirection' || key === 'precip')
             ? new Date(start - 86400000).toISOString()
             : model.run,
         frames: hours.map((h) => ({
@@ -377,11 +377,12 @@ test('pair point readings only at matching forecast times and runs', async ({
     await route.fulfill({ json: manifest });
   });
   await page.route('**/weather/paired-*.json', (route) => {
-    const value = route.request().url().includes('gust')
-      ? 24
-      : route.request().url().includes('Period')
-        ? 7
-        : 16;
+    const values: Record<string, number> = {
+      wind: 16, gust: 24, wave: 1.2, wavePeriod: 7,
+      waveDirection: 260, pressure: 1014, precip: 0.4,
+    };
+    const field = new URL(route.request().url()).pathname.split('-')[1];
+    const value = values[field];
     return route.fulfill({ json: { values: Array(4).fill(value) } });
   });
   await page.goto('/');
@@ -390,12 +391,17 @@ test('pair point readings only at matching forecast times and runs', async ({
   const panel = page.getByRole('complementary', { name: 'Weather forecast' });
   const gust = panel.getByText('Gust · 24.0 kn', { exact: true });
   await expect(gust).toBeVisible();
-  await gust.scrollIntoViewIfNeeded();
-  await captureChart(page, 'point-gust-' + info.project.name);
+  const pressure = panel.getByText('Pressure · 1014.0 hPa', { exact: true });
+  await expect(pressure).toBeVisible();
+  await expect(panel.getByText('Wave height · 1.2 m', { exact: true })).toBeVisible();
+  await expect(panel.getByText('Precipitation · Unavailable', { exact: true })).toBeVisible();
+  await pressure.scrollIntoViewIfNeeded();
+  await captureChart(page, 'point-weather-' + info.project.name);
   await panel.getByLabel('Viewing time').fill('3');
   await expect(
     panel.getByText('Gust · Unavailable', { exact: true }),
   ).toBeVisible();
+  await expect(panel.getByText('Pressure · Unavailable', { exact: true })).toBeVisible();
   await panel.getByLabel('Weather field').selectOption('wave');
   await expect(
     panel.getByText('Wave period · 7.0 s', { exact: true }),

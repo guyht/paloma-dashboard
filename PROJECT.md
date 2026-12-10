@@ -727,3 +727,7 @@ Weather’s 48 h control selects the end of the forecast from any timeline posit
 ### Iteration 98 · weather opacity per workspace
 
 The weather field opacity control shows its percentage and retains its setting independently in Plan, Sail and Anchor during the session. The regression changes Sail and Anchor independently and returns to Sail. All four Chromium viewports passed, along with type checking, the production build and preview index verification. [Screenshots](evidence/iteration-98/)
+
+### Iteration 99 · compare conditions at a picked wind forecast point
+
+The wind inspector samples configured wave height, precipitation and pressure alongside gusts at the picked location. Each reading uses the selected valid time and checks the model issue when both feeds supply it. A regression exercised matching pressure and waves, a different precipitation run, and a missing pressure frame after scrubbing. Four Chromium viewport checks passed, along with type checking, the production build and preview index verification. [Screenshots](evidence/iteration-99/)

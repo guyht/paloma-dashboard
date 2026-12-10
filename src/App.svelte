@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import { PanelRightClose, PanelRightOpen } from '@lucide/svelte';
-  import { appendTrends, type Trends } from './instrument-trends';
+  import { appendTrends, appendSounding, minimumObservedDepth, type Sounding, type Trends } from './instrument-trends';
   import InstrumentRail from './InstrumentRail.svelte';
   import AnchorWatch from './AnchorWatch.svelte';
   import type { Watch } from './anchor';
@@ -145,6 +145,7 @@
     openTraffic();
     selected = id;
   }
+  let soundings = $state.raw<Sounding[]>([]);
   let trends = $state.raw<Trends>({});
   let samples = $state.raw<Samples>({});
   let status = $state('Connecting');
@@ -186,6 +187,7 @@
     const stop = connect(
       (values, id) => {
         trends = appendTrends(vessel === id ? trends : {}, values, Date.now());
+        if (vessel !== id) soundings = [];
         const sample = values[positionPath];
         if (vessel !== id) lastFix = undefined;
         if (sample && (vessel !== id || sample !== samples[positionPath])) {
@@ -213,6 +215,7 @@
       },
       (value) => (status = value),
       (values) => (traffic = values),
+      sample => (soundings = appendSounding(soundings, sample, Date.now())),
     );
     const clock = setInterval(() => (now = Date.now()), 1000);
     return () => {
@@ -498,6 +501,7 @@
           {samples}
           {fresh}
           {trends}
+          depthMinimum={minimumObservedDepth(soundings, now)}
           {now}
         />{/if}
     </div>

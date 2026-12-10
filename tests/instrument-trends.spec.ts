@@ -1,5 +1,6 @@
+import { depthPath } from '../src/telemetry';
 import { test, expect } from '@playwright/test';
-import { appendTrends, recordedDepthMinimum, recordedTrendPaths, trendPath, type Trends } from '../src/instrument-trends';
+import { appendSounding, minimumObservedDepth, type Sounding, appendTrends, recordedDepthMinimum, recordedTrendPaths, trendPath, type Trends } from '../src/instrument-trends';
 import { captureChart } from './capture';
 
 const wind = 'environment.wind.speedTrue';
@@ -39,6 +40,17 @@ test('live and recorded compass trends cross north in either direction', () => {
       expect(heights).toEqual(degrees[0] === 359 ? [16, 9, 2] : [2, 9, 16]);
     }
   }
+});
+
+test('live depth minimum retains a brief shallow sounding and expires without new samples', () => {
+  let rows: Sounding[] = [];
+  for (const [time, value] of [[0, 2], [1100, 0], [1150, 8], [2000, 4]]) {
+    rows = appendSounding(rows, {time, value}, time);
+  }
+  rows = appendSounding(rows, {time: 3000, value: null}, 3000);
+  expect(minimumObservedDepth(rows, 1801100)).toBe(0);
+  expect(minimumObservedDepth(rows, 1801101)).toBe(4);
+  expect(minimumObservedDepth(rows, 1802001)).toBeUndefined();
 });
 
 test('hourly depth minimum includes zero and excludes future and expired samples', () => {
@@ -82,7 +94,7 @@ test('show received instrument trends and remove unavailable readings', async ({
       if (delta.context === self)
         for (const update of delta.updates ?? [])
           update.values = (update.values ?? []).filter(
-            (field: { path: string }) => field.path !== wind && field.path !== course,
+            (field: { path: string }) => field.path !== wind && field.path !== course && field.path !== depthPath,
           );
       route.send(JSON.stringify(delta));
     });
@@ -96,6 +108,14 @@ test('show received instrument trends and remove unavailable readings', async ({
               {
                 timestamp: new Date(now - offset * 1000).toISOString(),
                 values: [
+                  {
+                    path: depthPath,
+                    value: missing ? null : offset === 32 ? 3.5 : 8.2,
+                  },
+                  {
+                    path: depthPath,
+                    value: missing ? null : 8.2,
+                  },
                   {
                     path: course,
                     value: missing ? null : ((357 + (56 - offset) / 8) % 360) * Math.PI / 180,
@@ -123,6 +143,9 @@ test('show received instrument trends and remove unavailable readings', async ({
     page.locator('[data-path="navigation.speedOverGround"] .reading b'),
   ).toHaveText(/^\d+\.\d$/);
   await expect(page.getByRole('img', {name: 'Course over ground over the last minute'})).toBeVisible();
+  const minimum = page.getByText('Min 3.5 m · 30 min', {exact: true});
+  await expect(minimum).toBeVisible();
+  await minimum.scrollIntoViewIfNeeded();
   await captureChart(page, 'instrument-trends-' + info.project.name);
   publish!(true);
   await expect(graph).toHaveCount(0);

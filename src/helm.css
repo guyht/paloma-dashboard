@@ -147,7 +147,7 @@ h1 {
   font-size: 1.1rem;
   margin: 0;
 }
-.source {
+:is(.source, .depth-minimum) {
   font-size: 0.72rem;
   color: #56696d;
 }
@@ -278,7 +278,7 @@ h3 {
     font-size: 0.65rem;
     min-height: 2.4em;
   }
-  .source {
+  :is(.source, .depth-minimum) {
     display: block;
     font-size: 0.6rem;
     color: #a7bcb8;
@@ -744,7 +744,7 @@ main.night {
   color: #c5d1d3;
   border-color: #35474f;
 }
-.night .source,
+.night :is(.source, .depth-minimum),
 .night .reading small,
 .night label,
 .night .instrument-group h2 {

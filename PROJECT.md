@@ -1003,3 +1003,7 @@ History looks up solar controller paths for the selected vessel and time range b
 ### Iteration 167 · saved trip instrument playback
 
 Selecting a fix in a locally saved trip displays its preceding instrument trends and the shallowest depth below keel recorded in that trip during the preceding hour. The cursor test checks a later shallow sounding, stepping backward, and a recording gap on all four Chromium layouts. Type checking and the production build passed. Separate live preview checks recorded simulator fixes and verified the 8.2 m minimum and depth trend across all four layouts. [Screenshots](evidence/iteration-167/)
+
+### Iteration 168 · live depth minimum
+
+The depth card shows the minimum depth below keel observed in the past 30 minutes of the current session. A brief shallow reading counts even when a higher reading arrives in the same Signal K message. The minimum expires as time advances and clears on a change of vessel. Type checking and the production build passed. All depth and reconnection checks passed in the 40-check Chromium run. One phone chart-pan assertion missed its displacement threshold, then passed twice on isolated reruns. Live preview checks confirmed 8.2 m on all four layouts. [Screenshots](evidence/iteration-168/)

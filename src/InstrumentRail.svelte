@@ -1,6 +1,7 @@
 <script lang="ts">
   import {
     apparentAnglePath,
+    depthPath,
     windDirectionPath,
     crossTrackPaths,
     houseChargePath,
@@ -22,6 +23,7 @@
     samples,
     fresh,
     trends,
+    depthMinimum,
     now,
   }: {
     speed?: number;
@@ -30,6 +32,7 @@
     position?: Point;
     samples: Samples;
     trends: Trends;
+    depthMinimum?: number;
     now: number;
     fresh: (path: string) => boolean;
   } = $props();
@@ -158,6 +161,9 @@
                       ? 'Unavailable'
                       : 'Stale'}{line ? ' · 1 min' : ''}
               </span>
+              {#if path === depthPath && depthMinimum !== undefined}
+                <div class="depth-minimum" title="Shallowest sounding received in the last 30 minutes">Min {depthMinimum.toFixed(1)} m · 30 min</div>
+              {/if}
               {#if line}
                 <InstrumentTrend {line} label={name + ' over the last minute'} />
               {/if}

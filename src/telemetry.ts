@@ -1,3 +1,4 @@
+export const depthPath = 'environment.depth.belowKeel';
 export const houseChargePath = 'electrical.batteries.house.capacity.stateOfCharge';
 export const apparentAnglePath = 'environment.wind.angleApparent';
 export const windDirectionPath = 'environment.wind.directionTrue';
@@ -36,7 +37,7 @@ export const instrumentGroups = [
   {
     title: 'Water',
     channels: [
-      ['Depth below keel', 'environment.depth.belowKeel', 'm'],
+      ['Depth below keel', depthPath, 'm'],
       ['Wave height', 'environment.water.waves.significantHeight', 'm'],
     ],
   },
@@ -119,6 +120,7 @@ export function connect(
   onChange: (values: Samples, vessel: string) => void,
   onStatus: (s: string) => void,
   onTraffic: (values: Record<string, Samples>) => void,
+  onSounding: (sample: Sample) => void,
 ) {
   let vesselId: string | undefined;
   let samples: Samples = {};
@@ -134,8 +136,10 @@ export function connect(
       Number.isFinite(time) &&
       time <= Date.now() + 2000 &&
       time >= (samples[path]?.time ?? 0)
-    )
+    ) {
       samples[path] = { value, time };
+      if (path === depthPath) onSounding(samples[path]);
+    }
   }
   function timeOfLatest(values: Samples) {
     return Math.max(0, ...Object.values(values).map((v) => v.time));

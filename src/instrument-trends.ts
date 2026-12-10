@@ -1,5 +1,5 @@
 import { recordingInterval, type RecordPoint } from './records';
-import { windDirectionPath, type Samples } from './telemetry';
+import { windDirectionPath, depthPath, type Sample, type Samples } from './telemetry';
 
 const bearings = new Set([windDirectionPath, 'navigation.courseOverGroundTrue', 'navigation.headingTrue']);
 
@@ -8,11 +8,25 @@ const paths = [
   'environment.wind.speedTrue',
   'environment.wind.speedApparent',
   'navigation.speedOverGround',
-  'environment.depth.belowKeel',
+  depthPath,
 ];
 type TrendPoint = { time: number; value: number | null };
 export type Trends = Record<string, TrendPoint[]>;
 const windowMs = 60000;
+const depthWindow = 30 * 60000;
+export type Sounding = { time: number; value: number };
+
+export function appendSounding(previous: Sounding[], sample: Sample, now: number) {
+  const { time, value } = sample;
+  if (typeof value !== 'number' || !Number.isFinite(value) || time < now - depthWindow || time > now)
+    return previous;
+  // A later sounding at least as shallow supersedes a deeper one until both expire.
+  return [...previous.filter(point => point.time >= now - depthWindow && point.value < value), { time, value }];
+}
+
+export function minimumObservedDepth(soundings: Sounding[], now: number) {
+  return soundings.find(point => point.time >= now - depthWindow && point.time <= now)?.value;
+}
 
 /** Retain at most one sample per second for each plotted instrument. */
 export function appendTrends(
@@ -99,7 +113,7 @@ export function recordedDepthMinimum(rows: RecordPoint[], end: number) {
   const start = end - 3600000;
   let minimum = Infinity;
   for (const { time, readings } of rows) {
-    const depth = readings['environment.depth.belowKeel'];
+    const depth = readings[depthPath];
     if (time >= start && time <= end && Number.isFinite(depth)) {
       minimum = Math.min(minimum, depth);
     }

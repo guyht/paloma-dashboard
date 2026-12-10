@@ -180,6 +180,7 @@ test('reset live readings when Signal K reconnects to another vessel', async ({ 
   report!('environment.depth.belowKeel', 8.2);
   const depth = page.locator('[data-path="environment.depth.belowKeel"] .reading b');
   await expect(depth).toHaveText('8.2');
+  await expect(page.locator('.depth-minimum')).toHaveText('Min 8.2 m · 30 min');
   await expect(page.getByLabel('Vessel position', { exact: true })).toBeVisible();
   vessel = 'vessels.urn:mrn:imo:mmsi:222222222';
   disconnect!();
@@ -188,6 +189,7 @@ test('reset live readings when Signal K reconnects to another vessel', async ({ 
   await expect(page.getByText('GPS FIX', { exact: true }).locator('..')).toContainText('Waiting');
   await expect(page.getByLabel('Last known position', { exact: true })).toHaveCount(0);
   await expect(depth).toHaveText('—');
+  await expect(page.locator('.depth-minimum')).toHaveCount(0);
   await captureChart(page, 'reconnected-vessel-' + info.project.name);
   // A new source may have a slightly earlier clock than the previous vessel.
   report!('navigation.position', { latitude: 9.375, longitude: -79.925 }, Date.now() - 5000);

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TrackPicker from './TrackPicker.svelte';
   import TrackActions from './TrackActions.svelte';
   import ArchivedForecast from './ArchivedForecast.svelte';
   import type { Field, Overlay } from './weather';
@@ -119,6 +120,8 @@
       hour: '2-digit',
       minute: '2-digit',
       second: '2-digit',
+      timeZone: 'UTC',
+      timeZoneName: 'short',
     });
   $effect(() => {
     ontrack(rows, matched?.sample ?? index);
@@ -153,20 +156,17 @@
 </p>
 {#if storageError || error}<p role="status">Local recording unavailable</p>{/if}
 {#if rows.length}
-  {#if !instant}<label>
-      Track<select
-        bind:value={trip}
-        onchange={() => {
-          index = 0;
-          playing = false;
-        }}
-      >
-        {#each tracks as t}<option value={t[0].time}>
-            {t.at(-1)?.trackName ?? new Date(t[0].time).toLocaleString()} · {t.length}
-            fixes
-          </option>{/each}
-      </select>
-    </label>
+  {#if instant === undefined}
+    <TrackPicker
+      {tracks}
+      selected={trip}
+      onselect={(start) => {
+        if (trip === start) return;
+        trip = start;
+        index = 0;
+        playing = false;
+      }}
+    />
   {/if}
   {#if instant === undefined}{#key rows[0].time}<TrackActions
         {rows}
@@ -245,7 +245,7 @@
   <div class="plan-actions">
     <button onclick={() => downloadTrip(rows)}>Export GPX</button>
   </div>
-  {#if record}<p>Recorded · {new Date(record.time).toLocaleString()}</p>
+  {#if record}<p>Recorded · {trackTime(record.time)}</p>
     <dl>
       {#each instrumentGroups as group}{#each group.channels as [label, path, unit]}<div>
             <dt>{label}</dt>

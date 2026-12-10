@@ -413,3 +413,13 @@ The regression supplies a 2-knot eastward current on an out-and-back route, chec
 | [Current](evidence/iteration-35/leg-current-desktop.png) | [Current](evidence/iteration-35/leg-current-ipad-landscape.png) | [Current](evidence/iteration-35/leg-current-ipad-portrait.png) | [Current](evidence/iteration-35/leg-current-phone.png) |
 
 The preview build passed 24 passage checks and 20 forecast and offline checks across the four Chromium profiles. Type checking reported zero errors and warnings. The installed production package displayed the chart and live vessel speed.
+
+### Iteration 36 · saved track list
+
+Pages → History shows the trips recorded on this device in the last seven days, their combined distance and each trip’s UTC time range, distance, mean recorded speed over ground and fix count. Selecting a different trip stops playback and selects its first fix. Selecting the current trip keeps the cursor in place. Reference 26 shows the trip list alongside the chart.
+
+| Desktop | iPad landscape | iPad portrait | Phone |
+|---|---|---|---|
+| [Saved tracks](evidence/iteration-36/track-list-desktop.png) | [Saved tracks](evidence/iteration-36/track-list-ipad-landscape.png) | [Saved tracks](evidence/iteration-36/track-list-ipad-portrait.png) | [Saved tracks](evidence/iteration-36/track-list-phone.png) |
+
+All 32 recording, timeline and track-management checks passed on the preview build across four Chromium layouts. The strict checker reported zero errors and warnings. The installed package displayed the chart and live vessel speed.

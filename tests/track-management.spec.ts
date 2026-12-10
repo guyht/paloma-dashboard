@@ -16,7 +16,7 @@ test('rename a local trip, export its name and confirm deletion of that trip alo
     );
   }
   await open();
-  const first = await page.evaluate(async () => {
+  await page.evaluate(async () => {
     const vessel = await (await fetch('/signalk/v1/api/self')).json();
     const start = Math.floor((Date.now() - 3600000) / 10000) * 10000;
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -29,6 +29,7 @@ test('rename a local trip, export its name and confirm deletion of that trip alo
       tx.objectStore('points').put({
         vessel,
         time: start + i * 10000,
+        trackName: i === 2 ? 'Approach survey' : undefined,
         position: [-79.91 + i * 0.008, 9.36 + i * 0.007],
         readings: { 'navigation.speedOverGround': 2 + i },
       });
@@ -37,21 +38,27 @@ test('rename a local trip, export its name and confirm deletion of that trip alo
       tx.onabort = () => reject(tx.error);
     });
     db.close();
-    return String(start);
   });
   await page.reload();
   await open();
-  const trips = panel.getByRole('combobox');
-  await trips.selectOption(first);
+  const trips = panel.getByRole('group', { name: 'Saved tracks' });
+  const selected = trips.getByRole('button', { pressed: true });
+  const recorded = trips.getByRole('button', { name: /Approach survey/ });
+  if (info.project.use.hasTouch) await recorded.tap();
+  else await recorded.click();
   await panel.getByRole('button', { name: 'Rename track' }).click();
   const name = 'West <channel> & harbour';
   await panel.getByLabel('Track name').fill(name);
   await panel.getByRole('button', { name: 'Save name' }).click();
-  await expect(trips.locator('option:checked')).toContainText(name);
+  await expect(selected).toContainText(name);
   await page.reload();
   await open();
-  await trips.selectOption(first);
-  await expect(trips.locator('option:checked')).toContainText(name);
+  await trips.getByRole('button', { name: /West <channel>/ }).click();
+  await expect(selected).toContainText(name);
+  await expect(selected).toContainText('5.8 kn avg');
+  await expect(selected).toContainText('UTC');
+  await trips.scrollIntoViewIfNeeded();
+  await captureChart(page, 'track-list-' + info.project.name);
   const summary = panel.getByLabel('Track summary');
   await expect(summary).toContainText('0:00:20');
   await expect(summary).toContainText('5.8 kn');
@@ -123,17 +130,17 @@ test('rename a local trip, export its name and confirm deletion of that trip alo
   expect(gpx.match(/<trkpt /g)).toHaveLength(3);
   await panel.getByRole('button', { name: 'Delete track' }).click();
   await panel.getByRole('button', { name: 'Cancel', exact: true }).click();
-  await expect(trips).toHaveValue(first);
+  await expect(selected).toContainText(name);
   await panel.getByRole('button', { name: 'Delete track' }).click();
   await expect(
     panel.getByText('Delete 3 recorded fixes from this device?'),
   ).toBeVisible();
   await panel.getByRole('button', { name: 'Confirm delete' }).click();
-  await expect(trips.locator('option')).toHaveCount(1);
-  await expect(trips.locator('option:checked')).not.toContainText(name);
+  await expect(trips.getByRole('button')).toHaveCount(1);
+  await expect(selected).not.toContainText(name);
   await page.reload();
   await open();
-  await expect(trips.locator('option')).toHaveCount(1);
+  await expect(trips.getByRole('button')).toHaveCount(1);
 });
 
 test('keep the latest track name when a second tab saves and recording continues', async ({
@@ -155,7 +162,9 @@ test('keep the latest track name when a second tab saves and recording continues
   await other.getByLabel('Track name').fill('Morning passage');
   await other.getByRole('button', { name: 'Save name' }).click();
   await expect(
-    other.getByRole('combobox').locator('option:checked'),
+    other
+      .getByRole('group', { name: 'Saved tracks' })
+      .getByRole('button', { pressed: true }),
   ).toContainText('Morning passage');
   await page.getByRole('button', { name: 'Save name' }).click();
   await expect(
@@ -164,8 +173,11 @@ test('keep the latest track name when a second tab saves and recording continues
   await expect(page.getByLabel('Track name')).toHaveValue('Stale draft');
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(
-    page.getByRole('combobox').locator('option:checked'),
-  ).toContainText(/Morning passage · [2-9]\d*\s+fixes/, { timeout: 22000 });
+    page.getByRole('group', { name: 'Saved tracks' }).getByRole('button', {
+      pressed: true,
+      name: /Morning passage.* (?:[2-9]|[1-9]\d+) fixes/,
+    }),
+  ).toBeVisible({ timeout: 22000 });
 });
 
 test('group consecutive speed bands and cross the date line on the short arc', async () => {

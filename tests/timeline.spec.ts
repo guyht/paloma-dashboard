@@ -131,3 +131,44 @@ test('step through recorded and forecast hours within the timeline limits', asyn
   await jump('Back to now').click();
   await expect(slider).toHaveValue('0');
 });
+
+test('pointer scrubbing snaps to frames and slow dragging selects an hour', async ({
+  page,
+}, info) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Pages' }).click();
+  await page.getByRole('button', { name: 'Weather', exact: true }).click();
+  const slider = page.getByRole('slider', { name: 'Viewing time' });
+  await slider.scrollIntoViewIfNeeded();
+  const box = (await slider.boundingBox())!;
+  const x = (hour: number) => box.x + 8 + ((hour + 24) / 72) * (box.width - 16);
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x(7), y);
+  await page.mouse.down();
+  await expect(slider).toHaveValue('6');
+  // Move a single hour slowly enough to enter fine adjustment.
+  await page.waitForTimeout(180);
+  await page.mouse.move(x(8), y);
+  await expect(slider).toHaveValue('8');
+  await page.mouse.up();
+  await slider.press('ArrowRight');
+  await expect(slider).toHaveValue('9');
+  await captureChart(page, 'precision-scrub-' + info.project.name);
+});
+
+test('touch the timeline to select a three-hour interval', async ({
+  page,
+  hasTouch,
+}) => {
+  test.skip(!hasTouch, 'Requires a touch viewport');
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Pages' }).tap();
+  await page.getByRole('button', { name: 'Weather', exact: true }).tap();
+  const slider = page.getByRole('slider', { name: 'Viewing time' });
+  await slider.scrollIntoViewIfNeeded();
+  const box = (await slider.boundingBox())!;
+  await slider.tap({
+    position: { x: 8 + ((box.width - 16) * 31) / 72, y: box.height / 2 },
+  });
+  await expect(slider).toHaveValue('6');
+});

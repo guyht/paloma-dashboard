@@ -511,3 +511,7 @@ All 24 sensor, vessel-alert and tools checks passed across four Chromium layouts
 ### Iteration 44 · weather timeline shortcuts
 
 The Weather timeline supports six-hour steps in either direction and a 24-hour step forward. Each step pauses playback and clamps to the available interval from 24 hours ago to 48 hours ahead. The 16 timeline checks passed on desktop, landscape and portrait iPad, and phone Chromium profiles. [Screenshots](evidence/iteration-44/)
+
+### Iteration 45 · timeline drag precision
+
+Taps and quick drags snap to three-hour intervals. Slow drags and keyboard arrows select individual hours. Dragging pauses playback. Twenty timeline checks passed across four Chromium profiles, plus three touch-tap checks on iPad landscape, iPad portrait and phone. The strict checker reported zero errors and warnings. [Screenshots](evidence/iteration-45/)

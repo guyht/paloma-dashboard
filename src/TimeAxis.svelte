@@ -15,6 +15,29 @@
     hourCycle: 'h23',
   });
   let playing = $state(false);
+  let drag: { hour: number; time: number; precise: boolean } | undefined;
+
+  function scrubInput(input: HTMLInputElement, time: number) {
+    const rawHour = input.valueAsNumber;
+    let hour = rawHour;
+    if (drag) {
+      const distance = Math.abs(rawHour - drag.hour);
+      if (distance) {
+        // A deliberate drag takes at least 90 ms to travel one timeline hour.
+        drag.precise = time - drag.time >= 90 * distance;
+        drag.hour = rawHour;
+        drag.time = time;
+      }
+      if (!drag.precise) hour = Math.round(rawHour / 3) * 3;
+      input.valueAsNumber = hour;
+    }
+    if (hour !== offset) selectHour(hour);
+  }
+
+  function endDrag() {
+    drag = undefined;
+  }
+
   function selectHour(hours: number) {
     playing = false;
     onchange(Math.max(-24, Math.min(48, hours)));
@@ -37,6 +60,8 @@
   });
 </script>
 
+<svelte:window onpointerup={endDrag} onpointercancel={endDrag} />
+
 <section class="time-axis" aria-label="Weather and history timeline">
   <label>
     Viewing time {offset === 0
@@ -57,7 +82,15 @@
       max="48"
       step="1"
       value={offset}
-      oninput={(event) => selectHour(event.currentTarget.valueAsNumber)}
+      onpointerdown={(event) => {
+        if (!event.isPrimary || event.button !== 0) return;
+        playing = false;
+        drag = { hour: offset, time: event.timeStamp, precise: false };
+      }}
+      onlostpointercapture={endDrag}
+      onblur={endDrag}
+      onkeydown={endDrag}
+      oninput={(event) => scrubInput(event.currentTarget, event.timeStamp)}
     />
   </label>
   <div class="axis-scale">

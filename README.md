@@ -61,7 +61,9 @@ Pages → History lists the trips saved on this device over the last seven days.
 Weather and History share a time axis from 24 hours ago to 48 hours ahead. A selected hour shows its UTC date and time. Play advances through recorded hours until Now, or loops forecast frames in three-hour steps. Dragging the slider pauses playback. Past selections use the Signal K v2 history values API when available and fall back to a matching on-device sample. A dashed line marks the recorded track after the historical cursor. Forecast selections keep the vessel live and show the selected model frame's valid time, units and colour scale. Pressure contours use a matching pressure frame at 4 hPa intervals.
 
 
-In Weather, move the timeline into the past and enable **Show archived forecast** to replay the selected model field. The chart and legend use a frame previously cached by this browser. The panel shows its source, run time and valid time. When a recorded vessel position is available, it also shows the forecast value at that fix. The browser reports a gap if it has no matching frame.
+In Weather, tap the timeline or drag quickly to select a three-hour interval. Drag slowly or use the arrow keys to select individual hours. The −6 h, +6 h and +24 h buttons step relative to the selected time.
+
+Move the timeline into the past and enable **Show archived forecast** to replay the selected model field. The chart and legend use a frame previously cached by this browser. The panel shows its source, run time and valid time. When a recorded vessel position is available, it also shows the forecast value at that fix. The browser reports a gap if it has no matching frame.
 
 On the Sail chart, open **Chart sources → Upwind laylines** and set the target wind angle for the boat. The dashed port and dotted starboard lines project the two close-hauled approaches back from the active waypoint using live true-wind direction. The default angle is 45°. These geometric projections omit current and leeway. Missing wind, position or destination clears the lines.
 

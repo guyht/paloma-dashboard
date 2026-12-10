@@ -209,3 +209,25 @@ Pages → Tides shows the station prediction at the current time, its hourly rat
 | [Tides](evidence/iteration-17/tides-desktop.png) | [Tides](evidence/iteration-17/tides-ipad-landscape.png) | [Tides](evidence/iteration-17/tides-ipad-portrait.png) | [Tides](evidence/iteration-17/tides-phone.png) |
 
 Compared with the tide reference, the panel shares the screen with the chart and moves below it on portrait screens. The four screenshots come from the running preview with the Colón simulator station. The packaged application uses the configured tide provider. The focused tide and forecast run passed all 28 Chromium cases, including checks against the simulator HTTP endpoints. Checks covered interpolation, out-of-range and missing data, inconsistent datums and withdrawal of the clearance estimate when the sounder stopped supplying depth.
+
+### Iteration 18 · recorded passage summary
+
+History shows the selected trip’s distance, elapsed time to the second, average and maximum sampled speed over ground, start time and last recorded fix. The mean includes zero-speed samples and skips missing or invalid SOG readings. Selecting a fix on the playback slider moves its chart label to the recorded position with the local time and available speed. The chart distinguishes the start and latest fix from points in between. GPX export and playback sit alongside the slider.
+
+| Desktop | iPad landscape | iPad portrait | Phone |
+|---|---|---|---|
+| [Recorded trip](evidence/iteration-18/tracks-desktop.png) | [Recorded trip](evidence/iteration-18/tracks-ipad-landscape.png) | [Recorded trip](evidence/iteration-18/tracks-ipad-portrait.png) | [Recorded trip](evidence/iteration-18/tracks-phone.png) |
+
+The track playback reference also shows passage figures and a speed label on the line. Here the summary sits in the docked history panel or its scrollable portrait sheet. Screenshots use an isolated three-fix browser recording to exercise both ends of the trip and the intermediate fix.
+
+The 20 focused checks against the running preview passed on all four viewport sizes. They covered start and end labels, intermediate fixes, speed summaries, retention of a missing speed, GPX downloads and recording during concurrent edits. The production package installed and displayed live simulator speed and the coastline.
+
+### Iteration 19 · AIS contact details
+
+Traffic distinguishes a moving contact, a stationary contact, unknown motion and an overdue position report. A directional marker follows a moving contact’s reported course over ground. A diamond, open ring and cross indicate the other three states. The selected report shows time since the fix, local true bearing and available MMSI, vessel type and VHF callsign. These fields come from Signal K deltas. The range, CPA and TCPA displays withhold figures when the own or target fix is stale.
+
+| Desktop | iPad landscape | iPad portrait | Phone |
+|---|---|---|---|
+| [Traffic](evidence/iteration-19/traffic-desktop.png) | [Traffic](evidence/iteration-19/traffic-ipad-landscape.png) | [Traffic](evidence/iteration-19/traffic-ipad-portrait.png) | [Traffic](evidence/iteration-19/traffic-phone.png) |
+
+The connected-helm and traffic suite passed 24 checks. Another 16 checks against the running preview covered streamed identity, all four marker states, stale fixes, coincident positions and bearings across the date line. The production package installed in an isolated Signal K instance. The hardware receiver and physical Safari devices still require commissioning.

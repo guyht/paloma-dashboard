@@ -1,5 +1,11 @@
 <script lang="ts">
-  import { recent, relativeMotion, type Point, type Target } from './traffic';
+  import {
+    recent,
+    targetState,
+    relativeMotion,
+    type Point,
+    type Target,
+  } from './traffic';
   import { formatReading } from './telemetry';
   let {
     targets,
@@ -47,15 +53,30 @@
       onclick={() => onselect(entry.id)}
     >
       {entry.name}<small>
-        {recent(entry.time, now) ? 'Current' : 'Stale fix'}
+        {targetState(entry, now)}
       </small>
     </button>
   {:else}<p>Awaiting vessel reports</p>{/each}
   {#if target}
     <section class="instrument-group">
       <h2>{target.name}</h2>
+      <p>
+        {[
+          target.shipType,
+          target.callsign,
+          target.mmsi && 'MMSI ' + target.mmsi,
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+      </p>
+      <p>
+        {targetState(target, now)} · Position {Math.max(
+          0,
+          Math.floor((now - target.time) / 1000),
+        )} s ago
+      </p>
       <dl>
-        {#each [['Range', metrics ? (metrics.range / 1852).toFixed(2) + ' nm' : '—'], ['CPA', metrics?.cpa !== undefined ? (metrics.cpa / 1852).toFixed(2) + ' nm' : '—'], ['TCPA', metrics?.seconds !== undefined ? Math.round(metrics.seconds / 60) + ' min' : '—'], ['Speed', formatReading(target.speed, 'kn') + ' kn'], ['Course', formatReading(target.course, '°T') + '°T']] as [name, value]}
+        {#each [['Range', metrics ? (metrics.range / 1852).toFixed(2) + ' nm' : '—'], ['Bearing true', metrics?.bearing === undefined ? '—' : (Math.round(metrics.bearing) % 360) + '°T'], ['CPA', metrics?.cpa !== undefined ? (metrics.cpa / 1852).toFixed(2) + ' nm' : '—'], ['TCPA', metrics?.seconds !== undefined ? Math.round(metrics.seconds / 60) + ' min' : '—'], ['Speed', formatReading(target.speed, 'kn') + ' kn'], ['Course', formatReading(target.course, '°T') + '°T']] as [name, value]}
           <div>
             <dt>{name}</dt>
             <dd>{value}</dd>

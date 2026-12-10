@@ -3,6 +3,9 @@ export type Point = [number, number];
 export interface Target {
   id: string;
   name: string;
+  mmsi?: string;
+  callsign?: string;
+  shipType?: string;
   position: Point;
   time: number;
   speed?: number;
@@ -12,6 +15,13 @@ const limit = 180000;
 export function recent(time: number, now: number) {
   return now - time >= -2000 && now - time < limit;
 }
+export function targetState(target: Target, now: number) {
+  if (!recent(target.time, now)) return 'Stale fix';
+  if (target.speed === undefined || target.speed < 0) return 'Motion unknown';
+  if (target.speed < (0.5 * 1852) / 3600) return 'Stationary';
+  return target.course === undefined ? 'Motion unknown' : 'Moving';
+}
+
 export function targetsFrom(
   samples: Record<string, Samples>,
   now: number,
@@ -30,9 +40,19 @@ export function targetsFrom(
         ? node.value
         : undefined;
     }
+    const text = (value: unknown) =>
+      typeof value === 'string' ? value.trim() || undefined : undefined;
+    const type = fields['design.aisShipType']?.value as {
+      name?: unknown;
+    } | null;
+    const ident = String(fields.mmsi?.value ?? '');
     result.push({
       id,
-      name: String(fields.name?.value || id.replace(/^vessels\./, '')),
+      name: text(fields.name?.value) ?? id.replace(/^vessels\./, ''),
+      mmsi: /^\d{9}$/.test(ident) ? ident : id.match(/:mmsi:(\d{9})$/)?.[1],
+      callsign: text(fields['communication.callsignVhf']?.value),
+      shipType:
+        text(fields['design.aisShipType.name']?.value) ?? text(type?.name),
       position,
       time: fix.time,
       speed: motion('navigation.speedOverGround'),
@@ -59,20 +79,25 @@ export function relativeMotion(
     Math.cos(((target[1] + own[1]) * rad) / 2);
   const north = (target[1] - own[1]) * rad * earth;
   const range = Math.hypot(east, north);
+  const bearing =
+    range > 0 ? (Math.atan2(east, north) / rad + 360) % 360 : undefined;
   if (
     ownSpeed === undefined ||
     speed === undefined ||
+    speed < 0 ||
+    ownSpeed < 0 ||
     ownCourse === undefined ||
     course === undefined
   )
-    return { range };
+    return { range, bearing };
   const vx = speed * Math.sin(course) - ownSpeed * Math.sin(ownCourse),
     vy = speed * Math.cos(course) - ownSpeed * Math.cos(ownCourse);
   const square = vx * vx + vy * vy;
-  if (square < 0.0001) return { range };
+  if (square < 0.0001) return { range, bearing };
   const seconds = Math.max(0, -(east * vx + north * vy) / square);
   return {
     range,
+    bearing,
     seconds,
     cpa: Math.hypot(east + vx * seconds, north + vy * seconds),
   };

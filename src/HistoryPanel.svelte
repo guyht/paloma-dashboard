@@ -6,7 +6,7 @@
   import {
     readTracks,
     downloadTrip,
-    distanceRun,
+    trackSummary,
     type RecordPoint,
   } from './records';
   import { formatReading, instrumentGroups } from './telemetry';
@@ -106,6 +106,15 @@
         : (matched?.track ?? []),
     ),
     record = $derived(rows[matched?.sample ?? index]);
+  const summary = $derived(trackSummary(rows));
+  const trackTime = (time: number) =>
+    new Date(time).toLocaleString(undefined, {
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    });
   $effect(() => {
     ontrack(rows, matched?.sample ?? index);
   });
@@ -154,11 +163,41 @@
         {rows}
         onupdated={() => reloadTracks(vessel)}
       />{/key}{/if}
-  <p>
-    <b>{distanceRun(rows).toFixed(2)} nm</b> · {Math.round(
-      (rows.at(-1)!.time - rows[0].time) / 60000,
-    )} min
-  </p>
+  {#if instant === undefined}
+    <dl class="track-summary" aria-label="Track summary">
+      <div>
+        <dt>Distance</dt>
+        <dd>{summary.distance.toFixed(2)} nm</dd>
+      </div>
+      <div>
+        <dt>Duration</dt>
+        <dd>
+          {Math.floor(summary.seconds / 3600)}:{String(
+            Math.floor(summary.seconds / 60) % 60,
+          ).padStart(2, '0')}:{String(summary.seconds % 60).padStart(2, '0')}
+        </dd>
+      </div>
+      <div>
+        <dt>Average SOG</dt>
+        <dd>{formatReading(summary.average, 'kn')} kn</dd>
+      </div>
+      <div>
+        <dt>Maximum SOG</dt>
+        <dd>{formatReading(summary.maximum, 'kn')} kn</dd>
+      </div>
+    </dl>
+    {#if summary.start !== undefined && summary.end !== undefined}
+      <p class="track-times">
+        Start · {trackTime(summary.start)}<br />Last fix · {trackTime(
+          summary.end,
+        )}
+      </p>
+    {/if}
+  {:else}<p>
+      <b>{summary.distance.toFixed(2)} nm</b> · {Math.round(
+        summary.seconds / 60,
+      )} min
+    </p>{/if}
   {#if !instant}<label>
       Recorded time<input
         type="range"
@@ -168,13 +207,7 @@
         bind:value={index}
       />
     </label>
-  {/if}{#if record}<p>Recorded · {new Date(record.time).toLocaleString()}</p>
-    <dl>
-      {#each instrumentGroups as group}{#each group.channels as [label, path, unit]}<div>
-            <dt>{label}</dt>
-            <dd>{formatReading(record.readings[path], unit)} {unit}</dd>
-          </div>{/each}{/each}
-    </dl>{/if}
+  {/if}
   <div class="plan-actions">
     <button
       hidden={!!instant}
@@ -187,6 +220,13 @@
       {playing ? 'Pause track' : 'Play track'}
     </button><button onclick={() => downloadTrip(rows)}>Export GPX</button>
   </div>
+  {#if record}<p>Recorded · {new Date(record.time).toLocaleString()}</p>
+    <dl>
+      {#each instrumentGroups as group}{#each group.channels as [label, path, unit]}<div>
+            <dt>{label}</dt>
+            <dd>{formatReading(record.readings[path], unit)} {unit}</dd>
+          </div>{/each}{/each}
+    </dl>{/if}
 {:else}<p>
     {fetching
       ? 'Loading recorded fixes'
@@ -194,3 +234,28 @@
         ? 'No recorded fix for this time'
         : 'Awaiting recorded positions'}
   </p>{/if}
+
+<style>
+  dl.track-summary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+    margin: 0.75rem 0;
+  }
+  dl.track-summary div {
+    display: block;
+    padding: 0.45rem 0.6rem;
+    border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+    border-radius: 6px;
+  }
+  dl.track-summary dt,
+  .track-times {
+    font-size: 0.78rem;
+  }
+  dl.track-summary dd {
+    margin: 0.2rem 0 0;
+    font-size: 1rem;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+  }
+</style>

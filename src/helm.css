@@ -828,3 +828,31 @@ main.night {
     color: #65beb1;
   }
 }
+
+.track-fix-label {
+  pointer-events: none;
+  padding: .18rem .4rem;
+  border: 1px solid #91a5a9;
+  border-radius: .3rem;
+  color: #f2f7f6;
+  background: #18282e;
+  font: 600 .68rem/1.4 ui-monospace, monospace;
+  white-space: nowrap;
+}
+
+.traffic-marker[data-motion='Stationary']::after {
+  inset: 7px;
+  clip-path: polygon(50% 0,100% 50%,50% 100%,0 50%);
+}
+.traffic-marker[data-motion='Motion unknown']::after {
+  inset: 7px;
+  clip-path: none;
+  border: 2px solid #ddf4f0;
+  background: transparent;
+  border-radius: 50%;
+}
+.traffic-marker[data-motion='Stale fix']::after {
+  inset: 6px;
+  background: linear-gradient(45deg, transparent 42%, #fff 43% 57%, transparent 58%), linear-gradient(-45deg, transparent 42%, #fff 43% 57%, transparent 58%);
+  clip-path: none;
+}

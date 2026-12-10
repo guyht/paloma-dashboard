@@ -118,6 +118,32 @@ export function distanceRun(rows: RecordPoint[]) {
     .slice(1)
     .reduce((sum, r, i) => sum + leg(rows[i].position, r.position).nm, 0);
 }
+export function trackSummary(rows: RecordPoint[]) {
+  const start = rows[0]?.time;
+  const end = rows.at(-1)?.time;
+  let total = 0,
+    peak = 0,
+    speedCount = 0;
+  for (const { readings } of rows) {
+    const speed = readings['navigation.speedOverGround'];
+    if (!Number.isFinite(speed) || speed < 0) continue;
+    total += speed;
+    peak = Math.max(peak, speed);
+    speedCount++;
+  }
+  return {
+    start,
+    end,
+    seconds:
+      start === undefined || end === undefined
+        ? 0
+        : Math.round((end - start) / 1000),
+    distance: distanceRun(rows),
+    average: speedCount ? total / speedCount : undefined,
+    maximum: speedCount ? peak : undefined,
+  };
+}
+
 export function downloadTrip(rows: RecordPoint[]) {
   const points = rows.map(
     (r) =>

@@ -12,6 +12,7 @@
   } from 'maplibre-gl';
   import 'maplibre-gl/dist/maplibre-gl.css';
   import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+  import { formatReading } from './telemetry';
   import { savedTrackFeatures, speedBands } from './track-display';
   import type { RecordPoint } from './records';
   import { fields, limits, fieldGradient, type Overlay } from './weather';
@@ -22,7 +23,7 @@
   import { leg } from './routes.svelte';
   import type { RouteEditor } from './routes.svelte';
   import circle from '@turf/circle';
-  import { recent, type Target } from './traffic';
+  import { targetState, type Target } from './traffic';
   import type { Watch } from './anchor';
   import type { GeoJSONSource } from 'maplibre-gl';
   import { discoverCharts, type RasterChart } from './charts';
@@ -376,6 +377,40 @@
       maxZoom: points.length === 1 ? chart.getZoom() : 17,
     });
   }
+  $effect(() => {
+    const fix = replay[cursor];
+    if (!map || !coastReady || !browseTracks || !fix) return;
+    const label = document.createElement('span');
+    label.className = 'track-fix-label';
+    label.setAttribute('aria-label', 'Selected recorded fix');
+    const time = new Date(fix.time).toLocaleTimeString(undefined, {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    });
+    const speed = fix.readings['navigation.speedOverGround'];
+    const phase =
+      cursor === 0
+        ? 'Start'
+        : cursor === replay.length - 1
+          ? 'Last fix'
+          : 'Recorded';
+    label.textContent =
+      phase +
+      ' · ' +
+      time +
+      (Number.isFinite(speed) && speed >= 0
+        ? ' · ' + formatReading(speed, 'kn') + ' kn'
+        : '');
+    const marker = new Marker({
+      element: label,
+      anchor: 'bottom',
+      offset: [0, -10],
+    })
+      .setLngLat(fix.position)
+      .addTo(map);
+    return () => marker.remove();
+  });
   let framedTrip: number | undefined;
   $effect(() => {
     if (!map || !coastReady) return;
@@ -614,10 +649,15 @@
       }
       const element = marker.getElement();
       element.setAttribute('aria-label', 'Inspect ' + target.name);
-      element.classList.toggle('stale', !recent(target.time, now));
+      const motion = targetState(target, now);
+      element.dataset.motion = motion;
+      element.title = target.name + ' · ' + motion;
+      element.classList.toggle('stale', motion === 'Stale fix');
       marker
         .setLngLat(target.position)
-        .setRotation(((target.course ?? 0) * 180) / Math.PI)
+        .setRotation(
+          motion === 'Moving' ? ((target.course ?? 0) * 180) / Math.PI : 0,
+        )
         .addTo(map);
     }
   });

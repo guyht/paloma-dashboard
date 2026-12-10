@@ -118,11 +118,16 @@ export function connect(
               if (
                 ![
                   'name',
+                  'mmsi',
+                  'design.aisShipType',
+                  'design.aisShipType.name',
+                  'communication.callsignVhf',
                   'navigation.position',
                   'navigation.speedOverGround',
                   'navigation.courseOverGroundTrue',
                 ].includes(field.path) ||
                 !Number.isFinite(time) ||
+                time > Date.now() + 2000 ||
                 time < (fields[field.path]?.time ?? 0)
               )
                 continue;

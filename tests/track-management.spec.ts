@@ -52,7 +52,19 @@ test('rename a local trip, export its name and confirm deletion of that trip alo
   await open();
   await trips.selectOption(first);
   await expect(trips.locator('option:checked')).toContainText(name);
+  const summary = panel.getByLabel('Track summary');
+  await expect(summary).toContainText('0:00:20');
+  await expect(summary).toContainText('5.8 kn');
+  await expect(summary).toContainText('7.8 kn');
   await expect(page.getByLabel('Track speed legend')).toBeVisible();
+  const cursorLabel = page.getByLabel('Selected recorded fix');
+  await expect(cursorLabel).toContainText('Start');
+  await panel.getByLabel('Recorded time').fill('2');
+  await expect(cursorLabel).toContainText('Last fix');
+  await expect(cursorLabel).toContainText('7.8 kn');
+  await panel.getByLabel('Recorded time').fill('1');
+  await expect(cursorLabel).toContainText('5.8 kn');
+  await summary.scrollIntoViewIfNeeded();
   await captureChart(page, 'tracks-' + info.project.name);
   const download = page.waitForEvent('download');
   await panel.getByRole('button', { name: 'Export GPX' }).click();
@@ -128,4 +140,26 @@ test('group consecutive speed bands and cross the date line on the short arc', a
     ],
   });
   expect(result.features[1].properties?.colour).toBe('#76828a');
+});
+
+test('summarise valid recorded SOG including stops and retain missing speed', async () => {
+  const { trackSummary } = await import('../src/records');
+  const rows = [undefined, 0, -1, 4].map((speed, i): RecordPoint => ({
+    vessel: 'test',
+    time: 10000 * i,
+    position: [0, 0],
+    readings:
+      speed === undefined ? {} : { 'navigation.speedOverGround': speed },
+  }));
+  expect(trackSummary(rows)).toMatchObject({
+    seconds: 30,
+    distance: 0,
+    average: 2,
+    maximum: 4,
+  });
+  expect(trackSummary(rows.slice(0, 1))).toMatchObject({
+    seconds: 0,
+    average: undefined,
+    maximum: undefined,
+  });
 });

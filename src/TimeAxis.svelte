@@ -110,6 +110,7 @@
         {jump > 0 ? '+' : '−'}{Math.abs(jump)} h
       </button>
     {/each}
+    <button disabled={offset === 48} onclick={() => selectHour(48)}>48 h</button>
     {#if offset !== 0}<button
         onclick={() => {
           selectHour(0);

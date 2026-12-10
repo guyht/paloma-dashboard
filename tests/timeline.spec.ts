@@ -133,6 +133,10 @@ test('step through recorded and forecast hours within the timeline limits', asyn
   await jump('+24 h').click();
   await expect(slider).toHaveValue('48');
   await expect(jump('+6 h')).toBeDisabled();
+  await expect(jump('48 h')).toBeDisabled();
+  await slider.fill('-12');
+  await jump('48 h').click();
+  await expect(slider).toHaveValue('48');
   await captureChart(page, 'timeline-jumps-' + info.project.name);
   await jump('Back to now').click();
   await expect(slider).toHaveValue('0');

@@ -719,3 +719,7 @@ History offers the last seven days or a specific recorded UTC start date. The tr
 ### Iteration 96 · retain the selected track date
 
 When the selected voyage disappears after deletion or reload, History selects another voyage from the same UTC date. Removing the final voyage for that date returns the picker to Last 7 days. Four Chromium viewport checks passed, along with type checking, the production build and preview index verification. [Screenshots](evidence/iteration-96/)
+
+### Iteration 97 · jump to the end of the forecast
+
+Weather’s 48 h control selects the end of the forecast from any timeline position. The responsive regression jumps there from recorded history, checks the end limit and returns to live time. Four Chromium viewport checks passed, along with type checking, the production build and preview index verification. [Screenshots](evidence/iteration-97/)

@@ -16,6 +16,8 @@ interface Log extends DBSchema {
     indexes: { time: number };
   };
 }
+export const trackStartDate = (time: number) => new Date(time).toISOString().slice(0, 10);
+
 export const recordingInterval = 10000;
 export const maxFixInterval = 3 * recordingInterval;
 

@@ -9,6 +9,7 @@
   import {
     readTracks,
     trackSummary,
+    trackStartDate,
     type RecordPoint,
   } from './records';
   import { formatReading, instrumentGroups } from './telemetry';
@@ -31,6 +32,7 @@
   } = $props();
   let tracks = $state.raw<RecordPoint[][]>([]),
     trip = $state<number>(),
+    date = $state(''),
     index = $state(0),
     playing = $state(false),
     error = $state('');
@@ -42,7 +44,9 @@
       if (revision !== loadRevision) return;
       tracks = result;
       if (!result.some((track) => track[0].time === trip)) {
-        trip = result[0]?.[0].time;
+        const sameDay = date && result.find(track => trackStartDate(track[0].time) === date);
+        if (!sameDay) date = '';
+        trip = (sameDay || result[0])?.[0].time;
         index = 0;
         playing = false;
       }
@@ -161,6 +165,7 @@
     <TrackPicker
       {tracks}
       selected={trip}
+      bind:date
       onselect={(start) => {
         if (trip === start) return;
         trip = start;

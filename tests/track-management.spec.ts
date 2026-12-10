@@ -20,13 +20,17 @@ test('rename a local trip, export its name and confirm deletion of that trip alo
   await open();
   const startTime = await page.evaluate(async () => {
     const vessel = await (await fetch('/signalk/v1/api/self')).json();
-    const start = Math.floor((Date.now() - 86400000) / 10000) * 10000;
+    const start = Math.floor(Date.now() / 86400000) * 86400000 - 12 * 3600000;
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const req = indexedDB.open('paloma-helm-recordings');
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);
     });
     const tx = db.transaction('points', 'readwrite');
+    tx.objectStore('points').put({
+      vessel, time: start - 3600000, position: [-79.94, 9.37],
+      readings: {}, trackName: 'Earlier survey',
+    });
     for (let i = 0; i < 3; i++)
       tx.objectStore('points').put({
         vessel,
@@ -49,12 +53,12 @@ test('rename a local trip, export its name and confirm deletion of that trip alo
   const recorded = trips.getByRole('button', { name: /Approach survey/ });
   const date = panel.getByLabel('Start date (UTC)');
   await date.selectOption(new Date(startTime).toISOString().slice(0, 10));
-  await expect(trips.getByRole('button')).toHaveCount(1);
+  await expect(trips.getByRole('button')).toHaveCount(2);
   await expect(selected).toContainText('Approach survey');
   await date.scrollIntoViewIfNeeded();
   await captureChart(page, 'track-date-' + info.project.name);
   await date.selectOption('');
-  await expect(trips.getByRole('button')).toHaveCount(2);
+  await expect(trips.getByRole('button')).toHaveCount(3);
   if (info.project.use.hasTouch) await recorded.tap();
   else await recorded.click();
   await panel.getByRole('button', { name: 'Rename track' }).click();
@@ -161,6 +165,8 @@ test('rename a local trip, export its name and confirm deletion of that trip alo
     };
   }, gpx);
   expect(exported).toEqual({ name, segments: [2, 1], elapsed: [0, 10000, 80000] });
+  const day = new Date(startTime).toISOString().slice(0, 10);
+  await date.selectOption(day);
   await panel.getByRole('button', { name: 'Delete track' }).click();
   await panel.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(selected).toContainText(name);
@@ -170,7 +176,14 @@ test('rename a local trip, export its name and confirm deletion of that trip alo
   ).toBeVisible();
   await panel.getByRole('button', { name: 'Confirm delete' }).click();
   await expect(trips.getByRole('button')).toHaveCount(1);
-  await expect(selected).not.toContainText(name);
+  await expect(date).toHaveValue(day);
+  await expect(selected).toContainText('Earlier survey');
+  await selected.scrollIntoViewIfNeeded();
+  await captureChart(page, 'same-day-track-' + info.project.name);
+  await panel.getByRole('button', { name: 'Delete track' }).click();
+  await panel.getByRole('button', { name: 'Confirm delete' }).click();
+  await expect(date).toHaveValue('');
+  await expect(selected).not.toContainText('Earlier survey');
   await page.reload();
   await open();
   await expect(trips.getByRole('button')).toHaveCount(1);

@@ -1,14 +1,16 @@
 <script lang="ts">
-  import { trackSummary, type RecordPoint } from './records';
+  import { trackStartDate, trackSummary, type RecordPoint } from './records';
   import { formatReading } from './telemetry';
 
   let {
     tracks,
     selected,
+    date = $bindable(),
     onselect,
   }: {
     tracks: RecordPoint[][];
     selected?: number;
+    date: string;
     onselect: (start: number) => void;
   } = $props();
   const clock = new Intl.DateTimeFormat('en-GB', {
@@ -21,20 +23,18 @@
   const trips = $derived(
     tracks.map((rows) => ({
       start: rows[0].time,
-      day: new Date(rows[0].time).toISOString().slice(0, 10),
+      day: trackStartDate(rows[0].time),
       times: clock.formatRange(rows[0].time, rows.at(-1)!.time),
       name: rows.at(-1)!.trackName ?? 'Recorded track',
       fixes: rows.length,
       summary: trackSummary(rows),
     })),
   );
-  let filterByDate = $state(false);
   const dates = $derived([...new Set(trips.map(trip => trip.day))]);
-  const date = $derived(filterByDate ? trips.find(trip => trip.start === selected)?.day : undefined);
   const visibleTrips = $derived(date ? trips.filter(trip => trip.day === date) : trips);
 
   function chooseDate(day: string) {
-    filterByDate = !!day;
+    date = day;
     if (!day || trips.some(trip => trip.start === selected && trip.day === day)) return;
     const first = trips.find(trip => trip.day === day);
     if (first) onselect(first.start);
@@ -48,7 +48,7 @@
 <h2>Saved tracks</h2>
 <label>
   Start date (UTC)
-  <select value={date ?? ''} onchange={event => chooseDate(event.currentTarget.value)}>
+  <select value={date} onchange={event => chooseDate(event.currentTarget.value)}>
     <option value="">Last 7 days</option>
     {#each dates as day}<option value={day}>{day}</option>{/each}
   </select>

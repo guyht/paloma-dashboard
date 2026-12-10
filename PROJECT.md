@@ -715,3 +715,7 @@ The selected fix label and History panel display recorded time in 24-hour UTC. T
 ### Iteration 95 · find saved tracks by UTC start date
 
 History offers the last seven days or a specific recorded UTC start date. The track count and distance reflect the visible voyages. Choosing a date selects a matching voyage for replay, and returning to the full list retains that selection. Four Chromium checks passed across desktop, both iPad orientations and phone. Type checking, production build and preview index verification passed. [Screenshots](evidence/iteration-95/)
+
+### Iteration 96 · retain the selected track date
+
+When the selected voyage disappears after deletion or reload, History selects another voyage from the same UTC date. Removing the final voyage for that date returns the picker to Last 7 days. Four Chromium viewport checks passed, along with type checking, the production build and preview index verification. [Screenshots](evidence/iteration-96/)

@@ -51,6 +51,7 @@
     pressure = $state.raw<Overlay['pressure']>(),
     pressureError = $state(''),
     error = $state('');
+  let frameAttempt = $state(0);
   const fieldGroups = [
     {
       name: 'Wind and air',
@@ -177,13 +178,14 @@
     };
   });
   $effect(() => {
+    frameAttempt;
     const l = layer,
       i = index;
     grid = undefined;
     error = '';
     if (!l || !l.frames[i] || beyond) return;
     const cancel = new AbortController();
-    loadFrame(l, i, cancel.signal)
+    loadFrame(l, i, AbortSignal.any([cancel.signal, AbortSignal.timeout(8000)]))
       .then((data) => {
         if (!cancel.signal.aborted) {
           grid = data;
@@ -347,9 +349,13 @@
         fields[field]
       : beyond
         ? '—'
-        : point
-          ? 'No coverage'
-          : '—'}
+        : !point
+          ? '—'
+          : grid
+            ? 'No coverage'
+            : error
+              ? 'Unavailable'
+              : 'Loading…'}
   </strong>
   {#if bearing !== null}
     <p>{field === 'wind' ? 'Wind from' : 'Current toward'} {bearing}° true</p>
@@ -418,4 +424,9 @@
       </small>{/if}
   {/if}
 {/if}
-{#if error}<p role="status">{error}</p>{/if}
+{#if error}
+  <p role="status">{error}</p>
+  {#if layer && !beyond}
+    <button onclick={() => frameAttempt++}>Retry frame</button>
+  {/if}
+{/if}

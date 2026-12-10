@@ -731,3 +731,7 @@ The weather field opacity control shows its percentage and retains its setting i
 ### Iteration 99 · compare conditions at a picked wind forecast point
 
 The wind inspector samples configured wave height, precipitation and pressure alongside gusts at the picked location. Each reading uses the selected valid time and checks the model issue when both feeds supply it. A regression exercised matching pressure and waves, a different precipitation run, and a missing pressure frame after scrubbing. Four Chromium viewport checks passed, along with type checking, the production build and preview index verification. [Screenshots](evidence/iteration-99/)
+
+### Iteration 100 · retry the selected weather frame
+
+The inspector distinguishes loading, a failed frame request and a loaded grid with no reading at the chosen point. Retry frame requests the current selection again. The outage regression uses a cached frame, selects an uncached hour during a simulated outage, restores the feed and retries at the same hour. All four Chromium viewport checks passed, along with type checking, the production build and preview index verification. [Screenshots](evidence/iteration-100/)

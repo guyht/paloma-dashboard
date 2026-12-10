@@ -1,8 +1,10 @@
 import { test, expect } from '@playwright/test';
 
+import { captureChart } from './capture';
+
 test('reuse the visited forecast frame during a feed outage', async ({
   page,
-}) => {
+}, info) => {
   await page.goto('/');
   async function openWeather() {
     await page.getByRole('button', { name: 'Pages' }).click();
@@ -19,4 +21,13 @@ test('reuse the visited forecast frame during a feed outage', async ({
   await panel.getByLabel('Viewing time').fill('12');
   await expect(panel).toContainText('Weather frame unavailable');
   await expect(panel.getByLabel('Direction arrows')).toHaveCount(0);
+  await expect(panel.locator('strong')).toHaveText('Unavailable');
+  const retry = panel.getByRole('button', { name: 'Retry frame' });
+  await retry.scrollIntoViewIfNeeded();
+  await captureChart(page, 'frame-retry-' + info.project.name);
+  await page.unroute('**/weather/**');
+  await retry.click();
+  await expect(panel.locator('strong')).toHaveText(/^\d+\.\d kn$/);
+  await expect(retry).toHaveCount(0);
+  await expect(panel.getByLabel('Viewing time')).toHaveValue('12');
 });

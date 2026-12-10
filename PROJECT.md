@@ -255,3 +255,13 @@ The route editor keeps unsaved names and chart coordinates in the current browse
 | [Recovered route](evidence/iteration-21/recovered-desktop.png) | [Recovered route](evidence/iteration-21/recovered-ipad-landscape.png) | [Recovered route](evidence/iteration-21/recovered-ipad-portrait.png) | [Recovered route](evidence/iteration-21/recovered-phone.png) |
 
 Twenty route checks passed across four Chromium viewport profiles. Coverage includes invalid stored geometry, recovery, discard and saving a copy while preserving the source route. The production package passed its isolated Signal K installation check.
+
+### Iteration 22 · forecast and recorded playback
+
+The shared timeline holds Now one third of the way along its 72-hour range. Scrubbing displays the selected UTC weekday, date and time alongside the relative offset. Forecast playback passes through +48 h, returns to Now and advances again. Recorded playback stops at Now. Moving the slider pauses either sequence, and Back to now appears whenever the selection is away from the live edge.
+
+| Desktop | iPad landscape | iPad portrait | Phone |
+|---|---|---|---|
+| [Weather timeline](evidence/iteration-22/forecast-clock-desktop.png) | [Weather timeline](evidence/iteration-22/forecast-clock-ipad-landscape.png) | [Weather timeline](evidence/iteration-22/forecast-clock-ipad-portrait.png) | [Weather timeline](evidence/iteration-22/forecast-clock-phone.png) |
+
+All 48 timeline, forecast, lightning and satellite checks passed across four Chromium viewport profiles. Svelte reported zero errors and warnings. The release package installed and rendered successfully on the isolated Signal K bench.

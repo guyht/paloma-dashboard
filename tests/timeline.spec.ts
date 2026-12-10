@@ -74,3 +74,32 @@ test('inspect a server-recorded fix and its matching instruments', async ({
     page.getByLabel('Vessel position', { exact: true }),
   ).toBeVisible();
 });
+
+test('forecast playback loops and recorded playback stops at now', async ({
+  page,
+}, info) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Pages' }).click();
+  await page.getByRole('button', { name: 'Weather', exact: true }).click();
+  const timeline = page.getByRole('region', {
+    name: 'Weather and history timeline',
+  });
+  const slider = timeline.getByLabel('Viewing time');
+  const play = timeline.getByRole('button', { name: 'Play', exact: true });
+  const back = timeline.getByRole('button', { name: 'Back to now' });
+  await expect(back).toHaveCount(0);
+  await slider.fill('48');
+  await expect(timeline.locator('time')).toContainText('UTC');
+  await play.click();
+  await expect(slider).toHaveValue('0');
+  await expect(slider).toHaveValue('3');
+  await slider.fill('15');
+  await expect(play).toBeVisible();
+  await captureChart(page, 'forecast-clock-' + info.project.name);
+  await slider.fill('-1');
+  await play.click();
+  await expect(slider).toHaveValue('0');
+  await expect(play).toBeVisible();
+  await expect(back).toHaveCount(0);
+  await expect(timeline.locator('time')).toHaveCount(0);
+});

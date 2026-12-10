@@ -319,7 +319,7 @@
                 Back to live
               </button>{/if}
           </div>
-          <TimeAxis {offset} onchange={scrub} />
+          <TimeAxis {offset} instant={selectedInstant} onchange={scrub} />
           {#if page === 'History'}<HistoryPanel
               field={weatherViews[mode].field}
               onoverlay={(o) => (overlay = o)}

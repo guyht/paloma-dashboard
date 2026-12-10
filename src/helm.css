@@ -676,8 +676,10 @@ main.night {
   padding: 0.5rem 0;
 }
 .axis-scale {
-  display: grid;
-  grid-template-columns: 1fr 2fr auto;
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  margin: 0 8px 8px;
   color: inherit;
   font:
     0.75rem ui-monospace,
@@ -703,8 +705,22 @@ main.night {
   min-height: 32px;
   accent-color: #287e75;
 }
-.axis-scale {
-  margin-bottom: 8px;
+.axis-scale span:nth-child(2) {
+  position: absolute;
+  left: 33.3333%;
+  transform: translateX(-50%);
+}
+.axis-scale span:nth-child(2)::before {
+  content: '';
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  height: 5px;
+  border-left: 1px solid currentColor;
+}
+.time-axis time {
+  display: block;
+  font: 0.78rem ui-monospace, monospace;
 }
 .weather-panel summary {
   cursor: pointer;

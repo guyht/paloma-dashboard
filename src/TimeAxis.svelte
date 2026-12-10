@@ -1,8 +1,19 @@
 <script lang="ts">
   let {
     offset,
+    instant,
     onchange,
-  }: { offset: number; onchange: (hours: number) => void } = $props();
+  }: { offset: number; instant?: number; onchange: (hours: number) => void } =
+    $props();
+  const dateFormat = new Intl.DateTimeFormat('en-GB', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'UTC',
+    hourCycle: 'h23',
+  });
   let playing = $state(false);
   $effect(() => {
     if (!playing) return;
@@ -14,7 +25,7 @@
           : hours >= 48
             ? 0
             : Math.min(48, hours + 3);
-      if (next === 0) playing = false;
+      if (hours < 0 && next === 0) playing = false;
       onchange(next);
     }, 900);
     return () => clearTimeout(t);
@@ -26,6 +37,11 @@
     Viewing time {offset === 0
       ? '· Now'
       : (offset > 0 ? '+' : '') + offset + ' h'}
+    {#if instant !== undefined}
+      <time datetime={new Date(instant).toISOString()}>
+        {dateFormat.format(instant)} UTC
+      </time>
+    {/if}
     <input
       aria-label="Viewing time"
       aria-valuetext={offset === 0
@@ -49,13 +65,13 @@
     <button onclick={() => (playing = !playing)}>
       {playing ? 'Pause' : 'Play'}
     </button>
-    <button
-      onclick={() => {
-        playing = false;
-        onchange(0);
-      }}
-    >
-      Back to now
-    </button>
+    {#if offset !== 0}<button
+        onclick={() => {
+          playing = false;
+          onchange(0);
+        }}
+      >
+        Back to now
+      </button>{/if}
   </div>
 </section>

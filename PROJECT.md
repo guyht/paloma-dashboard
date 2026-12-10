@@ -955,3 +955,7 @@ The live simulator on port 5174 includes a moored harbour launch and the moving 
 ### Iteration 155 · identify the selected vessel on the chart
 
 Selecting an AIS contact outlines its chart marker and labels it with the vessel name. The label follows selection changes, flags a stale fix and clears when the inspector closes. All 40 traffic checks passed across four Chromium layouts. Type checking and the production build passed. [Live preview screenshots](evidence/iteration-155/)
+
+### Iteration 156 · UTC hours on the weather and history timeline
+
+The shared timeline marks UTC hours at six-hour intervals above the date labels. The ticks use the cursor's reference instant while scrubbing. The timeline regression passed on desktop, iPad landscape, iPad portrait and phone Chromium profiles. Type checking and the production build passed. [Screenshots](evidence/iteration-156/)

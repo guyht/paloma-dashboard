@@ -22,6 +22,19 @@
   });
   // Use the same reference instant as the cursor while inspecting a frame.
   const start = $derived((instant === undefined ? now : instant - offset * hourMs) - dayMs);
+  const hourTicks = $derived.by(() => {
+    const interval = 6 * hourMs;
+    const duration = 3 * dayMs;
+    const ticks = [];
+    for (let time = Math.ceil(start / interval) * interval; time < start + duration; time += interval) {
+      const percent = 100 * (time - start) / duration;
+      // Allow room at both ends for the centered two-digit labels.
+      if (percent >= 2 && percent <= 98) {
+        ticks.push({ percent, label: String(new Date(time).getUTCHours()).padStart(2, '0') });
+      }
+    }
+    return ticks;
+  });
   const days = $derived.by(() => {
     const end = start + 3 * dayMs;
     const segments = [];
@@ -114,6 +127,11 @@
   </label>
   <div class="axis-scale">
     <span>−24 h</span><span>Now</span><span>+48 h</span>
+  </div>
+  <div class="axis-hours" role="group" aria-label="Timeline hours in UTC">
+    {#each hourTicks as tick}
+      <span style:left={tick.percent + '%'}>{tick.label}</span>
+    {/each}
   </div>
   <div class="axis-days" role="group" aria-label="Timeline dates in UTC">
     {#each days as segment (segment.day)}

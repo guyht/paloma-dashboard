@@ -18,6 +18,12 @@ test('scrub across recorded and forecast time while keeping the live vessel', as
   await axis.fill('-8');
   const today = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', timeZone: 'UTC' }).format(Date.now());
   await expect(dates).toContainText(today);
+  const hours = page.getByRole('group', { name: 'Timeline hours in UTC' }).locator('span');
+  const labels = await hours.allTextContents();
+  expect(labels.length).toBeGreaterThanOrEqual(11);
+  for (let i = 1; i < labels.length; i++) {
+    expect(Number(labels[i])).toBe((Number(labels[i - 1]) + 6) % 24);
+  }
   await expect(axis).toBeFocused();
   await expect(page.getByText('No recorded fix for this time')).toBeVisible();
   await expect(boat).toBeVisible();

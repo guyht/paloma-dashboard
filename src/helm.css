@@ -740,6 +740,24 @@ main.night {
     monospace;
 }
 
+.axis-hours {
+  position: relative;
+  height: 1.35rem;
+  margin-inline: 8px;
+  font: 0.7rem ui-monospace, monospace;
+}
+.axis-hours span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+.axis-hours span::before {
+  content: '';
+  display: block;
+  height: 3px;
+  width: 1px;
+  margin: 0 auto 2px;
+  background: currentColor;
+}
 .axis-days {
   display: flex;
   margin: 0 8px 8px;

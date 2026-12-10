@@ -265,12 +265,8 @@
         </p>
       {/if}
     {/if}
-    <TideCurve {series} {now} {datum} />
-    {#each upcoming.slice(0, 6) as e}<p>
-        <b>{e.high ? 'High' : 'Low'} · {e.level.toFixed(2)} m</b> · {new Date(
-          e.time,
-        ).toLocaleString(undefined, { timeZone: 'UTC' })} UTC
-      </p>{/each}<small>
+    <TideCurve {series} {events} {now} {datum} />
+    <small>
       {selectedSite?.attribution}
     </small>
   {:else}<p role="status">

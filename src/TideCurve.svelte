@@ -1,13 +1,31 @@
 <script lang="ts">
   import { tideAt, type Level } from './tides';
 
-  let { series, now, datum }: { series: Level[]; now: number; datum: string } =
-    $props();
+  let {
+    series,
+    events,
+    now,
+    datum,
+  }: {
+    series: Level[];
+    events: (Level & { high: boolean })[];
+    now: number;
+    datum: string;
+  } = $props();
   let picked = $state<number>();
   const start = $derived(Date.parse(series[0].time));
   const end = $derived(Date.parse(series[series.length - 1].time));
   const points = $derived(
     series.map((p) => ({ time: Date.parse(p.time), height: p.level })),
+  );
+  const extremes = $derived(
+    events.map((event) => ({ ...event, instant: Date.parse(event.time) })),
+  );
+  const plotted = $derived(
+    extremes.filter((event) => event.instant >= start && event.instant <= end),
+  );
+  const upcoming = $derived(
+    extremes.filter((event) => event.instant >= now).slice(0, 6),
   );
   const bounds = $derived.by(() => {
     let min = Infinity,
@@ -15,6 +33,10 @@
     for (const point of points) {
       min = Math.min(min, point.height);
       max = Math.max(max, point.height);
+    }
+    for (const event of plotted) {
+      min = Math.min(min, event.level);
+      max = Math.max(max, event.level);
     }
     return { min, max };
   });
@@ -39,7 +61,10 @@
   );
   const time = $derived(picked ?? now);
   const visible = $derived(time >= start && time <= end);
-  const height = $derived(tideAt(series, time)?.height);
+  const selectedEvent = $derived(
+    plotted.find((event) => event.instant === picked),
+  );
+  const height = $derived(selectedEvent?.level ?? tideAt(series, time)?.height);
   const sliderTime = $derived(Math.min(end, Math.max(start, time)));
   const format = new Intl.DateTimeFormat('en-GB', {
     weekday: 'short',
@@ -62,6 +87,19 @@
     <text x="300" y="100" text-anchor="end">{format.format(end)} UTC</text>
   </g>
   <path d={path} fill="none" stroke="#37768c" stroke-width="2" />
+  {#each plotted as event}
+    <g transform={'translate(' + x(event.instant) + ' ' + y(event.level) + ')'}>
+      <title>
+        {event.high ? 'High' : 'Low'} · {format.format(event.instant)} UTC · {event.level.toFixed(
+          2,
+        )} m
+      </title>
+      <circle r="2.6" fill="currentColor" />
+      <text text-anchor="middle" y={event.high ? 13 : -6} fill="currentColor">
+        {event.high ? 'H' : 'L'}
+      </text>
+    </g>
+  {/each}
   {#if visible}
     <line
       x1={x(time)}
@@ -103,7 +141,14 @@
 </label>
 {#if picked !== undefined}
   <p aria-live="polite">
-    <b>{format.format(time)} UTC</b> · {height === undefined
+    <b>
+      {selectedEvent
+        ? selectedEvent.high
+          ? 'High · '
+          : 'Low · '
+        : ''}{format.format(time)} UTC
+    </b>
+    · {height === undefined
       ? 'No prediction for this time'
       : height.toFixed(2) + ' m above ' + datum}
   </p>
@@ -112,7 +157,41 @@
   </div>
 {/if}
 
+{#if upcoming.length}
+  <h2>Upcoming highs and lows</h2>
+  <div class="extreme-list">
+    {#each upcoming as event}
+      <button
+        disabled={event.instant < start || event.instant > end}
+        aria-pressed={event.instant === picked}
+        onclick={() => (picked = event.instant)}
+      >
+        <strong>
+          {event.high ? 'High' : 'Low'} · {event.level.toFixed(2)} m
+        </strong>
+        <span>{format.format(event.instant)} UTC</span>
+      </button>
+    {/each}
+  </div>
+{/if}
+
 <style>
+  .extreme-list {
+    display: grid;
+    gap: 4px;
+  }
+  .extreme-list button {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px;
+    align-items: center;
+    min-height: 44px;
+  }
+  .extreme-list button[aria-pressed='true'] {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
+  }
   svg {
     width: 100%;
     max-height: 130px;

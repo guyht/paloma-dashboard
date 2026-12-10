@@ -651,3 +651,7 @@ Selecting a departure in the comparison table updates the departure selector, ar
 ### Iteration 79 · predicted daily tide range
 
 The Tides page reports the difference between the selected station’s highest predicted high and lowest predicted low for the UTC day. It includes events before the current time and shows “Unavailable” when either extreme is missing. Eight focused Chromium checks passed across four layouts, including UTC date boundaries, station selection and retry. Type checking, the production build and the preview response check passed. [Screenshots](evidence/iteration-79/)
+
+### Iteration 80 · high and low water on the tide curve
+
+The curve labels station-predicted high and low water. Selecting an upcoming event within the chart window moves the cursor to its exact UTC time and displays the station’s reported height above datum. Back to now restores the live cursor. Four focused Chromium scenarios passed across desktop, iPad landscape and portrait, and phone. Type checking, production build and preview response verification passed. [Screenshots](evidence/iteration-80/)

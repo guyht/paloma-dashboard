@@ -208,6 +208,15 @@ test('choose a nearby tide station, retry a failed prediction and retain the cho
   await expect(marker).toBeInViewport();
   await captureChart(page, 'tide-station-' + info.project.name);
   const scrubber = panel.getByRole('slider', { name: 'Inspect tide time' });
+  const high = panel.getByRole('button', { name: /^High ·/ }).first();
+  await high.click();
+  await expect(high).toHaveAttribute('aria-pressed', 'true');
+  await expect(panel.locator('[aria-live="polite"]')).toContainText('High ·');
+  await expect(curve.locator('title').first()).toContainText('UTC');
+  await curve.scrollIntoViewIfNeeded();
+  await captureChart(page, 'tide-turning-points-' + info.project.name);
+  await panel.getByRole('button', {name: 'Back to now'}).click();
+  await expect(high).toHaveAttribute('aria-pressed', 'false');
   await scrubber.fill('360');
   await expect(panel.locator('[aria-live="polite"]')).toContainText(
     'm above Simulated chart datum',

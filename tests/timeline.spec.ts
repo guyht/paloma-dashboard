@@ -46,9 +46,11 @@ test('inspect a server-recorded fix and its matching instruments', async ({
 }, info) => {
   let earlierOffset = -4;
   const laterOffset = 1;
+  let selectedTime = 0;
   await page.route('**/signalk/v2/api/history/values?**', (route) => {
     const q = new URL(route.request().url()).searchParams;
     const t = Date.parse(q.get('from')!) + 7200000;
+    selectedTime = t + (Math.abs(earlierOffset) <= laterOffset ? earlierOffset : laterOffset) * 1000;
     return route.fulfill({
       json: {
         context: q.get('context'),
@@ -92,6 +94,12 @@ test('inspect a server-recorded fix and its matching instruments', async ({
   await expect(
     page.locator('dd').filter({ hasText: /09° .*′ N · 079° .*′ W/ }),
   ).toBeVisible();
+  const chartFix = page.getByLabel('Selected recorded fix');
+  const expectedLabel = () => 'Recorded · ' + new Date(selectedTime).toLocaleString('en-GB', {
+    month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit',
+    timeZone: 'UTC', timeZoneName: 'short',
+  }) + ' · 6.6 kn';
+  await expect(chartFix).toHaveText(expectedLabel());
   const progress = page.getByText(/Track to selected fix/);
   await expect(progress).toHaveText('Track to selected fix · 2.39 nm · 20 min');
   const depthTrend = page.getByRole('img', { name: 'Depth below keel in the two hours before the recorded fix' });
@@ -104,9 +112,12 @@ test('inspect a server-recorded fix and its matching instruments', async ({
   earlierOffset = -laterOffset;
   await page.getByLabel('Viewing time').fill('-3');
   await expect(page.getByText('11.3 m', { exact: true })).toBeVisible();
+  await expect(chartFix).toHaveText(expectedLabel());
   await expect(
     page.getByLabel('Vessel position', { exact: true }),
   ).toBeVisible();
+  await page.getByLabel('Viewing time').fill('0');
+  await expect(chartFix).toHaveCount(0);
 });
 
 test('forecast playback loops and recorded playback stops at now', async ({

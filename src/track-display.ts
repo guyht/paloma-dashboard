@@ -1,6 +1,14 @@
 import { trackSegments, type RecordPoint } from './records';
 import type { Point } from './traffic';
 
+const fixClock = new Intl.DateTimeFormat('en-GB', {
+  month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
+  second: '2-digit', timeZone: 'UTC', timeZoneName: 'short',
+});
+export function trackTime(time: number) {
+  return fixClock.format(time);
+}
+
 export const speedBands = [
   { label: '< 3', colour: '#377796' },
   { label: '3–6', colour: '#18877e' },

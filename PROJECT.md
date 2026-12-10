@@ -867,3 +867,7 @@ Departure and leg arrival forecasts use the eastward and northward wind componen
 ### Iteration 133 · chart preview of waypoint coordinate edits
 
 Typed coordinates and chart picks now update the same draft position. A valid pair moves the chart marker immediately, an invalid pair clears it, and Cancel restores the selected saved point. Eight Chromium checks across four layouts covered coordinate entry, chart placement, cancellation, saving, GPX export and active-destination protection. Type checking, production build and simulator preview verification passed. [Screenshots](evidence/iteration-133/)
+
+### Iteration 134 · label the historical fix on the chart
+
+Scrubbing into recorded time displays the matched fix’s UTC date, time and available speed at its chart position. The timestamp formatter is shared with the recorded instrument panel. Returning to live clears the historical label. Eight Chromium scenarios across desktop, iPad landscape and portrait, and phone covered server history selection, return to live and saved-track replay. Production build, type checking and simulator preview verification passed. [Screenshots](evidence/iteration-134/)

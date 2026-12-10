@@ -13,7 +13,7 @@
   import 'maplibre-gl/dist/maplibre-gl.css';
   import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
   import { formatReading } from './telemetry';
-  import { savedTrackFeatures, speedBands } from './track-display';
+  import { savedTrackFeatures, speedBands, trackTime } from './track-display';
   import type { TideStation } from './tides';
   import type { RecordPoint } from './records';
   import { fields, scaleLabels, fieldGradient, weatherTime, type Overlay } from './weather';
@@ -595,16 +595,16 @@
   }
   $effect(() => {
     const fix = replay[cursor];
-    if (!map || !coastReady || !browseTracks || !fix) return;
+    if (!map || !coastReady || !fix) return;
     const label = document.createElement('span');
     label.className = 'track-fix-label';
     label.setAttribute('aria-label', 'Selected recorded fix');
-    const time = new Date(fix.time).toISOString().slice(11, 19) + ' UTC';
+    const time = browseTracks ? new Date(fix.time).toISOString().slice(11, 19) + ' UTC' : trackTime(fix.time);
     const speed = fix.readings['navigation.speedOverGround'];
     const phase =
-      cursor === 0
+      browseTracks && cursor === 0
         ? 'Start'
-        : cursor === replay.length - 1
+        : browseTracks && cursor === replay.length - 1
           ? 'Last fix'
           : 'Recorded';
     label.textContent =

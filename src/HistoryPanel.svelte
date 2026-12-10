@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { trackTime } from './track-display';
   import InstrumentTrend from './InstrumentTrend.svelte';
   import { recordedDepthMinimum, recordedTrendPaths } from './instrument-trends';
   import { formatPosition } from './navigation';
@@ -140,16 +141,6 @@
   const summary = $derived(
     trackSummary(matched ? rows.slice(0, matched.sample + 1) : rows),
   );
-  const trackTime = (time: number) =>
-    new Date(time).toLocaleString('en-GB', {
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      timeZone: 'UTC',
-      timeZoneName: 'short',
-    });
   $effect(() => {
     ontrack(rows, matched?.sample ?? index);
   });

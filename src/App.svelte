@@ -289,6 +289,8 @@
       bind:this={anchorPanel}
       active={anchorMode}
       fix={!!position && fresh(positionPath)}
+      {lastFix}
+      satellites={currentNumber('navigation.gnss.satellites')}
       connected={status === 'Connected'}
       {now}
       onwatch={(value, excess) => {

@@ -963,3 +963,7 @@ The shared timeline marks UTC hours at six-hour intervals above the date labels.
 ### Iteration 157 · show forecast age at the picked point
 
 A point reading from an expired model run shows its UTC issue time beside the value. The next-12-hours disclosure carries the same stale status while the user inspects later frames. The forecast clock regression passed across desktop, both iPad orientations and phone in Chromium. Type checking and the production build passed. [Screenshots](evidence/iteration-157/)
+
+### Iteration 158 · diagnose GPS loss from the anchor watch
+
+The armed watch exposes Check GPS when its current fix is unavailable. The disclosure shows connection status, last valid coordinates and their age, and the latest available satellite count. The live simulator test interrupted position updates and verified recovery across all four Chromium layouts. Type checking and the production build passed. [GPS-loss screenshots](evidence/iteration-158/)

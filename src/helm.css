@@ -365,6 +365,9 @@ header nav button[aria-pressed='true'] {
   background: #162329;
   border-bottom: 2px solid #d49739;
 }
+.watch-band.missing-fix {
+  background: repeating-linear-gradient(135deg, #2a2113 0 12px, #342917 12px 24px);
+}
 .watch-band.alarm {
   border-color: #fa8167;
   background: #42211e;
@@ -385,6 +388,13 @@ header nav button[aria-pressed='true'] {
   align-items: center;
   gap: 6px;
 }
+.watch-gps summary {
+  cursor: pointer;
+  padding: 10px 12px;
+  border: 1px solid #d49739;
+  border-radius: 6px;
+}
+.watch-gps p { margin: 6px 0; }
 .watch-title {
   color: #f4bb65;
 }

@@ -56,6 +56,15 @@ test('withhold current distance and keep the watch armed during GPS loss', async
     await expect(excess).toHaveCount(0);
     const fixAge = page.getByText(/^Last fix \d+ s ago$/);
     await expect(fixAge).toBeVisible();
+    const gps = page.getByText('Check GPS', { exact: true });
+    await gps.click();
+    const diagnostics = gps.locator('..');
+    await expect(diagnostics).toContainText('Signal K · Connected');
+    await expect(diagnostics).toContainText(/Last valid position · .*′ N · .*′ W/);
+    await expect(diagnostics).toContainText(/Fix age · [0-9]+ s/);
+    await expect(diagnostics).toContainText('Satellites ·');
+    await captureChart(page, 'watch-gps-' + info.project.name);
+    await gps.click();
     const chart = (await page.locator('.canvas').boundingBox())!;
     const x = chart.x + chart.width / 2;
     const y = chart.y + chart.height / 2;
@@ -79,6 +88,7 @@ test('withhold current distance and keep the watch armed during GPS loss', async
     await expect(page.getByText('Watch armed', { exact: true })).toBeVisible();
     await expect(page.getByLabel('Vessel position', { exact: true })).toBeVisible();
     await expect(fixAge).toHaveCount(0);
+    await expect(gps).toHaveCount(0);
   } finally {
     await request.post('/plugins/hoekens-anchor-alarm/raiseAnchor', {
       data: {},

@@ -1,17 +1,22 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { formatTrueBearing } from './navigation';
+  import type { Point } from './traffic';
+  import { formatPosition, formatTrueBearing } from './navigation';
   import { Anchor, Bell } from '@lucide/svelte';
   import { commandWatch, readWatch, type Watch } from './anchor';
   let {
     active,
     fix,
+    lastFix,
+    satellites,
     connected,
     now,
     onwatch,
   }: {
     active: boolean;
     fix: boolean;
+    lastFix?: { position: Point; time: number };
+    satellites?: number;
     connected: boolean;
     now: number;
     onwatch: (watch: Watch | null, outsideBy: number | undefined) => void;
@@ -136,6 +141,7 @@
     tabindex="-1"
     class="watch-band"
     class:alarm={!!incident}
+    class:missing-fix={available && connected && !!watch && !fix}
     aria-label="Anchor watch"
   >
     <div class="watch-title">
@@ -168,6 +174,15 @@
           <small>SWING USED</small>
           <b>{knownDistance === undefined ? '—' : Math.round((knownDistance / watch.radius) * 100) + '%'}</b>
         </div>
+      {/if}
+      {#if !fix}
+        <details class="watch-gps">
+          <summary>Check GPS</summary>
+          <p>Signal K · {connected ? 'Connected' : 'Disconnected'}</p>
+          <p>Last valid position · {lastFix ? formatPosition(lastFix.position) : 'Unavailable'}</p>
+          {#if lastFix}<p>Fix age · {Math.max(0, Math.floor((now - lastFix.time) / 1000))} s</p>{/if}
+          <p>Satellites · {satellites ?? 'Unavailable'}</p>
+        </details>
       {/if}
       {#if incident}<button
           disabled={ack === incident}

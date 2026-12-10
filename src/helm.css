@@ -748,3 +748,29 @@ main.night {
     display: none;
   }
 }
+
+.saved-mark {
+  width: 26px;
+  height: 26px;
+  background: white;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+.saved-mark::after {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  background: #c93c76;
+  clip-path: inherit;
+}
+.waypoint-notes {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.waypoint-panel textarea {
+  font: inherit;
+  padding: 8px;
+  max-width: 100%;
+}
+.waypoint-panel .plan-actions {
+  margin: 8px 0;
+}

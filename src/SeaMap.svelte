@@ -27,6 +27,8 @@
   import coastline from 'world-atlas/land-10m.json?url';
   import { feature } from 'topojson-client';
   let {
+    mark,
+    onmarkpick,
     position,
     fresh,
     watch,
@@ -63,6 +65,8 @@
     onpick: (p: Point) => void;
     editor: RouteEditor;
     course: Course | null;
+    mark?: Point;
+    onmarkpick?: (p: Point) => void;
     position?: [number, number];
     fresh: boolean;
     speed?: number;
@@ -154,6 +158,10 @@
           error = 'Local chart tile unavailable';
       });
       chart.on('click', (event) => {
+        if (onmarkpick) {
+          onmarkpick([event.lngLat.wrap().lng, event.lngLat.lat]);
+          return;
+        }
         if (measuring) {
           const p: Point = [event.lngLat.wrap().lng, event.lngLat.lat];
           measurement = measurement.length === 1 ? [measurement[0], p] : [p];
@@ -384,6 +392,17 @@
     map
       .getSource<GeoJSONSource>('prediction')
       ?.setData({ type: 'FeatureCollection', features });
+  });
+  $effect(() => {
+    if (!map || !coastReady || !mark) return;
+    following = false;
+    const element = document.createElement('div');
+    element.className = 'saved-mark';
+    element.setAttribute('role', 'img');
+    element.setAttribute('aria-label', 'Selected waypoint');
+    const pin = new Marker({ element }).setLngLat(mark).addTo(map);
+    map.jumpTo({ center: mark });
+    return () => pin.remove();
   });
   const contacts = new globalThis.Map<string, Marker>();
   $effect(() => {

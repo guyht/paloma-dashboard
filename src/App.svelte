@@ -16,6 +16,7 @@
   import HistoryPanel from './HistoryPanel.svelte';
   import { writeRecord, type RecordPoint } from './records';
   import { readCourse, type Course } from './course';
+  import WaypointPanel from './WaypointPanel.svelte';
   import PlanPanel from './PlanPanel.svelte';
   import TrafficPanel from './TrafficPanel.svelte';
   import { targetsFrom } from './traffic';
@@ -39,6 +40,7 @@
     'Weather',
     'Tides',
     'Passage',
+    'Waypoints',
     'History',
     'Energy',
     'Vessel',
@@ -47,6 +49,8 @@
     menu = $state(false),
     overlay = $state.raw<Overlay | null>(null),
     picked = $state<Point>();
+  let inspectedMark = $state<Point>();
+  let pickWaypoint = $state<(p: Point) => void>();
   let course = $state.raw<Course | null>(null);
   let offset = $state(0),
     selectedInstant = $state<number>();
@@ -223,6 +227,8 @@
   </div>
   <div class="workspace" class:expanded>
     <SeaMap
+      onmarkpick={page === 'Waypoints' ? pickWaypoint : undefined}
+      mark={page === 'Waypoints' ? inspectedMark : undefined}
       planning={page === 'Chart' && mode === 'Plan'}
       {replay}
       {cursor}
@@ -291,6 +297,17 @@
             />
           {/if}
         </aside>
+      {:else if page === 'Waypoints'}<WaypointPanel
+          own={fresh(positionPath) ? position : undefined}
+          onpickrequest={(handler) => (pickWaypoint = handler)}
+          onmark={(p) => (inspectedMark = p)}
+          onappend={(p) => {
+            editor.operation = 'append';
+            editor.place(p);
+            mode = 'Plan';
+            page = 'Chart';
+          }}
+        />
       {:else if page === 'Tides'}<TidePanel {position} />
       {:else if page === 'Passage'}<PassagePanel />
       {:else if mode === 'Plan'}<PlanPanel

@@ -1,0 +1,121 @@
+import { test, expect } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { captureChart } from './capture';
+
+test('persist waypoint details, export GPX, append and delete the selected mark', async ({
+  page,
+  request,
+}, info) => {
+  const url = '/signalk/v2/api/resources/waypoints/' + randomUUID();
+  const id = url.split('/').at(-1)!;
+  const fixture = {
+    name: 'Anchorage A',
+    description: 'Sand',
+    feature: {
+      type: 'Feature',
+      properties: { survey: '2025' },
+      geometry: { type: 'Point', coordinates: [-79.9201, 9.36] },
+    },
+  };
+  const response = await request.put(url, { data: fixture });
+  expect(response.ok()).toBe(true);
+  async function open() {
+    await page.getByRole('button', { name: 'Pages', exact: true }).click();
+    await page.getByRole('button', { name: 'Waypoints', exact: true }).click();
+    await page
+      .getByRole('combobox', { name: 'Saved waypoint', exact: true })
+      .selectOption(id);
+  }
+  try {
+    await page.goto('/');
+    await open();
+    await page.getByRole('button', { name: 'Edit waypoint' }).click();
+    await page.getByLabel('Name', { exact: true }).fill('Anchorage A & B');
+    await page
+      .getByLabel('Notes', { exact: true })
+      .fill('Sand & gravel <west>');
+    await page.getByLabel('Latitude', { exact: true }).fill('9.369');
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByText('Waypoint updated')).toBeVisible();
+    await page.reload();
+    await open();
+    await expect(page.getByText('Sand & gravel <west>')).toBeVisible();
+    await expect(
+      page.getByRole('img', { name: 'Selected waypoint' }),
+    ).toBeVisible();
+    const stored = await (await request.get(url)).json();
+    expect(stored.feature.properties.survey).toBe('2025');
+    expect(stored.feature.geometry.coordinates).toEqual([-79.9201, 9.369]);
+    await page.getByRole('button', { name: 'Go to waypoint' }).click();
+    await expect(page.getByText('Waypoint destination active')).toBeVisible();
+    await captureChart(page, 'waypoint-' + info.project.name);
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Export GPX' }).click();
+    const xml = await readFile((await (await download).path())!, 'utf8');
+    expect(xml).toContain('Sand &amp; gravel &lt;west&gt;');
+    await page.getByRole('button', { name: 'Add to route' }).click();
+    await expect(page.getByRole('button', { name: /WP 1/ })).toBeVisible();
+    await open();
+    await page.getByRole('button', { name: 'Delete waypoint' }).click();
+    await page.getByRole('button', { name: 'Confirm delete' }).click();
+    await expect(
+      page.getByText(/This waypoint is the active destination/),
+    ).toBeVisible();
+    expect((await request.get(url)).ok()).toBe(true);
+    expect(
+      (
+        await request.delete('/signalk/v2/api/vessels/self/navigation/course')
+      ).ok(),
+    ).toBe(true);
+    await page.getByRole('button', { name: 'Delete waypoint' }).click();
+    await page.getByRole('button', { name: 'Confirm delete' }).click();
+    await expect(page.getByText('Waypoint deleted')).toBeVisible();
+    expect((await request.get(url)).status()).toBe(404);
+  } finally {
+    await request.delete('/signalk/v2/api/vessels/self/navigation/course');
+    if ((await request.get(url)).ok()) await request.delete(url);
+  }
+});
+
+test('place and move a new waypoint on the chart', async ({
+  page,
+  request,
+}) => {
+  await page.goto('/');
+  await expect(page.locator('.chart')).toHaveAttribute('data-ready', 'true');
+  await page.getByRole('button', { name: 'Pages' }).click();
+  await page.getByRole('button', { name: 'Waypoints', exact: true }).click();
+  await page.getByRole('button', { name: 'New waypoint' }).click();
+  const chart = page.locator('.canvas');
+  const size = (await chart.boundingBox())!;
+  const place = (x: number) =>
+    chart.click({ position: { x: size.width * x, y: size.height * 0.4 } });
+  await place(0.3);
+  const lng = page.getByLabel('Longitude', { exact: true });
+  const original = await lng.inputValue();
+  expect(original).not.toBe('');
+  await page.getByLabel('Name', { exact: true }).fill('Chart mark');
+  await page
+    .getByRole('button', { name: 'Save waypoint', exact: true })
+    .click();
+  await expect(page.getByText('Waypoint created')).toBeVisible();
+  const id = await page
+    .getByRole('combobox', { name: 'Saved waypoint' })
+    .inputValue();
+  const url = '/signalk/v2/api/resources/waypoints/' + id;
+  try {
+    await page.getByRole('button', { name: 'Edit waypoint' }).click();
+    await page.getByRole('button', { name: 'Pick position on chart' }).click();
+    await place(0.65);
+    const moved = await lng.inputValue();
+    expect(moved).not.toEqual(original);
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByText('Waypoint updated')).toBeVisible();
+    expect(
+      (await (await request.get(url)).json()).feature.geometry.coordinates[0],
+    ).toBe(Number(moved));
+  } finally {
+    await request.delete(url);
+  }
+});

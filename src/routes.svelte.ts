@@ -8,6 +8,16 @@ export interface Resource {
   };
   [key: string]: unknown;
 }
+export function waypointResource(name: string, point: Point): Resource {
+  return {
+    name,
+    feature: {
+      type: 'Feature',
+      properties: {},
+      geometry: { type: 'Point', coordinates: point },
+    },
+  };
+}
 const base = '/signalk/v2/api/resources/';
 export async function listResources(
   collection: 'routes' | 'waypoints',
@@ -35,6 +45,16 @@ export async function putResource(
   const result = await res.json();
   if (result.state !== 'COMPLETED')
     throw Error(result.message || 'Save unconfirmed');
+}
+export async function removeWaypoint(id: string) {
+  const res = await fetch(base + 'waypoints/' + encodeURIComponent(id), {
+    method: 'DELETE',
+    signal: AbortSignal.timeout(6000),
+  });
+  if (!res.ok) throw Error('Delete refused (HTTP ' + res.status + ')');
+  const result = await res.json();
+  if (result.state !== 'COMPLETED')
+    throw Error(result.message || 'Delete unconfirmed');
 }
 export function validPoint(p: unknown): p is Point {
   return (

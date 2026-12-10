@@ -93,7 +93,7 @@ A 60-case Chromium verification passed on the four layouts. The release rehearsa
 
 ### Outstanding coverage
 
-Archived model runs, lightning and satellite overlays remain open. The Signal K History API integration still needs a check against an onboard history database. Chart work includes laylines, waypoint details and annotations. Test coverage on physical iPads and phones, Safari, onboard hardware and non-simulated sensor and weather feeds remains outstanding.
+Archived model runs, lightning and satellite overlays remain open. The Signal K History API integration still needs a check against an onboard history database. Chart work includes laylines and annotations. Saved waypoint details are covered in iteration 9. Test coverage on physical iPads and phones, Safari, onboard hardware and non-simulated sensor and weather feeds remains outstanding.
 
 ### Iteration 8 · shared weather and history timeline
 
@@ -109,3 +109,16 @@ Forecast playback selects a valid frame for the cursor time. Wind arrows, 4 hPa 
 | Phone | [Forecast](evidence/iteration-8/timeline-phone.png) | [Recording](evidence/iteration-8/recorded-phone.png) |
 
 The 72-case Chromium run passed, followed by 32 targeted checks after adding the history provider and pressure overlays. The packaged webapp rendered its chart and live speed from an isolated Signal K installation. A separate session on the live preview exercised pressure contours, AIS visibility and consecutive playback steps. The WebKit download returned HTTP 403. Safari and physical device checks remain open.
+
+
+### Iteration 9 · saved waypoints
+
+Pages → Waypoints reads the Signal K waypoint catalogue. A mark can be placed or moved on the chart, edited by coordinate, saved with notes, exported as GPX, appended to a draft route or set as the course destination. Editing retains provider feature properties and elevation. Deleting a mark requires confirmation and checks its current use as the vessel's destination.
+
+| Desktop | iPad landscape | iPad portrait | Phone |
+|---|---|---|---|
+| [Waypoint](evidence/iteration-9/waypoint-desktop.png) | [Waypoint](evidence/iteration-9/waypoint-ipad-landscape.png) | [Waypoint](evidence/iteration-9/waypoint-ipad-portrait.png) | [Waypoint](evidence/iteration-9/waypoint-phone.png) |
+
+The browser checks use an isolated Signal K resource and course service. They verify saved changes after a reload, provider metadata, GPX escaping, chart placement and movement, route insertion and protection of the active destination.
+
+The 80-case regression run passed. After adding chart placement and movement, eight waypoint checks passed against the final package build across the four Chromium layouts. The Signal K installation rehearsal loaded coastline and live speed. The preview on port 5174 opened the catalogue and cancelled a draft without writing a mark.

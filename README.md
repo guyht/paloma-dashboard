@@ -25,7 +25,7 @@ The application lives in src, the simulator scenario in test-server/scenario, an
 
 ## Helm workspaces
 
-Plan edits route geometry and saves routes and waypoints to Signal K. Sail shows live chart and instruments. Anchor operates the Hoeken watch. Traffic opens vessel reports and closest approach. The Pages menu opens the weather inspector, station tide predictions, passage comparisons and locally recorded track history. The test server supplies a labelled synthetic regional forecast and one moving AIS target. Boat installations supply their own weather manifest. Tide predictions require a reachable OpenWaters station service. The bench scenario has permission to write resources and operate its own simulated watch.
+Plan edits route geometry and saves routes and waypoints to Signal K. Pages → Waypoints opens saved Signal K marks. Choose **New waypoint** to place one on the chart, or select a saved mark to edit its position and notes, export GPX, add it to a draft route or set it as the course destination. Sail shows live chart and instruments. Anchor operates the Hoeken watch. Traffic opens vessel reports and closest approach. The Pages menu opens the weather inspector, station tide predictions, passage comparisons and locally recorded track history. The test server supplies a labelled synthetic regional forecast and one moving AIS target. Boat installations supply their own weather manifest. Tide predictions require a reachable OpenWaters station service. The bench scenario has permission to write resources and operate its own simulated watch.
 
 Run `HELM_EVIDENCE=evidence/review npm run verify` to collect screenshots from every viewport. Regular verification leaves earlier screenshots intact.
 

@@ -6,6 +6,7 @@
     putResource,
     leg,
     validPoint,
+    waypointResource,
     type Resource,
   } from './routes.svelte';
   let { editor }: { editor: RouteEditor } = $props();
@@ -43,14 +44,11 @@
     if (!p) return;
     waypointBusy = true;
     try {
-      await putResource('waypoints', crypto.randomUUID(), {
-        name: waypointName.trim(),
-        feature: {
-          type: 'Feature',
-          properties: {},
-          geometry: { type: 'Point', coordinates: p },
-        },
-      });
+      await putResource(
+        'waypoints',
+        crypto.randomUUID(),
+        waypointResource(waypointName.trim(), p),
+      );
       await reload();
       message = 'Waypoint saved';
       waypointName = '';

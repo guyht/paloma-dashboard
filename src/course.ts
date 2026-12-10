@@ -48,13 +48,28 @@ export async function readCourse(
   };
 }
 export async function activateRoute(id: string) {
-  const res = await fetch(coursePath + '/activeRoute', {
+  return setCourseResource('activeRoute', '/resources/routes/' + id);
+}
+export async function goToWaypoint(id: string) {
+  return setCourseResource('destination', '/resources/waypoints/' + id);
+}
+export async function isWaypointDestination(id: string) {
+  const response = await fetch(coursePath, {
+    cache: 'no-store',
+    signal: AbortSignal.timeout(6000),
+  });
+  if (!response.ok) throw Error('Unable to verify the active destination');
+  const course = await response.json();
+  return course.nextPoint?.href === '/resources/waypoints/' + id;
+}
+async function setCourseResource(operation: string, href: string) {
+  const res = await fetch(coursePath + '/' + operation, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ href: '/resources/routes/' + id }),
+    body: JSON.stringify({ href }),
     signal: AbortSignal.timeout(6000),
   });
   const result = await res.json();
   if (!res.ok || result.state !== 'COMPLETED')
-    throw Error(result.message || 'Route activation refused');
+    throw Error(result.message || 'Course change refused');
 }

@@ -1,3 +1,4 @@
+import { downloadGpx } from './gpx';
 import { openDB, type DBSchema } from 'idb';
 import { coordinates, positionPath, type Samples } from './telemetry';
 import type { Point } from './traffic';
@@ -92,10 +93,8 @@ export function downloadTrip(rows: RecordPoint[]) {
     ],
     { type: 'application/gpx+xml' },
   );
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(blob);
-  link.download =
-    'paloma-' + new Date(rows[0].time).toISOString().slice(0, 10) + '.gpx';
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  downloadGpx(
+    blob,
+    'paloma-' + new Date(rows[0].time).toISOString().slice(0, 10) + '.gpx',
+  );
 }

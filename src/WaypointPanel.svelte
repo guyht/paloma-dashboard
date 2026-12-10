@@ -1,0 +1,296 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import {
+    listResources,
+    putResource,
+    removeWaypoint,
+    validPoint,
+    waypointResource,
+    leg,
+    type Resource,
+  } from './routes.svelte';
+  import type { Point } from './traffic';
+  import { goToWaypoint, isWaypointDestination } from './course';
+  import { exportWaypoint } from './gpx';
+
+  let {
+    own,
+    onmark,
+    onpickrequest,
+    onappend,
+  }: {
+    own?: Point;
+    onpickrequest: (handler?: (p: Point) => void) => void;
+    onmark: (p: Point | undefined) => void;
+    onappend: (p: Point) => void;
+  } = $props();
+  let catalogue = $state.raw<Record<string, Resource>>({});
+  let id = $state(''),
+    name = $state(''),
+    notes = $state(''),
+    latitude = $state<number>(),
+    longitude = $state<number>();
+  let editing = $state(false),
+    confirming = $state(false),
+    busy = $state(false),
+    loading = $state(true),
+    message = $state('');
+  let creating = $state(false),
+    picking = $state(false),
+    picked = $state<Point>();
+  function pickPosition(p: Point) {
+    [longitude, latitude] = p;
+    picked = p;
+    picking = false;
+  }
+  $effect(() => {
+    onpickrequest(editing && picking ? pickPosition : undefined);
+    return () => onpickrequest(undefined);
+  });
+  function newMark() {
+    creating = true;
+    editing = true;
+    name = '';
+    notes = '';
+    longitude = undefined;
+    latitude = undefined;
+    picked = undefined;
+    picking = true;
+    confirming = false;
+    message = '';
+  }
+  const resource = $derived(catalogue[id]);
+  const point = $derived.by(() => {
+    const p = resource?.feature?.geometry?.coordinates;
+    return resource?.feature?.geometry?.type === 'Point' && validPoint(p)
+      ? p
+      : undefined;
+  });
+  const distance = $derived(own && point ? leg(own, point) : null);
+  const description = $derived(
+    typeof resource?.description === 'string' ? resource.description : '',
+  );
+  $effect(() => {
+    onmark(editing ? (picked ?? (creating ? undefined : point)) : point);
+    return () => onmark(undefined);
+  });
+  onMount(() => {
+    let active = true;
+    listResources('waypoints')
+      .then((data) => {
+        if (!active) return;
+        catalogue = data;
+        id = Object.keys(data)[0] ?? '';
+      })
+      .catch((e) => {
+        if (active) message = e.message;
+      })
+      .finally(() => {
+        if (active) loading = false;
+      });
+    return () => {
+      active = false;
+    };
+  });
+  function edit() {
+    if (!point) return;
+    creating = false;
+    picking = false;
+    picked = undefined;
+    name = resource.name;
+    notes = description;
+    [longitude, latitude] = point;
+    editing = true;
+    confirming = false;
+    message = '';
+  }
+  async function save() {
+    const coordinates = [longitude, latitude];
+    if (!validPoint(coordinates) || !name.trim() || busy) return;
+    busy = true;
+    const original = creating
+      ? waypointResource(name.trim(), coordinates)
+      : resource;
+    const updated: Resource = {
+      ...original,
+      name: name.trim(),
+      description: notes.trim(),
+      feature: {
+        ...original.feature,
+        geometry: {
+          ...original.feature.geometry,
+          coordinates: [
+            ...coordinates,
+            ...(creating ? [] : (point?.slice(2) ?? [])),
+          ],
+        },
+      },
+    };
+    delete updated.timestamp;
+    delete updated.$source;
+    try {
+      const key = creating ? crypto.randomUUID() : id;
+      await putResource('waypoints', key, updated);
+      id = key;
+      catalogue = { ...catalogue, [id]: updated };
+      editing = false;
+      message = creating ? 'Waypoint created' : 'Waypoint updated';
+      creating = false;
+    } catch (e) {
+      message = e instanceof Error ? e.message : 'Save unconfirmed';
+    } finally {
+      busy = false;
+    }
+  }
+  async function navigate() {
+    busy = true;
+    try {
+      await goToWaypoint(id);
+      message = 'Waypoint destination active';
+    } catch (e) {
+      message = e instanceof Error ? e.message : 'Destination unconfirmed';
+    } finally {
+      busy = false;
+    }
+  }
+  async function erase() {
+    if (!confirming || busy) return;
+    busy = true;
+    try {
+      if (await isWaypointDestination(id)) {
+        confirming = false;
+        message =
+          'This waypoint is the active destination. Change or clear the course before deleting it.';
+        return;
+      }
+      await removeWaypoint(id);
+      const next = { ...catalogue };
+      delete next[id];
+      catalogue = next;
+      id = Object.keys(next)[0] ?? '';
+      confirming = false;
+      message = 'Waypoint deleted';
+    } catch (e) {
+      message = e instanceof Error ? e.message : 'Delete unconfirmed';
+    } finally {
+      busy = false;
+    }
+  }
+</script>
+
+<aside class="plan-panel waypoint-panel" aria-label="Waypoint details">
+  <div class="panel-heading">
+    <h1>Waypoints</h1>
+    {#if !editing && !loading}<button onclick={newMark}>
+        New waypoint
+      </button>{/if}
+  </div>
+  {#if Object.keys(catalogue).length}
+    <label>
+      Saved waypoint<select
+        bind:value={id}
+        disabled={busy || editing}
+        onchange={() => {
+          confirming = false;
+          message = '';
+        }}
+      >
+        {#each Object.entries(catalogue) as [key, mark]}<option value={key}>
+            {mark.name}
+          </option>{/each}
+      </select>
+    </label>
+  {/if}
+  {#if editing}
+    <form
+      onsubmit={(e) => {
+        e.preventDefault();
+        save();
+      }}
+    >
+      <fieldset disabled={busy}>
+        <button
+          type="button"
+          aria-pressed={picking}
+          onclick={() => (picking = !picking)}
+        >
+          Pick position on chart
+        </button>
+        {#if picking}<p role="status">
+            Tap the chart to place the waypoint.
+          </p>{/if}
+        <label>Name<input required bind:value={name} /></label>
+        <label>
+          Latitude<input
+            required
+            type="number"
+            step="any"
+            min="-90"
+            max="90"
+            bind:value={latitude}
+          />
+        </label>
+        <label>
+          Longitude<input
+            required
+            type="number"
+            step="any"
+            min="-180"
+            max="180"
+            bind:value={longitude}
+          />
+        </label>
+        <label>Notes<textarea rows="3" bind:value={notes}></textarea></label>
+        <div class="plan-actions">
+          <button type="submit">
+            {creating ? 'Save waypoint' : 'Save changes'}
+          </button><button
+            type="button"
+            onclick={() => {
+              editing = false;
+              message = '';
+            }}
+          >
+            Cancel
+          </button>
+        </div>
+      </fieldset>
+    </form>
+  {:else if point}
+    <h2>{resource.name}</h2>
+    <p>{point[1].toFixed(5)}° latitude · {point[0].toFixed(5)}° longitude</p>
+    {#if distance}<p>
+        From vessel · <b>
+          {distance.nm.toFixed(2)} nm · {Math.round(distance.bearing) % 360}°T
+        </b>
+      </p>{/if}
+    <h3>Notes</h3>
+    <p class="waypoint-notes">{description || 'No notes'}</p>
+    <div class="plan-actions">
+      <button onclick={navigate} disabled={busy}>Go to waypoint</button>
+      <button onclick={edit} disabled={busy}>Edit waypoint</button><button
+        onclick={() => exportWaypoint(resource.name, description, point!)}
+      >
+        Export GPX
+      </button>
+      <button onclick={() => onappend(point!)} disabled={busy}>
+        Add to route
+      </button>
+    </div>
+    <div class="plan-actions">
+      {#if confirming}<button disabled={busy} onclick={erase}>
+          Confirm delete
+        </button><button disabled={busy} onclick={() => (confirming = false)}>
+          Cancel
+        </button>{:else}<button onclick={() => (confirming = true)}>
+          Delete waypoint
+        </button>{/if}
+    </div>
+  {:else if resource}<p>Waypoint position unavailable</p>
+  {:else if loading}<p>
+      Loading waypoints
+    </p>{:else if !message || message === 'Waypoint deleted'}<p>
+      No saved waypoints.
+    </p>{/if}
+  <p role="status">{message}</p>
+</aside>

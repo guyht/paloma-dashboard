@@ -1,4 +1,5 @@
 <script lang="ts">
+  import CopyMmsi from './CopyMmsi.svelte';
   import {
     trafficList,
     type TrafficOrder,
@@ -180,6 +181,11 @@
           ? 'Center on last reported position'
           : 'Center on contact'}
       </button>
+      {#if target.mmsi}
+        {#key target.id + ':' + target.mmsi}
+          <CopyMmsi mmsi={target.mmsi} />
+        {/key}
+      {/if}
       <dl>
         {#each readings as [name, value]}
           <div>

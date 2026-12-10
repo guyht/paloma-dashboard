@@ -939,3 +939,7 @@ Traffic displays a contact’s length overall, beam and current draft in metres 
 ### Iteration 151 · live AIS preview
 
 The crossing simulator now supplies navigation status, rate of turn, destination and a UTC ETA for each eight-minute crossing. The preview on port 5174 was checked directly with Chromium at all four viewport sizes. Its route and waypoint catalogues were empty before and after the update. Four isolated simulator acceptance checks also passed. [Live preview screenshots](evidence/iteration-151/)
+
+### Iteration 152 · copy an AIS vessel identifier
+
+Traffic provides Copy MMSI for the selected contact when a nine-digit identifier is available. A successful write is announced. When browser clipboard access fails, a read-only field selects all nine digits for manual copying. The live preview was verified by reading back the identifier from the browser clipboard. All 40 AIS checks passed across desktop, both iPad orientations and phone. The copy workflow passed on each layout after the final styling update. Type checking and production build passed. [Screenshots](evidence/iteration-152/)

@@ -397,3 +397,46 @@ test('update a chart contact from stationary to moving and withhold stale approa
   await expect(sort).toHaveValue('range');
   await expect(selectedRow).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('copy the selected MMSI and offer manual selection when clipboard access fails', async ({
+  page,
+}, info) => {
+  await page.addInitScript(() => {
+    let rejectWrite = true;
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        async writeText(value: string) {
+          if (rejectWrite) {
+            rejectWrite = false;
+            throw new DOMException('Access denied', 'NotAllowedError');
+          }
+          document.documentElement.dataset.copiedText = value;
+        },
+      },
+    });
+  });
+  await page.goto('/');
+  await page
+    .getByRole('button', { name: 'Inspect Crossing simulator' })
+    .click();
+  const panel = page.getByRole('complementary', { name: 'AIS traffic' });
+  const copy = panel.getByRole('button', { name: 'Copy MMSI' });
+  await copy.click();
+  const fallback = panel.getByRole('textbox', { name: 'MMSI for manual copy' });
+  await expect(fallback).toBeFocused();
+  await expect(fallback).toHaveValue('999000001');
+  expect(
+    await fallback.evaluate((el: HTMLInputElement) => [
+      el.selectionStart,
+      el.selectionEnd,
+    ]),
+  ).toEqual([0, 9]);
+  await captureChart(page, 'copy-mmsi-' + info.project.name);
+  await copy.click();
+  await expect(page.locator('html')).toHaveAttribute(
+    'data-copied-text',
+    '999000001',
+  );
+  await expect(panel.getByRole('status')).toHaveText('MMSI copied');
+  await expect(fallback).toHaveCount(0);
+});

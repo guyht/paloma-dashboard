@@ -365,3 +365,15 @@ The tide report shows the next high-water time in UTC and its predicted height a
 | [Clearance](evidence/iteration-31/tides-desktop.png) | [Clearance](evidence/iteration-31/tides-ipad-landscape.png) | [Clearance](evidence/iteration-31/tides-ipad-portrait.png) | [Clearance](evidence/iteration-31/tides-phone.png) |
 
 The regression scenario starts with 8.2 m below keel and a current tide of 2.0 m. Predicted lows of 0.5 m and −0.1 m give clearances of 6.7 m and 6.1 m. The scenario removes the sounder reading and checks that both estimates disappear. The calendar test covers midnight, multiple lows and year rollover.
+
+### Iteration 32 · route stop order
+
+In Plan, select a stop on the chart or in the route list. Earlier in route and Later in route swap it with an adjacent stop. The selection follows the stop, its coordinates stay fixed, and the chart, leg bearings, distances and passage duration use the new order. The controls disable at the respective ends of the route. Reordering uses the same undo, redo, draft recovery and save operations as other geometry edits.
+
+The regression starts with three known positions, moves the last stop to the front and then back one place, and exercises Undo and Redo. It saves the route to Signal K, compares the stored coordinates with the requested order and reloads the route.
+
+| Desktop | iPad landscape | iPad portrait | Phone |
+|---|---|---|---|
+| [Route order](evidence/iteration-32/reordered-desktop.png) | [Route order](evidence/iteration-32/reordered-ipad-landscape.png) | [Route order](evidence/iteration-32/reordered-ipad-portrait.png) | [Route order](evidence/iteration-32/reordered-phone.png) |
+
+All 24 route editing and recovery checks passed across the four Chromium profiles. The installed package rendered the coastline and live speed, and the strict checker reported zero errors and warnings.

@@ -143,6 +143,18 @@
         </span>
       </button>{/each}
     {#if editor.selected >= 0}<div class="plan-actions">
+        <button
+          disabled={editor.selected === 0}
+          onclick={() => editor.reorderSelected(-1)}
+        >
+          Earlier in route
+        </button>
+        <button
+          disabled={editor.selected === editor.points.length - 1}
+          onclick={() => editor.reorderSelected(1)}
+        >
+          Later in route
+        </button>
         <button onclick={() => (editor.operation = 'move')}>Move</button><button
           onclick={() => (editor.operation = 'insert')}
         >

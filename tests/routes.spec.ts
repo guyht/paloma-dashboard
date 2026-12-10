@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { test, expect } from '@playwright/test';
 import { captureChart } from './capture';
 test('plot, edit and reload a route and waypoint via Signal K', async ({
@@ -137,4 +138,75 @@ test('recover a draft after refresh and clear it on discard', async ({
   await plan.click();
   await expect(name).toHaveValue('New route');
   await expect(page.getByRole('button', { name: /WP 2/ })).toHaveCount(0);
+});
+
+test('reorder route stops, undo, redo and reload the saved sailing order', async ({
+  page,
+  request,
+}, info) => {
+  const id = randomUUID();
+  const url = '/signalk/v2/api/resources/routes/' + id;
+  const first = [-79.94, 9.37],
+    second = [-79.91, 9.4],
+    third = [-79.88, 9.38];
+  const seed = await request.put(url, {
+    data: {
+      name: 'Harbour departure',
+      feature: {
+        type: 'Feature',
+        properties: {},
+        geometry: { type: 'LineString', coordinates: [first, second, third] },
+      },
+    },
+  });
+  expect(seed.ok()).toBeTruthy();
+  await page.goto('/');
+  const plan = page.getByRole('button', { name: 'Plan', exact: true });
+  await plan.click();
+  await page.getByLabel('Saved routes').selectOption(id);
+  const lastPoint = page.getByRole('button', { name: /WP 3/ });
+  const lastLeg = await lastPoint.locator('span').innerText();
+  const redo = page.getByRole('button', { name: 'Redo', exact: true });
+  await page.getByRole('button', { name: 'Fit route', exact: true }).click();
+  const earlier = page.getByRole('button', { name: 'Earlier in route' });
+  const later = page.getByRole('button', { name: 'Later in route' });
+  await lastPoint.click();
+  await expect(later).toBeDisabled();
+  if (info.project.use.hasTouch) await earlier.tap();
+  else await earlier.click();
+  await expect(page.getByRole('button', { name: /WP 2/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await earlier.click();
+  await expect(earlier).toBeDisabled();
+  const firstStopOrderLeg = await lastPoint.locator('span').innerText();
+  await later.click();
+  const reorderedLeg = await lastPoint.locator('span').innerText();
+  expect(reorderedLeg).not.toBe(lastLeg);
+  expect(reorderedLeg).not.toBe(firstStopOrderLeg);
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(lastPoint.locator('span')).toHaveText(firstStopOrderLeg);
+  await redo.click();
+  await expect(lastPoint.locator('span')).toHaveText(reorderedLeg);
+  await page.getByRole('button', { name: /WP 2/ }).click();
+  await earlier.scrollIntoViewIfNeeded();
+  await captureChart(page, 'reordered-' + info.project.name);
+  const saved = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'PUT' &&
+      response.url().endsWith('/routes/' + id),
+  );
+  await page.getByRole('button', { name: 'Save route', exact: true }).click();
+  expect((await saved).ok()).toBeTruthy();
+  const reordered = await (await request.get(url)).json();
+  expect(reordered.feature.geometry.coordinates).toEqual([
+    first,
+    third,
+    second,
+  ]);
+  await page.reload();
+  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  await page.getByLabel('Saved routes').selectOption(id);
+  await expect(lastPoint.locator('span')).toHaveText(reorderedLeg);
 });

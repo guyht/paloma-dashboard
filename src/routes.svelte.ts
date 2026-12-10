@@ -166,6 +166,23 @@ export class RouteEditor {
     this.history = [...this.history.slice(-49), $state.snapshot(this.points)];
     this.points = next;
   }
+  reorderSelected(offset: -1 | 1) {
+    const from = this.selected;
+    const to = from + offset;
+    if (
+      this.busy ||
+      from < 0 ||
+      from >= this.points.length ||
+      to < 0 ||
+      to >= this.points.length
+    )
+      return;
+    const next = [...this.points];
+    [next[from], next[to]] = [next[to], next[from]];
+    this.replace(next);
+    this.selected = to;
+    this.operation = 'append';
+  }
   place(p: Point) {
     if (this.busy) return;
     const next = [...this.points];

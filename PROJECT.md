@@ -515,3 +515,7 @@ The Weather timeline supports six-hour steps in either direction and a 24-hour s
 ### Iteration 45 · timeline drag precision
 
 Taps and quick drags snap to three-hour intervals. Slow drags and keyboard arrows select individual hours. Dragging pauses playback. Twenty timeline checks passed across four Chromium profiles, plus three touch-tap checks on iPad landscape, iPad portrait and phone. The strict checker reported zero errors and warnings. [Screenshots](evidence/iteration-45/)
+
+### Iteration 46 · shareable browser test reports
+
+The review command saves an HTML report with screenshot attachments and retains the original PNGs. Four Chromium pointer-scrubbing cases passed across the desktop, tablet and phone profiles. The [review archive](evidence/iteration-46/timeline-review.zip) contains the report and all four verified screenshot attachments. The WebKit installer received HTTP 403 from its distribution endpoints.

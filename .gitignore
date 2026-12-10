@@ -9,3 +9,5 @@ test-server/data/plugin-config-data/**/voyage-simulator-state.json
 test-server/data/
 dist-test/
 release/
+
+test-reviews/

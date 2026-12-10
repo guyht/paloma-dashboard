@@ -9,7 +9,8 @@
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "verify": "npm run check && npm test",
     "package": "npm run build && node scripts/package-webapp.mjs",
-    "verify:package": "npm run package && node scripts/verify-package.mjs"
+    "verify:package": "npm run package && node scripts/verify-package.mjs",
+    "test:review": "node scripts/test-review.mjs"
   },
   "type": "module",
   "private": true,

@@ -30,6 +30,8 @@ The test server includes the upstream charts plugin and a local raster overview 
 
 Record tasks and matching original design files in PROJECT.md. Verify the production build and strict types. Exercise the real simulator in Playwright on desktop, both iPad orientations and a phone. Keep traces for failures. Inspect the screenshots at their native resolutions, compare geometry, units, status and controls with the reference, and record intentional differences and remaining issues. Share the PNGs and test results in the iteration report. Physical Safari and helm hardware checks are tracked separately.
 
+To generate a shareable HTML report with the screenshots attached to their test results, run `npm run test:review -- timeline.spec.ts`. The command prints the review directory and preserves previous runs. Open the report with `npx playwright show-report <review-directory>/report`. To send a review, zip the report directory with its data folder. The original PNGs are in the sibling screenshots directory. Set `HELM_TEST_BROWSER=webkit` to use the installed WebKit engine.
+
 For example, capture the Passage comparison and wind chart on all four layouts with:
 
 ```sh

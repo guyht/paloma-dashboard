@@ -20,6 +20,8 @@ npx playwright install webkit
 HELM_TEST_BROWSER=webkit HELM_EVIDENCE=evidence/webkit npm test -- helm.spec.ts rotation.spec.ts
 ```
 
+The Chromium iPad and phone profiles send single-finger drag gestures for chart panning and route-stop reordering. Desktop uses mouse drags. The chart check measures the vessel against the current chart centre before and after recentering.
+
 The rotation check plots a route using touch, turns the viewport, selects a waypoint and checks that the route survives the return to its original orientation. Screenshot names include the WebKit suffix when selected.
 
 Playwright starts the upstream Signal K server with the voyage simulator on port 3003 and a separate production-build preview on 5176. Test output goes to dist-test so verification can run alongside the live preview. To navigate manually, run `npm --prefix test-server start` and `npm run dev` in separate terminals (development port 5173). The Vite proxy serves same-origin HTTP and WebSocket traffic. For a two-contact traffic scenario, start the manual server with `PALOMA_MOORED_CONTACT=1 npm --prefix test-server start`. This adds a moored harbour launch alongside the moving crossing vessel. Set `PALOMA_POWER_SENSORS=1` to publish a 100% house battery and a deck solar controller producing 108 W. The manual server defaults to port 3001. Each fresh server uses a temporary voyage configuration.

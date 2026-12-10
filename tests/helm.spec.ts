@@ -1,3 +1,4 @@
+import { drag } from './drag';
 import { test, expect } from '@playwright/test';
 import { captureChart } from './capture';
 import { formatReading, coordinates, visibleInstrumentGroups, previousHumidityPath } from '../src/telemetry';
@@ -19,6 +20,7 @@ test('marine units and position validation', () => {
 test('navigates the connected helm and recovers the live feed', async ({
   page,
   request,
+  browserName,
 }, info) => {
   const failures: string[] = [];
   page.on('pageerror', (error) => failures.push(error.message));
@@ -115,20 +117,29 @@ test('navigates the connected helm and recovers the live feed', async ({
   paused = false;
   await expect(depth).toHaveText('8.2');
   const vessel = page.locator('.ownship');
-  const center = await vessel.boundingBox();
-  await page.mouse.move(center!.x + 20, center!.y + 16);
-  await page.mouse.down();
-  await page.mouse.move(center!.x + 130, center!.y + 50, { steps: 12 });
-  await page.mouse.up();
-  await expect
-    .poll(async () => Math.abs((await vessel.boundingBox())!.x - center!.x))
-    .toBeGreaterThan(55);
+  const canvas = page.locator('.maplibregl-canvas');
+  const offsetFromCenter = async () => {
+    const [boat, map] = await Promise.all([vessel.boundingBox(), canvas.boundingBox()]);
+    if (!boat || !map) throw Error('Chart or vessel missing');
+    return (boat.x + boat.width / 2) - (map.x + map.width / 2);
+  };
+  await page.getByRole('button', { name: 'Center on vessel' }).click();
+  await expect.poll(async () => Math.abs(await offsetFromCenter())).toBeLessThan(8);
+  const start = await canvas.evaluate(element => {
+    const box = element.getBoundingClientRect();
+    for (const fraction of [0.6, 0.4, 0.7]) {
+      const x = box.left + box.width * 0.27;
+      const y = box.top + box.height * fraction;
+      if (document.elementFromPoint(x, y) === element) return {x, y};
+    }
+    throw Error('Chart pan gesture has no exposed canvas at its starting points');
+  });
+  await drag(page, start, {x: start.x + 110, y: start.y}, browserName === 'chromium' && !!info.project.use.hasTouch);
+  await expect.poll(offsetFromCenter).toBeGreaterThan(55);
   await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
   await page.getByRole('button', { name: 'Zoom out', exact: true }).click();
   await page.getByRole('button', { name: 'Center on vessel' }).click();
-  await expect
-    .poll(async () => Math.abs((await vessel.boundingBox())!.x - center!.x))
-    .toBeLessThan(8);
+  await expect.poll(async () => Math.abs(await offsetFromCenter())).toBeLessThan(8);
   await page.getByRole('button', { name: 'Full chart' }).click();
   await expect(page.getByRole('complementary')).toHaveCount(0);
   await page.getByRole('button', { name: 'Center on vessel' }).click();

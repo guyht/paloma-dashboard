@@ -25,7 +25,9 @@ export function appendSounding(previous: Sounding[], sample: Sample, now: number
 }
 
 export function minimumObservedDepth(soundings: Sounding[], now: number) {
-  return soundings.find(point => point.time >= now - depthWindow && point.time <= now)?.value;
+  // appendSounding already excludes future samples. A new reading can arrive
+  // between display clock ticks and must remain visible during that interval.
+  return soundings.find(point => point.time >= now - depthWindow)?.value;
 }
 
 /** Retain at most one sample per second for each plotted instrument. */

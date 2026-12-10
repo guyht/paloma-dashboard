@@ -48,6 +48,10 @@ test('live depth minimum retains a brief shallow sounding and expires without ne
     rows = appendSounding(rows, {time, value}, time);
   }
   rows = appendSounding(rows, {time: 3000, value: null}, 3000);
+  // An equal, newer sounding supersedes the old minimum before the next display tick.
+  const first = appendSounding([], {time: 1800, value: 4}, 1800);
+  const latest = appendSounding(first, {time: 2400, value: 4}, 2400);
+  expect(minimumObservedDepth(latest, 2000)).toBe(4);
   expect(minimumObservedDepth(rows, 1801100)).toBe(0);
   expect(minimumObservedDepth(rows, 1801101)).toBe(4);
   expect(minimumObservedDepth(rows, 1802001)).toBeUndefined();

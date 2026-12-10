@@ -1,3 +1,4 @@
+import { drag } from './drag';
 import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { test, expect } from '@playwright/test';
@@ -521,20 +522,8 @@ test('drag a route stop across two rows and undo it in one step', async ({ page,
     return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   };
   const from = await center(3), to = await center(1);
-  async function dragTo(target: { x: number; y: number }) {
-    if (browserName === 'chromium' && info.project.use.hasTouch) {
-      const session = await page.context().newCDPSession(page);
-      await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
-      await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [target] });
-      await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-      await session.detach();
-    } else {
-      await page.mouse.move(from.x, from.y);
-      await page.mouse.down();
-      await page.mouse.move(target.x, target.y, { steps: 5 });
-      await page.mouse.up();
-    }
-  }
+  const dragTo = (target: { x: number; y: number }) =>
+    drag(page, from, target, browserName === 'chromium' && !!info.project.use.hasTouch);
   const order = () => page.evaluate(key => JSON.parse(sessionStorage.getItem(key)!).points, key);
   await dragTo({ x: 5, y: 5 });
   expect(await order()).toEqual(points);

@@ -507,11 +507,8 @@
           if (!abort.signal.aborted) error = 'Coastline unavailable';
         }
       });
-      const observer = new ResizeObserver(() => chart.resize());
-      observer.observe(host);
       return () => {
         abort.abort();
-        observer.disconnect();
         chart.remove();
       };
     } catch {

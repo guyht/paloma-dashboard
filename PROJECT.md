@@ -1023,3 +1023,9 @@ All 44 Chromium traffic checks passed across desktop, iPad landscape, iPad portr
 The selected contact shows the Signal K source of its accepted position fix. The inspector prefers the source identifier and falls back to the sender’s label. An update to the contact name leaves the fix attribution intact. A newer fix without a source clears it. Speed and course age independently, and an expired reading shows how many minutes have passed since its report.
 
 All 44 Chromium traffic checks passed. Eight additional checks covered mixed sources and reconnecting to another vessel. On the live preview, all four viewport sizes showed the crossing vessel’s position from paloma-test-sensors. [Screenshots](evidence/iteration-171/)
+
+### Iteration 172 · closest-approach availability
+
+Traffic identifies the vessel and missing input when closest approach cannot be calculated. Fresh positions still provide range and bearing during a course outage. A vessel reporting zero speed needs no course for the calculation. If relative speed is too low to determine a time of closest approach, the inspector identifies that condition.
+
+All 52 Chromium traffic checks and four GPS-loss checks passed across desktop, iPad landscape, iPad portrait and phone. The end-to-end regression removes the own-vessel course from the incoming stream, checks range and the unavailable prediction, restores the live course and verifies that the estimate returns. The production preview serves the updated build. [Screenshots](evidence/iteration-172/)

@@ -126,6 +126,63 @@ test('calculate approach with a stopped vessel and no reported course', () => {
   expect(relativeMotion(west, east, 0, undefined, 1).cpa).toBeUndefined();
   expect(relativeMotion(west, east, 0, undefined, 0).seconds).toBeUndefined();
 });
+test('explain omitted closest approaches and retain range with invalid motion', () => {
+  const own: [number, number] = [0, 0];
+  const contact: [number, number] = [0.01, 0];
+  for (const course of [undefined, NaN, Infinity]) {
+    const result = relativeMotion(own, contact, 3, course, 4, 0);
+    expect(result.reason).toBe('Own vessel course unavailable');
+    expect(result.cpa).toBeUndefined();
+    expect(result.range).toBeGreaterThan(1000);
+    expect(relativeMotion(own, contact, 3, 0, 4, course).reason).toBe(
+      'Contact course unavailable',
+    );
+  }
+  expect(relativeMotion(own, contact, 0, NaN, 3, Math.PI).cpa).toBeDefined();
+  expect(relativeMotion(own, contact, 0, undefined, 0).reason).toBe(
+    'Relative speed too low',
+  );
+});
+test('recover closest approach when own course returns', async ({
+  page,
+  request,
+}, info) => {
+  const self = await (await request.get('/signalk/v1/api/self')).json();
+  let missingCourse = true;
+  await page.routeWebSocket('**/signalk/v1/stream*', (route) => {
+    const upstream = route.connectToServer();
+    upstream.onMessage((message) => {
+      const packet = JSON.parse(message.toString());
+      if (missingCourse && packet.context === self) {
+        for (const update of packet.updates ?? []) {
+          for (const field of update.values ?? []) {
+            if (field.path === 'navigation.courseOverGroundTrue')
+              field.value = null;
+            if (field.path === 'navigation.speedOverGround') field.value = 3;
+          }
+        }
+      }
+      route.send(JSON.stringify(packet));
+    });
+  });
+  await page.goto('/');
+  await page
+    .getByRole('button', { name: 'Inspect Crossing simulator' })
+    .click();
+  const panel = page.getByRole('complementary', { name: 'AIS traffic' });
+  const reading = (label: string) =>
+    panel.getByText(label, { exact: true }).locator('..').locator('dd');
+  await expect(reading('Closest approach unavailable')).toHaveText(
+    'Own vessel course unavailable',
+  );
+  await expect(reading('Range')).toContainText('nm');
+  await expect(reading('CPA')).toHaveText('—');
+  await reading('Closest approach unavailable').scrollIntoViewIfNeeded();
+  await captureChart(page, 'ais-own-course-' + info.project.name);
+  missingCourse = false;
+  await expect(reading('CPA')).toContainText('nm', { timeout: 15000 });
+  await expect(reading('Closest approach unavailable')).toHaveCount(0);
+});
 test('inspect a crossing vessel on the live chart', async ({ page }, info) => {
   await page.goto('/');
   await page
@@ -365,12 +422,15 @@ test('update a chart contact from stationary to moving and withhold stale approa
     .getByText('Position source', { exact: true })
     .locator('..');
   await expect(sourceRow.locator('dd')).toHaveText('ais.receiver.1');
+  await expect(panel.getByText('Contact position expired')).toBeVisible();
   for (const label of ['Speed', 'Course over ground']) {
     await expect(
       panel.getByText(label, { exact: true }).locator('..').locator('dd'),
     ).toHaveText('— · report 4 min ago');
   }
-  await panel.getByText('Course over ground', { exact: true }).scrollIntoViewIfNeeded();
+  await panel
+    .getByText('Course over ground', { exact: true })
+    .scrollIntoViewIfNeeded();
   await captureChart(page, 'ais-motion-age-' + info.project.name);
   const browse = panel.getByRole('group', { name: 'Browse contacts' });
   const previous = browse.getByRole('button', { name: 'Previous contact' });
@@ -456,6 +516,10 @@ test('update a chart contact from stationary to moving and withhold stale approa
   ).toHaveText('—');
   await expect(marker).toHaveAttribute('data-motion', 'Motion unknown');
   await heading.scrollIntoViewIfNeeded();
+  await expect(panel.getByText('Contact speed unavailable')).toBeVisible();
+  await panel
+    .getByText('Closest approach unavailable')
+    .scrollIntoViewIfNeeded();
   await captureChart(page, 'ais-unknown-motion-' + info.project.name);
   publish!(
     -500,

@@ -137,6 +137,15 @@ export function targetsFrom(
   }
   return result;
 }
+function velocity(speed: number | undefined, course: number | undefined) {
+  if (speed === 0) return { east: 0, north: 0 };
+  if (speed === undefined || !Number.isFinite(speed) || speed < 0)
+    return 'speed unavailable';
+  if (course === undefined || !Number.isFinite(course))
+    return 'course unavailable';
+  return { east: speed * Math.sin(course), north: speed * Math.cos(course) };
+}
+
 // Local tangent plane, east/north metres. Courses are true radians and speeds m/s.
 export function relativeMotion(
   own: Point,
@@ -157,25 +166,20 @@ export function relativeMotion(
   const range = Math.hypot(east, north);
   const bearing =
     range > 0 ? (Math.atan2(east, north) / rad + 360) % 360 : undefined;
-  if (
-    ownSpeed === undefined ||
-    speed === undefined ||
-    speed < 0 ||
-    ownSpeed < 0 ||
-    (ownSpeed > 0 && ownCourse === undefined) ||
-    (speed > 0 && course === undefined)
-  )
-    return { range, bearing };
-  // A zero-speed report contributes no velocity, even without a course.
-  const vx =
-    speed * Math.sin(course ?? 0) - ownSpeed * Math.sin(ownCourse ?? 0);
-  const vy =
-    speed * Math.cos(course ?? 0) - ownSpeed * Math.cos(ownCourse ?? 0);
+  const ownVelocity = velocity(ownSpeed, ownCourse);
+  const contactVelocity = velocity(speed, course);
+  if (typeof ownVelocity === 'string')
+    return { range, bearing, reason: 'Own vessel ' + ownVelocity };
+  if (typeof contactVelocity === 'string')
+    return { range, bearing, reason: 'Contact ' + contactVelocity };
+  const vx = contactVelocity.east - ownVelocity.east;
+  const vy = contactVelocity.north - ownVelocity.north;
   const square = vx * vx + vy * vy;
   const radialProduct = east * vx + north * vy;
   // Positive range rate means the two vessels are getting farther apart.
   const rangeRate = range > 0 ? radialProduct / range : undefined;
-  if (square < 0.0001) return { range, bearing, rangeRate };
+  if (square < 0.0001)
+    return { range, bearing, rangeRate, reason: 'Relative speed too low' };
   const seconds = Math.max(0, -radialProduct / square);
   return {
     range,

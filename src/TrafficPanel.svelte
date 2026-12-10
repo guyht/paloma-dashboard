@@ -43,6 +43,13 @@
   const current = $derived(contacts[selectedIndex]);
   const target = $derived(current?.target);
   const metrics = $derived(current?.metrics);
+  const approachReason = $derived(
+    !own
+      ? 'Own vessel position unavailable'
+      : target && !recent(target.time, now)
+        ? 'Contact position expired'
+        : metrics?.reason,
+  );
   const nauticalMiles = (metres: number | undefined) =>
     metres === undefined ? '—' : (metres / 1852).toFixed(2) + ' nm';
   const minutesToApproach = (seconds: number | undefined) =>
@@ -105,6 +112,9 @@
               ? '—'
               : (Math.round(metrics.bearing) % 360) + '°T',
           ],
+          ...(approachReason
+            ? [['Closest approach unavailable', approachReason]]
+            : []),
           ['CPA', nauticalMiles(metrics?.cpa)],
           ['TCPA', minutesToApproach(metrics?.seconds)],
           ['Speed', motionReading(target.speed, 'kn', target.speedTime, now)],

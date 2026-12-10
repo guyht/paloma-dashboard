@@ -275,3 +275,51 @@ test('clearing a waypoint rechecks the live destination before sending the comma
   ).toBeVisible();
   expect(commands).toHaveLength(0);
 });
+
+test('recover the saved waypoint list in place after a provider outage', async ({
+  page,
+}, info) => {
+  let available = false;
+  let attempts = 0;
+  const id = randomUUID();
+  await page.route('**/signalk/v2/api/resources/waypoints', (route) =>
+    available
+      ? route.fulfill({
+          json: {
+            [id]: {
+              name: 'Recovered anchorage',
+              feature: {
+                type: 'Feature',
+                properties: {},
+                geometry: { type: 'Point', coordinates: [-79.92, 9.36] },
+              },
+            },
+          },
+        })
+      : ++attempts === 1
+        ? route.fulfill({ status: 503 })
+        : route.fulfill({ contentType: 'application/json', body: 'null' }),
+  );
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Pages', exact: true }).click();
+  await page.getByRole('button', { name: 'Waypoints', exact: true }).click();
+  const panel = page.getByLabel('Waypoint details', { exact: true });
+  const retry = panel.getByRole('button', { name: 'Retry waypoints' });
+  await expect(
+    panel.getByText('Could not load saved waypoints.'),
+  ).toBeVisible();
+  await expect(panel.getByText('No saved waypoints.')).toHaveCount(0);
+  await retry.click();
+  await expect.poll(() => attempts).toBe(2);
+  await expect(retry).toBeVisible();
+  await captureChart(page, 'waypoint-retry-' + info.project.name);
+  available = true;
+  await retry.click();
+  await expect(
+    panel.getByRole('heading', { name: 'Recovered anchorage' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('img', { name: 'Selected waypoint' }),
+  ).toBeVisible();
+  await expect(retry).toHaveCount(0);
+});

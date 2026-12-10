@@ -34,6 +34,7 @@
     onmark: (p: Point | undefined, radius?: number) => void;
     onappend: (p: Point) => void;
   } = $props();
+  let catalogueFailed = $state(false);
   let requestedRadius = $state<number>();
   let catalogue = $state.raw<Record<string, Resource>>({});
   let id = $state(''),
@@ -96,24 +97,20 @@
     );
     return () => onmark(undefined);
   });
-  onMount(() => {
-    let active = true;
-    listResources('waypoints')
-      .then((data) => {
-        if (!active) return;
-        catalogue = data;
-        id = Object.keys(data)[0] ?? '';
-      })
-      .catch((e) => {
-        if (active) message = e.message;
-      })
-      .finally(() => {
-        if (active) loading = false;
-      });
-    return () => {
-      active = false;
-    };
-  });
+  async function loadWaypoints() {
+    loading = true;
+    catalogueFailed = false;
+    try {
+      const data = await listResources('waypoints');
+      catalogue = data;
+      if (!Object.hasOwn(data, id)) id = Object.keys(data)[0] ?? '';
+    } catch {
+      catalogueFailed = true;
+    } finally {
+      loading = false;
+    }
+  }
+  onMount(() => { void loadWaypoints(); });
   function edit() {
     if (!point) return;
     newWaypointId = '';
@@ -348,8 +345,14 @@
   {:else if resource}<p>Waypoint position unavailable</p>
   {:else if loading}<p>
       Loading waypoints
-    </p>{:else if !message || message === 'Waypoint deleted'}<p>
+    </p>{:else if !catalogueFailed && (!message || message === 'Waypoint deleted')}<p>
       No saved waypoints.
     </p>{/if}
+  {#if catalogueFailed && !editing}
+    <p role="status">Could not load saved waypoints.</p>
+    <div class="plan-actions">
+      <button onclick={loadWaypoints} disabled={busy}>Retry waypoints</button>
+    </div>
+  {/if}
   <p role="status">{message}</p>
 </aside>

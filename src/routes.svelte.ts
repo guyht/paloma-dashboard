@@ -33,7 +33,11 @@ export async function listResources(
   });
   if (!res.ok)
     throw Error('Resource catalogue unavailable (' + res.status + ')');
-  return await res.json();
+  const catalogue = await res.json();
+  if (!catalogue || typeof catalogue !== 'object' || Array.isArray(catalogue) ||
+      Object.values(catalogue).some(item => !item || typeof item !== 'object' || Array.isArray(item)))
+    throw Error('Resource catalogue format unavailable');
+  return catalogue;
 }
 export async function putResource(
   collection: 'routes' | 'waypoints',

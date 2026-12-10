@@ -663,3 +663,7 @@ The tide curve shades sunset to sunrise using the selected station’s coordinat
 ### Iteration 82 · preview a waypoint arrival circle
 
 Entering a positive arrival radius draws the proposed circle around the selected waypoint. Fit arrival circle frames it on the chart before the skipper activates a destination. Clearing an uncommitted radius restores the current course radius for an active waypoint or removes the preview for an inactive mark. Four Chromium scenarios passed across desktop, both iPad orientations and phone, including preview, clearing, activation and course removal. Type checking, the production build and the live preview response check passed. [Screenshots](evidence/iteration-82/)
+
+### Iteration 83 · waypoint catalogue recovery
+
+The Waypoints page offers an in-place retry when the resource provider fails or returns a malformed catalogue. A successful retry restores the saved selector, details and chart marker. Eight Chromium checks covered repeated failures, recovery and the existing confirmed-save scenario in four layouts. Type checking, the production build and the live preview response check passed. [Screenshots](evidence/iteration-83/)

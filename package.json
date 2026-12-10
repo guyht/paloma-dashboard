@@ -7,12 +7,16 @@
     "dev": "vite",
     "build": "vite build",
     "check": "svelte-check --tsconfig ./tsconfig.json",
-    "verify": "npm run check && npm test"
+    "verify": "npm run check && npm test",
+    "package": "npm run build && node scripts/package-webapp.mjs",
+    "verify:package": "npm run package && node scripts/verify-package.mjs"
   },
   "type": "module",
   "private": true,
   "dependencies": {
     "@lucide/svelte": "1.89.0",
+    "@turf/circle": "7.3.5",
+    "idb": "8.0.3",
     "maplibre-gl": "6.21.0",
     "svelte": "5.60.2",
     "topojson-client": "3.1.0",

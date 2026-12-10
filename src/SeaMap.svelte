@@ -1,30 +1,85 @@
 <script lang="ts">
+  import { installChartLayers } from './chart-layers';
+  import { projectCourse } from './navigation';
   import { onMount } from 'svelte';
   import {
     Map,
     Marker,
     setWorkerUrl,
+    LngLatBounds,
     NavigationControl,
     ScaleControl,
   } from 'maplibre-gl';
   import 'maplibre-gl/dist/maplibre-gl.css';
   import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+  import type { RecordPoint } from './records';
+  import type { Overlay } from './weather';
+  import type { Point } from './traffic';
+  import type { Course } from './course';
+  import { leg } from './routes.svelte';
+  import type { RouteEditor } from './routes.svelte';
+  import circle from '@turf/circle';
+  import { recent, type Target } from './traffic';
+  import type { Watch } from './anchor';
+  import type { GeoJSONSource } from 'maplibre-gl';
   import { discoverCharts, type RasterChart } from './charts';
-  import { Crosshair, Layers, Navigation2 } from '@lucide/svelte';
+  import { Anchor, Crosshair, Layers, Navigation2 } from '@lucide/svelte';
   import coastline from 'world-atlas/land-10m.json?url';
   import { feature } from 'topojson-client';
   let {
     position,
     fresh,
+    watch,
+    anchorMode,
+    planning,
+    replay,
+    cursor,
+    overlay,
+    weather,
+    onpick,
+    editor,
+    course,
+    targets,
+    now,
+    onselect,
+    speed,
+    courseRadians,
     heading,
-  }: { position?: [number, number]; fresh: boolean; heading?: number } =
-    $props();
+  }: {
+    targets: Target[];
+    now: number;
+    onselect: (id: string) => void;
+    watch: Watch | null;
+    anchorMode: boolean;
+    planning: boolean;
+    replay: RecordPoint[];
+    cursor: number;
+    overlay: Overlay | null;
+    weather: boolean;
+    onpick: (p: Point) => void;
+    editor: RouteEditor;
+    course: Course | null;
+    position?: [number, number];
+    fresh: boolean;
+    speed?: number;
+    courseRadians?: number;
+    heading?: number;
+  } = $props();
   let host: HTMLDivElement, symbol: HTMLDivElement;
   let map = $state.raw<Map>();
   let marker: Marker;
+  let anchorSymbol: HTMLDivElement;
+  let anchorPin: Marker;
   let following = true;
   let error = $state('');
+  let prediction = $state(true);
+  let measuring = $state(false),
+    measurement = $state<Point[]>([]);
+  const measured = $derived(
+    measurement.length === 2 ? leg(measurement[0], measurement[1]) : null,
+  );
   let coastReady = $state(false);
+  let visibleRoutePoints = $state(0);
   let charts = $state<RasterChart[]>([]);
   let selected = $state<RasterChart>();
   let chooser = $state(false);
@@ -45,11 +100,14 @@
         maxzoom: chart.maxzoom,
         bounds: chart.bounds,
       });
-      map.addLayer({
-        id: 'local-chart',
-        type: 'raster',
-        source: 'local-chart',
-      });
+      map.addLayer(
+        {
+          id: 'local-chart',
+          type: 'raster',
+          source: 'local-chart',
+        },
+        'watch-fill',
+      );
     }
   }
   function recenter() {
@@ -65,7 +123,7 @@
         container: host,
         center: [-79.9, 9.36],
         zoom: 9,
-        maxZoom: 13,
+        maxZoom: 19,
         attributionControl: false,
         style: {
           version: 8,
@@ -80,6 +138,7 @@
         },
       });
       map = chart;
+      anchorPin = new Marker({ element: anchorSymbol });
       marker = new Marker({ element: symbol, rotationAlignment: 'map' });
       chart.addControl(
         new NavigationControl({ showCompass: false }),
@@ -89,6 +148,35 @@
       chart.on('error', (event) => {
         if ('sourceId' in event && event.sourceId === 'local-chart')
           error = 'Local chart tile unavailable';
+      });
+      chart.on('click', (event) => {
+        if (measuring) {
+          const p: Point = [event.lngLat.wrap().lng, event.lngLat.lat];
+          measurement = measurement.length === 1 ? [measurement[0], p] : [p];
+          return;
+        }
+        if (weather) {
+          onpick([event.lngLat.wrap().lng, event.lngLat.lat]);
+          return;
+        }
+        if (!planning) return;
+        const hit =
+          chart.getLayer('route-points') &&
+          chart.queryRenderedFeatures(event.point, {
+            layers: ['route-points'],
+          })[0];
+        if (hit && editor.operation === 'append')
+          editor.selected = Number(hit.properties.index);
+        else editor.place([event.lngLat.wrap().lng, event.lngLat.lat]);
+      });
+      chart.on('idle', () => {
+        if (chart.getLayer('route-points')) {
+          visibleRoutePoints = new Set(
+            chart
+              .queryRenderedFeatures({ layers: ['route-points'] })
+              .map((f) => f.properties.index),
+          ).size;
+        }
       });
       chart.on('dragstart', () => (following = false));
       chart.on('load', async () => {
@@ -107,6 +195,7 @@
             source: 'coast',
             paint: { 'fill-color': '#f1ede0', 'fill-outline-color': '#968f7d' },
           });
+          installChartLayers(chart);
           chart.once('idle', () => (coastReady = true));
           try {
             const available = await discoverCharts(abort.signal);
@@ -136,6 +225,184 @@
     }
   });
   $effect(() => {
+    if (!map || !coastReady) return;
+    if (!planning || !editor.loadedPoints.length) return;
+    const bounds = new LngLatBounds();
+    let previous = editor.loadedPoints[0][0];
+    for (const [lon, lat] of editor.loadedPoints) {
+      const wrapped = lon + 360 * Math.round((previous - lon) / 360);
+      bounds.extend([wrapped, lat]);
+      previous = wrapped;
+    }
+    following = false;
+    map.fitBounds(bounds, { padding: 48, duration: 0, maxZoom: 17 });
+  });
+  $effect(() => {
+    if (!map || !coastReady) return;
+    const points = planning
+      ? editor.points
+      : course?.points.length
+        ? course.points
+        : course?.next && position
+          ? [position, course.next]
+          : [];
+    const features: GeoJSON.Feature[] = points.map((p, index) => ({
+      type: 'Feature',
+      properties: { index },
+      geometry: { type: 'Point', coordinates: [...p] },
+    }));
+    if (points.length > 1)
+      features.unshift({
+        type: 'Feature',
+        properties: {},
+        geometry: {
+          type: 'LineString',
+          coordinates: points.map((p) => [...p]),
+        },
+      });
+    map
+      .getSource<GeoJSONSource>('route')
+      ?.setData({ type: 'FeatureCollection', features });
+  });
+  $effect(() => {
+    if (!map || !coastReady) return;
+    if (map.getLayer('weather')) map.removeLayer('weather');
+    if (map.getSource('weather')) map.removeSource('weather');
+    if (!overlay || !weather) return;
+    map.addSource('weather', {
+      type: 'image',
+      url: overlay.image,
+      coordinates: overlay.corners,
+    });
+    map.addLayer(
+      {
+        id: 'weather',
+        source: 'weather',
+        type: 'raster',
+        paint: { 'raster-opacity': overlay.opacity, 'raster-fade-duration': 0 },
+      },
+      'watch-fill',
+    );
+  });
+  $effect(() => {
+    if (!map || !coastReady) return;
+    const features: GeoJSON.Feature[] = [];
+    if (replay[cursor])
+      features.push({
+        type: 'Feature',
+        properties: {},
+        geometry: { type: 'Point', coordinates: replay[cursor].position },
+      });
+    if (cursor > 0)
+      features.push({
+        type: 'Feature',
+        properties: {},
+        geometry: {
+          type: 'LineString',
+          coordinates: replay.slice(0, cursor + 1).map((r) => r.position),
+        },
+      });
+    map
+      .getSource<GeoJSONSource>('recording')
+      ?.setData({ type: 'FeatureCollection', features });
+  });
+  $effect(() => {
+    if (!coastReady || !map) return;
+    const pts = measuring ? measurement : [];
+    const features: GeoJSON.Feature[] = pts.map((p) => ({
+      type: 'Feature',
+      properties: {},
+      geometry: { type: 'Point', coordinates: [...p] },
+    }));
+    if (pts.length === 2)
+      features.push({
+        type: 'Feature',
+        properties: {},
+        geometry: { type: 'LineString', coordinates: pts.map((p) => [...p]) },
+      });
+    map
+      .getSource<GeoJSONSource>('measure')
+      ?.setData({ type: 'FeatureCollection', features });
+  });
+  $effect(() => {
+    if (!map || !coastReady) return;
+    const end =
+      position && fresh && prediction && !anchorMode && !planning
+        ? projectCourse(position, speed, courseRadians, 360)
+        : undefined;
+    const features: GeoJSON.Feature[] =
+      end && position
+        ? [
+            {
+              type: 'Feature',
+              properties: {},
+              geometry: {
+                type: 'LineString',
+                coordinates: [[...position], end],
+              },
+            },
+          ]
+        : [];
+    map
+      .getSource<GeoJSONSource>('prediction')
+      ?.setData({ type: 'FeatureCollection', features });
+  });
+  const contacts = new globalThis.Map<string, Marker>();
+  $effect(() => {
+    if (!map) return;
+    const ids = new Set(targets.map((t) => t.id));
+    for (const [id, contact] of contacts)
+      if (!ids.has(id)) {
+        contact.remove();
+        contacts.delete(id);
+      }
+    for (const target of targets) {
+      let marker = contacts.get(target.id);
+      if (!marker) {
+        const button = document.createElement('button');
+        button.className = 'traffic-marker';
+        button.title = 'Inspect AIS target';
+        button.onclick = () => onselect(target.id);
+        marker = new Marker({ element: button, rotationAlignment: 'map' });
+        contacts.set(target.id, marker);
+      }
+      const element = marker.getElement();
+      element.setAttribute('aria-label', 'Inspect ' + target.name);
+      element.classList.toggle('stale', !recent(target.time, now));
+      marker
+        .setLngLat(target.position)
+        .setRotation(((target.course ?? 0) * 180) / Math.PI)
+        .addTo(map);
+    }
+  });
+  let focusedId = '';
+  $effect(() => {
+    if (!map || !coastReady) return;
+    if (watch) anchorPin.setLngLat(watch.position).addTo(map);
+    else anchorPin.remove();
+    const source = map.getSource<GeoJSONSource>('watch-zone');
+    source?.setData(
+      watch?.radius
+        ? circle(watch.position, watch.radius, { units: 'meters', steps: 72 })
+        : { type: 'FeatureCollection', features: [] },
+    );
+    if (watch && anchorMode && watch.radius && focusedId !== watch.id) {
+      following = false;
+      const [lon, lat] = watch.position;
+      const dy = watch.radius / 111195,
+        dx = dy / Math.max(0.01, Math.cos((lat * Math.PI) / 180));
+      map.fitBounds(
+        [
+          [lon - dx, lat - dy],
+          [lon + dx, lat + dy],
+        ],
+        { padding: 65, maxZoom: 18, duration: 0 },
+      );
+      focusedId = watch.id;
+    }
+    if (!anchorMode || !watch) focusedId = '';
+  });
+  $effect(() => {
     if (!map || !marker) return;
     if (!position) {
       marker.remove();
@@ -145,11 +412,25 @@
       .setLngLat(position)
       .setRotation(heading ?? 0)
       .addTo(map);
-    if (following) map.setCenter(position);
+    if (following && !planning) map.setCenter(position);
   });
 </script>
 
-<section class="chart" data-ready={coastReady} aria-label="Vessel position map">
+<section
+  class="chart"
+  data-ready={coastReady}
+  data-visible-route-points={visibleRoutePoints}
+  aria-label="Vessel position map"
+>
+  <div hidden>
+    <div
+      bind:this={anchorSymbol}
+      class="anchor-pin"
+      aria-label="Anchor position"
+    >
+      <Anchor size={19} />
+    </div>
+  </div>
   <div class="canvas" bind:this={host}></div>
   <div
     class="ownship"
@@ -177,6 +458,9 @@
     {#if chooser}
       <div class="source-list">
         <small>{catalogueStatus}</small>
+        <label>
+          <input type="checkbox" bind:checked={prediction} /> 6-minute course predictor
+        </label>
         {#each charts as chart}
           <button
             aria-pressed={selected?.url === chart.url}
@@ -193,6 +477,27 @@
     {/if}
   </div>
   {#if error}<p class="map-error" role="alert">{error}</p>{/if}
+  <button
+    class="measure"
+    aria-pressed={measuring}
+    aria-label="Measure distance and bearing"
+    onclick={() => {
+      measuring = !measuring;
+      measurement = [];
+    }}
+  >
+    Measure
+  </button>
+  {#if measuring}<div class="measure-result" role="status">
+      {measured
+        ? measured.nm.toFixed(2) +
+          ' nm · ' +
+          Math.round(measured.bearing) +
+          '°T'
+        : measurement.length
+          ? 'Tap end point'
+          : 'Tap start point'}
+    </div>{/if}
   <button
     class="center"
     onclick={recenter}

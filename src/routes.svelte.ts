@@ -1,0 +1,148 @@
+import type { Point } from './traffic';
+export interface Resource {
+  name: string;
+  feature: {
+    type: 'Feature';
+    properties: Record<string, unknown>;
+    geometry: { type: string; coordinates: unknown };
+  };
+  [key: string]: unknown;
+}
+const base = '/signalk/v2/api/resources/';
+export async function listResources(
+  collection: 'routes' | 'waypoints',
+): Promise<Record<string, Resource>> {
+  const res = await fetch(base + collection, {
+    cache: 'no-store',
+    signal: AbortSignal.timeout(6000),
+  });
+  if (!res.ok)
+    throw Error('Resource catalogue unavailable (' + res.status + ')');
+  return await res.json();
+}
+export async function putResource(
+  collection: 'routes' | 'waypoints',
+  id: string,
+  resource: Resource,
+) {
+  const res = await fetch(base + collection + '/' + encodeURIComponent(id), {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(resource),
+    signal: AbortSignal.timeout(6000),
+  });
+  if (!res.ok) throw Error('Save refused (HTTP ' + res.status + ')');
+  const result = await res.json();
+  if (result.state !== 'COMPLETED')
+    throw Error(result.message || 'Save unconfirmed');
+}
+export function validPoint(p: unknown): p is Point {
+  return (
+    Array.isArray(p) &&
+    p.length >= 2 &&
+    Number.isFinite(p[0]) &&
+    Number.isFinite(p[1]) &&
+    Math.abs(p[0]) <= 180 &&
+    Math.abs(p[1]) <= 90
+  );
+}
+export function leg(a: Point, b: Point) {
+  const radians = Math.PI / 180;
+  const lat1 = a[1] * radians,
+    lat2 = b[1] * radians,
+    lon = (b[0] - a[0]) * radians;
+  const h =
+    Math.sin((lat2 - lat1) / 2) ** 2 +
+    Math.cos(lat1) * Math.cos(lat2) * Math.sin(lon / 2) ** 2;
+  return {
+    nm: (6371008.8 * 2 * Math.asin(Math.sqrt(Math.min(1, h)))) / 1852,
+    bearing:
+      (Math.atan2(
+        Math.sin(lon) * Math.cos(lat2),
+        Math.cos(lat1) * Math.sin(lat2) -
+          Math.sin(lat1) * Math.cos(lat2) * Math.cos(lon),
+      ) /
+        radians +
+        360) %
+      360,
+  };
+}
+export class RouteEditor {
+  points = $state<Point[]>([]);
+  loadedPoints = $state.raw<Point[]>([]);
+  name = $state('New route');
+  id = $state('');
+  selected = $state(-1);
+  operation = $state<'append' | 'move' | 'insert'>('append');
+  history = $state<Point[][]>([]);
+  busy = $state(false);
+  original?: Resource;
+  load(id = '', resource?: Resource) {
+    const coords = resource?.feature.geometry.coordinates;
+    if (resource && (!Array.isArray(coords) || !coords.every(validPoint)))
+      throw Error('Unsupported route geometry');
+    this.original = resource;
+    this.id = id;
+    this.name = resource?.name ?? 'New route';
+    this.points = Array.isArray(coords) ? structuredClone(coords) : [];
+    this.loadedPoints = $state.snapshot(this.points);
+    this.selected = -1;
+    this.history = [];
+    this.operation = 'append';
+  }
+  replace(next: Point[]) {
+    this.history = [...this.history.slice(-49), $state.snapshot(this.points)];
+    this.points = next;
+  }
+  place(p: Point) {
+    if (this.busy) return;
+    const next = [...this.points];
+    const i = this.selected;
+    if (i >= 0 && this.operation === 'move') next[i] = p;
+    else if (i >= 0 && this.operation === 'insert') {
+      next.splice(i + 1, 0, p);
+      this.selected++;
+    } else {
+      next.push(p);
+      this.selected = next.length - 1;
+    }
+    this.replace(next);
+    this.operation = 'append';
+  }
+  undo() {
+    const last = this.history.at(-1);
+    if (last) {
+      this.points = last;
+      this.history = this.history.slice(0, -1);
+      this.selected = -1;
+      this.operation = 'append';
+    }
+  }
+  async save() {
+    this.busy = true;
+    try {
+      const id = this.id || crypto.randomUUID();
+      this.id = id;
+      const data: Resource = {
+        ...this.original,
+        name: this.name.trim(),
+        feature: {
+          ...this.original?.feature,
+          type: 'Feature',
+          properties: this.original?.feature.properties ?? {},
+          geometry: {
+            type: 'LineString',
+            coordinates: $state.snapshot(this.points),
+          },
+        },
+      };
+      delete data.timestamp;
+      delete data.$source;
+      await putResource('routes', id, data);
+      this.original = data;
+      this.history = [];
+    } finally {
+      this.busy = false;
+    }
+  }
+}

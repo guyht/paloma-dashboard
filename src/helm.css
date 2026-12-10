@@ -326,3 +326,344 @@ h3 {
     font-size: 0.8rem;
   }
 }
+header nav {
+  display: flex;
+  background: #223137;
+  border: 1px solid #465457;
+  border-radius: 8px;
+  padding: 2px;
+}
+header nav button,
+.watch-band button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  border-radius: 6px;
+  min-height: 40px;
+  padding: 0 12px;
+  font-weight: 650;
+}
+header nav button[aria-pressed='true'] {
+  background: #f3f6f4;
+  color: #102024;
+}
+.watch-band {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 8px 16px;
+  color: #f3f4ef;
+  background: #162329;
+  border-bottom: 2px solid #d49739;
+}
+.watch-band.alarm {
+  border-color: #fa8167;
+  background: #42211e;
+}
+.watch-band small,
+.watch-band b {
+  display: block;
+  font-family: ui-monospace, monospace;
+}
+.watch-band small {
+  font-size: 0.6rem;
+  color: #bed0cd;
+}
+.watch-title,
+.watch-band form,
+.watch-band button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.watch-title {
+  color: #f4bb65;
+}
+.watch-band form {
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+.watch-band input {
+  width: 64px;
+  margin-left: 6px;
+  height: 38px;
+  font-size: 1rem;
+}
+.watch-band button {
+  border: 1px solid #819190;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+@media (max-width: 540px) {
+  header nav button {
+    padding: 0 7px;
+  }
+  .watch-band {
+    padding: 6px;
+    gap: 7px;
+    font-size: 0.8rem;
+  }
+  .watch-band form {
+    margin-left: 0;
+  }
+}
+footer .traffic-toggle {
+  margin-left: auto;
+}
+footer .traffic-toggle + button {
+  margin-left: 0;
+}
+.traffic-panel {
+  background: #edf1ee;
+  color: #17272d;
+  padding: 12px;
+  max-height: 100%;
+  overflow: auto;
+}
+.panel-heading,
+.target-row,
+.traffic-panel dl div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.panel-heading button,
+.target-row {
+  border: 1px solid #bccac5;
+  border-radius: 7px;
+  padding: 8px;
+  background: white;
+  min-height: 40px;
+  color: #192e33;
+}
+.target-row {
+  width: 100%;
+  margin: 8px 0;
+  font-weight: 650;
+}
+.target-row[aria-pressed='true'] {
+  border-color: #367d76;
+}
+.traffic-panel dl div {
+  padding: 5px 0;
+  border-bottom: 1px solid #dbe3df;
+}
+.traffic-panel dd {
+  font-family: ui-monospace, monospace;
+}
+.traffic-marker {
+  background: #153a42;
+  color: white;
+  border: 2px solid white;
+  border-radius: 50%;
+  width: 29px;
+  height: 29px;
+  font-weight: 800;
+  padding: 0;
+}
+@media (max-width: 850px) and (orientation: portrait) {
+  .traffic-panel {
+    max-height: 38dvh;
+  }
+  .traffic-panel .instrument-group,
+  .traffic-panel h2 {
+    display: block;
+  }
+  .traffic-panel dl {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .traffic-panel dd {
+    margin: 0;
+  }
+  .traffic-panel dl div {
+    display: block;
+  }
+}
+@media (max-width: 540px) {
+  footer:has(.traffic-toggle) .coords {
+    display: none;
+  }
+}
+.plan-panel {
+  background: #f3f5f2;
+  color: #18282d;
+  padding: 12px;
+  overflow: auto;
+}
+.plan-panel fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.plan-panel label {
+  display: grid;
+  margin: 12px 0 4px;
+  gap: 4px;
+  font-size: 0.78rem;
+  color: #43585f;
+}
+.plan-panel input,
+.plan-panel select,
+.plan-actions button,
+.plan-panel fieldset > button {
+  max-width: 100%;
+  min-height: 40px;
+  border: 1px solid #b8c6c7;
+  border-radius: 6px;
+  background: white;
+  color: #172c32;
+  padding: 6px;
+}
+.plan-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.plan-panel p {
+  font-size: 0.82rem;
+}
+@media (max-width: 850px) and (orientation: portrait) {
+  .plan-panel {
+    max-height: 40dvh;
+  }
+}
+@media (max-width: 430px) {
+  header strong {
+    font-size: 0.62rem;
+    letter-spacing: 0.06em;
+  }
+  .connection {
+    font-size: 0.62rem;
+  }
+  header nav button {
+    font-size: 0.8rem;
+  }
+}
+
+.anchor-pin {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 2px solid #b87c1e;
+  background: #fff2d6;
+  color: #895a0c;
+}
+.traffic-marker::after {
+  content: '';
+  position: absolute;
+  inset: 4px 7px;
+  background: #ddf4f0;
+  clip-path: polygon(50% 0, 100% 100%, 50% 75%, 0 100%);
+}
+header {
+  position: relative;
+  z-index: 3;
+}
+.menu-trigger,
+.pages button {
+  border: 1px solid #647677;
+  background: #19292e;
+  color: white;
+  min-height: 40px;
+  border-radius: 6px;
+  padding: 6px 10px;
+}
+.pages {
+  position: absolute;
+  right: 8px;
+  top: 100%;
+  background: #122329;
+  padding: 8px;
+  display: grid;
+  gap: 4px;
+  min-width: 150px;
+  border-radius: 7px;
+}
+.pages button {
+  text-align: left;
+}
+.pages button[aria-pressed='true'] {
+  background: #eff4ef;
+  color: #223738;
+}
+@media (max-width: 540px) {
+  header strong {
+    display: none;
+  }
+}
+.measure,
+.measure-result {
+  position: absolute;
+  border: 1px solid #a8bec0;
+  border-radius: 6px;
+  background: #f8fbf9;
+  color: #203638;
+  right: 10px;
+  bottom: 158px;
+  padding: 8px;
+}
+.measure {
+  min-height: 40px;
+  font-size: 0.75rem;
+  font-weight: bold;
+}
+.measure[aria-pressed='true'],
+.measure-result {
+  background: #172b30;
+  color: white;
+}
+.measure-result {
+  right: 82px;
+}
+.plan-panel dl div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #d0dada;
+  padding: 4px;
+}
+.system-panel article {
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+.system-panel small {
+  display: block;
+  color: #56696d;
+  font-size: 0.68rem;
+}
+main.night {
+  background: #0b141a;
+  color: #becbd1;
+  color-scheme: dark;
+}
+.night .canvas {
+  filter: brightness(0.36) saturate(0.65);
+}
+.night aside,
+.night .plan-panel,
+.night .instrument-group,
+.night .map-caption,
+.night .chart-source,
+.night .source-list,
+.night .group-values article {
+  background: #16252c;
+  color: #c5d1d3;
+  border-color: #35474f;
+}
+.night .source,
+.night .reading small,
+.night label,
+.night .instrument-group h2 {
+  color: #a2b9bc;
+}
+
+.panel-slot:not([hidden]) { display: contents; }

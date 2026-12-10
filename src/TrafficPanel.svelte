@@ -1,0 +1,65 @@
+<script lang="ts">
+  import { recent, relativeMotion, type Point, type Target } from './traffic';
+  import { formatReading } from './telemetry';
+  let {
+    targets,
+    now,
+    own,
+    ownSpeed,
+    ownCourse,
+    selected,
+    onselect,
+    onclose,
+  }: {
+    targets: Target[];
+    now: number;
+    own?: Point;
+    ownSpeed?: number;
+    ownCourse?: number;
+    selected: string;
+    onselect: (id: string) => void;
+    onclose: () => void;
+  } = $props();
+  const target = $derived(targets.find((t) => t.id === selected));
+  const metrics = $derived(
+    target && own && recent(target.time, now)
+      ? relativeMotion(
+          own,
+          target.position,
+          ownSpeed,
+          ownCourse,
+          target.speed,
+          target.course,
+        )
+      : undefined,
+  );
+</script>
+
+<aside class="traffic-panel" aria-label="AIS traffic">
+  <div class="panel-heading">
+    <h1>AIS traffic</h1>
+    <button onclick={onclose}>Instruments</button>
+  </div>
+  {#each targets as entry (entry.id)}
+    <button
+      class="target-row"
+      aria-pressed={entry.id === selected}
+      onclick={() => onselect(entry.id)}
+    >
+      {entry.name}<small>
+        {recent(entry.time, now) ? 'Current' : 'Stale fix'}
+      </small>
+    </button>
+  {:else}<p>Awaiting vessel reports</p>{/each}
+  {#if target}
+    <section class="instrument-group">
+      <h2>{target.name}</h2>
+      <dl>
+        {#each [['Range', metrics ? (metrics.range / 1852).toFixed(2) + ' nm' : '—'], ['CPA', metrics?.cpa !== undefined ? (metrics.cpa / 1852).toFixed(2) + ' nm' : '—'], ['TCPA', metrics?.seconds !== undefined ? Math.round(metrics.seconds / 60) + ' min' : '—'], ['Speed', formatReading(target.speed, 'kn') + ' kn'], ['Course', formatReading(target.course, '°T') + '°T']] as [name, value]}
+          <div>
+            <dt>{name}</dt>
+            <dd>{value}</dd>
+          </div>{/each}
+      </dl>
+    </section>{/if}
+</aside>

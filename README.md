@@ -22,3 +22,13 @@ The test server includes the upstream charts plugin and a local raster overview 
 Record tasks and matching original design files in PROJECT.md. Verify the production build and strict types. Exercise the real simulator in Playwright on desktop, both iPad orientations and a phone. Keep traces for failures. Inspect the screenshots at their native resolutions, compare geometry, units, status and controls with the reference, and record intentional differences and remaining issues. Share the PNGs and test results in the iteration report. Physical Safari and helm hardware checks are tracked separately.
 
 The application lives in src, the simulator scenario in test-server/scenario, and the browser checks in tests. Originals and verification hashes live in references. Each iteration owns a directory under evidence.
+
+## Helm workspaces
+
+Plan edits route geometry and saves routes and waypoints to Signal K. Sail shows live chart and instruments. Anchor operates the Hoeken watch. Traffic opens vessel reports and closest approach. The Pages menu opens the weather inspector, station tide predictions, passage comparisons and locally recorded track history. The test server supplies a labelled synthetic regional forecast and one moving AIS target. Boat installations supply their own weather manifest. Tide predictions require a reachable OpenWaters station service. The bench scenario has permission to write resources and operate its own simulated watch.
+
+Run `HELM_EVIDENCE=evidence/review npm run verify` to collect screenshots from every viewport. Regular verification leaves earlier screenshots intact.
+
+Run `npm run verify:package` to build the release archive, unpack it on an isolated Signal K simulator and launch Chromium against the installed webapp. The rehearsal uses ports 3012, 8392 and 10122. The archive is written to `release/paloma-dashboard-1.0.0.tgz`.
+
+The weather inspector caches the last successfully validated manifest and up to 32 forecast frames in browsers with Cache Storage. It identifies replayed forecasts and reports gaps when a requested frame was never cached. Local track history uses IndexedDB and records fresh position and instrument readings while the helm is open.

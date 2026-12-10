@@ -1,0 +1,191 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import { Anchor, Bell } from '@lucide/svelte';
+  import { commandWatch, readWatch, type Watch } from './anchor';
+  let {
+    active,
+    fix,
+    connected,
+    now,
+    onwatch,
+  }: {
+    active: boolean;
+    fix: boolean;
+    connected: boolean;
+    now: number;
+    onwatch: (watch: Watch | null) => void;
+  } = $props();
+  let watch = $state<Watch | null>(null),
+    available = $state(false),
+    busy = $state(false),
+    message = $state(''),
+    radius = $state(45);
+  let editing = $state(false),
+    ack = $state(''),
+    confirmRaise = $state(false);
+  let revision = 0;
+  const controller = new AbortController();
+  const knownDistance = $derived(
+    available && fix && watch && now - watch.distanceTime < 10000
+      ? watch.distance
+      : undefined,
+  );
+  const outside = $derived(
+    knownDistance !== undefined &&
+      watch?.radius !== undefined &&
+      knownDistance > watch.radius,
+  );
+  const incident = $derived(
+    watch && (watch.alert || outside)
+      ? watch.id + (watch.alert ? ' alarm' : ' outside')
+      : '',
+  );
+  $effect(() => {
+    if (!incident) ack = '';
+  });
+  async function refresh() {
+    const current = ++revision;
+    try {
+      const next = await readWatch(
+        AbortSignal.any([controller.signal, AbortSignal.timeout(4500)]),
+      );
+      if (current !== revision || controller.signal.aborted) return;
+      if (!editing && next?.radius) radius = next.radius;
+      watch = next;
+      available = true;
+      onwatch(next);
+    } catch {
+      if (current === revision && !controller.signal.aborted) available = false;
+    }
+  }
+  onMount(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    async function poll() {
+      await refresh();
+      if (!controller.signal.aborted) timer = setTimeout(poll, 2000);
+    }
+    poll();
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  });
+  async function command(action: Parameters<typeof commandWatch>[0]) {
+    if (busy || !available || !connected) return;
+    busy = true;
+    message = '';
+    try {
+      await commandWatch(action, radius);
+      await refresh();
+      const confirmed =
+        available &&
+        (action === 'raiseAnchor' ? !watch : watch?.radius === radius);
+      message = confirmed
+        ? 'Watch updated'
+        : 'Command received · check watch status';
+      editing = false;
+      confirmRaise = false;
+    } catch (error) {
+      message =
+        error instanceof Error ? error.message : 'Command result unknown';
+      await refresh();
+    } finally {
+      busy = false;
+    }
+  }
+</script>
+
+{#if active || watch}
+  <section
+    class="watch-band"
+    class:alarm={!!incident}
+    aria-label="Anchor watch"
+  >
+    <div class="watch-title">
+      <Anchor size={20} /><strong>
+        {!available || !connected
+          ? 'Watch status unavailable'
+          : !watch
+            ? 'Anchor watch off'
+            : !fix
+              ? 'No position'
+              : watch.alert ||
+                (outside ? 'Outside watch radius' : 'Watch armed')}
+      </strong>
+    </div>
+    {#if watch}
+      <div>
+        <small>FROM ANCHOR</small><b>{knownDistance?.toFixed(1) ?? '—'} m</b>
+      </div>
+      <div>
+        <small>WATCH RADIUS</small><b>
+          {watch.radius ?? 'Custom zone'}{watch.radius ? ' m' : ''}
+        </b>
+      </div>
+      {#if incident}<button
+          disabled={ack === incident}
+          onclick={() => (ack = incident)}
+        >
+          <Bell size={16} />{ack === incident
+            ? 'Acknowledged here'
+            : 'Acknowledge here'}
+        </button>{/if}
+    {/if}
+    {#if active}
+      <form
+        onsubmit={(event) => {
+          event.preventDefault();
+          command(watch ? 'setZone' : 'dropAnchor');
+        }}
+      >
+        {#if !watch || editing}
+          <label>
+            Radius (m)<input
+              type="number"
+              min="1"
+              max="10000"
+              required
+              bind:value={radius}
+            />
+          </label>
+          <button disabled={busy || !available || !connected || !fix}>
+            {watch ? 'Save radius' : 'Arm watch'}
+          </button>
+        {:else if !confirmRaise}
+          {#if watch.radius}<button
+              type="button"
+              disabled={busy || !available || !connected}
+              onclick={() => (editing = true)}
+            >
+              Edit radius
+            </button>{/if}
+          <button
+            type="button"
+            disabled={busy || !available || !connected}
+            onclick={() => (confirmRaise = true)}
+          >
+            Disarm
+          </button>
+        {/if}
+        {#if confirmRaise}<button
+            type="button"
+            disabled={busy || !available || !connected}
+            onclick={() => command('raiseAnchor')}
+          >
+            Confirm disarm
+          </button>{/if}
+        {#if editing || confirmRaise}<button
+            type="button"
+            disabled={busy}
+            onclick={() => {
+              editing = false;
+              confirmRaise = false;
+            }}
+          >
+            Cancel
+          </button>{/if}
+      </form>
+      {#if message}<span role="status">{message}</span>{/if}
+    {/if}
+  </section>
+{/if}

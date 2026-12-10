@@ -2,7 +2,32 @@
 module.exports = (app) => {
   const id = 'paloma-test-sensors';
   let timer;
+  const started = Date.now();
   function publish() {
+    const elapsed = ((Date.now() - started) / 1000) % 480;
+    app.handleMessage(id, {
+      context: 'vessels.urn:mrn:imo:mmsi:999000001',
+      updates: [
+        {
+          timestamp: new Date().toISOString(),
+          values: [
+            { path: 'name', value: 'Crossing simulator' },
+            {
+              path: 'navigation.position',
+              value: {
+                longitude: -79.888 - elapsed * 0.00004,
+                latitude: 9.375,
+              },
+            },
+            { path: 'navigation.speedOverGround', value: 4.4 },
+            {
+              path: 'navigation.courseOverGroundTrue',
+              value: (3 * Math.PI) / 2,
+            },
+          ],
+        },
+      ],
+    });
     app.handleMessage(id, {
       updates: [
         {
@@ -17,6 +42,7 @@ module.exports = (app) => {
   }
   return {
     id,
+    registerWithRouter: require('./weather.cjs'),
     name: 'Paloma bench inputs',
     description: 'Simulated sounder and house voltage',
     schema: { type: 'object', properties: {} },

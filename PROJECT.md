@@ -9,11 +9,11 @@ Fresh application directory in /workspace/paloma-helm. The reference dashboard i
 | 0 | Source archive, scenario inventory and project decisions | Inventory original files and identify the canonical view for each scenario | Complete for the first slice. Originals verified and references 17 and 19 selected |
 | 1 | Fresh app and connected helm shell | Start the actual Signal K server and voyage simulator. Discover self over REST, observe moving position over WebSocket, navigate to instruments and back, disconnect and reconnect. Capture helm and phone | Verified in Chromium across four viewports |
 | 2 | Chart and instruments | Load a licensed local chart through the chart catalogue, pan, zoom, recenter, toggle rail. Compare depth, SOG and wind with server samples, including stale and missing sources | Verified with a general coastal overview and simulated instruments |
-| 3 | Anchor watch | Replay armed, boundary exceeded, acknowledged and GPS lost. Switch screens while the alarm persists. Test command success, refusal and loss of connection against the matching plugin | Planned |
-| 4 | AIS traffic | Select a target, inspect range, CPA and TCPA, replay a crossing and a stale target | Planned |
-| 5 | Routes and waypoints | Create a draft, move and undo a point, save and reload from Signal K. Compare leg geometry and totals | Planned |
-| 6 | Weather, tides and passage planning | Pick a field and time, inspect a point, compare departures and recover from missing forecast coverage | Planned |
-| 7 | History, tracks and release | Scrub recorded data, return to live, test offline recovery, package and rehearse on target hardware | Planned |
+| 3 | Anchor watch | Replay armed, boundary exceeded, acknowledged and GPS lost. Switch screens while the alarm persists. Test command success, refusal and loss of connection against the matching plugin | Provider commands, local acknowledgment and GPS loss exercised in Chromium |
+| 4 | AIS traffic | Select a target, inspect range, CPA and TCPA, replay a crossing and a stale target | Crossing target, range, CPA, TCPA and stale reports exercised in Chromium |
+| 5 | Routes and waypoints | Create a draft, move and undo a point, save and reload from Signal K. Compare leg geometry and totals | Route editing, resource persistence and course activation exercised in Chromium |
+| 6 | Weather, tides and passage planning | Pick a field and time, inspect a point, compare departures and recover from missing forecast coverage | Field sampling, playback, tide datum checks and departure comparisons exercised. Additional overlays and timeline integration remain |
+| 7 | History, tracks and release | Scrub recorded data, return to live, test offline recovery, package and rehearse on target hardware | Local replay, GPX export and package installation exercised. Physical device commissioning remains |
 
 For each iteration, record the tasks, commit, server and plugin versions, scenario input, viewport, browser and test results here. Capture PNGs after actual clicks and data transitions in Playwright, review alongside the matching supplied design, describe discrepancies and fixes, and send the screenshots in chat. Keep open defects and untested cases visible. Mark complete after recording the evidence.
 
@@ -63,3 +63,34 @@ The voyage simulator (0.4.1) provides moving readings. The bench fixture adds de
 The regional overview uses generalized coastline. Depth in the rail comes from the bench sounder. Cartographic soundings, commercial chart compatibility and physical Safari checks remain open.
 
 Verification on 9 December 2026 passed all 12 Playwright cases. Svelte reported zero errors and warnings. A separate browser session on the existing preview port 5174 verified the regional chart and sounder reading after the simulator restart.
+
+### Iterations 3–5 · anchor watch, AIS and route editing
+
+The test server runs Hoeken anchor alarm 2.13.3 and Signal K Resources Provider 1.6.0. Acknowledgment is local to the open helm. Arming, radius changes and disarming use the provider's commands and re-read its state. The voyage simulator moves through the watch boundary. The test confirms that the provider can refuse a command and that switching workspaces preserves the watch band. The simulator's separate crossing vessel supplies AIS position and motion for CPA/TCPA and target inspection. The route editor writes route and waypoint features to the v2 resource API. Test data for routes is confined to the temporary server.
+
+Chromium passed all 24 checks through iteration 4 and all four route-edit/reload checks through iteration 5. Browser coverage includes desktop, iPad landscape, iPad portrait and phone. The tests leave previous review images intact unless HELM_EVIDENCE is explicitly set. Initial trials established that the anchor provider rejects a radius change if the moving vessel is already outside the proposed circle. The acceptance test now sets a circle large enough to observe a subsequent crossing.
+
+| Feature | Desktop | iPad landscape | iPad portrait | Phone |
+|---|---|---|---|---|
+| Anchor watch | [Desktop](evidence/iteration-3/anchor-desktop.png) | [Landscape](evidence/iteration-3/anchor-ipad-landscape.png) | [Portrait](evidence/iteration-3/anchor-ipad-portrait.png) | [Phone](evidence/iteration-3/anchor-phone.png) |
+| AIS inspection | [Desktop](evidence/iteration-4/traffic-desktop.png) | [Landscape](evidence/iteration-4/traffic-ipad-landscape.png) | [Portrait](evidence/iteration-4/traffic-ipad-portrait.png) | [Phone](evidence/iteration-4/traffic-phone.png) |
+| Planning | [Desktop](evidence/iteration-5/plan-desktop.png) | [Landscape](evidence/iteration-5/plan-ipad-landscape.png) | [Portrait](evidence/iteration-5/plan-ipad-portrait.png) | [Phone](evidence/iteration-5/plan-phone.png) |
+
+Anchor and traffic screenshots show server-reported values. The docked watch circle, editing panel and mobile strip were compared with references 17, 19 and 20. Later verification also checks the anchor map symbol and route rendering after a map reload. Real vessel commissioning and mobile Safari remain outstanding.
+
+### Iterations 6–7 · forecast, passage, local replay and installation
+
+The test forecast supplies 17 three-hour frames over the Colón region. Weather tests exercise field selection, directional vectors, map sampling, playback, return to now and a feed outage after visiting a forecast frame. Passage planning uses each saved leg's geometry and ETA to select an available wind forecast. The tide test supplies station predictions through a controlled HTTP fixture and checks that incompatible prediction datums are rejected. Live OpenWaters station predictions still require external verification.
+
+The local recording retains seven days of fresh ten-second samples in IndexedDB. Playback shows the historical cursor, recorded readings and GPX export. The helm supports a six-minute ground-course predictor, distance/bearing measurement and night display. Energy and vessel panels use the connected server's reported sensor paths.
+
+| Workflow | Desktop | iPad landscape | iPad portrait | Phone |
+|---|---|---|---|---|
+| Forecast | [Desktop](evidence/iteration-6/weather-desktop.png) | [Landscape](evidence/iteration-6/weather-ipad-landscape.png) | [Portrait](evidence/iteration-6/weather-ipad-portrait.png) | [Phone](evidence/iteration-6/weather-phone.png) |
+| Local playback | [Desktop](evidence/iteration-7/history-desktop.png) | [Landscape](evidence/iteration-7/history-ipad-landscape.png) | [Portrait](evidence/iteration-7/history-ipad-portrait.png) | [Phone](evidence/iteration-7/history-phone.png) |
+
+A 60-case Chromium verification passed on the four layouts. The release rehearsal built the npm archive, unpacked it into an isolated Signal K install and verified both the loaded chart and live speed through /paloma-dashboard/. Screenshot review identified that a reloaded route could sit outside the chart. Selecting a saved route now frames its geometry. The route test checks rendered waypoint count before capturing the screenshot. All 16 follow-up checks for weather recovery, route framing and passage sampling passed across the four viewports.
+
+### Outstanding coverage
+
+The shared recorded/forecast timeline, server-backed history, archived model runs, labelled isobars, lightning and satellite overlays remain open. Chart work includes laylines, waypoint details and annotations. Test coverage on physical iPads and phones, Safari, onboard hardware and non-simulated sensor and weather feeds remains outstanding.

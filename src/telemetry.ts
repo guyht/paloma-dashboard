@@ -36,6 +36,8 @@ export const instrumentGroups = [
 export const positionPath = 'navigation.position';
 const paths = [
   positionPath,
+  'electrical.batteries.house.power',
+  'electrical.batteries.house.capacity.stateOfCharge',
   ...instrumentGroups.flatMap((group) =>
     group.channels.map(([, path]) => path),
   ),
@@ -63,10 +65,12 @@ export function coordinates(value: unknown): [number, number] | undefined {
     return [p.longitude, p.latitude];
 }
 export function connect(
-  onChange: (values: Samples) => void,
+  onChange: (values: Samples, vessel: string) => void,
   onStatus: (s: string) => void,
+  onTraffic: (values: Record<string, Samples>) => void,
 ) {
   let samples: Samples = {};
+  let traffic: Record<string, Samples> = {};
   let socket: WebSocket | undefined;
   let retry: ReturnType<typeof setTimeout>;
   const controller = new AbortController();
@@ -80,6 +84,9 @@ export function connect(
     )
       samples[path] = { value, time };
   }
+  function timeOfLatest(values: Samples) {
+    return Math.max(0, ...Object.values(values).map((v) => v.time));
+  }
   function reconnect() {
     if (signal.aborted) return;
     onStatus('Disconnected');
@@ -91,18 +98,52 @@ export function connect(
       if (!res.ok) throw Error('Vessel unavailable');
       const self = await res.json();
       if (signal.aborted) return;
-      const url = new URL('/signalk/v1/stream?subscribe=self', location.href);
+      const url = new URL('/signalk/v1/stream?subscribe=all', location.href);
       url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
       socket = new WebSocket(url);
       socket.onclose = reconnect;
       socket.onmessage = (event) => {
         const delta = JSON.parse(event.data);
-        if (delta.context !== self) return;
+        if (delta.context !== self) {
+          if (
+            typeof delta.context !== 'string' ||
+            !delta.context.startsWith('vessels.')
+          )
+            return;
+          const fields = traffic[delta.context] ?? {};
+          for (const update of delta.updates ?? []) {
+            const time = Date.parse(update.timestamp);
+            for (const field of update.values ?? []) {
+              if (
+                ![
+                  'name',
+                  'navigation.position',
+                  'navigation.speedOverGround',
+                  'navigation.courseOverGroundTrue',
+                ].includes(field.path) ||
+                !Number.isFinite(time) ||
+                time < (fields[field.path]?.time ?? 0)
+              )
+                continue;
+              fields[field.path] = { value: field.value, time };
+            }
+          }
+          traffic[delta.context] = fields;
+          for (const [key, values] of Object.entries(traffic))
+            if (
+              Date.now() -
+                (values['navigation.position']?.time ?? timeOfLatest(values)) >
+              1800000
+            )
+              delete traffic[key];
+          onTraffic({ ...traffic });
+          return;
+        }
         for (const update of delta.updates ?? [])
           for (const field of update.values ?? [])
             accept(field.path, field.value, update.timestamp);
         onStatus('Connected');
-        onChange({ ...samples });
+        onChange({ ...samples }, self);
       };
     } catch {
       reconnect();

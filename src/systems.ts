@@ -1,0 +1,75 @@
+export interface Sensor {
+  path: string;
+  value: unknown;
+  unit: string;
+  time: number;
+  source: string;
+}
+export function sensorList(tree: Record<string, unknown>): Sensor[] {
+  const list: Sensor[] = [];
+  function walk(node: unknown, path: string) {
+    if (!node || typeof node !== 'object' || Array.isArray(node)) return;
+    const item = node as Record<string, unknown>;
+    if ('value' in item && typeof item.timestamp === 'string') {
+      const meta = item.meta as { units?: string } | undefined;
+      list.push({
+        path,
+        value: item.value,
+        unit: meta?.units ?? '',
+        time: Date.parse(item.timestamp),
+        source: String(item.$source ?? ''),
+      });
+      return;
+    }
+    for (const [key, child] of Object.entries(item))
+      if (key !== 'meta' && !key.startsWith('$'))
+        walk(child, path ? path + '.' + key : key);
+  }
+  walk(tree, '');
+  return list.sort((a, b) => a.path.localeCompare(b.path));
+}
+export function prettyValue(value: unknown, unit: string) {
+  if (typeof value === 'string') return value;
+  if (typeof value === 'boolean') return value ? 'On' : 'Off';
+  if (typeof value !== 'number' || !Number.isFinite(value)) return '—';
+  let displayed = value,
+    label = unit;
+  switch (unit) {
+    case 'K':
+      displayed = value - 273.15;
+      label = '°C';
+      break;
+    case 'C':
+      displayed = value / 3600;
+      label = 'Ah';
+      break;
+    case 'J':
+      displayed = value / 3600000;
+      label = 'kWh';
+      break;
+    case 'ratio':
+      displayed = value * 100;
+      label = '%';
+      break;
+    case 'm3':
+      displayed = value * 1000;
+      label = 'L';
+      break;
+    case 'rad':
+      displayed = (value * 180) / Math.PI;
+      label = '°';
+      break;
+    case 'm/s':
+      displayed = (value * 3600) / 1852;
+      label = 'kn';
+      break;
+    case 'rad/s':
+      displayed = (value * 60) / (2 * Math.PI);
+      label = 'rpm';
+      break;
+  }
+  return (
+    displayed.toLocaleString(undefined, { maximumFractionDigits: 2 }) +
+    (label ? ' ' + label : '')
+  );
+}

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { mkdir } from 'node:fs/promises';
+import { captureChart } from './capture';
 import { formatReading, coordinates } from '../src/telemetry';
 
 test('marine units and position validation', () => {
@@ -16,6 +16,7 @@ test('navigates the connected helm and recovers the live feed', async ({
   const failures: string[] = [];
   page.on('pageerror', (error) => failures.push(error.message));
   const received = new Map<string, unknown>();
+  const self = await (await request.get('/signalk/v1/api/self')).json();
   let paused = false;
   let tiles = 0;
   page.on('response', (response) => {
@@ -29,7 +30,9 @@ test('navigates the connected helm and recovers the live feed', async ({
       if (paused) return;
       if (typeof message === 'string') {
         const delta = JSON.parse(message);
-        for (const update of delta.updates ?? []) {
+        for (const update of delta.context === self
+          ? (delta.updates ?? [])
+          : []) {
           for (const field of update.values ?? [])
             received.set(field.path, field.value);
         }
@@ -124,10 +127,7 @@ test('navigates the connected helm and recovers the live feed', async ({
   await page.getByRole('button', { name: 'Center on vessel' }).click();
   await page.getByRole('button', { name: 'Instruments' }).click();
   await expect(source).toHaveText(/^\d+\.\d$/);
-  await mkdir('evidence/iteration-2', { recursive: true });
-  await page.screenshot({
-    path: 'evidence/iteration-2/' + info.project.name + '.png',
-  });
+  await captureChart(page, '' + info.project.name);
   expect(drop).toBeDefined();
   drop!();
   await expect(page.getByText('Signal K · Disconnected')).toBeVisible();

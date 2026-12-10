@@ -1,0 +1,59 @@
+// Deterministic regional forecast grid for the simulator only.
+const fields = [
+  'wind',
+  'gust',
+  'wave',
+  'swell',
+  'pressure',
+  'precip',
+  'current',
+];
+module.exports = function weatherRoutes(router) {
+  const issued = Math.floor(Date.now() / 10800000) * 10800000;
+  router.get('/weather/manifest.json', (_req, res) => {
+    const layers = {};
+    for (const field of fields)
+      layers[field] = {
+        bounds: [-81, 8.8, -79, 10.2],
+        width: 20,
+        height: 16,
+        run: new Date(issued).toISOString(),
+        frames: Array.from({ length: 17 }, (_, i) => ({
+          valid: new Date(issued + i * 10800000).toISOString(),
+          url: field + '/' + i + '.json',
+        })),
+      };
+    res.json({
+      v: 1,
+      source: 'Simulated coastal forecast',
+      maxAgeMinutes: 720,
+      layers,
+    });
+  });
+  router.get('/weather/:field/:frame.json', (req, res) => {
+    const { field, frame } = req.params;
+    if (!fields.includes(field) || !/^([0-9]|1[0-6])$/.test(frame))
+      return res.sendStatus(404);
+    const values = Array.from({ length: 320 }, (_, i) => {
+      const t =
+        (Math.sin((i % 20) / 7 + Number(frame) / 3) +
+          Math.cos(Math.floor(i / 20) / 5) +
+          2) /
+        4;
+      return {
+        wind: 6 + 24 * t,
+        gust: 10 + 30 * t,
+        wave: 0.3 + 2 * t,
+        swell: 0.2 + 1.4 * t,
+        pressure: 1005 + 15 * t,
+        precip: 5 * t,
+        current: 1.5 * t,
+      }[field];
+    });
+    res.json(
+      field === 'wind' || field === 'current'
+        ? { values, north: values.map((v) => v * 0.35) }
+        : { values },
+    );
+  });
+};

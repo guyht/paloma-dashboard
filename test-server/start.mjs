@@ -14,6 +14,12 @@ try {
     join(root, 'sensors'),
     join(data, 'node_modules/paloma-test-sensors'),
   );
+  if (process.env.PALOMA_WEBAPP_DIR) {
+    await symlink(
+      process.env.PALOMA_WEBAPP_DIR,
+      join(data, 'node_modules/paloma-dashboard'),
+    );
+  }
   await mkdir(join(data, 'node_modules/@signalk'));
   await symlink(
     join(root, 'node_modules/@signalk/charts-plugin'),
@@ -22,6 +28,14 @@ try {
   await symlink(
     join(root, 'node_modules/signalk-voyage-simulator'),
     join(data, 'node_modules/signalk-voyage-simulator'),
+  );
+  await symlink(
+    join(root, 'node_modules/hoekens-anchor-alarm'),
+    join(data, 'node_modules/hoekens-anchor-alarm'),
+  );
+  await symlink(
+    join(root, 'node_modules/@signalk/resources-provider'),
+    join(data, 'node_modules/@signalk/resources-provider'),
   );
   const server = spawn(
     process.execPath,

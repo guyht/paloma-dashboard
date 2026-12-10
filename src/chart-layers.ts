@@ -1,0 +1,102 @@
+import type { Map } from 'maplibre-gl';
+
+export function installChartLayers(chart: Map) {
+  function addCollection(id: string) {
+    chart.addSource(id, {
+      type: 'geojson',
+      data: { type: 'FeatureCollection', features: [] },
+    });
+  }
+  addCollection('watch-zone');
+  chart.addLayer({
+    id: 'watch-fill',
+    type: 'fill',
+    source: 'watch-zone',
+    paint: { 'fill-color': '#db9335', 'fill-opacity': 0.16 },
+  });
+  chart.addLayer({
+    id: 'watch-line',
+    type: 'line',
+    source: 'watch-zone',
+    paint: {
+      'line-color': '#a76008',
+      'line-width': 2,
+      'line-dasharray': [4, 3],
+    },
+  });
+  addCollection('route');
+  chart.addLayer({
+    id: 'route-line',
+    type: 'line',
+    source: 'route',
+    filter: ['==', '$type', 'LineString'],
+    paint: { 'line-color': '#da4982', 'line-width': 4 },
+  });
+  chart.addLayer({
+    id: 'route-points',
+    type: 'circle',
+    source: 'route',
+    filter: ['==', '$type', 'Point'],
+    paint: {
+      'circle-color': '#da4982',
+      'circle-radius': 8,
+      'circle-stroke-color': 'white',
+      'circle-stroke-width': 2,
+    },
+  });
+  addCollection('recording');
+  chart.addLayer({
+    id: 'track-history',
+    source: 'recording',
+    type: 'line',
+    filter: ['==', '$type', 'LineString'],
+    paint: { 'line-color': '#338b83', 'line-width': 3 },
+  });
+  chart.addLayer({
+    id: 'track-cursor',
+    source: 'recording',
+    type: 'circle',
+    filter: ['==', '$type', 'Point'],
+    paint: {
+      'circle-color': '#e8aa4a',
+      'circle-radius': 7,
+      'circle-stroke-color': 'white',
+      'circle-stroke-width': 2,
+    },
+  });
+  addCollection('measure');
+  chart.addLayer({
+    id: 'measure-line',
+    source: 'measure',
+    type: 'line',
+    filter: ['==', '$type', 'LineString'],
+    paint: {
+      'line-color': '#283d49',
+      'line-width': 2,
+      'line-dasharray': [3, 2],
+    },
+  });
+  chart.addLayer({
+    id: 'measure-points',
+    source: 'measure',
+    type: 'circle',
+    filter: ['==', '$type', 'Point'],
+    paint: {
+      'circle-radius': 5,
+      'circle-color': '#253944',
+      'circle-stroke-color': 'white',
+      'circle-stroke-width': 2,
+    },
+  });
+  addCollection('prediction');
+  chart.addLayer({
+    id: 'prediction',
+    source: 'prediction',
+    type: 'line',
+    paint: {
+      'line-color': '#173c44',
+      'line-width': 2,
+      'line-dasharray': [4, 3],
+    },
+  });
+}

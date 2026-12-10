@@ -1,0 +1,241 @@
+import { forecastResponse } from './forecast-cache';
+import type { Point } from './traffic';
+export const fields = {
+  wind: 'kn',
+  gust: 'kn',
+  wave: 'm',
+  swell: 'm',
+  wavePeriod: 's',
+  waveDirection: '°',
+  swellPeriod: 's',
+  swellDirection: '°',
+  current: 'kn',
+  pressure: 'hPa',
+  precip: 'mm/h',
+  radar: 'dBZ',
+  temp: '°C',
+  sst: '°C',
+  cloud: '%',
+} as const;
+export type Field = keyof typeof fields;
+export interface Layer {
+  bounds: [number, number, number, number];
+  width: number;
+  height: number;
+  run?: string;
+  frames: { valid: string; url: string }[];
+}
+export interface Manifest {
+  source: string;
+  maxAgeMinutes: number;
+  cached: boolean;
+  layers: Partial<Record<Field, Layer>>;
+}
+export interface Grid {
+  cached?: boolean;
+  values: (number | null)[];
+  north?: (number | null)[];
+}
+export interface Overlay {
+  image: string;
+  corners: [Point, Point, Point, Point];
+  opacity: number;
+}
+export async function loadManifest(signal: AbortSignal): Promise<Manifest> {
+  const endpoint = new URL('weather/manifest.json', document.baseURI);
+  const { response, cached, save } = await forecastResponse(endpoint.href, signal);
+  const raw = await response.json();
+  if (raw.v !== 1 || !raw.layers || typeof raw.source !== 'string')
+    throw Error('Invalid weather manifest');
+  const layers: Manifest['layers'] = {};
+  for (const key of Object.keys(fields) as Field[]) {
+    const layer = raw.layers[key] as Layer | undefined;
+    if (!layer) continue;
+    const bounds = layer.bounds;
+    if (
+      !Array.isArray(bounds) ||
+      bounds.length !== 4 ||
+      !bounds.every(Number.isFinite) ||
+      bounds[0] >= bounds[2] ||
+      bounds[1] >= bounds[3] ||
+      ![layer.width, layer.height].every(
+        (n) => Number.isInteger(n) && n >= 2 && n <= 512,
+      ) ||
+      !Array.isArray(layer.frames) ||
+      !layer.frames.length
+    )
+      continue;
+    const frames = layer.frames
+      .filter(
+        (frame) =>
+          Number.isFinite(Date.parse(frame.valid)) &&
+          typeof frame.url === 'string',
+      )
+      .map((frame) => ({ ...frame, url: new URL(frame.url, endpoint).href }))
+      .filter(
+        (frame) =>
+          new URL(frame.url).origin === endpoint.origin ||
+          frame.url.startsWith('https://'),
+      )
+      .sort((a, b) => Date.parse(a.valid) - Date.parse(b.valid));
+    if (frames.length) layers[key] = { ...layer, frames };
+  }
+  if (!Object.keys(layers).length) throw Error('No supported weather fields');
+  await save?.(raw);
+  return {
+    source: raw.source,
+    cached,
+    maxAgeMinutes: raw.maxAgeMinutes,
+    layers,
+  };
+}
+export async function loadFrame(
+  layer: Layer,
+  index: number,
+  signal: AbortSignal,
+): Promise<Grid> {
+  const { url, valid: validTime } = layer.frames[index];
+  const { response, cached, save } = await forecastResponse(
+    url,
+    signal,
+    [layer.run, validTime].join('|'),
+  );
+  const grid = await response.json();
+  const size = layer.width * layer.height;
+  const valid = (a: unknown) =>
+    Array.isArray(a) &&
+    a.length === size &&
+    a.every((n) => n === null || Number.isFinite(n));
+  if (!valid(grid.values) || (grid.north !== undefined && !valid(grid.north)))
+    throw Error('Invalid forecast grid');
+  await save?.(grid);
+  return { ...grid, cached };
+}
+function intensity(grid: Grid, i: number) {
+  const u = grid.values[i],
+    v = grid.north?.[i];
+  return u === null || v === null
+    ? null
+    : v === undefined
+      ? u
+      : Math.hypot(u, v);
+}
+export function sample(layer: Layer, grid: Grid, p: Point) {
+  const [w, s, e, n] = layer.bounds;
+  if (p[0] < w || p[0] > e || p[1] < s || p[1] > n) return null;
+  const x = Math.round(((p[0] - w) / (e - w)) * (layer.width - 1)),
+    y = Math.round(((n - p[1]) / (n - s)) * (layer.height - 1));
+  return intensity(grid, y * layer.width + x);
+}
+const limits: Record<Field, [number, number]> = {
+  wind: [0, 45],
+  gust: [0, 60],
+  current: [0, 5],
+  wave: [0, 5],
+  swell: [0, 5],
+  wavePeriod: [0, 20],
+  swellPeriod: [0, 20],
+  waveDirection: [0, 360],
+  swellDirection: [0, 360],
+  pressure: [980, 1040],
+  precip: [0, 15],
+  radar: [0, 60],
+  cloud: [0, 100],
+  temp: [0, 40],
+  sst: [0, 35],
+};
+export function fieldImage(
+  layer: Layer,
+  grid: Grid,
+  field: Field,
+  arrows = false,
+): Omit<Overlay, 'opacity'> {
+  const canvas = document.createElement('canvas');
+  canvas.width = layer.width;
+  canvas.height = layer.height;
+  const ctx = canvas.getContext('2d')!,
+    pixels = ctx.createImageData(layer.width, layer.height);
+  const [lo, hi] = limits[field];
+  const ramp = [
+    [40, 77, 122],
+    [59, 165, 164],
+    [214, 217, 113],
+    [233, 137, 85],
+    [153, 68, 150],
+  ];
+  for (let i = 0; i < grid.values.length; i++) {
+    const v = intensity(grid, i);
+    if (v === null) continue;
+    const t =
+        Math.max(0, Math.min(1, (v - lo) / (hi - lo))) * (ramp.length - 1),
+      a = Math.floor(t),
+      b = Math.min(a + 1, ramp.length - 1);
+    for (let k = 0; k < 3; k++)
+      pixels.data[i * 4 + k] = ramp[a][k] + (ramp[b][k] - ramp[a][k]) * (t - a);
+    pixels.data[i * 4 + 3] = 255;
+  }
+  ctx.putImageData(pixels, 0, 0);
+  const [w, s, e, n] = layer.bounds;
+  return {
+    image: (arrows && grid.north
+      ? vectorImage(canvas, grid)
+      : canvas
+    ).toDataURL(),
+    corners: [
+      [w, n],
+      [e, n],
+      [e, s],
+      [w, s],
+    ],
+  };
+}
+export function nearestFrame(layer: Layer, time: number) {
+  return layer.frames.reduce(
+    (best, f, i) =>
+      Math.abs(Date.parse(f.valid) - time) <
+      Math.abs(Date.parse(layer.frames[best].valid) - time)
+        ? i
+        : best,
+    0,
+  );
+}
+
+function vectorImage(field: HTMLCanvasElement, grid: Grid): HTMLCanvasElement {
+  const image = document.createElement('canvas');
+  image.width = 768;
+  image.height = Math.max(
+    96,
+    Math.min(1024, Math.round((768 * field.height) / field.width)),
+  );
+  const ctx = image.getContext('2d')!;
+  ctx.drawImage(field, 0, 0, image.width, image.height);
+  ctx.lineWidth = 2;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#fff';
+  ctx.shadowColor = '#16363f';
+  ctx.shadowBlur = 2;
+  for (let y = 24; y < image.height; y += 48) {
+    for (let x = 24; x < image.width; x += 48) {
+      const col = Math.floor((x / image.width) * field.width);
+      const row = Math.floor((y / image.height) * field.height);
+      const index = row * field.width + col;
+      const east = grid.values[index],
+        north = grid.north![index];
+      if (east === null || north === null || Math.hypot(east, north) < 0.01)
+        continue;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(Math.atan2(-north, east));
+      ctx.beginPath();
+      ctx.moveTo(-9, 0);
+      ctx.lineTo(9, 0);
+      ctx.lineTo(4, -4);
+      ctx.moveTo(9, 0);
+      ctx.lineTo(4, 4);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+  return image;
+}

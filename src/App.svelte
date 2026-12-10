@@ -2,6 +2,22 @@
   import { onMount } from 'svelte';
   import { PanelRightClose, PanelRightOpen } from '@lucide/svelte';
   import InstrumentRail from './InstrumentRail.svelte';
+  import AnchorWatch from './AnchorWatch.svelte';
+  import type { Watch } from './anchor';
+  import { RouteEditor } from './routes.svelte';
+  import WeatherPanel from './WeatherPanel.svelte';
+  import TidePanel from './TidePanel.svelte';
+  import PassagePanel from './PassagePanel.svelte';
+  import type { Overlay } from './weather';
+  import type { Point } from './traffic';
+  import { Menu } from '@lucide/svelte';
+  import SystemsPanel from './SystemsPanel.svelte';
+  import HistoryPanel from './HistoryPanel.svelte';
+  import { writeRecord, type RecordPoint } from './records';
+  import { readCourse, type Course } from './course';
+  import PlanPanel from './PlanPanel.svelte';
+  import TrafficPanel from './TrafficPanel.svelte';
+  import { targetsFrom } from './traffic';
   import SeaMap from './SeaMap.svelte';
   import {
     connect,
@@ -9,52 +25,241 @@
     positionPath,
     type Samples,
   } from './telemetry';
+
+  let vessel = $state(''),
+    storageError = $state(false),
+    replay = $state.raw<RecordPoint[]>([]),
+    cursor = $state(-1);
+  let lastBin = '',
+    recording = false;
+  let night = $state(false);
+  const pages = [
+    'Chart',
+    'Weather',
+    'Tides',
+    'Passage',
+    'History',
+    'Energy',
+    'Vessel',
+  ] as const;
+  let page = $state<(typeof pages)[number]>('Chart'),
+    menu = $state(false),
+    overlay = $state.raw<Overlay | null>(null),
+    picked = $state<Point>();
+  let course = $state.raw<Course | null>(null);
+  const editor = new RouteEditor();
+  let mode = $state<'Plan' | 'Sail' | 'Anchor'>('Sail');
+  let anchorMode = $derived(mode === 'Anchor');
+  let watch = $state<Watch | null>(null);
+  let traffic = $state<Record<string, Samples>>({}),
+    showTraffic = $state(false),
+    selected = $state('');
+  function selectTarget(id: string) {
+    page = 'Chart';
+    mode = 'Sail';
+    selected = id;
+    showTraffic = true;
+    expanded = false;
+  }
   let samples = $state<Samples>({});
   let status = $state('Connecting');
   let now = $state(Date.now());
+  const targets = $derived(targetsFrom(traffic, now));
   let expanded = $state(false);
   const fresh = (path: string) =>
     status === 'Connected' && now - (samples[path]?.time ?? 0) < 10000;
+  function currentNumber(path: string) {
+    const value = samples[path]?.value;
+    return fresh(path) && typeof value === 'number' && Number.isFinite(value)
+      ? value
+      : undefined;
+  }
+  const speed = $derived(currentNumber('navigation.speedOverGround'));
+  const courseRadians = $derived(
+    currentNumber('navigation.courseOverGroundTrue'),
+  );
   const position = $derived(coordinates(samples[positionPath]?.value));
   onMount(() => {
+    try {
+      night = localStorage.getItem('paloma-night') === '1';
+    } catch {}
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    async function pollCourse() {
+      try {
+        const value = await readCourse(
+          AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]),
+          course,
+        );
+        if (!controller.signal.aborted) course = value;
+      } catch {
+        course = null;
+      }
+      if (!controller.signal.aborted) timer = setTimeout(pollCourse, 5000);
+    }
+    pollCourse();
     const stop = connect(
-      (values) => (samples = values),
+      (values, id) => {
+        samples = values;
+        vessel = id;
+        const bin =
+          id + ':' + Math.floor((values[positionPath]?.time ?? 0) / 10000);
+        if (
+          recording ||
+          lastBin === bin ||
+          !coordinates(values[positionPath]?.value)
+        )
+          return;
+        recording = true;
+        writeRecord(id, values)
+          .then(() => {
+            lastBin = bin;
+            storageError = false;
+          })
+          .catch(() => (storageError = true))
+          .finally(() => (recording = false));
+      },
       (value) => (status = value),
+      (values) => (traffic = values),
     );
     const clock = setInterval(() => (now = Date.now()), 1000);
     return () => {
+      controller.abort();
+      clearTimeout(timer);
       stop();
       clearInterval(clock);
     };
   });
 </script>
 
-<main>
-  <header>
-    <strong>PALOMA <i>//</i> HELM</strong><span class="mode">Sail</span><span
-      class="connection"
-      class:live={status === 'Connected'}
-    >
-      Signal K · {status}
-    </span><time>
-      {new Date(now).toLocaleTimeString([], {
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false,
-      })}
-    </time>
-  </header>
+<main class:night>
+  <div>
+    <header>
+      <strong>PALOMA <i>//</i> HELM</strong>
+      <nav aria-label="Workspace">
+        {#each ['Plan', 'Sail', 'Anchor'] as const as tab}
+          <button
+            aria-pressed={mode === tab}
+            onclick={() => {
+              page = 'Chart';
+              menu = false;
+              mode = tab;
+              showTraffic = false;
+              if (tab === 'Plan') expanded = false;
+            }}
+          >
+            {tab}
+          </button>
+        {/each}
+      </nav>
+      <span class="connection" class:live={status === 'Connected'}>
+        Signal K · {status}
+      </span><time>
+        {new Date(now).toLocaleTimeString([], {
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: false,
+        })}
+      </time>
+      <button
+        class="menu-trigger"
+        aria-label="Pages"
+        aria-expanded={menu}
+        onclick={() => (menu = !menu)}
+      >
+        <Menu size={20} />
+      </button>
+      {#if menu}<div class="pages" aria-label="Dashboard pages">
+          {#each pages as destination}<button
+              aria-pressed={page === destination}
+              onclick={() => {
+                page = destination;
+                menu = false;
+                showTraffic = false;
+                expanded = false;
+              }}
+            >
+              {destination}
+            </button>{/each}
+          <button
+            aria-pressed={night}
+            onclick={() => {
+              night = !night;
+              try {
+                localStorage.setItem('paloma-night', night ? '1' : '0');
+              } catch {}
+              menu = false;
+            }}
+          >
+            {night ? 'Day display' : 'Night display'}
+          </button>
+        </div>{/if}
+    </header>
+    <AnchorWatch
+      active={anchorMode}
+      fix={!!position && fresh(positionPath)}
+      connected={status === 'Connected'}
+      {now}
+      onwatch={(value) => (watch = value)}
+    />
+  </div>
   <div class="workspace" class:expanded>
     <SeaMap
+      planning={page === 'Chart' && mode === 'Plan'}
+      {replay}
+      {cursor}
+      {overlay}
+      weather={page === 'Weather'}
+      onpick={(p) => (picked = p)}
+      {course}
+      {editor}
+      {targets}
+      {now}
+      onselect={selectTarget}
+      {watch}
+      {anchorMode}
       {position}
       fresh={!!position && fresh(positionPath)}
+      {speed}
+      {courseRadians}
       heading={fresh('navigation.headingTrue')
         ? (Number(samples['navigation.headingTrue'].value) * 180) / Math.PI
         : undefined}
     />
-    {#if !expanded}
-      <InstrumentRail {samples} {fresh} />
-    {/if}
+    <div class="panel-slot" hidden={expanded}>
+      {#if page === 'Energy' || page === 'Vessel'}{#key page}<SystemsPanel
+            energy={page === 'Energy'}
+            {vessel}
+            {now}
+          />{/key}
+      {:else if page === 'History'}<HistoryPanel
+          {vessel}
+          {storageError}
+          ontrack={(rows, index) => {
+            replay = rows;
+            cursor = index;
+          }}
+          onclose={() => (page = 'Chart')}
+        />
+      {:else if page === 'Weather'}<WeatherPanel
+          point={picked ?? position}
+          onoverlay={(o) => (overlay = o)}
+        />
+      {:else if page === 'Tides'}<TidePanel {position} />
+      {:else if page === 'Passage'}<PassagePanel />
+      {:else if mode === 'Plan'}<PlanPanel
+          {editor}
+        />{:else if showTraffic}<TrafficPanel
+          {targets}
+          {now}
+          {selected}
+          own={fresh(positionPath) ? position : undefined}
+          ownSpeed={speed}
+          ownCourse={courseRadians}
+          onselect={selectTarget}
+          onclose={() => (showTraffic = false)}
+        />{:else}<InstrumentRail {samples} {fresh} />{/if}
+    </div>
   </div>
   <footer>
     <div>
@@ -77,10 +282,25 @@
           : '—'}
       </b>
     </div>
+    <button
+      class="traffic-toggle"
+      aria-pressed={showTraffic && !expanded}
+      onclick={() => {
+        page = 'Chart';
+        mode = 'Sail';
+        showTraffic = !showTraffic || expanded;
+        expanded = false;
+      }}
+    >
+      Traffic · {targets.length}
+    </button>
     <button aria-expanded={!expanded} onclick={() => (expanded = !expanded)}>
-      {#if expanded}<PanelRightOpen size={18} /> Instruments{:else}<PanelRightClose
-          size={18}
-        /> Full chart{/if}
+      {#if expanded}<PanelRightOpen size={18} />
+        {page === 'Chart'
+          ? mode === 'Plan'
+            ? 'Route editor'
+            : 'Instruments'
+          : page}{:else}<PanelRightClose size={18} /> Full chart{/if}
     </button>
   </footer>
 </main>

@@ -7,6 +7,7 @@
   },
   "dependencies": {
     "@signalk/charts-plugin": "3.9.0",
+    "hoekens-anchor-alarm": "2.13.3",
     "signalk-server": "^2.38.0",
     "signalk-voyage-simulator": "^0.4.1"
   }

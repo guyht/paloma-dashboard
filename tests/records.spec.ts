@@ -1,0 +1,22 @@
+import { test, expect } from '@playwright/test';
+import { captureChart } from './capture';
+test('reopen a recorded fix and export the voyage', async ({ page }, info) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Pages' }).click();
+  await page.getByRole('button', { name: 'History', exact: true }).click();
+  const panel = page.getByRole('complementary', { name: 'Recorded tracks' });
+  await expect(panel.getByRole('button', { name: 'Export GPX' })).toBeVisible({
+    timeout: 15000,
+  });
+  await page.reload();
+  await page.getByRole('button', { name: 'Pages' }).click();
+  await page.getByRole('button', { name: 'History', exact: true }).click();
+  const download = page.waitForEvent('download');
+  await panel.getByRole('button', { name: 'Export GPX' }).click();
+  expect((await download).suggestedFilename()).toMatch(/\.gpx$/);
+  await captureChart(page, 'history-' + info.project.name);
+  await page.getByRole('button', { name: 'Back to live' }).click();
+  await expect(
+    page.getByRole('complementary', { name: 'Instruments' }),
+  ).toBeVisible();
+});

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { increasingTimeline, lowestTideTomorrow, tideAt } from '../src/tides';
+import { increasingTimeline, lowestTideTomorrow, predictedRange, tideAt } from '../src/tides';
 import { captureChart } from './capture';
 
 test('interpolate metres above datum only within continuous station coverage', () => {
@@ -27,6 +27,9 @@ test('choose the lowest reported low inside the next UTC day at year end', () =>
     { time: '2027-01-01T13:00:00Z', level: -0.6, high: false },
     { time: '2027-01-02T00:00:00Z', level: -1.2, high: false },
   ];
+  const dayStart = Date.parse('2027-01-01T00:00:00Z');
+  expect(predictedRange(events, dayStart)).toBe(3.6);
+  expect(predictedRange(events.slice(3), dayStart)).toBeUndefined();
   expect(lowestTideTomorrow(events, now)).toEqual(events[3]);
   expect(lowestTideTomorrow(events.slice(0, 2), now)).toEqual(events[1]);
   expect(
@@ -184,6 +187,8 @@ test('choose a nearby tide station, retry a failed prediction and retain the cho
   await expect(picker.locator('option').first()).toContainText(/Colón.*nm/);
   const curve = panel.getByRole('img', { name: 'Predicted tide heights' });
   await expect(curve).toBeVisible();
+  await expect(panel).toContainText(/Predicted range today \(UTC\) · \d+\.\d{2} m/);
+  await captureChart(page, 'daily-tide-range-' + info.project.name);
   const original = await curve.locator('path').getAttribute('d');
   await picker.selectOption('bench/portobelo');
   await expect(panel).toContainText('Tide predictions unavailable');

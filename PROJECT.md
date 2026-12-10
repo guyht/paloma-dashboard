@@ -647,3 +647,7 @@ Passage review groups total distance, time under way, departure and arrival for 
 ### Iteration 78 · selecting a departure from the comparison
 
 Selecting a departure in the comparison table updates the departure selector, arrival summary and wind chart together. Four Chromium checks covered keyboard selection on desktop and touch selection on iPad portrait, iPad landscape and phone layouts. Type checking, the production build and the live preview check passed. [Screenshots](evidence/iteration-78/)
+
+### Iteration 79 · predicted daily tide range
+
+The Tides page reports the difference between the selected station’s highest predicted high and lowest predicted low for the UTC day. It includes events before the current time and shows “Unavailable” when either extreme is missing. Eight focused Chromium checks passed across four layouts, including UTC date boundaries, station selection and retry. Type checking, the production build and the preview response check passed. [Screenshots](evidence/iteration-79/)

@@ -67,3 +67,15 @@ export function lowestTideTomorrow(
   }
   return lowest;
 }
+
+export function predictedRange(events: (Level & { high: boolean })[], dayStart: number) {
+  let high = -Infinity;
+  let low = Infinity;
+  for (const event of events) {
+    const time = Date.parse(event.time);
+    if (time < dayStart || time >= dayStart + 86400000) continue;
+    if (event.high) high = Math.max(high, event.level);
+    else low = Math.min(low, event.level);
+  }
+  return high >= low ? high - low : undefined;
+}

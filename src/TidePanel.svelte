@@ -3,6 +3,7 @@
   import { leg, validPoint } from './routes.svelte';
   import {
     tideAt,
+    predictedRange,
     increasingTimeline,
     lowestTideTomorrow,
     type Level,
@@ -33,6 +34,7 @@
     datum = $state(''),
     error = $state(''),
     loading = $state(true);
+  const dayStart = $derived(Math.floor(now / 86400000) * 86400000);
   let retry = $state(0);
   let location = $state<Point>();
   $effect(() => {
@@ -112,6 +114,8 @@
         end: new Date(now + 48 * 3600000).toISOString(),
         units: 'meters',
       });
+    const extremesQuery = new URLSearchParams(query);
+    extremesQuery.set('start', new Date(dayStart).toISOString());
     const path = base + '/stations/' + id;
     loading = true;
     error = '';
@@ -119,7 +123,7 @@
     events = [];
     Promise.all([
       json(path + '/timeline' + query, c.signal),
-      json(path + '/extremes' + query, c.signal),
+      json(path + '/extremes?' + extremesQuery, c.signal),
     ])
       .then(([t, e]) => {
         if (c.signal.aborted) return;
@@ -166,6 +170,7 @@
       });
     return () => c.abort();
   });
+  const range = $derived(predictedRange(events, dayStart));
   const current = $derived(tideAt(series, now));
   const upcoming = $derived(events.filter((e) => Date.parse(e.time) >= now));
   const nextLow = $derived(upcoming.find((e) => !e.high));
@@ -225,6 +230,7 @@
               : 'Falling'} · {Math.abs(current.rate).toFixed(2)} m/h{/if}
       </p>
     {/if}
+    <p>Predicted range today (UTC) · <strong>{range === undefined ? 'Unavailable' : range.toFixed(2) + ' m'}</strong></p>
     {#if nextHigh}
       <p>
         <strong>

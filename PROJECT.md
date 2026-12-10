@@ -1041,3 +1041,9 @@ Both new desktop scenarios reproduced the faults before the fixes. The timeline 
 Scrubbing identifies History or Forecast, including the selected UTC calendar year. The slider exposes the absolute UTC timestamp and relative hour together in its accessible value. The touch target is 44 CSS pixels high on coarse-pointer layouts. The new-year regression checks keyboard travel across recorded time, Now and forecast time.
 
 Eleven keyboard, pointer and touch timeline checks passed across the four Chromium viewports. The desktop profile skipped the touch-only case. The live preview exposed the expected date and hour on all four layouts. [Screenshots](evidence/iteration-174/)
+
+### Iteration 175 · installable dashboard and offline startup
+
+The production build includes a scoped web app manifest, home-screen icons and a service worker. After one connected visit, the dashboard can reopen offline. The worker caches the public application shell. Telemetry and command requests continue to use the network.
+
+The installed Signal K webapp passed offline reload and reconnection checks at its package URL. Four Chromium viewport checks passed on the production preview. [Screenshots](evidence/iteration-175/)

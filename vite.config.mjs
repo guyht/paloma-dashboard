@@ -1,8 +1,9 @@
 import { defineConfig } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
+import { offlineShell } from './scripts/offline-shell.mjs';
 export default defineConfig({
   base: './',
-  plugins: [svelte()],
+  plugins: [svelte(), offlineShell()],
   server: {
     host: '127.0.0.1',
     proxy: {

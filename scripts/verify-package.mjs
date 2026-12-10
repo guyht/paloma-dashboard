@@ -53,8 +53,52 @@ try {
   await expect(
     page.locator('[data-path="navigation.speedOverGround"] .reading b'),
   ).toHaveText(/^\d+\.\d$/);
+  const appUrl = origin + '/paloma-dashboard/';
+  const manifest = await page
+    .locator('link[rel="manifest"]')
+    .evaluate(async (element) => (await fetch(element.href)).json());
+  expect(new URL(manifest.start_url, appUrl).href).toBe(appUrl);
+  expect(manifest.display).toBe('standalone');
+  await expect
+    .poll(
+      () => page.evaluate(() => navigator.serviceWorker.controller?.scriptURL),
+      {
+        timeout: 15000,
+      },
+    )
+    .toBe(appUrl + 'helm-sw.js');
+  const cached = await page.evaluate(async () => {
+    const name = (await caches.keys()).find((key) =>
+      key.startsWith('paloma-shell:'),
+    );
+    return (await (await caches.open(name)).keys()).map(
+      (request) => new URL(request.url).pathname,
+    );
+  });
+  expect(cached).toContain('/paloma-dashboard/index.html');
+  expect(cached.every((path) => path.startsWith('/paloma-dashboard/'))).toBe(
+    true,
+  );
+  const context = page.context();
+  await context.setOffline(true);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.locator('.connection')).toContainText('Disconnected');
+  await expect(
+    page.locator('[data-path="navigation.speedOverGround"] .reading b'),
+  ).toHaveText('—');
+  await page.evaluate(async () => {
+    const response = await fetch('/signalk/v1/api/self').catch(() => null);
+    if (response?.ok) throw new Error('Unexpected offline vessel identity');
+  });
+  await context.setOffline(false);
+  await expect(page.locator('.connection')).toContainText('Connected', {
+    timeout: 15000,
+  });
+  await expect(
+    page.locator('[data-path="navigation.speedOverGround"] .reading b'),
+  ).toHaveText(/^\d+\.\d$/);
   console.log(
-    'Installed Signal K webapp rendered the coastline and live vessel speed.',
+    'Installed Signal K webapp rendered live data, reopened offline, and reconnected.',
   );
 } finally {
   await browser?.close();

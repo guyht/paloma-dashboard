@@ -28,6 +28,12 @@ Playwright starts the upstream Signal K server with the voyage simulator on port
 
 The test server includes the upstream charts plugin and a local raster overview of Colón, Panama. The MBTiles fixture uses public-domain Natural Earth land from world-atlas 2.0.2, clipped to 81°W–79°W and 8.8°N–10.2°N and rasterized with GDAL. It covers zooms 7–10 and contains coastline only. The voyage simulator supplies speed and wind. The bench sensor plugin supplies 8.2 m depth below keel, 28.2 V house voltage, 24.8 °C outside air, 34.4 °C water and 69% relative humidity. The scenario deliberately omits battery current to exercise the missing-reading state.
 
+## Install on a device
+
+Open the production dashboard over HTTPS. On iPad or iPhone, use Safari’s **Share → Add to Home Screen**. In desktop or Android browsers that offer installation, use **Install Paloma Helm** in the address bar or browser menu. The ordinary browser tab also works. Localhost supports the same offline behavior during development of the production build.
+
+After the first online load and shell download, the dashboard can reopen offline. It shows the disconnected state and reconnects to Signal K when the network returns. The shell cache contains the application files, icons and bundled coastline. Vessel readings, commands and chart-provider responses continue to use the network.
+
 ## Review an iteration
 
 Record tasks and matching original design files in PROJECT.md. Verify the production build and strict types. Exercise the real simulator in Playwright on desktop, both iPad orientations and a phone. Keep traces for failures. Inspect the screenshots at their native resolutions, compare geometry, units, status and controls with the reference, and record intentional differences and remaining issues. Share the PNGs and test results in the iteration report. Physical Safari and helm hardware checks are tracked separately.

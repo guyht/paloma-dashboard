@@ -138,6 +138,14 @@ test('inspect a crossing vessel on the live chart', async ({ page }, info) => {
   ).toContainText('nm');
   await expect(panel).toContainText('MMSI 999000001');
   await expect(panel).toContainText('Bearing true');
+  await expect(panel.getByText('Big Bay', { exact: true })).toBeVisible();
+  await expect(panel.getByText('motoring', { exact: true })).toBeVisible();
+  await expect(panel.getByText('0.0°/min', { exact: true })).toBeVisible();
+  const reportedEta = panel
+    .getByText('Reported ETA', { exact: true })
+    .locator('..')
+    .locator('dd');
+  await expect(reportedEta).toHaveText(/\d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC/);
   for (const [label, value] of [
     ['Length overall', '38.5 m'],
     ['Beam', '9.4 m'],

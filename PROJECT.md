@@ -935,3 +935,7 @@ Traffic shows a vessel’s reported navigation status and its measured rate of t
 ### Iteration 150 · reported AIS dimensions
 
 Traffic displays a contact’s length overall, beam and current draft in metres when Signal K supplies positive finite measurements. The crossing simulator fixture includes a distinct maximum draft to exercise selection of the current draft. Missing and invalid measurements are covered by a regression test. All 36 AIS checks passed across the four Chromium layouts. Type checking, production build and preview index verification passed. [Screenshots](evidence/iteration-150/)
+
+### Iteration 151 · live AIS preview
+
+The crossing simulator now supplies navigation status, rate of turn, destination and a UTC ETA for each eight-minute crossing. The preview on port 5174 was checked directly with Chromium at all four viewport sizes. Its route and waypoint catalogues were empty before and after the update. Four isolated simulator acceptance checks also passed. [Live preview screenshots](evidence/iteration-151/)

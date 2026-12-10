@@ -4,7 +4,9 @@ module.exports = (app) => {
   let timer;
   const started = Date.now();
   function publish() {
-    const elapsed = ((Date.now() - started) / 1000) % 480;
+    const now = Date.now();
+    const elapsed = ((now - started) / 1000) % 480;
+    const arrival = new Date(now + (480 - elapsed) * 1000).toISOString();
     app.handleMessage(id, {
       context: 'vessels.urn:mrn:imo:mmsi:999000001',
       updates: [
@@ -14,6 +16,13 @@ module.exports = (app) => {
             { path: 'name', value: 'Crossing simulator' },
             { path: 'design.length', value: { overall: 38.5 } },
             { path: 'design.beam', value: 9.4 },
+            { path: 'navigation.state', value: 'motoring' },
+            { path: 'navigation.rateOfTurn', value: 0 },
+            { path: 'navigation.destination.commonName', value: 'Big Bay' },
+            {
+              path: 'navigation.destination.eta',
+              value: arrival,
+            },
             { path: 'design.draft', value: { current: 3.2, maximum: 3.8 } },
             {
               path: 'navigation.position',

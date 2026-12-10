@@ -69,6 +69,12 @@ test('inspect a server-recorded fix and its matching instruments', async ({
   await page.getByLabel('Viewing time').fill('-2');
   await expect(page.getByText('Signal K history · 10 s samples')).toBeVisible();
   await expect(page.getByText('12.7 m', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText('Recorded position', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.locator('dd').filter({ hasText: /09° .*′ N · 079° .*′ W/ }),
+  ).toBeVisible();
   await captureChart(page, 'recorded-' + info.project.name);
   await expect(
     page.getByLabel('Vessel position', { exact: true }),

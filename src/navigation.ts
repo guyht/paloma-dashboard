@@ -1,5 +1,19 @@
 import type { Point } from './traffic';
 
+// Round the whole angle first so 59.9995 minutes carries into the degrees.
+function degreesMinutes(value: number, width: number): string {
+  const thousandths = Math.round(Math.abs(value) * 60_000);
+  const degrees = String(Math.floor(thousandths / 60_000)).padStart(width, '0');
+  const minutes = ((thousandths % 60_000) / 1000).toFixed(3).padStart(6, '0');
+  return degrees + '° ' + minutes + '′';
+}
+
+export function formatPosition([longitude, latitude]: Point): string {
+  const lat = degreesMinutes(latitude, 2) + (latitude < 0 ? ' S' : ' N');
+  const lon = degreesMinutes(longitude, 3) + (longitude < 0 ? ' W' : ' E');
+  return lat + ' · ' + lon;
+}
+
 export const arrivalClock = new Intl.DateTimeFormat('en-GB', {
   weekday: 'short',
   hour: '2-digit',

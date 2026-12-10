@@ -623,3 +623,7 @@ Plan and Waypoints reuse the waypoint identifier when retrying an unconfirmed sa
 ### Iteration 72 · direct arrival estimate for a saved waypoint
 
 Waypoint details show a direct ETA beside range and true bearing using the current vessel fix and the speed selected in Plan. The estimate uses the passage planner’s weekday and UTC clock format. Four Chromium checks compared the displayed arrival against distance and a selected speed of 5 kn across desktop, tablet landscape, tablet portrait and phone. Type checking, the production build and the live preview check passed. [Screenshots](evidence/iteration-72/)
+
+### Iteration 73 · waypoint and recorded coordinates
+
+Waypoint details and the selected history fix display latitude and longitude in degrees and decimal minutes with hemisphere letters. Coordinates remain numeric for editing and GPX export. Twelve checks passed across the four Chromium viewport profiles, covering saved waypoints, Signal K history playback, hemisphere selection and minute rounding at degree boundaries. Type checking, the production build and the live preview check passed. [Screenshots](evidence/iteration-73/)

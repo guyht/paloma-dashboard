@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { formatPosition } from './navigation';
   import TrackPicker from './TrackPicker.svelte';
   import TrackActions from './TrackActions.svelte';
   import ArchivedForecast from './ArchivedForecast.svelte';
@@ -247,6 +248,7 @@
   </div>
   {#if record}<p>Recorded · {trackTime(record.time)}</p>
     <dl>
+      <div><dt>Recorded position</dt><dd>{formatPosition(record.position)}</dd></div>
       {#each instrumentGroups as group}{#each group.channels as [label, path, unit]}<div>
             <dt>{label}</dt>
             <dd>{formatReading(record.readings[path], unit)} {unit}</dd>

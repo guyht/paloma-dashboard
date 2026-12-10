@@ -33,6 +33,7 @@ test('persist waypoint details, export GPX, append and delete the selected mark'
     await page.getByLabel('Planning speed (kn)').fill('5');
     await open();
     const panel = page.getByLabel('Waypoint details', { exact: true });
+    await expect(panel).toContainText('09° 21.600′ N · 079° 55.206′ W');
     await expect(panel.getByText(/Direct ETA/)).toContainText(
       'at 5 kn planned',
     );

@@ -1,6 +1,20 @@
 import { expect, test } from '@playwright/test';
 import { captureChart } from './capture';
-import { projectCourse, waypointTravelSeconds } from '../src/navigation';
+import {
+  formatPosition,
+  projectCourse,
+  waypointTravelSeconds,
+} from '../src/navigation';
+
+test('marine coordinates include hemispheres and carry rounded minutes', () => {
+  expect(formatPosition([-61.1371, 12.5802])).toBe(
+    '12° 34.812′ N · 061° 08.226′ W',
+  );
+  expect(formatPosition([179.999999, -89.999999])).toBe(
+    '90° 00.000′ S · 180° 00.000′ E',
+  );
+  expect(formatPosition([0, 0])).toBe('00° 00.000′ N · 000° 00.000′ E');
+});
 
 test('six-minute course predictor respects units and crosses the date line', () => {
   const end = projectCourse([179.999, 0], 1852 / 3600, Math.PI / 2, 360)!;

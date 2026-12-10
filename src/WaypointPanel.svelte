@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { arrivalClock } from './navigation';
+  import { arrivalClock, formatPosition } from './navigation';
   import { resourceId } from './resource-id';
   import { onMount } from 'svelte';
   import {
@@ -269,7 +269,7 @@
     </form>
   {:else if point}
     <h2>{resource.name}</h2>
-    <p>{point[1].toFixed(5)}° latitude · {point[0].toFixed(5)}° longitude</p>
+    <p>{formatPosition(point)}</p>
     {#if distance}<p>
         From vessel · <b>
           {distance.nm.toFixed(2)} nm · {Math.round(distance.bearing) % 360}°T

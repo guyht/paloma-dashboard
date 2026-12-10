@@ -9,6 +9,7 @@
     fix,
     lastFix,
     satellites,
+    depth,
     connected,
     now,
     onwatch,
@@ -17,6 +18,7 @@
     fix: boolean;
     lastFix?: { position: Point; time: number };
     satellites?: number;
+    depth?: number;
     connected: boolean;
     now: number;
     onwatch: (watch: Watch | null, outsideBy: number | undefined) => void;
@@ -175,6 +177,9 @@
           <b>{knownDistance === undefined ? '—' : Math.round((knownDistance / watch.radius) * 100) + '%'}</b>
         </div>
       {/if}
+      <div>
+        <small>DEPTH BELOW KEEL</small><b>{depth === undefined ? '—' : depth.toFixed(1) + ' m'}</b>
+      </div>
       {#if !fix}
         <details class="watch-gps">
           <summary>Check GPS</summary>

@@ -95,3 +95,45 @@ test('withhold current distance and keep the watch armed during GPS loss', async
     });
   }
 });
+
+test('keep sounder depth independent of GPS while watching the anchor', async ({ page, request }, info) => {
+  const vessel = await (await request.get('/signalk/v1/api/self')).json();
+  const droppedAt = new Date().toISOString();
+  await page.route('**/hoekens-anchor-alarm/sessions', route => route.fulfill({
+    json: { sessions: [{ id: 'sounder-watch', droppedAt }] },
+  }));
+  await page.route('**/vessels/self/navigation/anchor', route => route.fulfill({
+    json: {
+      state: { value: 'on', $source: 'hoekens-anchor-alarm' },
+      position: { value: { longitude: -79.95, latitude: 9.38 } },
+      watchZone: { value: { type: 'circle', radius: 45 } },
+    },
+  }));
+  await page.route('**/notifications/navigation/anchor', route => route.fulfill({ status: 404 }));
+  let sound!: (depth: number | null) => void;
+  let fix: { latitude: number; longitude: number } | null = { latitude: 9.38, longitude: -79.95 };
+  await page.routeWebSocket('**/signalk/v1/stream*', socket => {
+    sound = depth => socket.send(JSON.stringify({ context: vessel, updates: [{
+      timestamp: new Date().toISOString(), values: [
+        { path: 'navigation.position', value: fix },
+        { path: 'environment.depth.belowKeel', value: depth },
+      ],
+    }] }));
+    sound(8.2);
+  });
+  await page.goto('/');
+  const watch = page.getByRole('region', { name: 'Anchor watch' });
+  const keel = watch.getByText('DEPTH BELOW KEEL', { exact: true }).locator('..');
+  await expect(page.locator('.chart')).toHaveAttribute('data-ready', 'true', {timeout: 15000});
+  fix = null;
+  sound(8.2);
+  await expect(watch).toContainText('No position');
+  await expect(keel).toContainText('8.2 m');
+  sound(null);
+  await expect(keel).toContainText('—');
+  sound(0);
+  await expect(keel).toContainText('0.0 m');
+  sound(6.4);
+  await expect(keel).toContainText('6.4 m');
+  await captureChart(page, 'anchor-keel-depth-' + info.project.name);
+});

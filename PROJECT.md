@@ -1107,3 +1107,9 @@ Eight targeted Chromium checks passed on desktop, landscape and portrait iPad, a
 Each fresh rail reading shows seconds since its Signal K timestamp. When an update identifies its source, expanding the status reveals that source on desktop and touch layouts. Four Chromium checks covered stale, four-second-old and current readings and opened the sounder source disclosure. Strict checking passed. [Screenshots](evidence/iteration-185/)
 
 A phone run also exposed a brief preview outage while packaging rebuilt the served directory. Packaging now builds directly in a temporary staging directory. The installed dashboard passed offline startup and reconnection. All 104 requests to the preview succeeded during the packaging rehearsal, and its index file retained its modification time.
+
+### Iteration 186 · independent anchor depth and telemetry recovery
+
+The persistent watch band shows live depth below keel while GPS is unavailable. An invalid or expired depth reading clears the value independently of the fix. The stream reader skips malformed messages and individual malformed updates or fields, continues processing valid siblings and honours explicit nulls from instruments.
+
+Four GPS-loss integration checks passed against an isolated simulator. Four focused watch checks verified a missing fix, unavailable depth, zero depth and sounder recovery. Eight instrument age and malformed-stream checks passed on the four Chromium layouts. Strict checking and installed-package offline/reconnect verification passed. [Screenshots](evidence/iteration-186/)

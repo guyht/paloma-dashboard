@@ -123,6 +123,33 @@ export function coordinates(value: unknown): [number, number] | undefined {
   )
     return [p.longitude, p.latitude];
 }
+interface DeltaUpdate {
+  timestamp: string;
+  $source?: unknown;
+  source?: { label?: unknown };
+  values: { path: string; value: unknown }[];
+}
+
+function readDelta(data: unknown): { context: string; updates: DeltaUpdate[] } | undefined {
+  if (typeof data !== 'string') return;
+  let message;
+  try {
+    message = JSON.parse(data);
+  } catch {
+    return;
+  }
+  if (typeof message?.context !== 'string' || !Array.isArray(message.updates)) return;
+  const updates: DeltaUpdate[] = [];
+  for (const update of message.updates) {
+    if (typeof update?.timestamp !== 'string' || !Array.isArray(update.values)) continue;
+    const values = update.values.filter((field: { path?: unknown } | null) =>
+      typeof field?.path === 'string' && Object.hasOwn(field, 'value'),
+    );
+    if (values.length) updates.push({ ...update, values });
+  }
+  if (updates.length) return { context: message.context, updates };
+}
+
 export function connect(
   onChange: (values: Samples, vessel: string) => void,
   onStatus: (s: string) => void,
@@ -175,7 +202,8 @@ export function connect(
       socket = new WebSocket(url);
       socket.onclose = reconnect;
       socket.onmessage = (event) => {
-        const delta = JSON.parse(event.data);
+        const delta = readDelta(event.data);
+        if (!delta) return;
         if (delta.context !== self) {
           if (
             typeof delta.context !== 'string' ||
@@ -183,10 +211,10 @@ export function connect(
           )
             return;
           const fields = traffic[delta.context] ?? {};
-          for (const update of delta.updates ?? []) {
+          for (const update of delta.updates) {
             const time = Date.parse(update.timestamp);
             const source = updateSource(update);
-            for (const field of update.values ?? []) {
+            for (const field of update.values) {
               if (
                 ![
                   'name',
@@ -226,9 +254,9 @@ export function connect(
           onTraffic({ ...traffic });
           return;
         }
-        for (const update of delta.updates ?? []) {
+        for (const update of delta.updates) {
           const source = updateSource(update);
-          for (const field of update.values ?? [])
+          for (const field of update.values)
             accept(field.path, field.value, update.timestamp, source);
         }
         onStatus('Connected');

@@ -202,3 +202,28 @@ test('show each instrument’s sample age and reported source', async ({ page, r
   await depth.scrollIntoViewIfNeeded();
   await captureChart(page, 'sample-age-' + info.project.name);
 });
+
+test('keep valid instrument updates when the stream includes malformed messages', async ({ page, request }) => {
+  const vessel = await (await request.get('/signalk/v1/api/self')).json();
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  let invalidate!: () => void;
+  await page.routeWebSocket('**/signalk/v1/stream*', socket => {
+    const timestamp = new Date().toISOString();
+    for (const raw of ['{', 'null', JSON.stringify({ context: vessel, updates: {} })]) socket.send(raw);
+    const depth = 'environment.depth.belowKeel';
+    socket.send(JSON.stringify({ context: vessel, updates: [
+      null, { timestamp, values: {} },
+      { timestamp, values: [null, { path: depth, value: 6.4 }, { path: depth }] },
+    ] }));
+    invalidate = () => socket.send(JSON.stringify({ context: vessel, updates: [
+      { timestamp, values: [{ path: depth, value: null }] },
+    ] }));
+  });
+  await page.goto('/');
+  const depth = page.locator('[data-path="environment.depth.belowKeel"]');
+  await expect(depth.locator('b')).toHaveText('6.4');
+  invalidate();
+  await expect(depth.locator('.source')).toHaveText('Unavailable');
+  expect(errors).toEqual([]);
+});

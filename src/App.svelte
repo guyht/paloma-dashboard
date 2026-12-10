@@ -30,6 +30,7 @@
   import {
     connect,
     coordinates,
+    depthPath,
     positionPath,
     type Samples,
   } from './telemetry';
@@ -298,6 +299,7 @@
       active={anchorMode}
       fix={!!position && fresh(positionPath)}
       {lastFix}
+      depth={currentNumber(depthPath)}
       satellites={currentNumber('navigation.gnss.satellites')}
       connected={status === 'Connected'}
       {now}

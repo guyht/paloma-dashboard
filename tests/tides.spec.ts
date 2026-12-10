@@ -40,7 +40,7 @@ test('derive next-low keel clearance and withhold it when the sounder is unavail
     level(210, 1.1),
     level(270, 0.5),
   ];
-  await page.route('https://api.openwaters.io/tides/**', (route) => {
+  await page.route('**/tides/**', (route) => {
     const path = new URL(route.request().url()).pathname;
     const base = { station, datum: 'Chart datum', units: 'meters' };
     return route.fulfill({

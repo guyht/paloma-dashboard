@@ -296,3 +296,16 @@ The compass at the upper right shows north as the chart turns. Tap it to restore
 | Fit route | [Plan](evidence/iteration-25/fit-route-desktop.png) | [Plan](evidence/iteration-25/fit-route-ipad-landscape.png) | [Plan](evidence/iteration-25/fit-route-ipad-portrait.png) | [Plan](evidence/iteration-25/fit-route-phone.png) |
 
 Twenty-three Chromium checks passed across the four layouts. The desktop profile skipped the touch-only rotation test. The isolated production package installation rendered its chart and live speed.
+
+### Iteration 26 · passage conditions at arrival
+
+Pages → Passage compares departures now, in two hours and in twelve hours. Each schedule uses the planned speed and cumulative leg distances. The comparison gives UTC arrival and the highest wind sampled at a leg endpoint. The selected schedule plots wind and gusts by distance and lists each leg's bearing, distance, arrival, wind, gusts and wave height. Missing fields leave gaps. A departure maximum requires wind coverage at every leg endpoint. A delayed course reply can report success only for the requested route.
+
+Reference 21 shows a passage report. This implementation keeps the chart visible and docks the comparison beside it or below it on portrait screens. The forecasts in these captures come from the synthetic Colón bench feed and the test uses a two-leg harbour route. The wind chart starts at the first leg arrival.
+
+| View | Desktop | iPad landscape | iPad portrait | Phone |
+|---|---|---|---|---|
+| Compare departures | [Desktop](evidence/iteration-26/passage-desktop.png) | [Landscape](evidence/iteration-26/passage-ipad-landscape.png) | [Portrait](evidence/iteration-26/passage-ipad-portrait.png) | [Phone](evidence/iteration-26/passage-phone.png) |
+| Wind along the passage | [Desktop](evidence/iteration-26/passage-wind-desktop.png) | [Landscape](evidence/iteration-26/passage-wind-ipad-landscape.png) | [Portrait](evidence/iteration-26/passage-wind-ipad-portrait.png) | [Phone](evidence/iteration-26/passage-wind-phone.png) |
+
+The pre-change full Chromium suite passed 207 checks and skipped the desktop touch-only rotation case. On the updated bench, 62 of 64 focused checks passed initially. The two failures exposed a tide fixture tied to a single service URL. After correcting the fixture, both passed on retry. A fresh run on the final build passed all 24 forecast and passage checks across the four layouts. The strict checker reported zero errors and warnings, and an isolated Signal K installation rendered the release package with live simulated speed.

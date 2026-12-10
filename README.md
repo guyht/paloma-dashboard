@@ -30,9 +30,17 @@ The test server includes the upstream charts plugin and a local raster overview 
 
 Record tasks and matching original design files in PROJECT.md. Verify the production build and strict types. Exercise the real simulator in Playwright on desktop, both iPad orientations and a phone. Keep traces for failures. Inspect the screenshots at their native resolutions, compare geometry, units, status and controls with the reference, and record intentional differences and remaining issues. Share the PNGs and test results in the iteration report. Physical Safari and helm hardware checks are tracked separately.
 
+For example, capture the Passage comparison and wind chart on all four layouts with:
+
+```sh
+HELM_EVIDENCE=evidence/passage-review npm test -- passage-weather.spec.ts
+```
+
 The application lives in src, the simulator scenario in test-server/scenario, and the browser checks in tests. Originals and verification hashes live in references. Each iteration owns a directory under evidence.
 
 ## Helm workspaces
+
+In Pages → Passage, select a saved route and a planning speed to compare three departure times. Each leg shows its UTC arrival, wind, gusts and wave height at its endpoint. The wind chart plots these arrival samples against distance from departure. A dash marks an unavailable forecast.
 
 Plan edits route geometry and saves routes and waypoints to Signal K. Pages → Waypoints opens saved Signal K marks. Choose **New waypoint** to place one on the chart, or select a saved mark to edit its position and notes, export GPX, add it to a draft route or set it as the course destination. Sail shows live chart and instruments. Anchor operates the Hoeken watch. Traffic opens vessel reports and closest approach. The Pages menu opens the weather inspector, station tide predictions, passage comparisons and locally recorded track history. The test server supplies a labelled synthetic regional forecast and one moving AIS target. Boat installations supply their own weather manifest. Tides uses the OpenWaters station service by default. For the bench, run the simulator and build or start the frontend with `VITE_TIDE_ORIGIN=/weather/tides` to use its labelled Colón station. The next-low estimate combines fresh depth below keel with the predicted change at that station. The bench scenario has permission to write resources and operate its own simulated watch.
 

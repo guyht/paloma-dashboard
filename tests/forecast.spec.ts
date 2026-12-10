@@ -37,7 +37,7 @@ test('station predictions retain the source datum and reject a mismatched pair',
     level: 1 + i / 10,
   }));
   let mismatch = false;
-  await page.route('https://api.openwaters.io/tides/**', (route) => {
+  await page.route('**/tides/**', (route) => {
     const url = new URL(route.request().url());
     const data = url.pathname.endsWith('/timeline')
       ? { station, datum: 'Chart datum', units: 'meters', timeline: levels }
@@ -96,7 +96,9 @@ test('compare passage departures using a saved Signal K route', async ({
   await panel.getByLabel('Passage route').selectOption(id);
   await expect(panel).toContainText(/Wind \d+\.\d kn/);
   const original = await panel.locator('article p').first().textContent();
-  await panel.getByLabel('Departure').selectOption({ label: 'In 2 hours' });
+  await panel
+    .getByRole('combobox', { name: 'Departure', exact: true })
+    .selectOption({ label: 'In 2 hours' });
   await expect(panel.locator('article p').first()).not.toHaveText(original!);
 });
 

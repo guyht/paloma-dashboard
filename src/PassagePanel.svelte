@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PassageWind from './PassageWind.svelte';
   import { activateRoute } from './course';
   import { onMount } from 'svelte';
   import {
@@ -7,24 +8,22 @@
     validPoint,
     type Resource,
   } from './routes.svelte';
-  import {
-    loadManifest,
-    loadFrame,
-    nearestFrame,
-    sample,
-    type Manifest,
-  } from './weather';
+  import { loadManifest, type Manifest } from './weather';
+  import { passageWeather, type PassageLeg } from './passage-weather';
 
   let { speed = $bindable() }: { speed: number } = $props();
   let activating = $state(false),
     activation = $state('');
   async function activate() {
+    const requestedId = id;
     activating = true;
+    activation = '';
     try {
-      await activateRoute(id);
-      activation = 'Route active';
+      await activateRoute(requestedId);
+      if (id === requestedId) activation = 'Route active';
     } catch (e) {
-      activation = e instanceof Error ? e.message : 'Activation unconfirmed';
+      if (id === requestedId)
+        activation = e instanceof Error ? e.message : 'Activation unconfirmed';
     } finally {
       activating = false;
     }
@@ -35,15 +34,59 @@
     start = $state(Date.now()),
     manifest = $state.raw<Manifest>(),
     error = $state('');
-  let rows = $state.raw<
-    {
-      nm: number;
-      bearing: number;
-      eta: number;
-      wind: number | null;
-      cached?: boolean;
-    }[]
-  >([]);
+  const departureOptions = [
+    { hours: 0, label: 'Now' },
+    { hours: 2, label: 'In 2 hours' },
+    { hours: 12, label: 'In 12 hours' },
+  ];
+  const arrivalClock = new Intl.DateTimeFormat('en-GB', {
+    weekday: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'UTC',
+  });
+  const baseLegs = $derived.by((): PassageLeg[] => {
+    const points = routes[id]?.feature.geometry.coordinates;
+    if (
+      !Array.isArray(points) ||
+      !points.every(validPoint) ||
+      !(speed > 0) ||
+      !Number.isFinite(speed)
+    )
+      return [];
+    let eta = start;
+    const result = points.slice(1).map((point, i) => {
+      const geometry = leg(points[i], point);
+      eta += (geometry.nm / speed) * 3600000;
+      return { ...geometry, eta, point };
+    });
+    const latestArrival = eta + departureOptions.at(-1)!.hours * 3600000;
+    return Number.isFinite(new Date(latestArrival).getTime()) ? result : [];
+  });
+  const distance = $derived(
+    baseLegs.reduce((total, item) => total + item.nm, 0),
+  );
+  const schedules = $derived(
+    departureOptions.map(({ hours }) =>
+      baseLegs.map((leg) => ({ ...leg, eta: leg.eta + hours * 3600000 })),
+    ),
+  );
+  const selection = $derived(
+    departureOptions.findIndex((option) => option.hours === offset),
+  );
+  const legs = $derived(schedules[selection]);
+  type Forecast = Awaited<ReturnType<typeof passageWeather>>;
+  let forecasts = $state.raw<Forecast[]>([]);
+  const forecast = $derived(forecasts[selection] ?? []);
+  function maxWind(readings?: Forecast) {
+    if (!readings?.length) return '—';
+    let max = 0;
+    for (const { wind } of readings) {
+      if (!wind) return '—';
+      max = Math.max(max, wind.value);
+    }
+    return max.toFixed(1);
+  }
   onMount(() => {
     const c = new AbortController();
     listResources('routes')
@@ -60,48 +103,16 @@
     return () => c.abort();
   });
   $effect(() => {
-    const points = routes[id]?.feature.geometry.coordinates;
-    const depart = start + offset * 3600000,
-      kn = speed,
-      layer = manifest?.layers.wind;
-    if (!Array.isArray(points) || !points.every(validPoint) || !(kn > 0)) {
-      rows = [];
-      return;
-    }
+    forecasts = [];
+    const count = baseLegs.length;
+    if (!manifest || !count) return;
     const c = new AbortController();
-    let eta = depart;
-    const legs = points.slice(1).map((p, i) => {
-      const l = leg(points[i], p);
-      eta += (l.nm / kn) * 3600000;
-      return { ...l, eta, p };
+    passageWeather(schedules.flat(), manifest, c.signal).then((next) => {
+      if (!c.signal.aborted)
+        forecasts = departureOptions.map((_, i) =>
+          next.slice(i * count, (i + 1) * count),
+        );
     });
-    rows = legs.map((l) => ({ ...l, wind: null }));
-    if (layer) {
-      const frames = new Map<number, ReturnType<typeof loadFrame>>();
-      Promise.all(
-        legs.map(async (l) => {
-          let wind = null,
-            cached = false;
-          if (
-            l.eta >= Date.parse(layer.frames[0].valid) &&
-            l.eta <= Date.parse(layer.frames.at(-1)!.valid)
-          ) {
-            const i = nearestFrame(layer, l.eta);
-            if (!frames.has(i)) frames.set(i, loadFrame(layer, i, c.signal));
-            try {
-              const frame = await frames.get(i)!;
-              wind = sample(layer, frame, l.p);
-              cached = !!frame.cached;
-            } catch {
-              /* A missing frame leaves this leg blank. */
-            }
-          }
-          return { ...l, wind, cached };
-        }),
-      ).then((next) => {
-        if (!c.signal.aborted) rows = next;
-      });
-    }
     return () => c.abort();
   });
 </script>
@@ -109,7 +120,7 @@
 <aside class="plan-panel" aria-label="Passage planning">
   <h1>Passage planning</h1>
   <label>
-    Passage route<select bind:value={id}>
+    Passage route<select bind:value={id} onchange={() => (activation = '')}>
       {#each Object.entries(routes) as [key, r]}<option value={key}>
           {r.name}
         </option>{/each}
@@ -121,21 +132,54 @@
   </label>
   <label>
     Departure<select bind:value={offset}>
-      <option value={0}>Now</option><option value={2}>In 2 hours</option><option
-        value={12}
-      >
-        In 12 hours
-      </option>
+      {#each departureOptions as option}
+        <option value={option.hours}>{option.label}</option>
+      {/each}
     </select>
   </label>
-  {#each rows as row, i}<article class="instrument-group">
+  {#if legs.length}
+    <p>
+      <b>{distance.toFixed(2)} nm</b> · {Math.round((distance / speed) * 60)} min
+      under way
+    </p>
+    <table aria-label="Departure comparison">
+      <thead>
+        <tr>
+          <th scope="col">Leave</th><th scope="col">Arrival UTC</th><th
+            scope="col"
+          >
+            Max leg wind
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {#each departureOptions as option, i}
+          <tr class:chosen={i === selection}>
+            <th scope="row">{option.label}</th>
+            <td>{arrivalClock.format(schedules[i].at(-1)!.eta)}</td>
+            <td>{maxWind(forecasts[i])} kn</td>
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+  {/if}
+  <PassageWind {legs} {forecast} />
+  {#each legs as row, i}
+    {@const weather = forecast[i]}
+    <article class="instrument-group">
       <h2>Leg {i + 1}</h2>
-      <b>{row.nm.toFixed(2)} nm · {Math.round(row.bearing)}°T</b>
+      <b>{row.nm.toFixed(2)} nm · {Math.round(row.bearing) % 360}°T</b>
+      <p>ETA {arrivalClock.format(row.eta)} UTC</p>
       <p>
-        ETA {new Date(row.eta).toLocaleString()} · Wind {row.wind?.toFixed(1) ??
-          '—'} kn {row.cached ? '· Cached' : ''}
+        Wind {weather?.wind?.value.toFixed(1) ?? '—'} kn · Gust {weather?.gust?.value.toFixed(
+          1,
+        ) ?? '—'} kn · Waves {weather?.wave?.value.toFixed(1) ?? '—'} m
       </p>
-    </article>{/each}
+      {#if weather?.wind?.cached || weather?.gust?.cached || weather?.wave?.cached}<small>
+          Includes cached forecast
+        </small>{/if}
+    </article>
+  {/each}
   {#if manifest}<p>
       {manifest.source}{manifest.cached ? ' · Cached run' : ''}
     </p>{/if}<span role="status">{error}</span>
@@ -143,3 +187,26 @@
       Activate route
     </button><span role="status">{activation}</span>{/if}
 </aside>
+
+<style>
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 0 0 12px;
+    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
+  }
+  th,
+  td {
+    padding: 6px 4px;
+    text-align: left;
+    border-bottom: 1px solid #82969655;
+  }
+  th:last-child,
+  td:last-child {
+    text-align: right;
+  }
+  .chosen {
+    background: #468e861f;
+  }
+</style>

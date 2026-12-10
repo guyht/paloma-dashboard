@@ -1,0 +1,130 @@
+<script lang="ts">
+  import type { PassageLeg, passageWeather } from './passage-weather';
+
+  let {
+    legs,
+    forecast,
+  }: {
+    legs: PassageLeg[];
+    forecast: Awaited<ReturnType<typeof passageWeather>>;
+  } = $props();
+
+  const samples = $derived.by(() => {
+    let distance = 0;
+    return legs.map(({ nm }, i) => {
+      distance += nm;
+      return {
+        distance,
+        wind: forecast[i]?.wind?.value,
+        gust: forecast[i]?.gust?.value,
+      };
+    });
+  });
+  const total = $derived(samples.at(-1)?.distance ?? 0);
+  const ceiling = $derived.by(() => {
+    let peak = 0;
+    for (const s of samples) peak = Math.max(peak, s.wind ?? 0, s.gust ?? 0);
+    return Math.max(5, Math.ceil(peak / 5) * 5);
+  });
+  function x(distance: number) {
+    return 27 + (distance / total) * 218;
+  }
+  function y(value: number) {
+    return 91 - (value / ceiling) * 75;
+  }
+</script>
+
+{#if total > 0 && samples.some((s) => s.wind != null || s.gust != null)}
+  <figure>
+    <figcaption>Wind along the passage</figcaption>
+    <div class="legend"><span>Wind</span><span>Gust</span></div>
+    <svg
+      viewBox="0 0 258 117"
+      role="img"
+      aria-label="Forecast wind and gusts at leg arrivals, by distance from departure. Values are listed with each leg."
+    >
+      {#each [0, ceiling] as tick}
+        <line class="axis" x1="27" x2="245" y1={y(tick)} y2={y(tick)} />
+        <text x="20" y={y(tick) + 3} text-anchor="end">{tick}</text>
+      {/each}
+      <text x="0" y="8">kn</text>
+      <text x="27" y="109">0 nm</text>
+      <text x="245" y="109" text-anchor="end">{total.toFixed(2)} nm</text>
+      {#each ['wind', 'gust'] as channel}
+        <g class:gust={channel === 'gust'} class:wind={channel === 'wind'}>
+          {#each samples as s, i}
+            {@const value = channel === 'wind' ? s.wind : s.gust}
+            {@const prior = samples[i - 1]}
+            {@const previous = channel === 'wind' ? prior?.wind : prior?.gust}
+            {#if value != null}
+              {#if previous != null}
+                <line
+                  x1={x(prior.distance)}
+                  y1={y(previous)}
+                  x2={x(s.distance)}
+                  y2={y(value)}
+                />
+              {/if}
+              <circle cx={x(s.distance)} cy={y(value)} r="2.8" />
+            {/if}
+          {/each}
+        </g>
+      {/each}
+    </svg>
+  </figure>
+{/if}
+
+<style>
+  figure {
+    margin: 12px 0;
+    padding: 10px;
+    border: 1px solid #82969655;
+    border-radius: 8px;
+  }
+  figcaption {
+    font-weight: 650;
+  }
+  .legend {
+    display: flex;
+    gap: 12px;
+    font-size: 0.75rem;
+    margin: 5px 0;
+  }
+  .legend span::before {
+    display: inline-block;
+    width: 13px;
+    margin-right: 4px;
+    vertical-align: middle;
+    content: '';
+    border-top: 2px solid #368b80;
+  }
+  .legend span + span::before {
+    border-top: 2px dashed #b27525;
+  }
+  svg {
+    display: block;
+    width: 100%;
+    max-height: 140px;
+  }
+  text {
+    font: 9px monospace;
+    fill: currentColor;
+  }
+  .axis {
+    stroke: #82969655;
+  }
+  .wind {
+    fill: #368b80;
+    stroke: #368b80;
+  }
+  .gust {
+    fill: #b27525;
+    stroke: #b27525;
+  }
+  g line {
+    stroke-width: 2;
+  }
+  .gust line {
+    stroke-dasharray: 4 3;
+  }
+</style>

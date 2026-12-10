@@ -114,15 +114,24 @@
     if (Math.abs(value) < 0.05) return '0.0 kn';
     return Math.abs(value).toFixed(1) + (value > 0 ? ' kn fair' : ' kn foul');
   }
-  function maxWind(readings?: Forecast) {
-    if (!readings?.length) return '—';
-    let max = 0;
-    for (const { wind } of readings) {
-      if (!wind) return '—';
-      max = Math.max(max, wind.value);
+  function peakAtArrival(
+    readings: Forecast | undefined,
+    field: 'wind' | 'gust' | 'wave',
+  ) {
+    let peak: { value: number; leg: number } | undefined;
+    for (const [index, reading] of (readings ?? []).entries()) {
+      const sample = reading[field];
+      if (!sample) return undefined;
+      if (!peak || sample.value > peak.value)
+        peak = { value: sample.value, leg: index + 1 };
     }
-    return max.toFixed(1);
+    return peak;
   }
+  const peakFields = [
+    { field: 'wind', label: 'Sustained wind', unit: 'kn' },
+    { field: 'gust', label: 'Gust', unit: 'kn' },
+    { field: 'wave', label: 'Waves', unit: 'm' },
+  ] as const;
   onMount(() => {
     let current: AbortController;
     listResources('routes')
@@ -212,8 +221,30 @@
           <tr class:chosen={i === selection}>
             <th scope="row">{option.label}</th>
             <td>{arrivalClock.format(schedules[i].at(-1)!.eta)}</td>
-            <td>{maxWind(forecasts[i])} kn</td>
+            <td>
+              {peakAtArrival(forecasts[i], 'wind')?.value.toFixed(1) ?? '—'} kn
+            </td>
             <td>{daylight[i]?.summary}</td>
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+    <table aria-label="Peak conditions at leg arrivals">
+      <caption>Peak conditions at leg arrivals</caption>
+      <thead>
+        <tr>
+          <th scope="col">Forecast</th><th scope="col">Peak</th><th scope="col">
+            Leg
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {#each peakFields as item}
+          {@const peak = peakAtArrival(forecast, item.field)}
+          <tr>
+            <th scope="row">{item.label}</th>
+            <td>{peak ? peak.value.toFixed(1) + ' ' + item.unit : '—'}</td>
+            <td>{peak?.leg ?? '—'}</td>
           </tr>
         {/each}
       </tbody>
@@ -281,6 +312,11 @@
     margin: 0 0 12px;
     font-size: 0.8rem;
     font-variant-numeric: tabular-nums;
+  }
+  caption {
+    text-align: left;
+    font-weight: 700;
+    margin-bottom: 4px;
   }
   th,
   td {

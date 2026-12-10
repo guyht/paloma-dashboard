@@ -519,3 +519,7 @@ Taps and quick drags snap to three-hour intervals. Slow drags and keyboard arrow
 ### Iteration 46 · shareable browser test reports
 
 The review command saves an HTML report with screenshot attachments and retains the original PNGs. Four Chromium pointer-scrubbing cases passed across the desktop, tablet and phone profiles. The [review archive](evidence/iteration-46/timeline-review.zip) contains the report and all four verified screenshot attachments. The WebKit installer received HTTP 403 from its distribution endpoints.
+
+### Iteration 47 · peak conditions at leg arrivals
+
+Passage shows the highest sustained wind, gust and wave height sampled at leg endpoints for the selected departure, with the leg number for each. A missing leg sample makes that field’s peak unavailable. The comparison and selected departure share the same maximum calculation. All 24 passage checks passed across four Chromium layouts, and strict checks reported zero errors and warnings. [Screenshots](evidence/iteration-47/)

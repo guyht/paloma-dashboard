@@ -69,6 +69,21 @@ test('show passage conditions independently at each leg arrival', async ({
   await expect(panel.getByLabel('Destination daylight')).toContainText(
     /sunset .* UTC/,
   );
+  const peaks = panel.getByRole('table', {
+    name: 'Peak conditions at leg arrivals',
+  });
+  const gustPeak = peaks.getByRole('row', { name: /^Gust/ });
+  const gusts = (await panel.locator('article').allInnerTexts()).map((text) =>
+    Number(text.match(/Gust (\d+\.\d) kn/)![1]),
+  );
+  const highestGust = Math.max(...gusts);
+  await expect(gustPeak.getByRole('cell').first()).toHaveText(
+    highestGust.toFixed(1) + ' kn',
+  );
+  const peakLeg = Number(await gustPeak.getByRole('cell').last().innerText());
+  expect(gusts[peakLeg - 1]).toBe(highestGust);
+  await peaks.scrollIntoViewIfNeeded();
+  await captureChart(page, 'passage-peaks-' + info.project.name);
   await panel.getByLabel('Destination daylight').scrollIntoViewIfNeeded();
   await captureChart(page, 'arrival-daylight-' + info.project.name);
   await comparison.scrollIntoViewIfNeeded();
@@ -89,6 +104,7 @@ test('show passage conditions independently at each leg arrival', async ({
   await expect(leg).toContainText(
     /Wind \d+\.\d kn · Gust — kn · Waves \d+\.\d m/,
   );
+  await expect(gustPeak.getByRole('cell')).toHaveText(['—', '—']);
   await expect(profile.locator('circle')).toHaveCount(2);
   await panel.getByLabel('Boat speed (kn)').fill('0.01');
   await expect(leg).toContainText('Wind — kn · Gust — kn · Waves — m');

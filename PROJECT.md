@@ -807,3 +807,7 @@ Scrubbing history shows two-hour trend plots for recorded true and apparent wind
 ### Iteration 118 · minimum recorded depth in the preceding hour
 
 History shows the shallowest recorded depth below keel in the hour ending at the selected fix. Earlier readings across a recording gap can contribute to the minimum, while the plotted track stays split at the gap. The minimum uses finite readings, includes zero and shows a dash for an empty window. Eight focused Chromium checks passed across the four viewport profiles, including older and later soundings outside the window. Type checking, production build and preview verification passed. [Screenshots](evidence/iteration-118/)
+
+### Iteration 119 · phone page navigation
+
+Portrait phones up to 540 CSS pixels wide have bottom shortcuts for Chart, Passage, Weather, Traffic and More. More opens the page list and focuses the selected page. Returning to Weather using a shortcut resets its timeline to now. The traffic control retains the target count. Eight Chromium checks covered page navigation, chart expansion and live-feed reconnection across desktop, both iPad orientations and phone. Type checking, production build and preview verification passed. [Screenshots](evidence/iteration-119/)

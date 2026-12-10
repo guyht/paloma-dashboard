@@ -13,7 +13,7 @@
   import TidePanel from './TidePanel.svelte';
   import PassagePanel from './PassagePanel.svelte';
   import { weatherDisplay, type Field, type Overlay } from './weather';
-  import { Menu } from '@lucide/svelte';
+  import { Cloud, Ellipsis, Map as MapIcon, Menu, Radar, Route } from '@lucide/svelte';
   import SystemsPanel from './SystemsPanel.svelte';
   import HistoryPanel from './HistoryPanel.svelte';
   import { writeRecord, type RecordPoint } from './records';
@@ -74,6 +74,22 @@
   let course = $state.raw<Course | null>(null);
   let offset = $state(0),
     selectedInstant = $state<number>();
+  let pageList: HTMLDivElement;
+  async function toggleMore() {
+    menu = !menu;
+    if (menu) {
+      await tick();
+      pageList?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();
+    }
+  }
+  function openPage(destination: (typeof pages)[number]) {
+    offset = 0;
+    selectedInstant = undefined;
+    page = destination;
+    menu = false;
+    showTraffic = false;
+    expanded = false;
+  }
   function scrub(hours: number) {
     if (hours < 0 && (page === 'Weather' || selectedInstant === undefined)) {
       historyField = weatherPanel?.activeField() ?? weatherViews[mode].field;
@@ -222,17 +238,10 @@
       >
         <Menu size={20} />
       </button>
-      {#if menu}<div class="pages" aria-label="Dashboard pages">
+      {#if menu}<div class="pages" bind:this={pageList} aria-label="Dashboard pages">
           {#each pages as destination}<button
               aria-pressed={page === destination}
-              onclick={() => {
-                offset = 0;
-                selectedInstant = undefined;
-                page = destination;
-                menu = false;
-                showTraffic = false;
-                expanded = false;
-              }}
+              onclick={() => openPage(destination)}
             >
               {destination}
             </button>{/each}
@@ -465,18 +474,29 @@
           : '—'}
       </b>
     </div>
-    <button
-      class="traffic-toggle"
-      aria-pressed={showTraffic && !expanded}
-      onclick={() => {
-        page = 'Chart';
-        mode = 'Sail';
-        showTraffic = !showTraffic || expanded;
-        expanded = false;
-      }}
-    >
-      Traffic · {targets.length}
-    </button>
+    <nav class="quick-pages" aria-label="Quick navigation">
+      {#each [['Chart', MapIcon], ['Passage', Route], ['Weather', Cloud]] as const as [destination, Icon]}
+        <button class="quick-link" aria-label={'Open ' + destination} aria-current={page === destination && !showTraffic ? 'page' : undefined}
+          onclick={() => openPage(destination)}>
+          <Icon size={20} aria-hidden="true" />{destination}
+        </button>
+      {/each}
+      <button
+        class="traffic-toggle"
+        aria-pressed={showTraffic && !expanded}
+        onclick={() => {
+          const open = !showTraffic || expanded;
+          openPage('Chart');
+          if (mode === 'Plan') mode = 'Sail';
+          showTraffic = open;
+        }}
+      >
+        <Radar class="quick-icon" size={20} aria-hidden="true" />Traffic · {targets.length}
+      </button>
+      <button class="quick-link" aria-label="More pages" aria-expanded={menu} onclick={toggleMore}>
+        <Ellipsis size={20} aria-hidden="true" />More
+      </button>
+    </nav>
     <button aria-expanded={!expanded} onclick={() => (expanded = !expanded)}>
       {#if expanded}<PanelRightOpen size={18} />
         {page === 'Chart'

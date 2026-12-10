@@ -415,7 +415,7 @@ button:disabled {
 footer .traffic-toggle {
   margin-left: auto;
 }
-footer .traffic-toggle + button {
+footer .quick-pages + button {
   margin-left: 0;
 }
 .traffic-panel {
@@ -974,4 +974,42 @@ main.night {
   box-shadow: 0 0 0 1px #263c44;
   background: radial-gradient(circle, white 0 3px, #193f4a40 4px);
   pointer-events: none;
+}
+
+footer .quick-pages { display: contents; }
+footer .quick-link, footer .quick-icon { display: none; }
+@media (max-width: 540px) and (orientation: portrait) {
+  footer {
+    flex-wrap: wrap;
+    gap: 0.25rem 0.75rem;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  footer .quick-pages {
+    order: 1;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    width: 100%;
+    border-top: 1px solid #34454a;
+  }
+  footer .quick-pages button {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    height: 48px;
+    margin: 0;
+    padding: 0;
+    gap: 2px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: #b5c2c5;
+    font-size: 0.68rem;
+  }
+  footer .quick-pages + button { margin-left: auto; }
+  footer .quick-icon { display: block; }
+  footer .quick-pages button:is([aria-current="page"], [aria-pressed="true"], [aria-expanded="true"]) {
+    color: #76d5c5;
+    box-shadow: inset 0 2px currentColor;
+  }
 }

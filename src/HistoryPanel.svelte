@@ -5,6 +5,7 @@
   import { formatPosition } from './navigation';
   import { exportTrack } from './gpx';
   import TrackPicker from './TrackPicker.svelte';
+  import type { Point } from './traffic';
   import TrackActions from './TrackActions.svelte';
   import ArchivedForecast from './ArchivedForecast.svelte';
   import type { Field, Overlay } from './weather';
@@ -22,6 +23,7 @@
     vessel,
     instant,
     onbrowse,
+    onplan,
     ontrack,
     storageError,
   }: {
@@ -29,6 +31,7 @@
     onoverlay: (overlay: Overlay | null) => void;
     instant?: number;
     onbrowse: () => void;
+    onplan: (name: string, positions: Point[]) => void;
     vessel: string;
     storageError: boolean;
     ontrack: (rows: RecordPoint[], index: number) => void;
@@ -127,6 +130,13 @@
         : (matched?.track ?? []),
     ),
     record = $derived(rows[matched?.sample ?? index]);
+  const routePoints = $derived.by(() => {
+    if (instant !== undefined || !record) return [];
+    const fixes = atInstant(rows, record.time)?.track ?? [];
+    return fixes.map(fix => fix.position).filter((point, i, points) =>
+      i === 0 || point[0] !== points[i - 1][0] || point[1] !== points[i - 1][1],
+    );
+  });
   export function seek(next: number) {
     if (instant !== undefined || next < 0 || next >= rows.length) return;
     playing = false;
@@ -190,6 +200,9 @@
   {#if instant === undefined}{#key rows[0].time}<TrackActions
         {rows}
         onupdated={() => reloadTracks(vessel)}
+        canPlan={routePoints.length >= 2}
+        planLabel={summary.gaps ? 'Plan route from selected segment' : 'Plan route from track'}
+        onplan={() => onplan(rows.at(-1)?.trackName || 'Recorded track', routePoints)}
       />{/key}{/if}
   {#if instant === undefined}
     <dl class="track-summary" aria-label="Track summary">

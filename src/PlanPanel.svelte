@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Point } from './traffic';
   import { exportRoute } from './gpx';
   import { resourceId } from './resource-id';
   import { onMount } from 'svelte';
@@ -32,7 +33,7 @@
   let message = $state(''),
     waypointName = $state(''),
     waypointBusy = $state(false);
-  let pending = $state.raw<{ id: string; resource?: Resource }>();
+  let pending = $state.raw<() => void>();
   let pendingMark: { signature: string; id: string } | undefined;
   let dialog: HTMLDialogElement;
   $effect(() => {
@@ -50,8 +51,22 @@
   }
   export function openRoute(id: string, resource?: Resource) {
     if (editor.busy || (id === editor.id && editor.dirty)) return;
-    if (editor.dirty) pending = { id, resource };
-    else loadRoute(id, resource);
+    replaceDraft(() => loadRoute(id, resource));
+  }
+  function replaceDraft(apply: () => void) {
+    if (editor.busy) return;
+    if (editor.dirty) pending = apply;
+    else apply();
+  }
+  export function planTrack(name: string, points: Point[]) {
+    replaceDraft(() => {
+      editor.load();
+      editor.name = name;
+      editor.points = points;
+      editor.loadedPoints = points;
+      message = '';
+      pending = undefined;
+    });
   }
   const legs = $derived(
     editor.points.slice(1).map((point, i) => leg(editor.points[i], point)),
@@ -140,7 +155,7 @@
     <div class="plan-actions">
       <button onclick={() => (pending = undefined)}>Keep editing</button>
       <button
-        onclick={() => pending && loadRoute(pending.id, pending.resource)}
+        onclick={() => pending?.()}
       >
         Discard changes
       </button>
@@ -289,10 +304,7 @@
       <button
         disabled={!editor.dirty}
         onclick={() =>
-          (pending = {
-            id: editor.original ? editor.id : '',
-            resource: editor.original,
-          })}
+          replaceDraft(() => loadRoute(editor.original ? editor.id : '', editor.original))}
       >
         Discard edits
       </button>

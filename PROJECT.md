@@ -875,3 +875,7 @@ Scrubbing into recorded time displays the matched fix’s UTC date, time and ava
 ### Iteration 135 · recorded tracks across the date line
 
 Historical replay and speed-coloured saved tracks now share longitude wrapping. A replay line follows the short crossing in either direction, keeps its solid and dashed portions joined at the selected fix, and leaves gaps between disconnected samples. The original recorded coordinates remain available for export. Twenty targeted Chromium checks passed across desktop, iPad landscape and portrait, and phone, including a 3.84 nm replay crossing. Type checking, production build and simulator preview verification passed. [Screenshots](evidence/iteration-135/)
+
+### Iteration 136 · plan a route from a recorded track
+
+History can open a continuous recorded segment as a new route draft. The planner preserves fix order, skips consecutive duplicate positions, frames the segment, and computes leg estimates using the selected planning speed. The user can keep or replace an existing draft. Saving writes a new Signal K route. The regression scenario verified the saved coordinates and retained recording against the simulator on all four viewports. The track-management run passed eight checks, and a second run passed twelve checks covering conversion, passage editing and route persistence. Type checking, the production build and the simulator preview check passed. [Screenshots](evidence/iteration-136/)

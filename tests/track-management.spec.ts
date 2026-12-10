@@ -1,24 +1,12 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import type { RecordPoint } from '../src/records';
 import { readFile } from 'node:fs/promises';
 import { captureChart } from './capture';
 
 test.use({ timezoneId: 'America/Panama' });
 
-test('rename a local trip, export its name and confirm deletion of that trip alone', async ({
-  page,
-}, info) => {
-  await page.goto('/');
-  const panel = page.getByRole('complementary', { name: 'Recorded tracks' });
-  async function open() {
-    await page.getByRole('button', { name: 'Pages', exact: true }).click();
-    await page.getByRole('button', { name: 'History', exact: true }).click();
-    await expect(panel.getByRole('button', { name: 'Export GPX' })).toBeVisible(
-      { timeout: 15000 },
-    );
-  }
-  await open();
-  const startTime = await page.evaluate(async () => {
+async function seedSurvey(page: Page) {
+  return page.evaluate(async () => {
     const vessel = await (await fetch('/signalk/v1/api/self')).json();
     const start = Math.floor(Date.now() / 86400000) * 86400000 - 12 * 3600000;
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -46,6 +34,22 @@ test('rename a local trip, export its name and confirm deletion of that trip alo
     db.close();
     return start;
   });
+}
+
+test('rename a local trip, export its name and confirm deletion of that trip alone', async ({
+  page,
+}, info) => {
+  await page.goto('/');
+  const panel = page.getByRole('complementary', { name: 'Recorded tracks' });
+  async function open() {
+    await page.getByRole('button', { name: 'Pages', exact: true }).click();
+    await page.getByRole('button', { name: 'History', exact: true }).click();
+    await expect(panel.getByRole('button', { name: 'Export GPX' })).toBeVisible(
+      { timeout: 15000 },
+    );
+  }
+  await open();
+  const startTime = await seedSurvey(page);
   await page.reload();
   await open();
   const trips = panel.getByRole('group', { name: 'Saved tracks' });
@@ -297,4 +301,51 @@ test('leave gaps in replay before and after the selected fix', async () => {
   expect(lines.map(line => line.geometry.coordinates.map(point => point[0])))
     .toEqual([[0, 1], [2, 3], [3, 4], [5, 6]]);
   expect(lines.map(line => Boolean(line.properties?.after))).toEqual([false, false, true, true]);
+});
+
+test('plan a route from a continuous recorded segment and protect existing edits', async ({ page, request }, info) => {
+  await page.goto('/');
+  const history = page.getByRole('complementary', { name: 'Recorded tracks' });
+  async function browse() {
+    await page.getByRole('button', { name: 'Pages', exact: true }).click();
+    await page.getByRole('button', { name: 'History', exact: true }).click();
+  }
+  await browse();
+  await expect(history.getByRole('button', { name: 'Export GPX' })).toBeVisible({ timeout: 15000 });
+  await seedSurvey(page);
+  await page.reload();
+  await browse();
+  const survey = history.getByRole('button', { name: /Approach survey/ });
+  await survey.click();
+  const plan = history.getByRole('button', { name: 'Plan route from selected segment' });
+  await history.getByLabel('Recorded time').fill('2');
+  await expect(plan).toBeDisabled();
+  await history.getByLabel('Recorded time').fill('1');
+  await plan.click();
+  const editor = page.getByRole('complementary', { name: 'Route editor' });
+  const name = editor.getByLabel('Route name');
+  await expect(name).toHaveValue('Approach survey');
+  await expect(editor).toContainText('2 points');
+  await captureChart(page, 'track-route-' + info.project.name);
+  await name.fill('Working passage');
+  await browse();
+  await survey.click();
+  await plan.click();
+  await page.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(name).toHaveValue('Working passage');
+  await browse();
+  await survey.click();
+  await plan.click();
+  await page.getByRole('button', { name: 'Discard changes' }).click();
+  await expect(name).toHaveValue('Approach survey');
+  const routeName = 'Segment from survey ' + info.project.name;
+  await name.fill(routeName);
+  await editor.getByRole('button', { name: 'Save route', exact: true }).click();
+  await expect(editor.getByText('Route saved', { exact: true })).toBeVisible();
+  const id = await editor.getByLabel('Saved routes').inputValue();
+  const saved = await (await request.get('/signalk/v2/api/resources/routes/' + id)).json();
+  expect(saved.name).toBe(routeName);
+  expect(saved.feature.geometry.coordinates).toEqual([[-79.91, 9.36], [-79.91 + 0.008, 9.36 + 0.007]]);
+  await browse();
+  await expect(survey).toContainText('3 fixes');
 });

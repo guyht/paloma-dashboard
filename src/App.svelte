@@ -382,6 +382,12 @@
               }}
               {vessel}
               {storageError}
+              onplan={async (name, points) => {
+                openPage('Chart');
+                mode = 'Plan';
+                await tick();
+                planPanel?.planTrack(name, points);
+              }}
               ontrack={(rows, index) => {
                 replay = rows;
                 cursor = index;

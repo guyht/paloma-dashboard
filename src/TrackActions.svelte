@@ -3,7 +3,16 @@
   let {
     rows,
     onupdated,
-  }: { rows: RecordPoint[]; onupdated: () => Promise<void> } = $props();
+    canPlan,
+    planLabel,
+    onplan,
+  }: {
+    rows: RecordPoint[];
+    onupdated: () => Promise<void>;
+    canPlan: boolean;
+    planLabel: string;
+    onplan: () => void;
+  } = $props();
   let action = $state<'rename' | 'delete'>(),
     original = $state.raw<RecordPoint[]>([]),
     name = $state(''),
@@ -57,6 +66,7 @@
   </form>
 {:else}
   <div class="plan-actions">
+    <button disabled={!canPlan} onclick={onplan}>{planLabel}</button>
     <button onclick={() => begin('rename')}>Rename track</button>
     <button onclick={() => begin('delete')}>Delete track</button>
   </div>

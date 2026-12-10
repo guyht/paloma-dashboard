@@ -24,6 +24,7 @@ test('calculate light at the destination across the date line and through polar 
 
 test('show passage conditions independently at each leg arrival', async ({
   page,
+  hasTouch,
 }, info) => {
   const route = {
     name: 'Colón harbour approach',
@@ -86,9 +87,21 @@ test('show passage conditions independently at each leg arrival', async ({
     comparison.getByRole('cell', { name: /^\d+\.\d kn$/ }),
   ).toHaveCount(3);
   const eta = await leg.locator('p').first().innerText();
-  await panel
-    .getByRole('combobox', { name: 'Departure', exact: true })
-    .selectOption({ label: 'In 2 hours' });
+  const departure = panel.getByRole('combobox', {
+    name: 'Departure',
+    exact: true,
+  });
+  await departure.selectOption({ label: 'In 12 hours' });
+  const overnight = comparison.getByRole('button', { name: 'In 12 hours' });
+  await expect(overnight).toHaveAttribute('aria-pressed', 'true');
+  const later = comparison.getByRole('button', { name: 'In 2 hours' });
+  if (hasTouch) await later.tap();
+  else await later.press('Enter');
+  await expect(departure).toHaveValue('2');
+  await expect(later).toHaveAttribute('aria-pressed', 'true');
+  await expect(overnight).toHaveAttribute('aria-pressed', 'false');
+  await later.scrollIntoViewIfNeeded();
+  await captureChart(page, 'choose-departure-' + info.project.name);
   await expect(leg.locator('p').first()).not.toHaveText(eta);
   const selected = comparison.getByRole('row', { name: /^In 2 hours/ });
   await expect(values.nth(3)).toHaveText(

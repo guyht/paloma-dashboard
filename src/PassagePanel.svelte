@@ -287,7 +287,10 @@
       <tbody>
         {#each departureOptions as option, i}
           <tr class:chosen={i === selection}>
-            <th scope="row">{option.label}</th>
+            <th scope="row">
+              <button class="departure-choice" aria-pressed={i === selection}
+                onclick={() => (offset = option.hours)}>{option.label}</button>
+            </th>
             <td>{arrivalClock.format(schedules[i].at(-1)!.eta)}</td>
             <td>
               {peakAtArrival(forecasts[i], 'wind')?.value.toFixed(1) ?? '—'} kn
@@ -422,6 +425,21 @@
   th:last-child,
   td:last-child {
     text-align: right;
+  }
+  .departure-choice {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0.25rem 0.4rem;
+    font: inherit;
+    color: inherit;
+    background: transparent;
+    border: 1px solid #829696;
+    border-radius: 0.4rem;
+    cursor: pointer;
+  }
+  .departure-choice[aria-pressed='true'] {
+    border-color: currentColor;
+    box-shadow: inset 0 0 0 1px currentColor;
   }
   .chosen {
     background: #468e861f;

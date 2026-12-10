@@ -643,3 +643,7 @@ Passage review identifies the selected route as active from the live Signal K co
 ### Iteration 77 · selected passage summary
 
 Passage review groups total distance, time under way, departure and arrival for the selected departure option. Distance comes from the saved route geometry even when no usable planning speed is available. The UTC clocks use the same schedule as the departure comparison. Eight Chromium checks covered the four layouts, departure changes, missing speed and advancing the planning clock. Type checking, the production build and the live preview check passed. [Screenshots](evidence/iteration-77/)
+
+### Iteration 78 · selecting a departure from the comparison
+
+Selecting a departure in the comparison table updates the departure selector, arrival summary and wind chart together. Four Chromium checks covered keyboard selection on desktop and touch selection on iPad portrait, iPad landscape and phone layouts. Type checking, the production build and the live preview check passed. [Screenshots](evidence/iteration-78/)

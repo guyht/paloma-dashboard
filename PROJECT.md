@@ -811,3 +811,7 @@ History shows the shallowest recorded depth below keel in the hour ending at the
 ### Iteration 119 · phone page navigation
 
 Portrait phones up to 540 CSS pixels wide have bottom shortcuts for Chart, Passage, Weather, Traffic and More. More opens the page list and focuses the selected page. Returning to Weather using a shortcut resets its timeline to now. The traffic control retains the target count. Eight Chromium checks covered page navigation, chart expansion and live-feed reconnection across desktop, both iPad orientations and phone. Type checking, production build and preview verification passed. [Screenshots](evidence/iteration-119/)
+
+### Iteration 120 · inspecting traffic at anchor
+
+Selecting an AIS vessel in Anchor mode keeps the watch controls accessible. The phone Anchor shortcut returns from the traffic panel to the chart and focuses the watch. Eight simulator-backed Chromium tests passed across desktop, iPad landscape, iPad portrait and phone. Type checking, production build and preview verification passed. [Screenshots](evidence/iteration-120/)

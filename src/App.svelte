@@ -13,7 +13,7 @@
   import TidePanel from './TidePanel.svelte';
   import PassagePanel from './PassagePanel.svelte';
   import { weatherDisplay, type Field, type Overlay } from './weather';
-  import { Cloud, Ellipsis, Map as MapIcon, Menu, Radar, Route } from '@lucide/svelte';
+  import { Anchor, Cloud, Ellipsis, Map as MapIcon, Menu, Radar, Route } from '@lucide/svelte';
   import SystemsPanel from './SystemsPanel.svelte';
   import HistoryPanel from './HistoryPanel.svelte';
   import { writeRecord, type RecordPoint } from './records';
@@ -74,7 +74,8 @@
   let course = $state.raw<Course | null>(null);
   let offset = $state(0),
     selectedInstant = $state<number>();
-  let pageList: HTMLDivElement;
+  let pageList = $state<HTMLDivElement>();
+  let anchorPanel = $state<ReturnType<typeof AnchorWatch>>();
   async function toggleMore() {
     menu = !menu;
     if (menu) {
@@ -112,18 +113,25 @@
     Anchor: weatherDisplay('swell'),
   });
   let anchorMode = $derived(mode === 'Anchor');
+  const quickLinks = $derived([
+    ['Chart', MapIcon],
+    anchorMode ? ['Anchor', Anchor] as const : ['Passage', Route] as const,
+    ['Weather', Cloud],
+  ] as const);
   let watch = $state<Watch | null>(null);
   let traffic = $state<Record<string, Samples>>({}),
     showTraffic = $state(false),
     selected = $state(''),
     vectorMinutes = $state(6),
     trafficOrder = $state<TrafficOrder>('cpa');
-  function selectTarget(id: string) {
-    page = 'Chart';
-    mode = 'Sail';
-    selected = id;
+  function openTraffic() {
+    openPage('Chart');
+    if (mode === 'Plan') mode = 'Sail';
     showTraffic = true;
-    expanded = false;
+  }
+  function selectTarget(id: string) {
+    openTraffic();
+    selected = id;
   }
   let trends = $state.raw<Trends>({});
   let samples = $state<Samples>({});
@@ -260,6 +268,7 @@
         </div>{/if}
     </header>
     <AnchorWatch
+      bind:this={anchorPanel}
       active={anchorMode}
       fix={!!position && fresh(positionPath)}
       connected={status === 'Connected'}
@@ -475,9 +484,14 @@
       </b>
     </div>
     <nav class="quick-pages" aria-label="Quick navigation">
-      {#each [['Chart', MapIcon], ['Passage', Route], ['Weather', Cloud]] as const as [destination, Icon]}
+      {#each quickLinks as [destination, Icon]}
         <button class="quick-link" aria-label={'Open ' + destination} aria-current={page === destination && !showTraffic ? 'page' : undefined}
-          onclick={() => openPage(destination)}>
+          onclick={() => {
+            if (destination === 'Anchor') {
+              openPage('Chart');
+              anchorPanel?.focusWatch();
+            } else openPage(destination);
+          }}>
           <Icon size={20} aria-hidden="true" />{destination}
         </button>
       {/each}
@@ -485,10 +499,8 @@
         class="traffic-toggle"
         aria-pressed={showTraffic && !expanded}
         onclick={() => {
-          const open = !showTraffic || expanded;
-          openPage('Chart');
-          if (mode === 'Plan') mode = 'Sail';
-          showTraffic = open;
+          if (showTraffic && !expanded) openPage('Chart');
+          else openTraffic();
         }}
       >
         <Radar class="quick-icon" size={20} aria-hidden="true" />Traffic · {targets.length}

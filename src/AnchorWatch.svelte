@@ -23,6 +23,10 @@
   let editing = $state(false),
     ack = $state(''),
     confirmRaise = $state(false);
+  let watchRegion = $state<HTMLElement>();
+  export function focusWatch() {
+    watchRegion?.focus();
+  }
   let revision = 0;
   const controller = new AbortController();
   const knownDistance = $derived(
@@ -97,6 +101,8 @@
 
 {#if active || watch}
   <section
+    bind:this={watchRegion}
+    tabindex="-1"
     class="watch-band"
     class:alarm={!!incident}
     aria-label="Anchor watch"

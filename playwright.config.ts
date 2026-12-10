@@ -14,6 +14,7 @@ export default defineConfig({
   use: {
     baseURL: 'http://127.0.0.1:5176',
     trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
     browserName: webkit ? 'webkit' : 'chromium',
     launchOptions: webkit
       ? {}

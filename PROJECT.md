@@ -1053,3 +1053,7 @@ The installed Signal K webapp passed offline reload and reconnection checks at i
 Energy shows the overnight estimate, its sunrise time in UTC and the signed current used. It requires a fresh position, fresh charge and current readings, and a positive reported capacity. It handles daylight, polar night and discharge beyond the remaining capacity.
 
 All eight projection and interface checks passed across the four Chromium profiles. The screenshots use a controlled 100 Ah bank at 80% charge drawing 5 A at midnight. [Screenshots](evidence/iteration-176/)
+
+### Iteration 177 · portable test reviews
+
+The review command packages the Playwright HTML report and its attachments into one compressed archive. Browser failures automatically capture a screenshot alongside the retained trace. An isolated live-preview run passed eight Energy checks, and all four screenshot hashes matched their extracted report attachments. A deliberately failing browser check confirmed that the archive retained its screenshot and trace and that the review command preserved the failure exit status. [Energy review](evidence/iteration-177/energy-review.tar.gz)

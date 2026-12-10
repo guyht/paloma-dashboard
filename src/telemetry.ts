@@ -92,6 +92,12 @@ export interface Sample {
   time: number;
 }
 export type Samples = Record<string, Sample>;
+function updateSource(update: { $source?: unknown; source?: { label?: unknown } }) {
+  return [update.$source, update.source?.label].find(
+    (value): value is string => typeof value === 'string' && !!value.trim(),
+  )?.trim();
+}
+
 export function formatReading(value: unknown, unit: string) {
   if (typeof value !== 'number' || !Number.isFinite(value)) return '—';
   if (unit === '° relative') {
@@ -130,7 +136,7 @@ export function connect(
   let retry: ReturnType<typeof setTimeout>;
   const controller = new AbortController();
   const signal = controller.signal;
-  function accept(path: string, value: unknown, timestamp?: string) {
+  function accept(path: string, value: unknown, timestamp?: string, source?: string) {
     const time = Date.parse(timestamp ?? '');
     if (
       (paths.includes(path) || solarOutput.test(path)) &&
@@ -138,7 +144,7 @@ export function connect(
       time <= Date.now() + 2000 &&
       time >= (samples[path]?.time ?? 0)
     ) {
-      samples[path] = { value, time };
+      samples[path] = { value, time, source };
       if (path === depthPath) onSounding(samples[path]);
     }
   }
@@ -179,9 +185,7 @@ export function connect(
           const fields = traffic[delta.context] ?? {};
           for (const update of delta.updates ?? []) {
             const time = Date.parse(update.timestamp);
-            const source = [update.$source, update.source?.label].find(
-              (value): value is string => typeof value === 'string' && !!value.trim(),
-            )?.trim();
+            const source = updateSource(update);
             for (const field of update.values ?? []) {
               if (
                 ![
@@ -222,9 +226,11 @@ export function connect(
           onTraffic({ ...traffic });
           return;
         }
-        for (const update of delta.updates ?? [])
+        for (const update of delta.updates ?? []) {
+          const source = updateSource(update);
           for (const field of update.values ?? [])
-            accept(field.path, field.value, update.timestamp);
+            accept(field.path, field.value, update.timestamp, source);
+        }
         onStatus('Connected');
         onChange({ ...samples }, self);
       };

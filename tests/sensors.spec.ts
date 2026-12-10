@@ -172,3 +172,33 @@ test('read reported solar array totals and controller yields on Energy', async (
   await array.scrollIntoViewIfNeeded();
   await captureChart(page, 'solar-array-' + info.project.name);
 });
+
+test('show each instrument’s sample age and reported source', async ({ page, request }, info) => {
+  const vessel = await (await request.get('/signalk/v1/api/self')).json();
+  const now = Date.now();
+  await page.clock.setFixedTime(new Date(now));
+  let send!: (age: number) => void;
+  await page.routeWebSocket('**/signalk/v1/stream*', socket => {
+    send = age => socket.send(JSON.stringify({
+      context: vessel, updates: [{
+        timestamp: new Date(now - age * 1000).toISOString(),
+        source: { label: 'Keel sounder' },
+        values: [{ path: 'environment.depth.belowKeel', value: 6.4 }],
+      }],
+    }));
+    send(11);
+  });
+  await page.goto('/');
+  const depth = page.locator('[data-path="environment.depth.belowKeel"]');
+  const source = depth.locator('.source');
+  await expect(source).toHaveText('Stale');
+  send(4);
+  await expect(source).toContainText('4 s ago');
+  await source.click();
+  await expect(depth.getByText('Keel sounder', { exact: true })).toBeVisible();
+  send(0);
+  await expect(source).toContainText('0 s ago');
+  await expect(depth.locator('b')).toHaveText('6.4');
+  await depth.scrollIntoViewIfNeeded();
+  await captureChart(page, 'sample-age-' + info.project.name);
+});

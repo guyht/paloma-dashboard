@@ -140,6 +140,10 @@
               trends[path] && reading !== '—'
                 ? trendPath(path, trends[path], now)
                 : ''}
+            {@const reportSource = samples[path]?.source}
+            {@const age = Math.max(0, Math.floor((now - (samples[path]?.time ?? now)) / 1000))}
+            {@const status = reading !== '—' ? 'Signal K · ' + age + ' s ago'
+              : !samples[path] ? 'Awaiting source' : fresh(path) ? 'Unavailable' : 'Stale'}
             <article data-path={path} class:secondary-reading={group.title === 'Climate' ||
               path === windDirectionPath || path === apparentAnglePath || path.startsWith('electrical.solar.') || path === houseChargePath || path === 'navigation.headingTrue' || path === 'environment.water.waves.significantHeight'}>
               <h3>{name}</h3>
@@ -152,15 +156,14 @@
                   <circle cx="24" cy="24" r="1.7" fill="currentColor" />
                 </svg>
               {/if}
-              <span class="source">
-                {reading !== '—'
-                  ? 'Signal K'
-                  : !samples[path]
-                    ? 'Awaiting source'
-                    : fresh(path)
-                      ? 'Unavailable'
-                      : 'Stale'}{line ? ' · 1 min' : ''}
-              </span>
+              {#if reportSource}
+                <details class="reading-source">
+                  <summary class="source">{status}{line ? ' · 1 min' : ''}</summary>
+                  <span class="source-name">{reportSource}</span>
+                </details>
+              {:else}
+                <span class="source">{status}{line ? ' · 1 min' : ''}</span>
+              {/if}
               {#if path === depthPath && depthMinimum !== undefined}
                 <div class="depth-minimum" title="Shallowest sounding received in the last 30 minutes">Min {depthMinimum.toFixed(1)} m · 30 min</div>
               {/if}
@@ -176,6 +179,8 @@
 </aside>
 
 <style>
+  .reading-source summary { display: list-item; cursor: pointer; }
+  .source-name { overflow-wrap: anywhere; font-size: .75rem; }
   .wind-compass {
     display: block;
     width: 42px;

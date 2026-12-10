@@ -1101,3 +1101,9 @@ The full pre-change Chromium baseline completed with 575 passes, two desktop ski
 The vessel profile uses panelPower for individual controllers and separate Venus readings for the complete array. The rail and history catalogue now recognise both controller power paths. Energy shows fresh reported array watts and amps and converts controller yields from joules to kWh when inline units are absent. Explicit source units take precedence.
 
 Eight targeted Chromium checks passed on desktop, landscape and portrait iPad, and phone. The Energy scenario reports 108 W for the array and 40 W for the available controller and exercises both positive and zero daily yields. Type checking and the installed-package offline/reconnect verification passed. [Screenshots](evidence/iteration-184/)
+
+### Iteration 185 · instrument sample age and source
+
+Each fresh rail reading shows seconds since its Signal K timestamp. When an update identifies its source, expanding the status reveals that source on desktop and touch layouts. Four Chromium checks covered stale, four-second-old and current readings and opened the sounder source disclosure. Strict checking passed. [Screenshots](evidence/iteration-185/)
+
+A phone run also exposed a brief preview outage while packaging rebuilt the served directory. Packaging now builds directly in a temporary staging directory. The installed dashboard passed offline startup and reconnection. All 104 requests to the preview succeeded during the packaging rehearsal, and its index file retained its modification time.

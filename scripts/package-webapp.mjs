@@ -1,7 +1,8 @@
-import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { build } from 'vite';
 import project from '../package.json' with { type: 'json' };
 
 // Signal K discovers webapps by package name and serves their public directory.
@@ -9,7 +10,7 @@ const destination = resolve('release');
 await mkdir(destination, { recursive: true });
 const stage = await mkdtemp(join(tmpdir(), 'paloma-webapp-'));
 try {
-  await cp('dist', join(stage, 'public'), { recursive: true });
+  await build({ build: { outDir: join(stage, 'public') } });
   await writeFile(
     join(stage, 'package.json'),
     JSON.stringify(

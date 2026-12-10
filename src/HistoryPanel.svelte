@@ -121,7 +121,9 @@
     playing = false;
     index = next;
   }
-  const summary = $derived(trackSummary(rows));
+  const summary = $derived(
+    trackSummary(matched ? rows.slice(0, matched.sample + 1) : rows),
+  );
   const trackTime = (time: number) =>
     new Date(time).toLocaleString('en-GB', {
       month: 'short',
@@ -216,7 +218,7 @@
       </p>
     {/if}
   {:else}<p>
-      <b>{summary.distance.toFixed(2)} nm</b> · {Math.round(
+      Track to selected fix · <b>{summary.distance.toFixed(2)} nm</b> · {Math.round(
         summary.seconds / 60,
       )} min
     </p>{/if}

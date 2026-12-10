@@ -81,7 +81,9 @@ test('inspect a server-recorded fix and its matching instruments', async ({
   await expect(
     page.locator('dd').filter({ hasText: /09° .*′ N · 079° .*′ W/ }),
   ).toBeVisible();
-  await page.getByText('12.7 m', { exact: true }).scrollIntoViewIfNeeded();
+  const progress = page.getByText(/Track to selected fix/);
+  await expect(progress).toHaveText('Track to selected fix · 2.39 nm · 20 min');
+  await progress.scrollIntoViewIfNeeded();
   await captureChart(page, 'recorded-' + info.project.name);
   earlierOffset = -laterOffset;
   await page.getByLabel('Viewing time').fill('-3');

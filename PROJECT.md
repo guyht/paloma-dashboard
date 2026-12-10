@@ -795,3 +795,7 @@ Replay shows wind origin and current set in degrees true when a saved forecast h
 ### Iteration 115 · nearest recorded fix at the replay cursor
 
 When more than one recorded fix falls within five seconds of the cursor, replay uses the closest timestamp. An exact tie selects the earlier fix. Position and instrument readings come from that same sample. The regression exercised a fix four seconds before the cursor and one second after it, then checked the tie case. Four Chromium viewport checks, type checking, the production build and preview verification passed. [Screenshots](evidence/iteration-115/)
+
+### Iteration 116 · replay distance and duration to the selected fix
+
+The history panel reports distance and elapsed time from the first displayed track point through the selected fix. A replay with ten more minutes of recorded positions after the cursor shows 2.39 nm and 20 minutes at the cursor. The saved-trip browser still reports the entire trip. Eight Chromium checks passed across desktop, both iPad orientations and phone. Type checking, production build and preview verification passed. [Screenshots](evidence/iteration-116/)

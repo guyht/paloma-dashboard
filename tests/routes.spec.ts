@@ -491,3 +491,48 @@ test('browse and edit a 361-point route across range boundaries', async ({ page 
   await editor.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(editor).toContainText('361 points');
 });
+
+test('drag a route stop across two rows and undo it in one step', async ({ page, browserName }, info) => {
+  const points = [[-79.92, 9.36], [-79.91, 9.37], [-79.90, 9.38]];
+  const key = 'paloma-route-draft-v1:';
+  await page.goto('/');
+  await page.evaluate(({ key, points }) => {
+    sessionStorage.setItem(key, JSON.stringify({ name: 'Harbour departure', points }));
+  }, { key, points });
+  await page.reload();
+  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  const editor = page.getByRole('complementary', { name: 'Route editor' });
+  const grip = (n: number) => editor.getByRole('button', { name: 'Reorder waypoint ' + n, exact: true });
+  await grip(2).evaluate(el => el.scrollIntoView({ block: 'center' }));
+  const center = async (n: number) => {
+    const box = (await grip(n).boundingBox())!;
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  };
+  const from = await center(3), to = await center(1);
+  async function dragTo(target: { x: number; y: number }) {
+    if (browserName === 'chromium' && info.project.use.hasTouch) {
+      const session = await page.context().newCDPSession(page);
+      await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+      await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [target] });
+      await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await session.detach();
+    } else {
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+      await page.mouse.move(target.x, target.y, { steps: 5 });
+      await page.mouse.up();
+    }
+  }
+  const order = () => page.evaluate(key => JSON.parse(sessionStorage.getItem(key)!).points, key);
+  await dragTo({ x: 5, y: 5 });
+  expect(await order()).toEqual(points);
+  await expect(editor.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
+  await dragTo(to);
+  await expect.poll(order).toEqual([points[2], points[0], points[1]]);
+  await expect(editor.getByRole('button', { name: /^WP 1\b/ })).toHaveAttribute('aria-pressed', 'true');
+  await captureChart(page, 'drag-order-' + info.project.name);
+  await editor.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect.poll(order).toEqual(points);
+  await editor.getByRole('button', { name: 'Redo', exact: true }).click();
+  await expect.poll(order).toEqual([points[2], points[0], points[1]]);
+});

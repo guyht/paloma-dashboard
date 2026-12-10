@@ -903,3 +903,7 @@ Waypoints can open a two-point route draft from the vessel's current fix to a sa
 ### Iteration 142 · waypoint arrival settings
 
 The waypoint panel labels a proposed arrival radius and retains it when a new-mark form is canceled. Changing the selected resource, including automatic selection after deletion, clears the proposal and its chart circle. A regression test reproduced the cancellation defect before the fix. All 12 focused Chromium waypoint checks passed across desktop, both iPad orientations and phone. Type checking and the production build passed, and the preview served the updated build. The WebKit browser download returned HTTP 403. [Screenshots](evidence/iteration-142/)
+
+### Iteration 143 · drag waypoints into sailing order
+
+The planner has a drag handle beside each route stop. Dropping onto a visible row places the waypoint at that ordinal and preserves the relative order of the other stops. Releasing outside the list cancels the drag. Undo and Redo treat a completed drag as one edit. The earlier and later controls still move points across list ranges. Twelve Chromium checks passed across the four layouts, followed by four expanded drag checks covering outside releases. The tablet and phone profiles exercised touch events. Type checking, production build and preview verification passed. [Screenshots](evidence/iteration-143/)

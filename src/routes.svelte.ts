@@ -224,9 +224,7 @@ export class RouteEditor {
     this.history = [...this.history.slice(-49), $state.snapshot(this.points)];
     this.points = next;
   }
-  reorderSelected(offset: -1 | 1) {
-    const from = this.selected;
-    const to = from + offset;
+  reorderPoint(from: number, to: number) {
     if (
       this.busy ||
       from < 0 ||
@@ -236,7 +234,8 @@ export class RouteEditor {
     )
       return;
     const next = [...this.points];
-    [next[from], next[to]] = [next[to], next[from]];
+    const [point] = next.splice(from, 1);
+    next.splice(to, 0, point);
     this.replace(next);
     this.selected = to;
     this.operation = 'append';

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { GripVertical } from '@lucide/svelte';
   import type { Point } from './traffic';
   import { exportRoute } from './gpx';
   import { resourceId } from './resource-id';
@@ -42,6 +43,20 @@
     ? Math.floor(editor.selected / pointsPerGroup)
     : Math.max(0, Math.min(requestedGroup, groupCount - 1)));
   const firstPoint = $derived(activeGroup * pointsPerGroup);
+  let drag = $state<{ pointer: number; from: number; over?: number }>();
+  function dropIndex(event: PointerEvent) {
+    const row = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-route-index]');
+    return row ? Number(row.dataset.routeIndex) : undefined;
+  }
+  function finishDrag(event: PointerEvent) {
+    if (drag?.pointer !== event.pointerId) return;
+    const to = dropIndex(event);
+    if (to !== undefined) {
+      if (to === drag.from) editor.selected = to;
+      else editor.reorderPoint(drag.from, to);
+    }
+    drag = undefined;
+  }
   function browseGroup(group: number) {
     editor.selected = -1;
     editor.operation = 'append';
@@ -220,30 +235,48 @@
     {#each editor.points.slice(firstPoint, firstPoint + pointsPerGroup) as p, index}
       {@const i = firstPoint + index}
       {@const mark = namedLocations.get([p[0], p[1]].toString())}
-      <button
-        class="target-row"
-        aria-pressed={editor.selected === i}
-        onclick={() => (editor.selected = i)}
-      >
-        <b>WP {i + 1}{mark ? ' · ' + mark.name : ''}</b><span>
-          {i
-            ? legs[i - 1].nm.toFixed(2) +
-              ' nm · ' +
-              Math.round(legs[i - 1].bearing) +
-              '°T'
-            : 'Start'}{#if i && hasPlanningSpeed} · {Math.round((legs[i - 1].nm / speed) * 60)} min{/if}
-        </span>
-      </button>{/each}
+      <div class="route-row" data-route-index={i} class:drop-target={drag?.over === i && drag.from !== i}>
+        <button
+          class="reorder-grip"
+          aria-label={'Reorder waypoint ' + (i + 1)}
+          title="Drag to reorder"
+          onpointerdown={(event) => {
+            if (!event.isPrimary || event.button !== 0) return;
+            event.currentTarget.setPointerCapture(event.pointerId);
+            drag = { pointer: event.pointerId, from: i, over: i };
+          }}
+          onpointermove={(event) => {
+            if (drag?.pointer === event.pointerId) drag.over = dropIndex(event);
+          }}
+          onpointerup={finishDrag}
+          onlostpointercapture={() => (drag = undefined)}
+          onclick={(event) => { if (event.detail === 0) editor.selected = i; }}
+        ><GripVertical size={20} /></button>
+        <button
+          class="target-row"
+          aria-pressed={editor.selected === i}
+          onclick={() => (editor.selected = i)}
+        >
+          <b>WP {i + 1}{mark ? ' · ' + mark.name : ''}</b><span>
+            {i
+              ? legs[i - 1].nm.toFixed(2) +
+                ' nm · ' +
+                Math.round(legs[i - 1].bearing) +
+                '°T'
+              : 'Start'}{#if i && hasPlanningSpeed} · {Math.round((legs[i - 1].nm / speed) * 60)} min{/if}
+          </span>
+        </button>
+      </div>{/each}
     {#if editor.selected >= 0}<div class="plan-actions">
         <button
           disabled={editor.selected === 0}
-          onclick={() => editor.reorderSelected(-1)}
+          onclick={() => editor.reorderPoint(editor.selected, editor.selected - 1)}
         >
           Earlier in route
         </button>
         <button
           disabled={editor.selected === editor.points.length - 1}
-          onclick={() => editor.reorderSelected(1)}
+          onclick={() => editor.reorderPoint(editor.selected, editor.selected + 1)}
         >
           Later in route
         </button>
@@ -350,6 +383,22 @@
 </aside>
 
 <style>
+  .route-row { display: flex; align-items: stretch; gap: 4px; margin: 8px 0; }
+  .route-row .target-row { margin: 0; }
+  .route-row.drop-target { outline: 2px dashed #358b80; outline-offset: 1px; }
+  .reorder-grip {
+    display: grid;
+    place-items: center;
+    flex: 0 0 44px;
+    min-height: 44px;
+    background: transparent;
+    color: inherit;
+    border: 1px solid #acbaba;
+    border-radius: 6px;
+    cursor: grab;
+    touch-action: none;
+  }
+  .reorder-grip:active { cursor: grabbing; }
   .target-row b {
     overflow-wrap: anywhere;
     text-align: start;

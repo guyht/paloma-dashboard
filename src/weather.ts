@@ -274,6 +274,13 @@ export function fieldImage(
     ],
   };
 }
+export function coversForecastTime(layer: Layer, time: number) {
+  return (
+    time >= Date.parse(layer.frames[0].valid) &&
+    time <= Date.parse(layer.frames.at(-1)!.valid)
+  );
+}
+
 export function nearestFrame(layer: Layer, time: number) {
   return layer.frames.reduce(
     (best, f, i) =>

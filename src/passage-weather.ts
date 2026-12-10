@@ -1,5 +1,6 @@
 import type { Point } from './traffic';
 import {
+  coversForecastTime,
   currentAlongCourse,
   loadFrame,
   nearestFrame,
@@ -30,8 +31,7 @@ export async function passageWeather(
     if (
       !layer ||
       (field === 'current' && !leg.nm) ||
-      leg.eta < Date.parse(layer.frames[0].valid) ||
-      leg.eta > Date.parse(layer.frames.at(-1)!.valid)
+      !coversForecastTime(layer, leg.eta)
     )
       return null;
     const index = nearestFrame(layer, leg.eta);

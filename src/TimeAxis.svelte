@@ -14,6 +14,7 @@
     timeZone: 'UTC',
     hourCycle: 'h23',
   });
+  let slider: HTMLInputElement;
   let playing = $state(false);
   let drag: { hour: number; time: number; precise: boolean } | undefined;
 
@@ -73,6 +74,7 @@
       </time>
     {/if}
     <input
+      bind:this={slider}
       aria-label="Viewing time"
       aria-valuetext={offset === 0
         ? 'Now'
@@ -108,7 +110,12 @@
         {jump > 0 ? '+' : '−'}{Math.abs(jump)} h
       </button>
     {/each}
-    {#if offset !== 0}<button onclick={() => selectHour(0)}>
+    {#if offset !== 0}<button
+        onclick={() => {
+          selectHour(0);
+          slider.focus();
+        }}
+      >
         Back to now
       </button>{/if}
   </div>

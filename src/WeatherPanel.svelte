@@ -5,6 +5,7 @@
   import { drawIsobars } from './isobars';
   import { onMount } from 'svelte';
   import {
+    coversForecastTime,
     fields,
     loadManifest,
     loadFrame,
@@ -51,9 +52,20 @@
   const layer = $derived(manifest?.layers[field]),
     index = $derived(layer ? nearestFrame(layer, instant ?? now) : 0),
     beyond = $derived(
-      !!instant && !!layer && instant > Date.parse(layer.frames.at(-1)!.valid),
+      !!layer &&
+        (field === 'radar'
+          ? instant !== undefined &&
+            instant > Date.parse(layer.frames.at(-1)!.valid)
+          : !coversForecastTime(layer, instant ?? now)),
     ),
     valid = $derived(layer?.frames[index]?.valid);
+  const utc = new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'UTC',
+  });
   const stale = $derived(
     layer?.run &&
       manifest &&
@@ -105,7 +117,7 @@
     const l = layer,
       i = index;
     grid = undefined;
-    error = beyond ? 'No forecast for this time' : '';
+    error = '';
     if (!l || !l.frames[i] || beyond) return;
     const cancel = new AbortController();
     loadFrame(l, i, cancel.signal)
@@ -197,8 +209,13 @@
         </option>{/each}
     </select>
   </label>
-  {#if !beyond}<p>
-      Forecast valid · {new Date(valid!).toLocaleString()}
+  {#if beyond}<p role="status">No forecast for this time</p>
+    {#if field !== 'radar'}<p>
+        Forecast window · {utc.format(Date.parse(layer.frames[0].valid))} – {utc.format(
+          Date.parse(layer.frames.at(-1)!.valid),
+        )} UTC
+      </p>{/if}{:else}<p>
+      Forecast valid · {utc.format(Date.parse(valid!))} UTC
     </p>{/if}
   <label>
     Overlay opacity<input
@@ -245,9 +262,11 @@
   <strong>
     {picked !== null
       ? picked.toFixed(1) + ' ' + fields[field]
-      : point
-        ? 'No coverage'
-        : '—'}
+      : beyond
+        ? '—'
+        : point
+          ? 'No coverage'
+          : '—'}
   </strong>
 {/if}
 {#if manifest}

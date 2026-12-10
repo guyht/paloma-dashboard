@@ -134,3 +134,48 @@ test('activate a saved route on the simulator course service', async ({
   ).json();
   expect(result.activeRoute.href).toBe('/resources/routes/' + id);
 });
+
+test('Back to now clears forecasts outside the field coverage window', async ({
+  page,
+}, info) => {
+  let startHours = 3;
+  await page.route('**/weather/manifest.json', async (route) => {
+    const response = await route.fetch();
+    const manifest = await response.json();
+    const wind = manifest.layers.wind;
+    wind.frames = wind.frames
+      .slice(0, 3)
+      .map((frame: { url: string }, index: number) => ({
+        ...frame,
+        valid: new Date(
+          Date.now() + (startHours + index * 3) * 3600000,
+        ).toISOString(),
+      }));
+    await route.fulfill({ json: manifest });
+  });
+  await page.goto('/');
+  async function openWeather() {
+    await page.getByRole('button', { name: 'Pages' }).click();
+    await page.getByRole('button', { name: 'Weather', exact: true }).click();
+  }
+  await openWeather();
+  const panel = page.getByRole('complementary', { name: 'Weather forecast' });
+  const slider = panel.getByLabel('Viewing time');
+  const legend = page.getByLabel('Weather field legend');
+  await expect(panel).toContainText('Forecast window');
+  await expect(legend).toHaveCount(0);
+  await slider.fill('6');
+  await expect(legend).toBeVisible();
+  await panel.getByRole('button', { name: 'Back to now' }).click();
+  await expect(slider).toBeFocused();
+  await expect(panel).toContainText('No forecast for this time');
+  await expect(legend).toHaveCount(0);
+  await panel.getByText(/Forecast window/).scrollIntoViewIfNeeded();
+  await captureChart(page, 'forecast-window-' + info.project.name);
+  startHours = -12;
+  await page.reload();
+  await openWeather();
+  await expect(panel).toContainText('Forecast window');
+  await expect(legend).toHaveCount(0);
+  await expect(panel.getByText(/Forecast valid/)).toHaveCount(0);
+});

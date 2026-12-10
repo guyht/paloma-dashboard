@@ -567,3 +567,7 @@ Sail names the active waypoint and route. Remaining distance includes the live a
 ### Iteration 58 · active destination on the chart
 
 Sail labels the active waypoint on the chart and draws the arrival boundary at the radius reported by Signal K. The marker follows destination changes and clears when navigation ends. Four Chromium layout checks verified the label, rendered boundary, zero-radius update and destination removal. Type checks and the production build passed. [Screenshots](evidence/iteration-58/)
+
+### Iteration 59 · forecast coverage at the selected time
+
+Weather and Passage share the model coverage check. Returning the timeline to Now clears a model overlay when the current time precedes its first frame or follows its last. The panel shows the coverage window in UTC. Back to now returns keyboard focus to the timeline. Sixteen Chromium checks passed across all four layouts, covering both coverage boundaries, in-range inspection, passage sampling and cached forecast access. Type checking and the production build passed. [Screenshots](evidence/iteration-59/)

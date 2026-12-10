@@ -169,3 +169,63 @@ for (const [field, expectedBearing] of [
     expect(requests).toBe(before);
   });
 }
+
+test('replay only a recent archived radar observation at the historical cursor', async ({ page }, info) => {
+  const now = Date.now();
+  const cursor = now - 2 * 3600000;
+  let valid = cursor - 20 * 60000;
+  let reflectivity = 12;
+  let maxAgeMinutes = 120;
+  let offline = false;
+  await page.route('**/weather/**', route => {
+    if (offline) return route.fulfill({ status: 503 });
+    if (route.request().url().endsWith('manifest.json')) {
+      return route.fulfill({ json: {
+        v: 1, source: 'Coastal station', layers: {
+          radar: {
+            width: 2, height: 2, bounds: [-81, 8, -79, 11], maxAgeMinutes,
+            frames: [{ valid: new Date(valid).toISOString(), url: 'radar.json' }],
+          },
+        },
+      } });
+    }
+    return route.fulfill({ json: { values: Array(4).fill(reflectivity) } });
+  });
+  await page.route('**/signalk/v2/api/history/values?**', route => {
+    const query = new URL(route.request().url()).searchParams;
+    const time = Date.parse(query.get('from')!) + 7200000;
+    return route.fulfill({ json: {
+      context: query.get('context'), values: [{ path: 'navigation.position' }],
+      data: [[new Date(time).toISOString(), [-79.92, 9.36]]],
+    } });
+  });
+  const legend = page.getByLabel('Weather field legend');
+  async function visitScan() {
+    await page.clock.setFixedTime(new Date(valid));
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Pages', exact: true }).click();
+    await page.getByRole('button', { name: 'Weather', exact: true }).click();
+    await expect(legend).toContainText('Observed radar');
+  }
+  await visitScan();
+  valid = cursor - 5 * 60000;
+  reflectivity = 28;
+  maxAgeMinutes = 30;
+  await visitScan();
+  offline = true;
+  await page.clock.setFixedTime(new Date(now));
+  const timeline = page.getByLabel('Viewing time');
+  await timeline.fill('-2');
+  await page.getByLabel('Show archived radar').check();
+  await expect(legend).toContainText('Archived radar · Coastal station');
+  await expect(legend).not.toContainText('Issued');
+  const sample = page.getByText('Radar at recorded position · 28.0 dBZ', { exact: true });
+  await expect(sample).toBeVisible();
+  await sample.scrollIntoViewIfNeeded();
+  await captureChart(page, 'archived-radar-' + info.project.name);
+  for (const hour of ['-3', '-1']) {
+    await timeline.fill(hour);
+    await expect(page.getByText('No archived radar scan for this time')).toBeVisible();
+    await expect(legend).toHaveCount(0);
+  }
+});

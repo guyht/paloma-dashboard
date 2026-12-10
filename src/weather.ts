@@ -185,20 +185,20 @@ export async function loadFrame(
     Math.abs(Date.parse(layer.frames[index + offset]?.valid) - time) / 2 ||
     1800000;
   const { width, height, bounds, origin, run } = layer;
-  const info =
-    origin &&
-    origin.field !== 'radar' &&
-    run &&
-    Number.isFinite(Date.parse(run))
-      ? {
-          ...origin,
-          run,
-          valid: validTime,
-          from: time - Math.min(5400000, adjacent(-1)),
-          until: time + Math.min(5400000, adjacent(1)),
-          geometry: { width, height, bounds },
-        }
-      : undefined;
+  let info;
+  if (origin) {
+    const base = { ...origin, valid: validTime, geometry: { width, height, bounds } };
+    if (origin.field === 'radar') {
+      const age = radarMaxAge(layer);
+      if (age > 0) info = { ...base, from: time, until: time + age };
+    } else if (run && Number.isFinite(Date.parse(run))) {
+      info = {
+        ...base, run,
+        from: time - Math.min(5400000, adjacent(-1)),
+        until: time + Math.min(5400000, adjacent(1)),
+      };
+    }
+  }
   await save?.(grid, info);
   return { ...grid, cached };
 }
@@ -356,8 +356,13 @@ export function coversForecastTime(layer: Layer, time: number) {
   );
 }
 
+function radarMaxAge(layer: Layer) {
+  const minutes = layer.maxAgeMinutes ?? 30;
+  return Number.isFinite(minutes) && minutes > 0 ? minutes * 60000 : 0;
+}
+
 export function radarFrameIndex(layer: Layer, now: number) {
-  const maxAge = (layer.maxAgeMinutes ?? 30) * 60000;
+  const maxAge = radarMaxAge(layer);
   if (!Number.isFinite(maxAge) || maxAge <= 0) return -1;
   for (let i = layer.frames.length - 1; i >= 0; i--) {
     const age = now - Date.parse(layer.frames[i].valid);

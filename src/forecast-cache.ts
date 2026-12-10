@@ -4,7 +4,7 @@ interface FrameInfo {
   manifest: string;
   source: string;
   field: Field;
-  run: string;
+  run?: string;
   valid: string;
   from: number;
   until: number;
@@ -83,15 +83,15 @@ export async function archivedFrame(
     if (
       info.manifest !== manifest ||
       info.field !== field ||
-      Date.parse(info.run) > time ||
+      (info.run && Date.parse(info.run) > time) ||
       time < info.from ||
-      time >= info.until
+      (field !== 'radar' && time >= info.until)
     )
       continue;
-    if (!match || Date.parse(info.run) > Date.parse(match.info.run)) {
+    if (!match || Date.parse(info.run ?? info.valid) > Date.parse(match.info.run ?? match.info.valid)) {
       match = { info, response };
     }
   }
-  if (match)
+  if (match && time < match.info.until)
     return { info: match.info, grid: (await match.response.json()) as Grid };
 }

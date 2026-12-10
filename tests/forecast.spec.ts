@@ -211,7 +211,7 @@ test('Back to now clears forecasts outside the field coverage window', async ({
   await expect(panel.getByText(/Forecast valid/)).toHaveCount(0);
 });
 
-test('show the latest observed radar scan only at Now', async ({
+test('advance live radar scans and clear expired coverage', async ({
   page,
 }, info) => {
   const start = Date.now();
@@ -258,6 +258,8 @@ test('show the latest observed radar scan only at Now', async ({
   await expect(legend).toHaveCount(0);
   await panel.getByRole('button', { name: 'Back to now' }).click();
   await expect(legend).toBeVisible();
+  // Pin the location before advancing the browser clock past the live GPS freshness limit.
+  await page.locator('.canvas').click({ position: { x: 170, y: 180 } });
   await page.clock.setFixedTime(new Date(start + 2 * 60000));
   await expect(panel.locator('strong')).toHaveText('60.0 dBZ');
   await page.clock.setFixedTime(new Date(start + 17 * 60000));

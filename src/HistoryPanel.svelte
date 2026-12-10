@@ -7,7 +7,7 @@
   import TrackPicker from './TrackPicker.svelte';
   import type { Point } from './traffic';
   import TrackActions from './TrackActions.svelte';
-  import ArchivedForecast from './ArchivedForecast.svelte';
+  import ArchivedWeather from './ArchivedWeather.svelte';
   import type { Field, Overlay } from './weather';
   import { readHistoryWindow, atInstant } from './server-history';
   import {
@@ -169,13 +169,7 @@
 </script>
 
 {#if instant}<p>Viewing history · {trackTime(instant)}</p>
-  {#if field !== 'radar'}
-    <ArchivedForecast
-      {instant}
-      {field}
-      {onoverlay}
-      position={record?.position}
-    />{/if}
+  <ArchivedWeather {instant} {field} {onoverlay} position={record?.position} />
   <button onclick={onbrowse}>Browse saved tracks</button>{/if}
 {#if serverMatch}
   <p>Signal K history · 10 s samples</p>

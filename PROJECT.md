@@ -883,3 +883,7 @@ History can open a continuous recorded segment as a new route draft. The planner
 ### Iteration 137 · browse long route drafts
 
 The planner displays up to 12 waypoint rows at once. The range selector jumps directly to any group, and the editor follows the selected point when it moves between groups. The full route geometry supplies the chart, distance and passage estimates. A 361-point draft exercised browsing to the end, reordering across a boundary, clearing selection when browsing, removing the last point and undoing removal. Twelve focused Chromium checks passed across desktop, iPad landscape and portrait, and phone. Type checking, the production build and simulator preview verification passed. [Screenshots](evidence/iteration-137/)
+
+### Iteration 138 · radar observations on the historical timeline
+
+With radar selected, scrubbing into history now offers a locally archived scan with source, observation time and reflectivity at the recorded fix. Replay chooses the latest visited scan at or before the cursor, applies that scan’s age limit and clears the overlay on a coverage gap. Twelve archive checks covering wind, current and radar passed across four Chromium layouts. Four live-radar checks also passed after pinning their sampled chart position so advancing the clock tests scan expiry independently of GPS freshness. The type check, production build and simulator preview check passed. [Screenshots](evidence/iteration-138/)

@@ -265,7 +265,7 @@
         </p>
       {/if}
     {/if}
-    <TideCurve {series} {events} {now} {datum} />
+    <TideCurve {series} {events} {now} {datum} station={selectedSite} />
     <small>
       {selectedSite?.attribution}
     </small>

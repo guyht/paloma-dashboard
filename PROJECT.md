@@ -655,3 +655,7 @@ The Tides page reports the difference between the selected station’s highest p
 ### Iteration 80 · high and low water on the tide curve
 
 The curve labels station-predicted high and low water. Selecting an upcoming event within the chart window moves the cursor to its exact UTC time and displays the station’s reported height above datum. Back to now restores the live cursor. Four focused Chromium scenarios passed across desktop, iPad landscape and portrait, and phone. Type checking, production build and preview response verification passed. [Screenshots](evidence/iteration-80/)
+
+### Iteration 81 · night at the tide station
+
+The tide curve shades sunset to sunrise using the selected station’s coordinates. Upcoming high and low water within those spans also carry a Night label. Eight focused checks passed across four Chromium profiles, covering station switching, partial nights, polar day and polar night. Type checking, the production build and the preview response check passed. [Screenshots](evidence/iteration-81/)

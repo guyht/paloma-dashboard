@@ -1,6 +1,20 @@
 import { expect, test } from '@playwright/test';
 import { increasingTimeline, lowestTideTomorrow, predictedRange, tideAt } from '../src/tides';
+import { nightSpans } from '../src/night-spans';
 import { captureChart } from './capture';
+
+test('clip overnight shading to the tide window including polar day and night', () => {
+  const midnight = Date.UTC(2026, 11, 10);
+  const end = midnight + 86400000;
+  const spans = nightSpans(midnight, end, 0, 0);
+  expect(spans).toHaveLength(2);
+  expect(spans[0].start).toBe(midnight);
+  expect(spans[0].end).toBeLessThan(midnight + 12 * 3600000);
+  expect(spans[1].start).toBeGreaterThan(midnight + 12 * 3600000);
+  expect(spans[1].end).toBe(end);
+  expect(nightSpans(midnight, end, 80, 0)).toEqual([{start: midnight, end}]);
+  expect(nightSpans(midnight, end, -80, 0)).toEqual([]);
+});
 
 test('interpolate metres above datum only within continuous station coverage', () => {
   const point = (minute: number, level: number) => ({
@@ -214,7 +228,9 @@ test('choose a nearby tide station, retry a failed prediction and retain the cho
   await expect(panel.locator('[aria-live="polite"]')).toContainText('High ·');
   await expect(curve.locator('title').first()).toContainText('UTC');
   await curve.scrollIntoViewIfNeeded();
-  await captureChart(page, 'tide-turning-points-' + info.project.name);
+  await expect(curve.locator('rect').first()).toBeVisible();
+  await expect(panel.getByRole('button', {name: /UTC · Night/}).first()).toBeAttached();
+  await captureChart(page, 'station-night-' + info.project.name);
   await panel.getByRole('button', {name: 'Back to now'}).click();
   await expect(high).toHaveAttribute('aria-pressed', 'false');
   await scrubber.fill('360');

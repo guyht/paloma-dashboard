@@ -1,20 +1,27 @@
 <script lang="ts">
-  import { tideAt, type Level } from './tides';
+  import { tideAt, type Level, type TideStation } from './tides';
+
+  import { nightSpans } from './night-spans';
 
   let {
     series,
     events,
     now,
     datum,
+    station,
   }: {
     series: Level[];
     events: (Level & { high: boolean })[];
     now: number;
     datum: string;
+    station?: TideStation;
   } = $props();
   let picked = $state<number>();
   const start = $derived(Date.parse(series[0].time));
   const end = $derived(Date.parse(series[series.length - 1].time));
+  const nights = $derived(
+    station ? nightSpans(start, end, station.latitude, station.longitude) : [],
+  );
   const points = $derived(
     series.map((p) => ({ time: Date.parse(p.time), height: p.level })),
   );
@@ -74,8 +81,22 @@
   });
 </script>
 
-<p>Predicted height · metres above {datum}</p>
+<p>
+  Predicted height · metres above {datum}{nights.length
+    ? ' · Shaded hours are night at the station'
+    : ''}
+</p>
 <svg viewBox="-30 -12 338 116" role="img" aria-label="Predicted tide heights">
+  {#each nights as span}
+    <rect
+      x={x(span.start)}
+      y="0"
+      width={x(span.end) - x(span.start)}
+      height="84"
+      fill="currentColor"
+      opacity="0.12"
+    />
+  {/each}
   <g fill="currentColor">
     <text x="-4" y={y(bounds.max) + 3} text-anchor="end">
       {bounds.max.toFixed(1)}
@@ -169,7 +190,13 @@
         <strong>
           {event.high ? 'High' : 'Low'} · {event.level.toFixed(2)} m
         </strong>
-        <span>{format.format(event.instant)} UTC</span>
+        <span>
+          {format.format(event.instant)} UTC{nights.some(
+            (span) => event.instant >= span.start && event.instant < span.end,
+          )
+            ? ' · Night'
+            : ''}
+        </span>
       </button>
     {/each}
   </div>

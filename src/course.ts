@@ -1,5 +1,5 @@
 import { coordinates } from './telemetry';
-import { validPoint } from './routes.svelte';
+import { routeCoordinates } from './routes.svelte';
 import type { Point } from './traffic';
 export const coursePath = '/signalk/v2/api/vessels/self/navigation/course';
 export interface Course {
@@ -9,10 +9,7 @@ export interface Course {
   next?: Point;
   index: number;
 }
-export async function readCourse(
-  signal: AbortSignal,
-  previous: Course | null,
-): Promise<Course | null> {
+export async function readCourse(signal: AbortSignal): Promise<Course | null> {
   const response = await fetch(coursePath, { signal, cache: 'no-store' });
   if (!response.ok) throw Error('Course unavailable');
   const { activeRoute, nextPoint } = await response.json();
@@ -30,19 +27,17 @@ export async function readCourse(
   const href = activeRoute.href;
   if (typeof href !== 'string' || !/^\/resources\/routes\/[\w:-]+$/.test(href))
     throw Error('Invalid active route');
-  let points = previous?.id === href ? previous.points : undefined;
-  if (!points) {
-    const res = await fetch('/signalk/v2/api' + href, { signal });
-    if (!res.ok) throw Error('Active route unavailable');
-    const coords = (await res.json()).feature?.geometry?.coordinates;
-    if (!Array.isArray(coords) || !coords.every(validPoint))
-      throw Error('Invalid route geometry');
-    points = coords;
-  }
+  const res = await fetch('/signalk/v2/api' + href, {
+    signal,
+    cache: 'no-cache',
+  });
+  if (!res.ok) throw Error('Active route unavailable');
+  const points = routeCoordinates(await res.json());
+  if (!points || points.length < 2) throw Error('Invalid route geometry');
   return {
     id: href,
     name: activeRoute.name,
-    points: points!,
+    points,
     next,
     index: activeRoute.pointIndex,
   };

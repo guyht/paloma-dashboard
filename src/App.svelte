@@ -133,7 +133,6 @@
       try {
         const value = await readCourse(
           AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]),
-          course,
         );
         if (!controller.signal.aborted) course = value;
       } catch {

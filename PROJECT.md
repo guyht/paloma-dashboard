@@ -543,3 +543,7 @@ Passage draws and frames the selected saved geometry independently of the active
 ### Iteration 52 · route geometry and activation
 
 Passage enables activation for saved lines containing at least two valid positions. Short lines can be repaired in Plan. Invalid coordinates or unsupported geometry display a message and disable activation and editing in Passage. Plan and Passage share the coordinate validation. All 16 targeted Chromium checks passed across four layouts, including opening a short route in Plan and saving and reloading a valid route through Signal K. [Screenshots](evidence/iteration-52/)
+
+### Iteration 53 · active course updates
+
+Sail revalidates the active route resource on each course poll. Editing a saved route under its existing ID updates the plotted points. A malformed update clears the overlay and valid geometry restores it on the next successful poll. Twenty navigation and layline checks passed across four Chromium layouts. [Screenshots](evidence/iteration-53/)

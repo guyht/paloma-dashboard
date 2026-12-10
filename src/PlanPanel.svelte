@@ -27,6 +27,7 @@
   } = $props();
   let routes = $state.raw<Record<string, Resource>>({}),
     waypoints = $state.raw<Record<string, Resource>>({});
+  let catalogueErrors = $state({ routes: '', waypoints: '' });
   let message = $state(''),
     waypointName = $state(''),
     waypointBusy = $state(false);
@@ -54,12 +55,6 @@
     editor.points.slice(1).map((point, i) => leg(editor.points[i], point)),
   );
   const length = $derived(legs.reduce((sum, item) => sum + item.nm, 0));
-  async function reload() {
-    [routes, waypoints] = await Promise.all([
-      listResources('routes'),
-      listResources('waypoints'),
-    ]);
-  }
   const namedLocations = $derived(waypointLocations(waypoints));
   $effect(() => {
     onsnapmarks([...namedLocations.values()]);
@@ -68,13 +63,25 @@
   function report(error: unknown) {
     message = error instanceof Error ? error.message : 'Provider unavailable';
   }
+  async function loadCatalogue(collection: 'routes' | 'waypoints') {
+    catalogueErrors[collection] = '';
+    try {
+      const loaded = await listResources(collection);
+      // Include local saves confirmed while this request was in flight.
+      if (collection === 'routes') routes = { ...loaded, ...routes };
+      else waypoints = { ...loaded, ...waypoints };
+    } catch {
+      catalogueErrors[collection] = 'Could not load saved ' + collection + '.';
+    }
+  }
+  const collections = ['routes', 'waypoints'] as const;
   onMount(() => {
-    reload().catch(report);
+    for (const collection of collections) void loadCatalogue(collection);
   });
   async function save() {
     try {
-      await editor.save();
-      await reload();
+      const saved = await editor.save();
+      routes = { ...routes, [editor.id]: saved };
       message = 'Route saved';
     } catch (e) {
       report(e);
@@ -85,12 +92,10 @@
     if (!p) return;
     waypointBusy = true;
     try {
-      await putResource(
-        'waypoints',
-        resourceId(),
-        waypointResource(waypointName.trim(), p),
-      );
-      await reload();
+      const id = resourceId();
+      const mark = waypointResource(waypointName.trim(), p);
+      await putResource('waypoints', id, mark);
+      waypoints = { ...waypoints, [id]: mark };
       message = 'Waypoint saved';
       waypointName = '';
     } catch (e) {
@@ -103,6 +108,14 @@
 
 <aside class="plan-panel" aria-label="Route editor">
   <h1>Route planner</h1>
+  {#each collections as collection}
+    {#if catalogueErrors[collection]}
+      <p role="status">
+        {catalogueErrors[collection]}
+        <button onclick={() => loadCatalogue(collection)}>Retry {collection}</button>
+      </p>
+    {/if}
+  {/each}
   {#if editor.draftNotice}<p role="status">{editor.draftNotice}</p>{/if}
   <dialog
     bind:this={dialog}

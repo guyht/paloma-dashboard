@@ -377,3 +377,48 @@ test('insert on the closest leg of a crossing route', async ({
   await inserted.scrollIntoViewIfNeeded();
   await captureChart(page, 'crossing-route-' + info.project.name);
 });
+
+test('confirmed saves stay available when catalogue reads fail', async ({
+  page,
+  request,
+}, info) => {
+  const name = 'Breakwater ' + randomUUID();
+  const catalogue = /\/resources\/(routes|waypoints)$/;
+  await page.route(catalogue, (route) => route.fulfill({ status: 503 }));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  await expect(page.locator('.chart')).toHaveAttribute('data-ready', 'true');
+  const chart = page.locator('.canvas');
+  const bounds = (await chart.boundingBox())!;
+  for (const fraction of [0.3, 0.6])
+    await chart.click({
+      position: { x: bounds.width * fraction, y: bounds.height * fraction },
+    });
+  const resources = '/signalk/v2/api/resources/';
+  await page.getByLabel('Waypoint name').fill(name);
+  await page.getByRole('button', { name: 'Save waypoint', exact: true }).click();
+  await expect(page.getByText('Waypoint saved', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^WP 2/ })).toContainText(name);
+  await page.getByLabel('Route name', { exact: true }).fill('Harbour return');
+  await page.getByRole('button', { name: 'Save route', exact: true }).click();
+  const status = page.getByText('Route saved', { exact: true });
+  await expect(status).toBeVisible();
+  const id = await page.getByLabel('Saved routes').inputValue();
+  expect(id).toBeTruthy();
+  const routes = await (await request.get(resources + 'routes')).json();
+  expect(routes[id].name).toBe('Harbour return');
+  const marks = await (await request.get(resources + 'waypoints')).json();
+  const stored = Object.values(marks) as { name: string }[];
+  expect(stored.filter((mark) => mark.name === name)).toHaveLength(1);
+  await page.getByRole('button', { name: 'Retry routes' }).scrollIntoViewIfNeeded();
+  await captureChart(page, 'catalogue-retry-' + info.project.name);
+  await page.unroute(catalogue);
+  for (const collection of ['routes', 'waypoints']) {
+    const retry = page.getByRole('button', { name: 'Retry ' + collection });
+    await retry.click();
+    await expect(retry).toHaveCount(0);
+  }
+  await expect(page.getByLabel('Saved routes')).toHaveValue(id);
+  await status.scrollIntoViewIfNeeded();
+  await captureChart(page, 'confirmed-save-' + info.project.name);
+});

@@ -611,3 +611,7 @@ In Plan, tapping near a crossing inserts the new waypoint on the closest plotted
 ### Iteration 69 · saved waypoint names in Plan
 
 The route list shows the names of saved waypoints at each matching coordinate alongside the point number. It uses the same catalogue as chart snapping. The route save and reload scenario verified the label in Chromium across four viewport profiles. Type checks and the production build passed, and the live preview served the build. [Screenshots](evidence/iteration-69/)
+
+### Iteration 70 · catalogue recovery in Plan
+
+Signal K write confirmation updates the saved route or waypoint immediately. Each catalogue loads independently and offers a retry if the read fails. Refreshing the catalogue preserves the confirmed save and the selected route. Eight Chromium checks across desktop, tablet portrait, tablet landscape and phone exercised normal save/reload and successful writes during simulated catalogue failures. Type checks and the production build passed, and the preview served the updated build. [Screenshots](evidence/iteration-70/)

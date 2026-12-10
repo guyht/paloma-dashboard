@@ -272,6 +272,7 @@ export class RouteEditor {
       this.name = data.name;
       this.history = [];
       this.future = [];
+      return data;
     } finally {
       this.busy = false;
     }

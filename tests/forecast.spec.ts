@@ -486,11 +486,17 @@ test.describe('forecast clock labels', () => {
     await panel.getByLabel('Viewing time').fill('3');
     await expect(legend).toContainText('Valid · 10 Dec, 05:00 UTC');
     await expect(legend).toContainText('Issued · 9 Dec, 12:00 UTC · Stale run');
-    await panel.getByText(/Model issued/).scrollIntoViewIfNeeded();
+    await page.locator('.canvas').click({ position: { x: 170, y: 180 } });
+    const pointAge = panel.getByText('Stale run · issued 9 Dec, 12:00 UTC', { exact: true });
+    await expect(pointAge).toBeVisible();
+    await expect(panel.locator('summary').filter({ hasText: 'Next 12 hours' })).toContainText('Stale run');
+    await pointAge.scrollIntoViewIfNeeded();
     await captureChart(page, 'forecast-times-' + info.project.name);
     await panel.getByLabel('Weather field').selectOption('gust');
     await expect(legend).toContainText('Issue time unknown');
     await expect(panel).toContainText('Model issue time unknown');
+    await expect(pointAge).toHaveCount(0);
+    await expect(panel.locator('summary').filter({ hasText: 'Next 12 hours' })).toHaveText('Next 12 hours');
   });
 });
 

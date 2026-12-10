@@ -809,6 +809,13 @@ main.night {
   display: block;
   font: 0.78rem ui-monospace, monospace;
 }
+.weather-panel .forecast-age-note {
+  color: #84500b;
+  font-weight: 600;
+}
+.night .weather-panel .forecast-age-note {
+  color: #efbd78;
+}
 .weather-panel summary {
   cursor: pointer;
   padding: 8px 0;

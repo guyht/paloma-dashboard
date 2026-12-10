@@ -380,6 +380,9 @@
               ? 'Unavailable'
               : 'Loading…'}
   </strong>
+  {#if picked !== null && stale}
+    <p class="forecast-age-note">Stale run · issued {issueTime}</p>
+  {/if}
   {#if bearing !== null}
     <p>{field === 'wind' ? 'Wind from' : 'Current toward'} {bearing}° true</p>
   {/if}
@@ -400,7 +403,7 @@
         {/if}
       {/each}
     {/if}
-    <PointForecast {layer} {index} {point} unit={fields[field]} />
+    <PointForecast {layer} {index} {point} {stale} unit={fields[field]} />
   {/if}
 {/if}
 {#if manifest}

@@ -14,7 +14,8 @@
     index,
     point,
     unit,
-  }: { layer: Layer; index: number; point: Point; unit: string } = $props();
+    stale,
+  }: { layer: Layer; index: number; point: Point; stale: boolean; unit: string } = $props();
   let open = $state(false);
   let readings =
     $state.raw<{ time: string; value: number | null; cached: boolean }[]>();
@@ -63,7 +64,7 @@
 </script>
 
 <details bind:open>
-  <summary>Next 12 hours</summary>
+  <summary>Next 12 hours{#if stale} <span class="forecast-age-note">· Stale run</span>{/if}</summary>
   {#if cell === null}<p>No coverage at this point</p>
   {:else if !readings}<p role="status">Loading forecast…</p>
   {:else if !readings.length}<p>No later frames in this forecast window</p>

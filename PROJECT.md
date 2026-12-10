@@ -959,3 +959,7 @@ Selecting an AIS contact outlines its chart marker and labels it with the vessel
 ### Iteration 156 · UTC hours on the weather and history timeline
 
 The shared timeline marks UTC hours at six-hour intervals above the date labels. The ticks use the cursor's reference instant while scrubbing. The timeline regression passed on desktop, iPad landscape, iPad portrait and phone Chromium profiles. Type checking and the production build passed. [Screenshots](evidence/iteration-156/)
+
+### Iteration 157 · show forecast age at the picked point
+
+A point reading from an expired model run shows its UTC issue time beside the value. The next-12-hours disclosure carries the same stale status while the user inspects later frames. The forecast clock regression passed across desktop, both iPad orientations and phone in Chromium. Type checking and the production build passed. [Screenshots](evidence/iteration-157/)

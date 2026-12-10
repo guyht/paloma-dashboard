@@ -64,6 +64,7 @@
     editor,
     course,
     targets,
+    selectedContactId,
     vectorMinutes,
     showRoute,
     showWaypoints,
@@ -74,6 +75,7 @@
     heading,
   }: {
     targets: Target[];
+    selectedContactId?: string;
     vectorMinutes: number;
     showRoute: boolean;
     showWaypoints: boolean;
@@ -119,6 +121,7 @@
   let marker: Marker;
   let anchorSymbol: HTMLDivElement;
   let anchorPin: Marker;
+  let contactLabel: Marker;
   let following = true;
   let error = $state('');
   let showLaylines = $state(false),
@@ -298,6 +301,9 @@
         },
       });
       map = chart;
+      const label = document.createElement('span');
+      label.className = 'selected-contact-label';
+      contactLabel = new Marker({ element: label, anchor: 'bottom', offset: [0, -18] });
       anchorPin = new Marker({ element: anchorSymbol });
       marker = new Marker({ element: symbol, rotationAlignment: 'map' });
       chart.addControl(
@@ -950,6 +956,7 @@
       element.inert = planning;
       element.setAttribute('aria-label', 'Inspect ' + target.name);
       const motion = targetState(target, now);
+      element.setAttribute('aria-pressed', String(target.id === selectedContactId));
       element.dataset.motion = motion;
       element.title = target.name + ' · ' + motion;
       element.classList.toggle('stale', motion === 'Stale fix');
@@ -962,6 +969,18 @@
         )
         .addTo(map);
     }
+  });
+  $effect(() => {
+    if (!map) return;
+    const target = targets.find(contact => contact.id === selectedContactId);
+    if (!target) {
+      contactLabel.remove();
+      return;
+    }
+    const label = contactLabel.getElement();
+    label.textContent = target.name + (targetState(target, now) === 'Stale fix' ? ' · Stale fix' : '');
+    contactLabel.setLngLat(target.position);
+    if (!label.isConnected) contactLabel.addTo(map);
   });
   let focusedId = '';
   $effect(() => {

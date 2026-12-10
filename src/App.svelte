@@ -335,6 +335,7 @@
       {course}
       {editor}
       {vectorMinutes}
+      selectedContactId={showTraffic ? selected : undefined}
       targets={page === 'Weather' && !weatherViews[mode].traffic ? [] : targets}
       showRoute={page !== 'Weather' || weatherViews[mode].route}
       showWaypoints={page !== 'Weather' || weatherViews[mode].waypoints}

@@ -577,6 +577,23 @@ footer .quick-pages + button {
   background: #fff2d6;
   color: #895a0c;
 }
+.traffic-marker[aria-pressed='true'] {
+  outline: 2px solid #245c57;
+  outline-offset: 2px;
+  z-index: 1;
+}
+.selected-contact-label {
+  max-width: 16em;
+  overflow-wrap: anywhere;
+  background: #142f34;
+  color: white;
+  border: 1px solid #d7e6e4;
+  border-radius: 4px;
+  padding: 3px 7px;
+  font: 600 12px/1.35 system-ui, sans-serif;
+  pointer-events: none;
+  z-index: 2;
+}
 .traffic-marker::after {
   content: '';
   position: absolute;

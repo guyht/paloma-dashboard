@@ -951,3 +951,7 @@ Previous contact and Next contact follow the selected sort order. The inspector 
 ### Iteration 154 · two contacts in the live preview
 
 The live simulator on port 5174 includes a moored harbour launch and the moving crossing vessel. Desktop, both iPad orientations and phone Chromium profiles opened Traffic, sorted by range, advanced to the second contact and inspected the launch’s reported status. The preview’s route and waypoint catalogues matched their snapshots after the simulator restart. The default single-contact fixture passed four separate acceptance checks. [Live preview screenshots](evidence/iteration-154/)
+
+### Iteration 155 · identify the selected vessel on the chart
+
+Selecting an AIS contact outlines its chart marker and labels it with the vessel name. The label follows selection changes, flags a stale fix and clears when the inspector closes. All 40 traffic checks passed across four Chromium layouts. Type checking and the production build passed. [Live preview screenshots](evidence/iteration-155/)

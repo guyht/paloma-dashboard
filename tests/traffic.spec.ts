@@ -309,12 +309,17 @@ test('update a chart contact from stationary to moving and withhold stale approa
   const browse = panel.getByRole('group', { name: 'Browse contacts' });
   const previous = browse.getByRole('button', { name: 'Previous contact' });
   const next = browse.getByRole('button', { name: 'Next contact' });
+  const chartLabel = page.locator('.selected-contact-label');
+  await expect(chartLabel).toHaveText('Harbour tug · Stale fix');
+  await expect(marker).toHaveAttribute('aria-pressed', 'true');
   await expect(browse).toContainText('2 of 2');
   await expect(next).toBeDisabled();
   await previous.click();
   await expect(
     panel.getByRole('heading', { name: 'Crossing simulator' }),
   ).toBeVisible();
+  await expect(chartLabel).toHaveText('Crossing simulator');
+  await expect(marker).toHaveAttribute('aria-pressed', 'false');
   await expect(previous).toBeDisabled();
   await expect(browse).toContainText('1 of 2');
   await next.click();
@@ -357,6 +362,8 @@ test('update a chart contact from stationary to moving and withhold stale approa
   await expect(
     panel.getByRole('button', { name: 'Center on contact' }),
   ).toBeVisible();
+  await expect(chartLabel).toHaveText('Harbour tug');
+  await captureChart(page, 'selected-contact-' + info.project.name);
   await expect(status).toHaveText('moored');
   await expect(turn).toHaveText('0.0°/min');
   await expect(marker).toHaveAttribute('data-motion', 'Stationary');
@@ -425,6 +432,7 @@ test('update a chart contact from stationary to moving and withhold stale approa
   await expect(heading).toHaveText('—');
   await expect(marker).toHaveAttribute('style', /rotateZ?\(90deg\)/);
   await panel.getByRole('button', { name: 'Instruments' }).click();
+  await expect(chartLabel).toHaveCount(0);
   await page.locator('.traffic-toggle').click();
   await expect(sort).toHaveValue('range');
   await expect(selectedRow).toHaveAttribute('aria-pressed', 'true');

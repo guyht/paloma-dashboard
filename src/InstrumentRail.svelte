@@ -1,6 +1,7 @@
 <script lang="ts">
   import {
     apparentAnglePath,
+    windDirectionPath,
     crossTrackPaths,
     houseChargePath,
     visibleInstrumentGroups,
@@ -137,9 +138,17 @@
                 ? trendPath(trends[path], now)
                 : ''}
             <article data-path={path} class:secondary-reading={group.title === 'Climate' ||
-              path === apparentAnglePath || path.startsWith('electrical.solar.') || path === houseChargePath || path === 'navigation.headingTrue' || path === 'environment.water.waves.significantHeight'}>
+              path === windDirectionPath || path === apparentAnglePath || path.startsWith('electrical.solar.') || path === houseChargePath || path === 'navigation.headingTrue' || path === 'environment.water.waves.significantHeight'}>
               <h3>{name}</h3>
               <div class="reading"><b>{reading}</b><small>{path === apparentAnglePath ? '' : unit}</small></div>
+              {#if path === windDirectionPath && reading !== '—'}
+                <svg class="wind-compass" viewBox="0 0 48 48" role="img" aria-label={'Wind from ' + reading + ' degrees true'}>
+                  <circle cx="24" cy="24" r="22" fill="none" stroke="currentColor" opacity=".4" />
+                  <text x="24" y="10" text-anchor="middle" fill="currentColor" font-size="8">N</text>
+                  <path d="M24 13 L28 28 L24 25 L20 28 Z" fill="currentColor" transform={'rotate(' + reading + ' 24 24)'} />
+                  <circle cx="24" cy="24" r="1.7" fill="currentColor" />
+                </svg>
+              {/if}
               <span class="source">
                 {reading !== '—'
                   ? 'Signal K'
@@ -159,3 +168,19 @@
     {/each}
   </div>
 </aside>
+
+<style>
+  .wind-compass {
+    display: block;
+    width: 42px;
+    height: 42px;
+    color: #347d78;
+  }
+  @media (max-width: 850px) and (orientation: portrait) {
+    .wind-compass {
+      width: 30px;
+      height: 30px;
+      color: #72cec0;
+    }
+  }
+</style>

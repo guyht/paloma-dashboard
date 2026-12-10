@@ -118,12 +118,13 @@ test('show house charge and each reporting solar controller', async ({ page, req
 
 test('show signed apparent wind angle relative to the bow', async ({ page, request }, info) => {
   const vessel = await (await request.get('/signalk/v1/api/self')).json();
-  let send!: (value: number) => void;
+  let send!: (value: number, direction?: number | null) => void;
   await page.routeWebSocket('**/signalk/v1/stream*', socket => {
-    send = value => socket.send(JSON.stringify({
+    send = (value, direction = Math.PI / 2) => socket.send(JSON.stringify({
       context: vessel,
       updates: [{ timestamp: new Date().toISOString(), values: [
         { path: 'environment.wind.angleApparent', value },
+        { path: 'environment.wind.directionTrue', value: direction },
       ] }],
     }));
     send(0);
@@ -137,6 +138,13 @@ test('show signed apparent wind angle relative to the bow', async ({ page, reque
     send(value);
     await expect(angle).toHaveText(label);
   }
-  await angle.scrollIntoViewIfNeeded();
-  await captureChart(page, 'apparent-angle-' + info.project.name);
+  const windFrom = page.locator('[data-path="environment.wind.directionTrue"]');
+  await expect(windFrom.getByRole('img')).toHaveAccessibleName('Wind from 90 degrees true');
+  send(-Math.PI / 4, null);
+  await expect(windFrom.locator('b')).toHaveText('—');
+  await expect(windFrom.getByRole('img')).toHaveCount(0);
+  send(-Math.PI / 4, 2 * Math.PI);
+  await expect(windFrom.getByRole('img')).toHaveAccessibleName('Wind from 0 degrees true');
+  await windFrom.scrollIntoViewIfNeeded();
+  await captureChart(page, 'wind-compass-' + info.project.name);
 });

@@ -987,3 +987,7 @@ House power shows battery charge and the reported watts for each solar controlle
 ### Iteration 163 · apparent wind angle
 
 The Wind group and portrait Sensors strip show apparent wind angle relative to the bow. Readings directly ahead or astern omit the side. Four Chromium profiles passed signed-angle, boundary and out-of-range checks. The production build and type checks passed. The live preview reported starboard wind on all four profiles without horizontal overflow. [Screenshots](evidence/iteration-163/)
+
+### Iteration 164 · true wind direction
+
+The Wind group and portrait Sensors strip display the direction the wind comes from, in degrees true, alongside a north-up compass. A missing direction clears the arrow. Four Chromium profiles passed checks for east, north across the 360° boundary and missing readings. Type checking and the production build passed. Separate live preview checks used simulator wind readings on all four layouts. [Screenshots](evidence/iteration-164/)

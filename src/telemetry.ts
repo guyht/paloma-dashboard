@@ -1,5 +1,6 @@
 export const houseChargePath = 'electrical.batteries.house.capacity.stateOfCharge';
 export const apparentAnglePath = 'environment.wind.angleApparent';
+export const windDirectionPath = 'environment.wind.directionTrue';
 const solarOutput = /^electrical\.solar\.([^.]+)\.power$/;
 type InstrumentGroup = { title: string; channels: readonly (readonly [string, string, string])[] };
 
@@ -20,6 +21,7 @@ export const instrumentGroups = [
     channels: [
       ['True wind', 'environment.wind.speedTrue', 'kn'],
       ['Apparent wind', 'environment.wind.speedApparent', 'kn'],
+      ['Wind from', windDirectionPath, '°T'],
       ['Apparent wind angle', apparentAnglePath, '° relative'],
     ],
   },
@@ -78,7 +80,6 @@ const paths = [
   previousHumidityPath,
   ...crossTrackPaths.map(([, path]) => path),
   positionPath,
-  'environment.wind.directionTrue',
   'electrical.batteries.house.power',
   ...instrumentGroups.flatMap((group) =>
     group.channels.map(([, path]) => path),

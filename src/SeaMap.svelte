@@ -1090,7 +1090,7 @@
         {#each scaleLabels(overlay.field) as label}<span>{label}</span>{/each}
       </div>
       <small>
-        {overlay.field === 'radar' ? 'Observed' : 'Valid'} · {weatherTime(overlay.valid)}
+        {overlay.field === 'radar' ? 'Observed' : 'Valid'} · {weatherTime(overlay.valid)}{overlay.cached ? ' · Cached frame' : ''}
       </small>
       {#if overlay.field !== 'radar'}
         {@const issueTime = weatherTime(overlay.run)}

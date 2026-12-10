@@ -17,6 +17,9 @@ test('reuse the visited forecast frame during a feed outage', async ({
   await page.reload();
   await openWeather();
   await expect(panel).toContainText('Cached forecast');
+  const legend = page.getByLabel('Weather field legend');
+  await expect(legend).toContainText('Cached frame');
+  await captureChart(page, 'cached-field-' + info.project.name);
   await expect(panel.getByLabel('Direction arrows')).toBeChecked();
   await panel.getByLabel('Viewing time').fill('12');
   await expect(panel).toContainText('Weather frame unavailable');
@@ -29,6 +32,8 @@ test('reuse the visited forecast frame during a feed outage', async ({
   await retry.click();
   await expect(panel.locator('strong')).toHaveText(/^\d+\.\d kn$/);
   await expect(retry).toHaveCount(0);
+  await expect(legend).toBeVisible();
+  await expect(legend).not.toContainText('Cached frame');
   await expect(panel.getByLabel('Viewing time')).toHaveValue('12');
 });
 

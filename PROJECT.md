@@ -771,3 +771,7 @@ Pressure contours dim and carry a stale-run label when the pressure layer exceed
 ### Iteration 109 · identify cached pressure contours
 
 The pressure contour label identifies a frame recovered from local cache independently of the wind field and model freshness. Tests interrupt only the pressure feed, verify the cached label and reload the overlay after service returns. Four Chromium viewport checks passed along with type checking, production build and preview verification. [Screenshots](evidence/iteration-109/)
+
+### Iteration 110 · label cached chart frames
+
+The weather legend identifies a cached frame next to its valid time. Recovery tests verify the label during a simulated outage and its removal on receiving a network frame while feed metadata is still cached. Four Chromium viewport checks passed along with type checking, production build and preview verification. [Screenshots](evidence/iteration-110/)

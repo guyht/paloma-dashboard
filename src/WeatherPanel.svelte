@@ -255,6 +255,7 @@
             ...image,
             field,
             valid: valid!,
+            cached: grid?.cached,
             run: layer?.run,
             stale,
             pressure: pressure && { ...pressure, opacity: 0.85 * (stalePressure ? 0.55 : 1) },

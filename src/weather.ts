@@ -93,6 +93,7 @@ export interface ChartImage {
   corners: [Point, Point, Point, Point];
 }
 export interface Overlay extends ChartImage {
+  cached?: boolean;
   run?: string;
   stale?: boolean;
   field: Field;

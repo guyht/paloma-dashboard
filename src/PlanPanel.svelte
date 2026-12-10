@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { resourceId } from './resource-id';
   import { onMount } from 'svelte';
   import {
     RouteEditor,
@@ -46,7 +47,7 @@
     try {
       await putResource(
         'waypoints',
-        crypto.randomUUID(),
+        resourceId(),
         waypointResource(waypointName.trim(), p),
       );
       await reload();

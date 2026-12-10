@@ -16,6 +16,8 @@
   import HistoryPanel from './HistoryPanel.svelte';
   import { writeRecord, type RecordPoint } from './records';
   import { readCourse, type Course } from './course';
+  import { ChartNotes } from './chart-notes.svelte';
+  import NotesPanel from './NotesPanel.svelte';
   import WaypointPanel from './WaypointPanel.svelte';
   import PlanPanel from './PlanPanel.svelte';
   import TrafficPanel from './TrafficPanel.svelte';
@@ -41,6 +43,7 @@
     'Tides',
     'Passage',
     'Waypoints',
+    'Chart notes',
     'History',
     'Energy',
     'Vessel',
@@ -49,6 +52,10 @@
     menu = $state(false),
     overlay = $state.raw<Overlay | null>(null),
     picked = $state<Point>();
+  const notes = new ChartNotes();
+  let selectedNote = $state(''),
+    noteFocus = $state<Point>(),
+    noteEditorOpen = $state(false);
   let inspectedMark = $state<Point>();
   let pickWaypoint = $state<(p: Point) => void>();
   let course = $state.raw<Course | null>(null);
@@ -96,6 +103,7 @@
     currentNumber('navigation.courseOverGroundTrue'),
   );
   const position = $derived(coordinates(samples[positionPath]?.value));
+  onMount(() => notes.connect());
   onMount(() => {
     try {
       night = localStorage.getItem('paloma-night') === '1';
@@ -227,7 +235,19 @@
   </div>
   <div class="workspace" class:expanded>
     <SeaMap
-      onmarkpick={page === 'Waypoints' ? pickWaypoint : undefined}
+      onmarkpick={page === 'Waypoints' || page === 'Chart notes'
+        ? pickWaypoint
+        : undefined}
+      annotations={page === 'Chart' || page === 'Chart notes'
+        ? notes.entries
+        : []}
+      noteFocus={page === 'Chart notes' ? noteFocus : undefined}
+      onnoteselect={(id) => {
+        if (page === 'Chart notes' && noteEditorOpen) return;
+        selectedNote = id;
+        page = 'Chart notes';
+        expanded = false;
+      }}
       mark={page === 'Waypoints' ? inspectedMark : undefined}
       planning={page === 'Chart' && mode === 'Plan'}
       {replay}
@@ -303,6 +323,13 @@
             />
           {/if}
         </aside>
+      {:else if page === 'Chart notes'}<NotesPanel
+          {notes}
+          bind:selected={selectedNote}
+          bind:editing={noteEditorOpen}
+          onpickrequest={(handler) => (pickWaypoint = handler)}
+          onfocus={(p) => (noteFocus = p)}
+        />
       {:else if page === 'Waypoints'}<WaypointPanel
           own={fresh(positionPath) ? position : undefined}
           onpickrequest={(handler) => (pickWaypoint = handler)}

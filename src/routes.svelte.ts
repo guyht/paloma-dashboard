@@ -1,3 +1,4 @@
+import { resourceId } from './resource-id';
 import type { Point } from './traffic';
 export interface Resource {
   name: string;
@@ -141,7 +142,7 @@ export class RouteEditor {
   async save() {
     this.busy = true;
     try {
-      const id = this.id || crypto.randomUUID();
+      const id = this.id || resourceId();
       this.id = id;
       const data: Resource = {
         ...this.original,

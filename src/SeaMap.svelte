@@ -15,6 +15,7 @@
   import type { RecordPoint } from './records';
   import { fields, limits, fieldGradient, type Overlay } from './weather';
   import type { Point } from './traffic';
+  import type { ChartNote } from './chart-notes.svelte';
   import type { Course } from './course';
   import { leg } from './routes.svelte';
   import type { RouteEditor } from './routes.svelte';
@@ -28,6 +29,9 @@
   import { feature } from 'topojson-client';
   let {
     mark,
+    annotations,
+    noteFocus,
+    onnoteselect,
     sailChart,
     windFrom,
     onmarkpick,
@@ -67,6 +71,9 @@
     onpick: (p: Point) => void;
     editor: RouteEditor;
     course: Course | null;
+    annotations: ChartNote[];
+    noteFocus?: Point;
+    onnoteselect: (id: string) => void;
     mark?: Point;
     sailChart: boolean;
     windFrom?: number;
@@ -455,6 +462,38 @@
     element.setAttribute('aria-label', 'Selected waypoint');
     const pin = new Marker({ element }).setLngLat(mark).addTo(map);
     map.jumpTo({ center: mark });
+    return () => pin.remove();
+  });
+  $effect(() => {
+    const chart = map;
+    if (!chart || !coastReady) return;
+    const pins = annotations.map((n) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'chart-note-pin';
+      button.textContent = n.title;
+      button.setAttribute('aria-label', 'Chart note: ' + n.title);
+      button.onclick = (event) => {
+        event.stopPropagation();
+        if (onmarkpick) onmarkpick(n.position);
+        else onnoteselect(n.id);
+      };
+      return new Marker({ element: button, anchor: 'bottom-left' })
+        .setLngLat(n.position)
+        .addTo(chart);
+    });
+    return () => {
+      for (const pin of pins) pin.remove();
+    };
+  });
+  $effect(() => {
+    if (!map || !coastReady || !noteFocus) return;
+    following = false;
+    map.jumpTo({ center: noteFocus });
+    const element = document.createElement('span');
+    element.className = 'note-position';
+    element.setAttribute('aria-label', 'Selected note position');
+    const pin = new Marker({ element }).setLngLat(noteFocus).addTo(map);
     return () => pin.remove();
   });
   const contacts = new globalThis.Map<string, Marker>();

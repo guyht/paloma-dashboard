@@ -39,3 +39,5 @@ Weather and History share a time axis from 24 hours ago to 48 hours ahead. Past 
 In Weather, move the timeline into the past and enable **Show archived forecast** to replay the selected model field. The chart and legend use a frame previously cached by this browser. The panel shows its source, run time and valid time. When a recorded vessel position is available, it also shows the forecast value at that fix. The browser reports a gap if it has no matching frame.
 
 On the Sail chart, open **Chart sources → Upwind laylines** and set the target wind angle for the boat. The dashed port and dotted starboard lines project the two close-hauled approaches back from the active waypoint using live true-wind direction. The default angle is 45°. These geometric projections omit current and leeway. Missing wind, position or destination clears the lines.
+
+Use **Pages → Chart notes → New note** to tap a chart position, add a title and text, and save the annotation. Its label opens the note directly from the chart. Notes are stored in this browser's IndexedDB, independently of vessel waypoints. Tabs on the same origin share updates.

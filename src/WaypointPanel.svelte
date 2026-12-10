@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { resourceId } from './resource-id';
   import { onMount } from 'svelte';
   import {
     listResources,
@@ -129,7 +130,7 @@
     delete updated.timestamp;
     delete updated.$source;
     try {
-      const key = creating ? crypto.randomUUID() : id;
+      const key = creating ? resourceId() : id;
       await putResource('waypoints', key, updated);
       id = key;
       catalogue = { ...catalogue, [id]: updated };

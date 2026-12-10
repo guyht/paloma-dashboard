@@ -13,6 +13,15 @@ npx playwright install chromium # when system Chromium is unavailable
 npm run verify
 ```
 
+To run the same profiles with Playwright WebKit, install its browser and select the engine. On Linux the installer can also supply system dependencies via `npx playwright install --with-deps webkit`.
+
+```sh
+npx playwright install webkit
+HELM_TEST_BROWSER=webkit HELM_EVIDENCE=evidence/webkit npm test -- helm.spec.ts rotation.spec.ts
+```
+
+The rotation check plots a route using touch, turns the viewport, selects a waypoint and checks that the route survives the return to its original orientation. Screenshot names include the WebKit suffix when selected.
+
 Playwright starts the upstream Signal K server with the voyage simulator on port 3003 and a separate production-build preview on 5176. Test output goes to dist-test so verification can run alongside the live preview. To navigate manually, run `npm --prefix test-server start` and `npm run dev` in separate terminals (development port 5173). The Vite proxy serves same-origin HTTP and WebSocket traffic. The manual server defaults to port 3001. Each fresh server uses a temporary voyage configuration.
 
 The test server includes the upstream charts plugin and a local raster overview of Colón, Panama. The MBTiles fixture uses public-domain Natural Earth land from world-atlas 2.0.2, clipped to 81°W–79°W and 8.8°N–10.2°N and rasterized with GDAL. It covers zooms 7–10 and contains coastline only. The voyage simulator supplies speed and wind. The bench sensor plugin supplies 8.2 m depth below keel and 28.2 V house voltage. The scenario deliberately omits battery current to exercise the missing-reading state.

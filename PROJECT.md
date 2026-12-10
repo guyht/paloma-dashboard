@@ -265,3 +265,13 @@ The shared timeline holds Now one third of the way along its 72-hour range. Scru
 | [Weather timeline](evidence/iteration-22/forecast-clock-desktop.png) | [Weather timeline](evidence/iteration-22/forecast-clock-ipad-landscape.png) | [Weather timeline](evidence/iteration-22/forecast-clock-ipad-portrait.png) | [Weather timeline](evidence/iteration-22/forecast-clock-phone.png) |
 
 All 48 timeline, forecast, lightning and satellite checks passed across four Chromium viewport profiles. Svelte reported zero errors and warnings. The release package installed and rendered successfully on the isolated Signal K bench.
+
+### Iteration 23 · touch and rotation checks
+
+The browser harness accepts `HELM_TEST_BROWSER=webkit` for the same four viewport profiles. The new rotation check plots a draft route by touch, changes orientation, selects a waypoint and returns to the original dimensions. It checks the route name, point count, selection, chart resize and horizontal overflow.
+
+Fifteen Chromium checks passed across the connected helm, chart fallback and rotation flows. The desktop profile skipped the touch-only rotation test. Playwright discovered the WebKit suite, but the browser download returned HTTP 403 from its distribution endpoints. WebKit execution and physical-device Safari checks remain outstanding.
+
+| Desktop | iPad landscape after rotation | iPad portrait after rotation | Phone landscape after rotation |
+|---|---|---|---|
+| [Connected helm](evidence/iteration-23/desktop.png) | [Plan](evidence/iteration-23/ipad-landscape.png) | [Plan](evidence/iteration-23/ipad-portrait.png) | [Plan](evidence/iteration-23/phone-landscape.png) |

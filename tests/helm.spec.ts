@@ -59,7 +59,7 @@ test('navigates the connected helm and recovers the live feed', async ({
   const chart = await page.locator('.chart').boundingBox(),
     rail = await page.getByRole('complementary').boundingBox();
   expect(chart && rail).toBeTruthy();
-  if (info.project.name === 'phone' || info.project.name === 'ipad-portrait')
+  if (page.viewportSize()!.width <= 768)
     expect(rail!.y).toBeGreaterThan(chart!.y);
   else expect(rail!.x).toBeGreaterThan(chart!.x);
   expect(
@@ -99,7 +99,7 @@ test('navigates the connected helm and recovers the live feed', async ({
       page.locator('[data-path="' + path + '"] .reading b'),
     ).toHaveText(formatReading(received.get(path), unit));
   }
-  if (info.project.name === 'desktop') {
+  if (!info.project.use.hasTouch) {
     await expect(depth).toHaveText('—', { timeout: 15000 });
     await expect(
       page.locator('[data-path="environment.depth.belowKeel"] .source'),

@@ -1,5 +1,6 @@
 import { defineConfig } from '@playwright/test';
 import { existsSync } from 'node:fs';
+const webkit = process.env.HELM_TEST_BROWSER === 'webkit';
 const screens = [
   { name: 'desktop', width: 1440, height: 900 },
   { name: 'ipad-landscape', width: 1024, height: 768 },
@@ -13,15 +14,18 @@ export default defineConfig({
   use: {
     baseURL: 'http://127.0.0.1:5176',
     trace: 'retain-on-failure',
-    launchOptions: {
-      executablePath: existsSync('/usr/bin/chromium')
-        ? '/usr/bin/chromium'
-        : undefined,
-      args: ['--enable-unsafe-swiftshader'],
-    },
+    browserName: webkit ? 'webkit' : 'chromium',
+    launchOptions: webkit
+      ? {}
+      : {
+          executablePath: existsSync('/usr/bin/chromium')
+            ? '/usr/bin/chromium'
+            : undefined,
+          args: ['--enable-unsafe-swiftshader'],
+        },
   },
   projects: screens.map(({ name, width, height }) => ({
-    name,
+    name: webkit ? name + '-webkit' : name,
     use: {
       viewport: { width, height },
       hasTouch: name !== 'desktop',

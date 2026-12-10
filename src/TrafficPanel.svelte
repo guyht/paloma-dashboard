@@ -55,6 +55,16 @@
   const readings = $derived(
     target
       ? [
+          ['Reported destination', target.destination ?? '—'],
+          [
+            'Reported ETA',
+            target.eta === undefined
+              ? '—'
+              : new Date(target.eta)
+                  .toISOString()
+                  .slice(0, 16)
+                  .replace('T', ' ') + ' UTC',
+          ],
           ['Range', nauticalMiles(metrics?.range)],
           ['Range trend', rangeTrend(metrics?.rangeRate)],
           [

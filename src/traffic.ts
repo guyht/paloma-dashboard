@@ -7,6 +7,8 @@ export interface Target {
   mmsi?: string;
   callsign?: string;
   shipType?: string;
+  destination?: string;
+  eta?: number;
   position: Point;
   time: number;
   speed?: number;
@@ -74,10 +76,17 @@ export function targetsFrom(
       name?: unknown;
     } | null;
     const ident = String(fields.mmsi?.value ?? '');
+    const reportedEta = text(fields['navigation.destination.eta']?.value);
+    const eta =
+      reportedEta && /(?:Z|[+-]\d{2}:\d{2})$/i.test(reportedEta)
+        ? Date.parse(reportedEta)
+        : NaN;
     result.push({
       id,
       name: text(fields.name?.value) ?? id.replace(/^vessels\./, ''),
       mmsi: /^\d{9}$/.test(ident) ? ident : id.match(/:mmsi:(\d{9})$/)?.[1],
+      destination: text(fields['navigation.destination.commonName']?.value),
+      eta: Number.isFinite(eta) ? eta : undefined,
       callsign: text(fields['communication.callsignVhf']?.value),
       shipType:
         text(fields['design.aisShipType.name']?.value) ?? text(type?.name),

@@ -133,7 +133,9 @@ test('inspect a crossing vessel on the live chart', async ({ page }, info) => {
     .click();
   const panel = page.getByRole('complementary', { name: 'AIS traffic' });
   await expect(panel.getByText('CPA', { exact: true })).toBeVisible();
-  await expect(panel.locator('dd').first()).toContainText('nm');
+  await expect(
+    panel.getByText('Range', { exact: true }).locator('..').locator('dd'),
+  ).toContainText('nm');
   await expect(panel).toContainText('MMSI 999000001');
   await expect(panel).toContainText('Bearing true');
   const trend = panel
@@ -222,6 +224,14 @@ test('update a chart contact from stationary to moving and withhold stale approa
               timestamp: new Date(Date.now() + offset).toISOString(),
               values: [
                 { path: 'name', value: 'Harbour tug' },
+                {
+                  path: 'navigation.destination.commonName',
+                  value: offset ? 'Big Bay' : null,
+                },
+                {
+                  path: 'navigation.destination.eta',
+                  value: offset ? '2026-12-10T19:45:00-05:00' : null,
+                },
                 { path: 'navigation.headingTrue', value: heading ?? null },
                 { path: 'design.aisShipType', value: { name: 'Tug' } },
                 { path: 'communication.callsignVhf', value: 'TUG1' },
@@ -268,6 +278,14 @@ test('update a chart contact from stationary to moving and withhold stale approa
     .locator('..')
     .locator('dd');
   publish!(-500, 3, Math.PI / 2, Math.PI);
+  await expect(panel.getByText('Big Bay', { exact: true })).toBeVisible();
+  const eta = panel
+    .getByText('Reported ETA', { exact: true })
+    .locator('..')
+    .locator('dd');
+  await expect(eta).toHaveText('2026-12-11 00:45 UTC');
+  await eta.scrollIntoViewIfNeeded();
+  await captureChart(page, 'ais-destination-' + info.project.name);
   await expect(heading).toHaveText('180°T');
   await expect(course).toHaveText('90°T');
   await expect(marker).toHaveAttribute('style', /rotateZ?\(180deg\)/);
@@ -283,6 +301,8 @@ test('update a chart contact from stationary to moving and withhold stale approa
   await heading.scrollIntoViewIfNeeded();
   await captureChart(page, 'ais-heading-' + info.project.name);
   publish!(0, 3, Math.PI / 2);
+  await expect(eta).toHaveText('—');
+  await expect(panel.getByText('Big Bay', { exact: true })).toHaveCount(0);
   await expect(heading).toHaveText('—');
   await expect(marker).toHaveAttribute('style', /rotateZ?\(90deg\)/);
   await panel.getByRole('button', { name: 'Instruments' }).click();

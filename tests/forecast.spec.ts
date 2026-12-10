@@ -371,6 +371,8 @@ test('pair point readings only at matching forecast times and runs', async ({
   await page.route('**/weather/manifest.json', async (route) => {
     const manifest = await (await route.fetch()).json();
     const model = manifest.layers.wind;
+    model.run = new Date(start - 3600000).toISOString();
+    manifest.maxAgeMinutes = 360;
     for (const key of ['wind', 'gust', 'wave', 'waveDirection', 'wavePeriod', 'pressure', 'precip']) {
       const hours = key === 'gust' || key === 'pressure' ? [0, 4] : [0, 3];
       manifest.layers[key] = {
@@ -387,6 +389,7 @@ test('pair point readings only at matching forecast times and runs', async ({
         })),
       };
     }
+    manifest.layers.pressure.maxAgeMinutes = 30;
     await route.fulfill({ json: manifest });
   });
   await page.route('**/weather/paired-*.json', (route) => {
@@ -404,14 +407,17 @@ test('pair point readings only at matching forecast times and runs', async ({
   const panel = page.getByRole('complementary', { name: 'Weather forecast' });
   const gust = panel.getByText('Gust · 24.0 kn', { exact: true });
   await expect(gust).toBeVisible();
-  const pressure = panel.getByText('Pressure · 1014.0 hPa', { exact: true });
+  const pressure = panel.getByText('Pressure · 1014.0 hPa · Stale run', { exact: true });
   await expect(pressure).toBeVisible();
   await expect(panel.getByText('Wave height · 1.2 m', { exact: true })).toBeVisible();
   await expect(panel.getByText('Precipitation · Unavailable', { exact: true })).toBeVisible();
   await pressure.scrollIntoViewIfNeeded();
   await captureChart(page, 'point-weather-' + info.project.name);
   await panel.getByLabel('Pressure isobars').check();
-  const contours = panel.getByText('Pressure contours · 4 hPa interval');
+  const contours = panel.getByText('Pressure contours · 4 hPa interval · Stale run');
+  await expect(page.getByLabel('Weather field legend')).not.toContainText('Stale run');
+  await contours.scrollIntoViewIfNeeded();
+  await captureChart(page, 'stale-contours-' + info.project.name);
   await expect(contours).toBeVisible();
   const field = panel.getByLabel('Weather field');
   await field.selectOption('precip');

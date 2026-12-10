@@ -740,7 +740,7 @@
       map.setPaintProperty(
         id,
         'raster-opacity',
-        id === 'isobars' ? 0.85 : overlay.opacity,
+        image.opacity,
       );
     }
   });

@@ -97,7 +97,7 @@ export interface Overlay extends ChartImage {
   stale?: boolean;
   field: Field;
   valid: string;
-  pressure?: ChartImage;
+  pressure?: ChartImage & { opacity: number };
   opacity: number;
 }
 export async function loadManifest(signal: AbortSignal): Promise<Manifest> {

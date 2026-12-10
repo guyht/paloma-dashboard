@@ -14,6 +14,7 @@
     layer,
     valid,
     run,
+    stale,
     point,
     label,
     unit,
@@ -21,6 +22,7 @@
     layer: Layer;
     valid: string;
     run?: string;
+    stale: boolean;
     point: Point;
     label: string;
     unit: string;
@@ -56,5 +58,5 @@
     ? weatherNumber(value, unit) + (unit === '°' ? '' : ' ') + unit
     : loading
       ? 'Loading…'
-      : 'Unavailable'}{grid?.cached ? ' · cached' : ''}
+      : 'Unavailable'}{value !== null && stale ? ' · Stale run' : ''}{grid?.cached ? ' · cached' : ''}
 </p>

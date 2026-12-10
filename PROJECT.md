@@ -763,3 +763,7 @@ Weather clears pressure contours when both feeds specify different issue times, 
 ### Iteration 107 · field-specific forecast freshness
 
 Weather and Passage use each field’s maximum model age when supplied and otherwise use the feed default. The regressions exercise wind exceeding its own limit and a passage with stale gust and wave forecasts. Eight Chromium viewport checks passed, along with type checking, the production build and preview verification. [Screenshots](evidence/iteration-107/)
+
+### Iteration 108 · distinguish stale overlay and point readings
+
+Pressure contours dim and carry a stale-run label when the pressure layer exceeds its freshness limit. Supporting point readings use their individual limits too. The regression supplies current wind and stale pressure from the same issue and verifies the distinct labels. Four Chromium viewport checks passed along with type checking, production build and preview verification. [Screenshots](evidence/iteration-108/)

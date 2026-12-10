@@ -28,6 +28,7 @@
     type Manifest,
     type Grid,
     type Overlay,
+    type ChartImage,
   } from './weather';
   import type { Point } from './traffic';
   let {
@@ -53,7 +54,7 @@
   } = $props();
   let manifest = $state.raw<Manifest>(),
     grid = $state.raw<Grid>(),
-    pressure = $state.raw<Overlay['pressure']>(),
+    pressure = $state.raw<ChartImage>(),
     pressureError = $state(''),
     error = $state('');
   let frameAttempt = $state(0);
@@ -131,6 +132,9 @@
   const age = $derived(forecastAge(layer?.run, now));
   const stale = $derived(
     field !== 'radar' && staleForecast(layer, manifest?.maxAgeMinutes, now),
+  );
+  const stalePressure = $derived(
+    staleForecast(manifest?.layers.pressure, manifest?.maxAgeMinutes, now),
   );
   const picked = $derived(
     point && grid && layer ? sample(layer, grid, point) : null,
@@ -252,7 +256,7 @@
             valid: valid!,
             run: layer?.run,
             stale,
-            pressure,
+            pressure: pressure && { ...pressure, opacity: 0.85 * (stalePressure ? 0.55 : 1) },
             opacity: display.fieldOpacity * (stale ? 0.55 : 1),
           }
         : null,
@@ -333,7 +337,7 @@
       disabled={!manifest.layers.pressure}
     /> Pressure isobars · hPa
   </label>
-  {#if pressure}<small>Pressure contours · 4 hPa interval</small>{/if}
+  {#if pressure}<small>Pressure contours · 4 hPa interval{stalePressure ? ' · Stale run' : ''}</small>{/if}
   {#if pressureError}<p role="status">{pressureError}</p>{/if}
   <details>
     <summary>Chart overlays</summary>
@@ -379,6 +383,7 @@
             layer={source}
             {valid}
             run={layer.run}
+            stale={staleForecast(source, manifest.maxAgeMinutes, now)}
             {label}
             unit={fields[key]}
             {point}

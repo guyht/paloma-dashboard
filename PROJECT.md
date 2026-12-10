@@ -751,3 +751,7 @@ The vessel weather inspector uses the helm’s existing fix freshness check. Whe
 ### Iteration 104 · consistent UTC on weather observations
 
 Satellite imagery, lightning observation windows and strike replay use the same dated UTC clock as forecast frames. A regression in the Panama browser time zone checked a 00:05 UTC observation and a replay beginning the previous day at 23:50 UTC. Four Chromium viewport checks passed, along with type checking, production build and preview verification. [Screenshots](evidence/iteration-104/)
+
+### Iteration 105 · dates in the point outlook
+
+Each row in the 12-hour point forecast shows the UTC date and time. The regression spans 31 December and 1 January and checks the valid time on an unavailable frame as well as the surrounding readings. Four Chromium viewport checks passed, along with type checking, production build and preview verification. [Screenshots](evidence/iteration-105/)

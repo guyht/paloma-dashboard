@@ -5,6 +5,7 @@
     intensity,
     loadFrame,
     weatherNumber,
+    weatherTime,
     type Layer,
   } from './weather';
 
@@ -22,12 +23,6 @@
   const maximum = $derived(
     Math.max(0, ...(readings ?? []).map((row) => row.value ?? 0)),
   );
-  const clock = new Intl.DateTimeFormat('en-GB', {
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'UTC',
-  });
-
   $effect(() => {
     const source = layer,
       start = index,
@@ -76,14 +71,14 @@
     <table aria-label="Point forecast for the next 12 hours">
       <thead>
         <tr>
-          <th>UTC</th>{#if showBars}<td></td>{/if}<th>{unit}</th>
+          <th>Valid time</th>{#if showBars}<td></td>{/if}<th>{unit}</th>
         </tr>
       </thead>
       <tbody>
         {#each readings as row}<tr>
             <td>
               <time datetime={row.time}>
-                {clock.format(Date.parse(row.time))}
+                {weatherTime(row.time)}
               </time>
             </td>
             {#if showBars}<td class="magnitude" aria-hidden="true">

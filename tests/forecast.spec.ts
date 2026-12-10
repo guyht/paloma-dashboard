@@ -271,7 +271,7 @@ test('show the latest observed radar scan only at Now', async ({
 test('inspect the next twelve hours at a weather point', async ({
   page,
 }, info) => {
-  const start = Date.now();
+  const start = Date.parse('2026-12-31T20:00:00Z');
   await page.clock.setFixedTime(new Date(start));
   await page.route('**/weather/manifest.json', async (route) => {
     const manifest = await (await route.fetch()).json();
@@ -296,9 +296,13 @@ test('inspect the next twelve hours at a weather point', async ({
   await page.getByRole('button', { name: 'Pages' }).click();
   await page.getByRole('button', { name: 'Weather', exact: true }).click();
   const panel = page.getByRole('complementary', { name: 'Weather forecast' });
+  await page.locator('.canvas').click({ position: { x: 170, y: 180 } });
   await panel.getByText('Next 12 hours').click();
   const values = panel.getByRole('table').locator('tbody tr td:last-child');
   await expect(values).toHaveText(['13.0', 'Unavailable', '19.0', '22.0']);
+  await expect(panel.getByRole('table').locator('time')).toHaveText([
+    '31 Dec, 23:00 UTC', '1 Jan, 02:00 UTC', '1 Jan, 05:00 UTC', '1 Jan, 08:00 UTC',
+  ]);
   await panel.getByRole('table').scrollIntoViewIfNeeded();
   await captureChart(page, 'point-outlook-' + info.project.name);
   await panel.getByLabel('Viewing time').fill('15');

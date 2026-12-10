@@ -50,8 +50,7 @@
     grid = $state.raw<Grid>(),
     pressure = $state.raw<Overlay['pressure']>(),
     pressureError = $state(''),
-    error = $state(''),
-    opacity = $state(0.6);
+    error = $state('');
   const fieldGroups = [
     {
       name: 'Wind and air',
@@ -238,7 +237,7 @@
             run: layer?.run,
             stale,
             pressure,
-            opacity: opacity * (stale ? 0.55 : 1),
+            opacity: display.fieldOpacity * (stale ? 0.55 : 1),
           }
         : null,
     );
@@ -293,12 +292,14 @@
       )}
     </p>{/if}
   <label>
-    Overlay opacity<input
+    Overlay opacity · {Math.round(display.fieldOpacity * 100)}%<input
       type="range"
       min="0"
       max="1"
       step=".05"
-      bind:value={opacity}
+      value={display.fieldOpacity}
+      aria-valuetext={Math.round(display.fieldOpacity * 100) + '%'}
+      oninput={(event) => onchange({ fieldOpacity: event.currentTarget.valueAsNumber })}
     />
   </label>
   {#if grid?.north}<label>

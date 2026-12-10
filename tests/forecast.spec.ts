@@ -479,3 +479,24 @@ test('read magnitude and circular bearing scales on the chart', async ({
   expect(gradient).not.toBe(windGradient);
   await captureChart(page, 'bearing-scale-' + info.project.name);
 });
+
+test('retain weather field opacity separately for each workspace', async ({ page }, info) => {
+  await page.goto('/');
+  const opacity = page.getByRole('slider', { name: /Overlay opacity/ });
+  async function weatherIn(mode: string) {
+    await page.getByRole('navigation', { name: 'Workspace' })
+      .getByRole('button', { name: mode, exact: true }).click();
+    await page.getByRole('button', { name: 'Pages' }).click();
+    await page.getByRole('button', { name: 'Weather', exact: true }).click();
+  }
+  await weatherIn('Sail');
+  await opacity.fill('0.35');
+  await weatherIn('Anchor');
+  await expect(opacity).toHaveValue('0.6');
+  await opacity.fill('0.8');
+  await weatherIn('Sail');
+  await expect(opacity).toHaveValue('0.35');
+  await expect(opacity).toHaveAttribute('aria-valuetext', '35%');
+  await opacity.scrollIntoViewIfNeeded();
+  await captureChart(page, 'weather-opacity-' + info.project.name);
+});

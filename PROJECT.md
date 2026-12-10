@@ -723,3 +723,7 @@ When the selected voyage disappears after deletion or reload, History selects an
 ### Iteration 97 · jump to the end of the forecast
 
 Weather’s 48 h control selects the end of the forecast from any timeline position. The responsive regression jumps there from recorded history, checks the end limit and returns to live time. Four Chromium viewport checks passed, along with type checking, the production build and preview index verification. [Screenshots](evidence/iteration-97/)
+
+### Iteration 98 · weather opacity per workspace
+
+The weather field opacity control shows its percentage and retains its setting independently in Plan, Sail and Anchor during the session. The regression changes Sail and Anchor independently and returns to Sail. All four Chromium viewports passed, along with type checking, the production build and preview index verification. [Screenshots](evidence/iteration-98/)

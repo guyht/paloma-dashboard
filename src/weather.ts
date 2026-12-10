@@ -44,6 +44,7 @@ export interface WeatherDisplay {
   field: Field;
   satellite: boolean;
   satelliteOpacity: number;
+  fieldOpacity: number;
   lightning: boolean;
   arrows: boolean;
   isobars: boolean;
@@ -56,6 +57,7 @@ export function weatherDisplay(field: Field): WeatherDisplay {
     field,
     satellite: false,
     satelliteOpacity: 0.8,
+    fieldOpacity: 0.6,
     lightning: false,
     arrows: true,
     isobars: false,

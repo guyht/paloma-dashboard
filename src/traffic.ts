@@ -10,6 +10,7 @@ export interface Target {
   time: number;
   speed?: number;
   course?: number;
+  heading?: number;
 }
 const limit = 180000;
 export function recent(time: number, now: number) {
@@ -57,6 +58,7 @@ export function targetsFrom(
       time: fix.time,
       speed: motion('navigation.speedOverGround'),
       course: motion('navigation.courseOverGroundTrue'),
+      heading: motion('navigation.headingTrue'),
     });
   }
   return result;
@@ -86,12 +88,15 @@ export function relativeMotion(
     speed === undefined ||
     speed < 0 ||
     ownSpeed < 0 ||
-    ownCourse === undefined ||
-    course === undefined
+    (ownSpeed > 0 && ownCourse === undefined) ||
+    (speed > 0 && course === undefined)
   )
     return { range, bearing };
-  const vx = speed * Math.sin(course) - ownSpeed * Math.sin(ownCourse),
-    vy = speed * Math.cos(course) - ownSpeed * Math.cos(ownCourse);
+  // A zero-speed report contributes no velocity, even without a course.
+  const vx =
+    speed * Math.sin(course ?? 0) - ownSpeed * Math.sin(ownCourse ?? 0);
+  const vy =
+    speed * Math.cos(course ?? 0) - ownSpeed * Math.cos(ownCourse ?? 0);
   const square = vx * vx + vy * vy;
   if (square < 0.0001) return { range, bearing };
   const seconds = Math.max(0, -(east * vx + north * vy) / square);

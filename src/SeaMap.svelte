@@ -815,7 +815,9 @@
       marker
         .setLngLat(target.position)
         .setRotation(
-          motion === 'Moving' ? ((target.course ?? 0) * 180) / Math.PI : 0,
+          motion === 'Moving'
+            ? ((target.heading ?? target.course ?? 0) * 180) / Math.PI
+            : 0,
         )
         .addTo(map);
     }

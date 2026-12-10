@@ -39,6 +39,49 @@
         )
       : undefined,
   );
+  const readings = $derived(
+    target
+      ? [
+          ['Range', metrics ? (metrics.range / 1852).toFixed(2) + ' nm' : '—'],
+          [
+            'Bearing true',
+            metrics?.bearing === undefined
+              ? '—'
+              : (Math.round(metrics.bearing) % 360) + '°T',
+          ],
+          [
+            'CPA',
+            metrics?.cpa !== undefined
+              ? (metrics.cpa / 1852).toFixed(2) + ' nm'
+              : '—',
+          ],
+          [
+            'TCPA',
+            metrics?.seconds !== undefined
+              ? Math.round(metrics.seconds / 60) + ' min'
+              : '—',
+          ],
+          [
+            'Speed',
+            target.speed === undefined
+              ? '—'
+              : formatReading(target.speed, 'kn') + ' kn',
+          ],
+          [
+            'Course over ground',
+            target.course === undefined
+              ? '—'
+              : formatReading(target.course, '°T') + '°T',
+          ],
+          [
+            'True heading',
+            target.heading === undefined
+              ? '—'
+              : formatReading(target.heading, '°T') + '°T',
+          ],
+        ]
+      : [],
+  );
 </script>
 
 <aside class="traffic-panel" aria-label="AIS traffic">
@@ -76,7 +119,7 @@
         )} s ago
       </p>
       <dl>
-        {#each [['Range', metrics ? (metrics.range / 1852).toFixed(2) + ' nm' : '—'], ['Bearing true', metrics?.bearing === undefined ? '—' : (Math.round(metrics.bearing) % 360) + '°T'], ['CPA', metrics?.cpa !== undefined ? (metrics.cpa / 1852).toFixed(2) + ' nm' : '—'], ['TCPA', metrics?.seconds !== undefined ? Math.round(metrics.seconds / 60) + ' min' : '—'], ['Speed', formatReading(target.speed, 'kn') + ' kn'], ['Course', formatReading(target.course, '°T') + '°T']] as [name, value]}
+        {#each readings as [name, value]}
           <div>
             <dt>{name}</dt>
             <dd>{value}</dd>

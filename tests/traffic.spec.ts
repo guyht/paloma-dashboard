@@ -29,6 +29,25 @@ test('relative motion, passing targets and stale reports', () => {
     ),
   ).toEqual([]);
 });
+test('calculate approach with a stopped vessel and no reported course', () => {
+  const west = [0, 0] as [number, number];
+  const east = [0.01, 0] as [number, number];
+  for (const [own, target] of [
+    [
+      relativeMotion(west, east, 0, undefined, 5, 1.5 * Math.PI),
+      'stopped own boat',
+    ],
+    [
+      relativeMotion(west, east, 5, Math.PI / 2, 0, undefined),
+      'stopped contact',
+    ],
+  ] as const) {
+    expect(own.seconds, target).toBeCloseTo(222.39, 1);
+    expect(own.cpa, target).toBeCloseTo(0, 3);
+  }
+  expect(relativeMotion(west, east, 0, undefined, 1).cpa).toBeUndefined();
+  expect(relativeMotion(west, east, 0, undefined, 0).seconds).toBeUndefined();
+});
 test('inspect a crossing vessel on the live chart', async ({ page }, info) => {
   await page.goto('/');
   await page
@@ -79,14 +98,20 @@ test('retain AIS identity and distinguish a stop, missing course and stale posit
 
 test('update a chart contact from stationary to moving and withhold stale approach figures', async ({
   page,
-}) => {
+}, info) => {
   const context = 'vessels.urn:mrn:imo:mmsi:111222333';
   let publish:
-    ((offset: number, speed?: number, course?: number) => void) | undefined;
+    | ((
+        offset: number,
+        speed?: number,
+        course?: number,
+        heading?: number,
+      ) => void)
+    | undefined;
   await page.routeWebSocket('**/signalk/v1/stream*', (route) => {
     const upstream = route.connectToServer();
     upstream.onMessage((message) => route.send(message));
-    publish = (offset, speed, course) =>
+    publish = (offset, speed, course, heading) =>
       route.send(
         JSON.stringify({
           context,
@@ -95,6 +120,7 @@ test('update a chart contact from stationary to moving and withhold stale approa
               timestamp: new Date(Date.now() + offset).toISOString(),
               values: [
                 { path: 'name', value: 'Harbour tug' },
+                { path: 'navigation.headingTrue', value: heading ?? null },
                 { path: 'design.aisShipType', value: { name: 'Tug' } },
                 { path: 'communication.callsignVhf', value: 'TUG1' },
                 {
@@ -128,6 +154,21 @@ test('update a chart contact from stationary to moving and withhold stale approa
   await expect(marker).toHaveAttribute('data-motion', 'Stationary');
   publish!(-1000, 3);
   await expect(marker).toHaveAttribute('data-motion', 'Motion unknown');
-  publish!(0, 3, 1);
-  await expect(marker).toHaveAttribute('data-motion', 'Moving');
+  const heading = panel
+    .getByText('True heading', { exact: true })
+    .locator('..')
+    .locator('dd');
+  const course = panel
+    .getByText('Course over ground', { exact: true })
+    .locator('..')
+    .locator('dd');
+  publish!(-500, 3, Math.PI / 2, Math.PI);
+  await expect(heading).toHaveText('180°T');
+  await expect(course).toHaveText('90°T');
+  await expect(marker).toHaveAttribute('style', /rotateZ?\(180deg\)/);
+  await heading.scrollIntoViewIfNeeded();
+  await captureChart(page, 'ais-heading-' + info.project.name);
+  publish!(0, 3, Math.PI / 2);
+  await expect(heading).toHaveText('—');
+  await expect(marker).toHaveAttribute('style', /rotateZ?\(90deg\)/);
 });

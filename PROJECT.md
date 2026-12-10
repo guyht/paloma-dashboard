@@ -423,3 +423,15 @@ Pages → History shows the trips recorded on this device in the last seven days
 | [Saved tracks](evidence/iteration-36/track-list-desktop.png) | [Saved tracks](evidence/iteration-36/track-list-ipad-landscape.png) | [Saved tracks](evidence/iteration-36/track-list-ipad-portrait.png) | [Saved tracks](evidence/iteration-36/track-list-phone.png) |
 
 All 32 recording, timeline and track-management checks passed on the preview build across four Chromium layouts. The strict checker reported zero errors and warnings. The installed package displayed the chart and live vessel speed.
+
+### Iteration 37 · AIS heading and closest approach
+
+A moving AIS contact points along its fresh true heading, with course over ground as the fallback. The inspector shows both values so a skipper can see when the bow and direction of travel differ. Closest approach uses the reported ground velocities. A vessel reporting zero speed contributes zero velocity even when its course is missing.
+
+The browser regression injects an eastbound contact with its bow pointing south, checks both bearings and the chart rotation, then withdraws heading and checks the fallback. The motion checks cover a stopped own boat, a stopped contact, missing course on a moving vessel and two stationary vessels.
+
+| Desktop | iPad landscape | iPad portrait | Phone |
+|---|---|---|---|
+| [AIS heading](evidence/iteration-37/ais-heading-desktop.png) | [AIS heading](evidence/iteration-37/ais-heading-ipad-landscape.png) | [AIS heading](evidence/iteration-37/ais-heading-ipad-portrait.png) | [AIS heading](evidence/iteration-37/ais-heading-phone.png) |
+
+All 20 traffic checks passed across the four Chromium layouts. The combined traffic and compass run passed 28 checks. The strict checker reported zero errors and warnings, and the installed Signal K package displayed the chart and live speed.

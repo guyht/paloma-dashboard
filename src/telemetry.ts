@@ -122,6 +122,7 @@ export function connect(
                   'design.aisShipType',
                   'design.aisShipType.name',
                   'communication.callsignVhf',
+                  'navigation.headingTrue',
                   'navigation.position',
                   'navigation.speedOverGround',
                   'navigation.courseOverGroundTrue',

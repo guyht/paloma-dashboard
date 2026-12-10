@@ -62,6 +62,13 @@
     error = $state(''),
     forecastError = $state('');
   let marks = $state.raw<ReturnType<typeof waypointLocations>>(new Map());
+  const selectedRouteActive = $derived(activeRouteHref === '/resources/routes/' + id);
+  $effect(() => {
+    if (stopRequested && !activating && !selectedRouteActive) {
+      stopRequested = false;
+      activation = 'Stop cancelled. The selected route is no longer confirmed as active.';
+    }
+  });
   const editablePoints = $derived(routeCoordinates(routes[id]));
   const points = $derived(
     editablePoints && editablePoints.length >= 2 ? editablePoints : [],
@@ -401,20 +408,23 @@
     >
       Edit route
     </button>
-    {#if activeRouteHref === '/resources/routes/' + id}
+    {#if selectedRouteActive}
       <p>Route active</p>
       {#if stopRequested}
         <button disabled={activating} onclick={() => changeCourse(true)}>Confirm stop route</button>
         <button disabled={activating} onclick={() => (stopRequested = false)}>Keep following</button>
       {:else}
-        <button disabled={activating} onclick={() => (stopRequested = true)}>Stop following route</button>
+        <button disabled={activating} onclick={() => { activation = ''; stopRequested = true; }}>Stop following route</button>
       {/if}
     {:else}
       <button disabled={activating || !points.length} onclick={() => changeCourse()}>Activate route</button>
-    {/if}<span role="status">{activation}</span>{/if}
+    {/if}
+    <div role="status" class="course-status">{activation}</div>
+  {/if}
 </aside>
 
 <style>
+  .course-status:not(:empty) { margin-top: 0.6rem; }
   .passage-summary {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

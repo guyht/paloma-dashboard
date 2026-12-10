@@ -1155,3 +1155,9 @@ Eight Chromium scenarios passed across desktop, iPad landscape, iPad portrait an
 Waypoints cancels a pending clear when a live course update can no longer confirm the selected waypoint as the active destination. A status message explains the cancellation. If the original waypoint becomes active again, the operator must select Clear destination again. Confirmation also rechecks the provider immediately before issuing the request.
 
 The older full review exposed the background-poll race. The regression now independently exercises a change before confirmation and one discovered by the final read. Neither scenario issued a clear command. Eight targeted Chromium checks passed across the four layouts, including marine unit and position validation. Strict checks and installed-package offline/reconnect passed. The pinned WebKit binary download still returned HTTP 403. [Screenshots](evidence/iteration-193/)
+
+### Iteration 194 · pending route stops
+
+Passage cancels a pending stop confirmation when the selected route loses its active status. If it becomes active again, stopping it requires a fresh request. The cancellation message appears below the controls. A subsequent confirmed stop still works for an active route with incomplete saved geometry.
+
+All four Chromium layouts passed the route-change scenario with zero stop commands during cancellation and one after the fresh confirmation. Strict checks and the installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-194/)

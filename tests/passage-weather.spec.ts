@@ -706,6 +706,17 @@ test('stop a confirmed active route when its saved geometry is unusable', async 
   expect(stops).toBe(0);
   await panel.getByRole('button', { name: 'Stop following route' }).click();
   const confirm = panel.getByRole('button', { name: 'Confirm stop route' });
+  active = false;
+  const cancelled = panel.getByText('Stop cancelled. The selected route is no longer confirmed as active.');
+  await expect(cancelled).toBeVisible({ timeout: 15000 });
+  await cancelled.scrollIntoViewIfNeeded();
+  await captureChart(page, 'route-stop-cancelled-' + info.project.name);
+  active = true;
+  const stop = panel.getByRole('button', { name: 'Stop following route' });
+  await expect(stop).toBeVisible({ timeout: 15000 });
+  await expect(confirm).toHaveCount(0);
+  expect(stops).toBe(0);
+  await stop.click();
   await confirm.scrollIntoViewIfNeeded();
   await captureChart(page, 'incomplete-active-route-' + info.project.name);
   await confirm.click();

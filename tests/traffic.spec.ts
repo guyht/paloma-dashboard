@@ -39,6 +39,26 @@ test('sort AIS contacts by approach or range with stale reports last', () => {
     ),
   ).toBe(true);
 });
+test('calculate signed range rate along the line between vessels', () => {
+  const own: [number, number] = [0, 0];
+  const east: [number, number] = [0.01, 0];
+  expect(
+    relativeMotion(own, east, 2, Math.PI / 2, 3, 1.5 * Math.PI).rangeRate,
+  ).toBeCloseTo(-5);
+  expect(
+    relativeMotion(own, east, 2, Math.PI / 2, 3, Math.PI / 2).rangeRate,
+  ).toBeCloseTo(1);
+  expect(relativeMotion(own, east, 0, undefined, 5, 0).rangeRate).toBeCloseTo(
+    0,
+  );
+  expect(relativeMotion(own, east, 0, undefined, 0).rangeRate).toBe(0);
+  expect(
+    relativeMotion(own, own, 0, undefined, 3, 0).rangeRate,
+  ).toBeUndefined();
+  expect(
+    relativeMotion(own, east, 2, undefined, 3, 0).rangeRate,
+  ).toBeUndefined();
+});
 test('project moving contacts along course over ground at the chosen duration', () => {
   const contact = {
     id: 'east',
@@ -116,6 +136,13 @@ test('inspect a crossing vessel on the live chart', async ({ page }, info) => {
   await expect(panel.locator('dd').first()).toContainText('nm');
   await expect(panel).toContainText('MMSI 999000001');
   await expect(panel).toContainText('Bearing true');
+  const trend = panel
+    .getByText('Range trend', { exact: true })
+    .locator('..')
+    .locator('dd');
+  await expect(trend).toHaveText(/(?:Closing|Opening|Steady) · \d+\.\d kn/);
+  await trend.scrollIntoViewIfNeeded();
+  await captureChart(page, 'range-trend-' + info.project.name);
   await expect(panel).toContainText(/Position \d+ s ago/);
   await expect(
     page.getByRole('button', { name: 'Inspect Crossing simulator' }),
@@ -224,6 +251,9 @@ test('update a chart contact from stationary to moving and withhold stale approa
   await expect(panel).toContainText('Tug · TUG1 · MMSI 111222333');
   await expect(
     panel.getByText('CPA', { exact: true }).locator('..').locator('dd'),
+  ).toHaveText('—');
+  await expect(
+    panel.getByText('Range trend', { exact: true }).locator('..').locator('dd'),
   ).toHaveText('—');
   publish!(-2000, 0);
   await expect(marker).toHaveAttribute('data-motion', 'Stationary');

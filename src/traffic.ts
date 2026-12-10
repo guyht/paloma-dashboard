@@ -125,12 +125,16 @@ export function relativeMotion(
   const vy =
     speed * Math.cos(course ?? 0) - ownSpeed * Math.cos(ownCourse ?? 0);
   const square = vx * vx + vy * vy;
-  if (square < 0.0001) return { range, bearing };
-  const seconds = Math.max(0, -(east * vx + north * vy) / square);
+  const radialProduct = east * vx + north * vy;
+  // Positive range rate means the two vessels are getting farther apart.
+  const rangeRate = range > 0 ? radialProduct / range : undefined;
+  if (square < 0.0001) return { range, bearing, rangeRate };
+  const seconds = Math.max(0, -radialProduct / square);
   return {
     range,
     bearing,
     seconds,
+    rangeRate,
     cpa: Math.hypot(east + vx * seconds, north + vy * seconds),
   };
 }

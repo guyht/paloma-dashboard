@@ -459,3 +459,15 @@ The comparison regression covers an approaching vessel, a nearer receding vessel
 | [Traffic list](evidence/iteration-39/traffic-list-desktop.png) | [Traffic list](evidence/iteration-39/traffic-list-ipad-landscape.png) | [Traffic list](evidence/iteration-39/traffic-list-ipad-portrait.png) | [Traffic list](evidence/iteration-39/traffic-list-phone.png) |
 
 All 28 traffic checks passed across four Chromium profiles. The strict checker reported zero errors and warnings, and the installed package rendered the coastline and live vessel speed.
+
+### Iteration 40 · AIS range trend
+
+The selected traffic contact shows how quickly its range is closing or opening. The calculation projects the two vessels’ relative ground velocity onto the line between them. A crosswise pass can show steady range at that instant even while both vessels are moving. Rates rounding to 0.0 kn read “Steady”. The reading clears if either fix or the required motion is unavailable, or if the reported positions coincide.
+
+The regression covers opposing, overtaking, crosswise and stationary motion, missing course, coincident positions and a stale AIS report.
+
+| Desktop | iPad landscape | iPad portrait | Phone |
+|---|---|---|---|
+| [Range trend](evidence/iteration-40/range-trend-desktop.png) | [Range trend](evidence/iteration-40/range-trend-ipad-landscape.png) | [Range trend](evidence/iteration-40/range-trend-ipad-portrait.png) | [Range trend](evidence/iteration-40/range-trend-phone.png) |
+
+The 32 traffic checks passed across four Chromium layouts. The strict checker reported zero errors and warnings, and the installed Signal K package displayed the coastline and live vessel speed.

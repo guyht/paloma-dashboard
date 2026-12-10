@@ -46,10 +46,17 @@
         : seconds < 60
           ? '<1 min'
           : Math.round(seconds / 60) + ' min';
+  function rangeTrend(rate: number | undefined) {
+    if (rate === undefined) return '—';
+    const knots = formatReading(Math.abs(rate), 'kn');
+    if (knots === '0.0') return 'Steady · 0.0 kn';
+    return (rate < 0 ? 'Closing' : 'Opening') + ' · ' + knots + ' kn';
+  }
   const readings = $derived(
     target
       ? [
           ['Range', nauticalMiles(metrics?.range)],
+          ['Range trend', rangeTrend(metrics?.rangeRate)],
           [
             'Bearing true',
             metrics?.bearing === undefined

@@ -106,6 +106,12 @@
   }
   const editor = new RouteEditor();
   let planPanel = $state<ReturnType<typeof PlanPanel>>();
+  async function planRoute(name: string, points: Point[]) {
+    openPage('Chart');
+    mode = 'Plan';
+    await tick();
+    planPanel?.startRouteDraft(name, points);
+  }
   let snapMarks = $state.raw<RouteSnapMark[]>([]);
   const draftKey =
     'paloma-route-draft-v1:' + location.pathname.replace(/\/$/, '');
@@ -397,12 +403,7 @@
               }}
               {vessel}
               {storageError}
-              onplan={async (name, points) => {
-                openPage('Chart');
-                mode = 'Plan';
-                await tick();
-                planPanel?.planTrack(name, points);
-              }}
+              onplan={planRoute}
               ontrack={(rows, index) => {
                 replay = rows;
                 cursor = index;
@@ -439,6 +440,7 @@
           onpickrequest={(handler) => (pickWaypoint = handler)}
           onfitradius={() => seaMap.fitWaypointRadius()}
           onmark={(p, radius) => { inspectedMark = p; inspectedRadius = radius; }}
+          onplan={planRoute}
           onappend={(p) => {
             editor.operation = 'append';
             editor.place(p);

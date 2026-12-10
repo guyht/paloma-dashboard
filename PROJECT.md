@@ -895,3 +895,7 @@ Scrubbing back from Weather retains the lightning selection and chooses the late
 ### Iteration 140 · air temperature, sea temperature and cloud cover
 
 The coastal simulator serves three additional forecast fields at three-hour intervals through 48 hours. The layer selector and chart legend share field names. All 51 new frames were fetched from the running preview and checked for grid size and value range. Sixteen focused Chromium checks passed across desktop, iPad landscape, iPad portrait and phone, including missing-feed handling, forecast scrubbing and chart scales. Type checking and the production build passed. [Screenshots](evidence/iteration-140/)
+
+### Iteration 141 · plot a course to a saved waypoint
+
+Waypoints can open a two-point route draft from the vessel's current fix to a saved mark. The action requires a fresh position and a nonzero leg. The existing draft confirmation and route editor are shared with recorded-track planning. Eight simulator-backed Chromium checks passed across the four layouts, covering draft replacement, keeping edits and saving the coordinates. Type checking, production build and preview verification passed. [Screenshots](evidence/iteration-141/)

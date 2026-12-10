@@ -338,3 +338,48 @@ test('recover the saved waypoint list in place after a provider outage', async (
   ).toBeVisible();
   await expect(retry).toHaveCount(0);
 });
+
+test('plot a course from the current fix to a saved waypoint', async ({ page, request }, info) => {
+  const id = randomUUID();
+  const url = '/signalk/v2/api/resources/waypoints/' + id;
+  const destination = [-79.92, 9.36];
+  const mark = {
+    name: 'West anchorage',
+    feature: { type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: destination } },
+  };
+  expect((await request.put(url, { data: mark })).ok()).toBe(true);
+  let routeUrl: string | undefined;
+  try {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Plan', exact: true }).click();
+    const editor = page.getByRole('complementary', { name: 'Route editor' });
+    await editor.getByLabel('Route name').fill('Existing draft');
+    async function plot() {
+      await page.getByRole('button', { name: 'Pages', exact: true }).click();
+      await page.getByRole('button', { name: 'Waypoints', exact: true }).click();
+      await page.getByRole('combobox', { name: 'Saved waypoint', exact: true }).selectOption(id);
+      await page.getByRole('button', { name: 'Plot a course here' }).click();
+    }
+    await plot();
+    const dialog = page.getByRole('dialog', { name: 'Discard route edits' });
+    await dialog.getByRole('button', { name: 'Keep editing' }).click();
+    await expect(editor.getByLabel('Route name')).toHaveValue('Existing draft');
+    await plot();
+    await dialog.getByRole('button', { name: 'Discard changes' }).click();
+    await expect(editor.getByLabel('Route name')).toHaveValue('To West anchorage');
+    await expect(editor).toContainText('2 points');
+    await captureChart(page, 'waypoint-course-' + info.project.name);
+    await editor.getByRole('button', { name: 'Save route', exact: true }).click();
+    await expect(editor.getByText('Route saved', { exact: true })).toBeVisible();
+    routeUrl = '/signalk/v2/api/resources/routes/' + await editor.getByLabel('Saved routes').inputValue();
+    const saved = await (await request.get(routeUrl)).json();
+    const [origin, end] = saved.feature.geometry.coordinates;
+    const fix = await (await request.get('/signalk/v1/api/vessels/self/navigation/position')).json();
+    expect(origin[0]).toBeCloseTo(fix.value.longitude, 2);
+    expect(origin[1]).toBeCloseTo(fix.value.latitude, 2);
+    expect(end).toEqual(destination);
+  } finally {
+    if (routeUrl) await request.delete(routeUrl);
+    await request.delete(url);
+  }
+});

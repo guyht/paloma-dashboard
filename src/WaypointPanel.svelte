@@ -25,6 +25,7 @@
     onfitradius,
     onpickrequest,
     onappend,
+    onplan,
   }: {
     own?: Point;
     course: Course | null;
@@ -34,6 +35,7 @@
     onpickrequest: (handler?: (p: Point) => void) => void;
     onmark: (p: Point | undefined, radius?: number) => void;
     onappend: (p: Point) => void;
+    onplan: (name: string, points: Point[]) => void;
   } = $props();
   let catalogueFailed = $state(false);
   let requestedRadius = $state<number>();
@@ -317,6 +319,12 @@
       >
         Export GPX
       </button>
+      <button
+        disabled={busy || !distance?.nm}
+        onclick={() => {
+          if (own && point && distance?.nm) onplan('To ' + resource.name, [own, point]);
+        }}
+      >Plot a course here</button>
       <button onclick={() => onappend(point!)} disabled={busy}>
         Add to route
       </button>

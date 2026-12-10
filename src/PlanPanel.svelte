@@ -71,7 +71,7 @@
     if (editor.dirty) pending = apply;
     else apply();
   }
-  export function planTrack(name: string, points: Point[]) {
+  export function startRouteDraft(name: string, points: Point[]) {
     replaceDraft(() => {
       editor.load();
       requestedGroup = 0;

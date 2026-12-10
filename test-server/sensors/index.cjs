@@ -42,7 +42,10 @@ module.exports = (app) => {
   }
   return {
     id,
-    registerWithRouter: require('./weather.cjs'),
+    registerWithRouter(router) {
+      require('./weather.cjs')(router);
+      require('./tides.cjs')(router);
+    },
     name: 'Paloma bench inputs',
     description: 'Simulated sounder and house voltage',
     schema: { type: 'object', properties: {} },

@@ -199,3 +199,13 @@ The live instrument rail plots true wind, apparent wind, boat speed over ground 
 | [Instruments](evidence/iteration-16/instrument-trends-desktop.png) | [Instruments](evidence/iteration-16/instrument-trends-ipad-landscape.png) | [Instruments](evidence/iteration-16/instrument-trends-ipad-portrait.png) | [Instruments](evidence/iteration-16/instrument-trends-phone.png) |
 
 The latest package installed on the bench Signal K server and rendered the coastline and vessel speed. All 24 focused Chromium cases passed on that build, covering the instrument window, missing readings, recording, replay and track management across all four sizes. The trend screenshots include a scripted true-wind sequence and simulator data on the other channels.
+
+### Iteration 17 · tide height and estimated keel clearance
+
+Pages → Tides shows the station prediction at the current time, its hourly rate of change, the upcoming extremes and an estimate of the depth below keel at the next low. The estimate adds the predicted change in water height to the live below-keel reading. It requires a fresh vessel fix in the station area, a fresh sounder reading and a prediction spanning the current time. Heights and extremes must use the same station, datum and units. The curve breaks across gaps over one hour.
+
+| Desktop | iPad landscape | iPad portrait | Phone |
+|---|---|---|---|
+| [Tides](evidence/iteration-17/tides-desktop.png) | [Tides](evidence/iteration-17/tides-ipad-landscape.png) | [Tides](evidence/iteration-17/tides-ipad-portrait.png) | [Tides](evidence/iteration-17/tides-phone.png) |
+
+Compared with the tide reference, the panel shares the screen with the chart and moves below it on portrait screens. The four screenshots come from the running preview with the Colón simulator station. The packaged application uses the configured tide provider. The focused tide and forecast run passed all 28 Chromium cases, including checks against the simulator HTTP endpoints. Checks covered interpolation, out-of-range and missing data, inconsistent datums and withdrawal of the clearance estimate when the sounder stopped supplying depth.

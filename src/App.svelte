@@ -362,7 +362,11 @@
             page = 'Chart';
           }}
         />
-      {:else if page === 'Tides'}<TidePanel {position} />
+      {:else if page === 'Tides'}<TidePanel
+          position={fresh(positionPath) ? position : undefined}
+          {now}
+          depth={currentNumber('environment.depth.belowKeel')}
+        />
       {:else if page === 'Passage'}<PassagePanel />
       {:else if mode === 'Plan'}<PlanPanel
           {editor}

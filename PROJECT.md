@@ -275,3 +275,13 @@ Fifteen Chromium checks passed across the connected helm, chart fallback and rot
 | Desktop | iPad landscape after rotation | iPad portrait after rotation | Phone landscape after rotation |
 |---|---|---|---|
 | [Connected helm](evidence/iteration-23/desktop.png) | [Plan](evidence/iteration-23/ipad-landscape.png) | [Plan](evidence/iteration-23/ipad-portrait.png) | [Plan](evidence/iteration-23/phone-landscape.png) |
+
+### Iteration 24 · edit chart measurements
+
+Choose Measure and place two points to read their distance in nautical miles and initial true bearing. Move start and Move end reposition either point while retaining the other. Reset clears both and keeps the tool open. With the map canvas focused, Enter or Space places the next point at the chart centre and Escape closes Measure. A measurement across the date line draws the shorter longitude interval.
+
+| Desktop | iPad landscape | iPad portrait | Phone |
+|---|---|---|---|
+| [Measurement](evidence/iteration-24/measure-desktop.png) | [Measurement](evidence/iteration-24/measure-ipad-landscape.png) | [Measurement](evidence/iteration-24/measure-ipad-portrait.png) | [Measurement](evidence/iteration-24/measure-phone.png) |
+
+All 24 chart-tool and route checks passed. Four additional endpoint checks exercised pointer or touch placement and keyboard controls across the Chromium layouts. The production package installed and rendered on the isolated Signal K bench.

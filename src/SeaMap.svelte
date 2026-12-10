@@ -143,7 +143,19 @@
   });
   let prediction = $state(true);
   let measuring = $state(false),
-    measurement = $state<Point[]>([]);
+    measurement = $state<Point[]>([]),
+    movingEndpoint = $state<'start' | 'end'>();
+  function resetMeasure() {
+    measurement = [];
+    movingEndpoint = undefined;
+  }
+  function placeEndpoint(point: Point) {
+    if (movingEndpoint === 'start') measurement = [point, measurement[1]];
+    else if (movingEndpoint === 'end' || measurement.length === 1)
+      measurement = [measurement[0], point];
+    else measurement = [point];
+    movingEndpoint = undefined;
+  }
   const measured = $derived(
     measurement.length === 2 ? leg(measurement[0], measurement[1]) : null,
   );
@@ -218,6 +230,9 @@
       );
     }
   }
+  function nearLongitude(longitude: number, reference: number) {
+    return longitude + 360 * Math.round((reference - longitude) / 360);
+  }
   export function recenter() {
     if (!position || !map) return;
     following = true;
@@ -263,6 +278,21 @@
         if ('sourceId' in event && event.sourceId === 'local-chart')
           error = 'Local chart tile unavailable';
       });
+      chart.getCanvas().addEventListener(
+        'keydown',
+        (event) => {
+          if (!measuring || onmarkpick) return;
+          if (event.key === 'Escape') {
+            measuring = false;
+            resetMeasure();
+          } else if (event.key === 'Enter' || event.key === ' ') {
+            const center = chart.getCenter().wrap();
+            placeEndpoint([center.lng, center.lat]);
+          } else return;
+          event.preventDefault();
+        },
+        { signal: abort.signal },
+      );
       chart.on('click', (event) => {
         if (onmarkpick) {
           onmarkpick([event.lngLat.wrap().lng, event.lngLat.lat]);
@@ -270,7 +300,7 @@
         }
         if (measuring) {
           const p: Point = [event.lngLat.wrap().lng, event.lngLat.lat];
-          measurement = measurement.length === 1 ? [measurement[0], p] : [p];
+          placeEndpoint(p);
           return;
         }
         if (weather) {
@@ -380,7 +410,7 @@
     const bounds = new LngLatBounds();
     let previous = points[0][0];
     for (const [lon, lat] of points) {
-      const wrapped = lon + 360 * Math.round((previous - lon) / 360);
+      const wrapped = nearLongitude(lon, previous);
       bounds.extend([wrapped, lat]);
       previous = wrapped;
     }
@@ -467,7 +497,7 @@
     for (let index = 0; index < points.length - 1; index++) {
       const start = points[index],
         end = points[index + 1];
-      const longitude = end[0] + 360 * Math.round((start[0] - end[0]) / 360);
+      const longitude = nearLongitude(end[0], start[0]);
       features.push({
         type: 'Feature',
         properties: { index },
@@ -574,7 +604,13 @@
       features.push({
         type: 'Feature',
         properties: {},
-        geometry: { type: 'LineString', coordinates: pts.map((p) => [...p]) },
+        geometry: {
+          type: 'LineString',
+          coordinates: [
+            pts[0],
+            [nearLongitude(pts[1][0], pts[0][0]), pts[1][1]],
+          ],
+        },
       });
     map
       .getSource<GeoJSONSource>('measure')
@@ -838,20 +874,43 @@
     aria-label="Measure distance and bearing"
     onclick={() => {
       measuring = !measuring;
-      measurement = [];
+      resetMeasure();
     }}
   >
     Measure
   </button>
-  {#if measuring}<div class="measure-result" role="status">
-      {measured
-        ? measured.nm.toFixed(2) +
-          ' nm · ' +
-          Math.round(measured.bearing) +
-          '°T'
-        : measurement.length
-          ? 'Tap end point'
-          : 'Tap start point'}
+  {#if measuring}<div class="measure-result">
+      <div role="status">
+        {movingEndpoint
+          ? 'Tap new ' + movingEndpoint + ' point'
+          : measured
+            ? measured.nm.toFixed(2) +
+              ' nm · ' +
+              (Math.round(measured.bearing) % 360) +
+              '°T'
+            : measurement.length
+              ? 'Tap end point'
+              : 'Tap start point'}
+      </div>
+      {#if measurement.length}
+        <div class="measure-actions">
+          {#if measured}
+            <button
+              aria-pressed={movingEndpoint === 'start'}
+              onclick={() => (movingEndpoint = 'start')}
+            >
+              Move start
+            </button>
+            <button
+              aria-pressed={movingEndpoint === 'end'}
+              onclick={() => (movingEndpoint = 'end')}
+            >
+              Move end
+            </button>
+          {/if}
+          <button onclick={resetMeasure}>Reset</button>
+        </div>
+      {/if}
     </div>{/if}
   <button
     class="center"

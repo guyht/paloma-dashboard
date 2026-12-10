@@ -625,6 +625,25 @@ header {
 }
 .measure-result {
   right: 82px;
+  max-width: calc(100% - 92px);
+}
+.measure-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 5px;
+}
+.measure-actions button {
+  min-height: 40px;
+  padding: 4px 8px;
+  border: 1px solid #819497;
+  border-radius: 5px;
+  color: inherit;
+  background: transparent;
+}
+.measure-actions button[aria-pressed='true'] {
+  background: #d6efeb;
+  color: #162a2e;
 }
 .plan-panel dl div {
   display: flex;

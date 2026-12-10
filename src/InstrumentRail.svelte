@@ -11,7 +11,7 @@
   } from './telemetry';
   import InstrumentTrend from './InstrumentTrend.svelte';
   import { trendPath, type Trends } from './instrument-trends';
-  import { formatTrueBearing, waypointTravelSeconds } from './navigation';
+  import { formatLegDistance, formatTrueBearing, waypointTravelSeconds } from './navigation';
   import { leg } from './routes.svelte';
   import type { Course } from './course';
   import type { Point } from './traffic';
@@ -98,7 +98,7 @@
     <section class="next-waypoint" aria-label="Next waypoint">
       <h2>{course?.nextName || 'Next waypoint'}</h2>
       {#if nextLeg}
-        <b>{nextLeg.nm.toFixed(2)} nm</b>
+        <b>{formatLegDistance(nextLeg.nm)}</b>
         <span>
           {nextLeg.nm > 0
             ? formatTrueBearing(nextLeg.bearing)

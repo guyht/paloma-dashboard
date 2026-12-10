@@ -24,6 +24,12 @@ test('equivalent date-line and polar coordinates have no leg bearing', () => {
   expect(formatLeg(leg([179.99, 0], [-179.99, 0]))).toBe('1.20 nm · 090° T');
 });
 
+test('retain nonzero range and bearing at close quarters', () => {
+  expect(formatLeg({ nm: 5 / 1852, bearing: 90 })).toBe('5 m · 090° T');
+  expect(formatLeg({ nm: 0.25 / 1852, bearing: 0 })).toBe('<1 m · 000° T');
+  expect(formatLeg({ nm: 0.01, bearing: 120 })).toBe('0.01 nm · 120° T');
+});
+
 test('six-minute course predictor respects units and crosses the date line', () => {
   const end = projectCourse([179.999, 0], 1852 / 3600, Math.PI / 2, 360)!;
   expect(end[0]).toBeCloseTo(180.000666, 5);

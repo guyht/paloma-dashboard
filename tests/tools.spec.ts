@@ -11,7 +11,7 @@ test('measure the chart, inspect house voltage and persist night display', async
   page,
 }) => {
   await page.goto('/');
-  await expect(page.locator('.chart')).toHaveAttribute('data-ready', 'true');
+  await expect(page.locator('.chart')).toHaveAttribute('data-ready', 'true', { timeout: 15000 });
   await page
     .getByRole('button', { name: 'Measure distance and bearing' })
     .click();
@@ -33,7 +33,7 @@ test('adjust either end of a chart measurement and reset it', async ({
   page,
 }, info) => {
   await page.goto('/');
-  await expect(page.locator('.chart')).toHaveAttribute('data-ready', 'true');
+  await expect(page.locator('.chart')).toHaveAttribute('data-ready', 'true', { timeout: 15000 });
   const toggle = page.getByRole('button', {
     name: 'Measure distance and bearing',
   });
@@ -223,4 +223,22 @@ test('read signed house power, bank temperature and consumed charge with their u
   await expect(panel.getByText('21 °C', { exact: true })).toBeVisible();
   await bank.scrollIntoViewIfNeeded();
   await captureChart(page, 'house-readings-' + info.project.name);
+});
+
+test('read a short chart measurement in metres', async ({ page }, info) => {
+  await page.goto('/');
+  await expect(page.locator('.chart')).toHaveAttribute('data-ready', 'true', { timeout: 15000 });
+  const zoom = page.getByRole('button', { name: 'Zoom in', exact: true });
+  for (let i = 0; i < 9; i++) await zoom.click({ delay: 300 });
+  await page.getByRole('button', { name: 'Measure distance and bearing' }).click();
+  const canvas = page.locator('canvas.maplibregl-canvas');
+  const bounds = (await canvas.boundingBox())!;
+  const point = { x: Math.round(bounds.width * .4), y: Math.round(bounds.height * .56) };
+  const place = (x: number) => info.project.use.hasTouch
+    ? canvas.tap({ position: { ...point, x } })
+    : canvas.click({ position: { ...point, x } });
+  await place(point.x);
+  await place(point.x + 12);
+  await expect(page.locator('.measure-result [role=status]')).toHaveText(/^(?:<1|[1-9]\d?) m · 090° T$/);
+  await captureChart(page, 'short-range-' + info.project.name);
 });

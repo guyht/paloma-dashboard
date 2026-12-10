@@ -17,8 +17,16 @@ export function formatTrueBearing(degrees: number): string {
   return String(normalized).padStart(3, '0') + '° T';
 }
 
+export function formatLegDistance(nm: number): string {
+  if (nm > 0 && nm < 0.01) {
+    const metres = nm * 1852;
+    return metres < 1 ? '<1 m' : Math.round(metres) + ' m';
+  }
+  return nm.toFixed(2) + ' nm';
+}
+
 export function formatLeg({ nm, bearing }: { nm: number; bearing: number }): string {
-  const distance = nm.toFixed(2) + ' nm';
+  const distance = formatLegDistance(nm);
   return nm > 0 ? distance + ' · ' + formatTrueBearing(bearing) : distance;
 }
 

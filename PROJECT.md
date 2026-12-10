@@ -1131,3 +1131,9 @@ Four Chromium checks covered negative power, kelvin conversion, signed amp-hours
 Vessel systems labels water production, fuel consumption, hours run and equipment state. Watermaker and generator sessions show their reported state and amount in litres; the raw session object remains available in the fields disclosure. Electrical generator readings and pump switch states also appear when present. Sensors retains the original searchable paths and sources.
 
 Eight Chromium checks passed across the four layouts, covering equipment readouts, zero fuel use, an off pump, session details and sensor search. Strict checking and installed-package offline/reconnect verification passed. [Screenshots](evidence/iteration-189/)
+
+### Iteration 190 · short chart distances and ruler gestures
+
+The chart ruler, route legs and next-waypoint card show metres for positive distances under 0.01 nautical miles, including a sub-metre indication. Coincident points still have no bearing. The active ruler reserves double taps for placing points, so tapping two nearby positions leaves the chart at its chosen zoom.
+
+All 12 targeted Chromium cases passed across desktop, iPad landscape, iPad portrait and phone, including a desktop rerun after the chart exceeded the initial five-second startup wait. The initial portrait and phone cases reproduced the double-tap conflict. Both passed after the gesture change. Strict checks and installed-package offline/reconnect verification passed. [Screenshots](evidence/iteration-190/)

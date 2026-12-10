@@ -675,10 +675,10 @@
     }
     framedTrip = start;
   });
-  // Consecutive taps in the route editor place or select points on a fixed chart.
+  // Route editing and measuring both use consecutive taps to place points.
   $effect(() => {
     if (!map) return;
-    if (planning) map.doubleClickZoom.disable();
+    if (planning || measuring) map.doubleClickZoom.disable();
     else map.doubleClickZoom.enable();
   });
   $effect(() => {

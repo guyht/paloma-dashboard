@@ -979,3 +979,7 @@ The bench plugin publishes air temperature, water temperature and outside relati
 ### Iteration 161 · two-row portrait instrument strip
 
 Phone and portrait iPad start with eight navigation readings in two rows. The Sensors button switches the strip to heading, wave height and climate. Desktop and landscape iPad show the grouped rail. Four Chromium profiles passed the instrument check, including touch switching and retaining the selected page across rotation on the two portrait layouts. Type checking and production build passed. [Screenshots](evidence/iteration-161/)
+
+### Iteration 162 · battery charge and solar controllers
+
+House power shows battery charge and the reported watts for each solar controller. The portrait strip exposes these readings on Sensors. The power test exercises two controllers, zero output and an invalid battery percentage. It passed across all four Chromium layouts after the final grouping change. Type checking and production build passed. Separate live preview checks verified a simulated 100% charge, 108 W deck controller, and preserved route and waypoint catalogues. [Live preview screenshots](evidence/iteration-162/)

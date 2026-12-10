@@ -22,7 +22,7 @@ HELM_TEST_BROWSER=webkit HELM_EVIDENCE=evidence/webkit npm test -- helm.spec.ts 
 
 The rotation check plots a route using touch, turns the viewport, selects a waypoint and checks that the route survives the return to its original orientation. Screenshot names include the WebKit suffix when selected.
 
-Playwright starts the upstream Signal K server with the voyage simulator on port 3003 and a separate production-build preview on 5176. Test output goes to dist-test so verification can run alongside the live preview. To navigate manually, run `npm --prefix test-server start` and `npm run dev` in separate terminals (development port 5173). The Vite proxy serves same-origin HTTP and WebSocket traffic. For a two-contact traffic scenario, start the manual server with `PALOMA_MOORED_CONTACT=1 npm --prefix test-server start`. This adds a moored harbour launch alongside the moving crossing vessel. The manual server defaults to port 3001. Each fresh server uses a temporary voyage configuration.
+Playwright starts the upstream Signal K server with the voyage simulator on port 3003 and a separate production-build preview on 5176. Test output goes to dist-test so verification can run alongside the live preview. To navigate manually, run `npm --prefix test-server start` and `npm run dev` in separate terminals (development port 5173). The Vite proxy serves same-origin HTTP and WebSocket traffic. For a two-contact traffic scenario, start the manual server with `PALOMA_MOORED_CONTACT=1 npm --prefix test-server start`. This adds a moored harbour launch alongside the moving crossing vessel. Set `PALOMA_POWER_SENSORS=1` to publish a 100% house battery and a deck solar controller producing 108 W. The manual server defaults to port 3001. Each fresh server uses a temporary voyage configuration.
 
 The test server includes the upstream charts plugin and a local raster overview of Colón, Panama. The MBTiles fixture uses public-domain Natural Earth land from world-atlas 2.0.2, clipped to 81°W–79°W and 8.8°N–10.2°N and rasterized with GDAL. It covers zooms 7–10 and contains coastline only. The voyage simulator supplies speed and wind. The bench sensor plugin supplies 8.2 m depth below keel, 28.2 V house voltage, 24.8 °C outside air, 34.4 °C water and 69% relative humidity. The scenario deliberately omits battery current to exercise the missing-reading state.
 
@@ -42,7 +42,7 @@ The application lives in src, the simulator scenario in test-server/scenario, an
 
 ## Helm workspaces
 
-The Instruments rail displays **Climate** when the vessel reports an outside air temperature, water temperature, or outside humidity. Temperatures are in Celsius and humidity is a percentage. History uses the same units for recorded readings. On phone and portrait iPad, the docked strip opens on **Navigation**. Tap **Sensors** for climate, true heading and wave height.
+The Instruments rail displays **Climate** when the vessel reports an outside air temperature, water temperature, or outside humidity. Temperatures are in Celsius and humidity is a percentage. History uses the same units for recorded readings. On phone and portrait iPad, the docked strip opens on **Navigation**. Tap **Sensors** for climate, true heading, wave height, battery charge and individual solar controller outputs.
 
 If an armed anchor watch loses its position fix, open **Check GPS** in the watch band to see the Signal K connection, last valid coordinates, fix age and reported satellite count. The watch stays armed while current distance is unavailable.
 

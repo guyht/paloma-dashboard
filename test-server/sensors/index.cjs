@@ -69,6 +69,10 @@ module.exports = (app) => {
             { path: 'environment.water.temperature', value: 307.55 },
             { path: 'environment.outside.relativeHumidity', value: 0.69 },
             { path: 'electrical.batteries.house.voltage', value: 28.2 },
+            ...(process.env.PALOMA_POWER_SENSORS === '1' ? [
+              { path: 'electrical.batteries.house.capacity.stateOfCharge', value: 1 },
+              { path: 'electrical.solar.deck.power', value: 108 },
+            ] : []),
           ],
         },
       ],

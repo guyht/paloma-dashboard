@@ -1,6 +1,7 @@
 <script lang="ts">
   import {
     crossTrackPaths,
+    houseChargePath,
     visibleInstrumentGroups,
     formatReading,
     type Samples,
@@ -135,7 +136,7 @@
                 ? trendPath(trends[path], now)
                 : ''}
             <article data-path={path} class:secondary-reading={group.title === 'Climate' ||
-              path === 'navigation.headingTrue' || path === 'environment.water.waves.significantHeight'}>
+              path.startsWith('electrical.solar.') || path === houseChargePath || path === 'navigation.headingTrue' || path === 'environment.water.waves.significantHeight'}>
               <h3>{name}</h3>
               <div class="reading"><b>{reading}</b><small>{unit}</small></div>
               <span class="source">

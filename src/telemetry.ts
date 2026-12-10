@@ -1,3 +1,7 @@
+export const houseChargePath = 'electrical.batteries.house.capacity.stateOfCharge';
+const solarOutput = /^electrical\.solar\.([^.]+)\.power$/;
+type InstrumentGroup = { title: string; channels: readonly (readonly [string, string, string])[] };
+
 export const previousHumidityPath = 'environment.outside.humidity';
 function climateGroup(humidityPath: string) {
   return {
@@ -37,6 +41,7 @@ export const instrumentGroups = [
     channels: [
       ['House voltage', 'electrical.batteries.house.voltage', 'V'],
       ['Charge current', 'electrical.batteries.house.current', 'A'],
+      ['Battery charge', houseChargePath, '%'],
     ],
   },
   climateGroup('environment.outside.relativeHumidity'),
@@ -46,11 +51,20 @@ export const instrumentGroups = [
   },
 ] as const;
 export function visibleInstrumentGroups(readings: Record<string, unknown>) {
-  const groups = previousHumidityPath in readings && !('environment.outside.relativeHumidity' in readings)
+  const groups: readonly InstrumentGroup[] = previousHumidityPath in readings && !('environment.outside.relativeHumidity' in readings)
     ? instrumentGroups.map(group => group.title === 'Climate' ? climateGroup(previousHumidityPath) : group)
     : instrumentGroups;
-  return groups.filter(group =>
+  const solar = Object.keys(readings).sort().flatMap(path => {
+    const match = solarOutput.exec(path);
+    return match ? [[`Solar · ${match[1]}`, path, 'W'] as const] : [];
+  });
+  const visible = groups.filter(group =>
     group.title !== 'Climate' || group.channels.some(([, path]) => path in readings),
+  );
+  if (!solar.length) return visible;
+  return visible.map(group => group.title === 'House power'
+    ? { ...group, channels: [...group.channels, ...solar] }
+    : group,
   );
 }
 export const positionPath = 'navigation.position';
@@ -64,7 +78,6 @@ const paths = [
   positionPath,
   'environment.wind.directionTrue',
   'electrical.batteries.house.power',
-  'electrical.batteries.house.capacity.stateOfCharge',
   ...instrumentGroups.flatMap((group) =>
     group.channels.map(([, path]) => path),
   ),
@@ -108,7 +121,7 @@ export function connect(
   function accept(path: string, value: unknown, timestamp?: string) {
     const time = Date.parse(timestamp ?? '');
     if (
-      paths.includes(path) &&
+      (paths.includes(path) || solarOutput.test(path)) &&
       Number.isFinite(time) &&
       time <= Date.now() + 2000 &&
       time >= (samples[path]?.time ?? 0)

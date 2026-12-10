@@ -83,3 +83,35 @@ test('read climate sensors in Celsius and percent', async ({ page, request }, in
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test('show house charge and each reporting solar controller', async ({ page, request }, info) => {
+  const vessel = await (await request.get('/signalk/v1/api/self')).json();
+  let send: (charge: number, watts: number) => void;
+  await page.routeWebSocket('**/signalk/v1/stream*', socket => {
+    const server = socket.connectToServer();
+    server.onMessage(message => socket.send(message));
+    send = (charge, watts) => socket.send(JSON.stringify({
+      context: vessel,
+      updates: [{ timestamp: new Date().toISOString(), values: [
+        { path: 'electrical.batteries.house.capacity.stateOfCharge', value: charge },
+        { path: 'electrical.solar.deck.power', value: watts },
+        { path: 'electrical.solar.arch.power', value: 0 },
+      ] }],
+    }));
+  });
+  await page.goto('/');
+  await expect(page.getByText('Signal K · Connected')).toBeVisible();
+  const sensors = page.getByRole('button', { name: 'Sensors', exact: true });
+  if (await sensors.isVisible()) await sensors.tap();
+  send!(0.89, 108);
+  const deck = page.locator('[data-path="electrical.solar.deck.power"]');
+  const charge = page.locator('[data-path="electrical.batteries.house.capacity.stateOfCharge"] b');
+  await expect(charge).toHaveText('89');
+  await expect(deck.locator('.reading')).toHaveText('108.0W');
+  await expect(page.locator('[data-path="electrical.solar.arch.power"] b')).toHaveText('0.0');
+  await deck.scrollIntoViewIfNeeded();
+  await captureChart(page, 'solar-' + info.project.name);
+  send!(1.1, 0);
+  await expect(charge).toHaveText('—');
+  await expect(deck.locator('b')).toHaveText('0.0');
+});

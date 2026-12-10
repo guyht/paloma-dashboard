@@ -839,3 +839,7 @@ Cancel restores the saved radius immediately. A provider update that replaces th
 ### Iteration 126 · last known vessel position during GPS loss
 
 The chart retains the last valid fix for the current vessel and marks it with a dimmed crosshair and its age while live positioning is unavailable. The live arrow returns on recovery. Anchor-watch distance and boundary readings clear during the outage. Eight Chromium checks across all four viewport profiles covered explicit GPS loss, recovery and live-feed reconnection. Type checking, production build and preview verification passed. [Screenshots](evidence/iteration-126/)
+
+### Iteration 127 · recentering on the last known fix
+
+The chart’s center control uses the displayed vessel marker. During a GPS outage it identifies the target as the last known position and preserves the fix-age label. A simulator-backed test pans the chart during the outage, recenters by mouse or touch, checks the crosshair’s screen coordinates, and restores GPS. Eight Chromium checks across four viewport profiles passed, as did type checking, production build and preview verification. [Screenshots](evidence/iteration-127/)

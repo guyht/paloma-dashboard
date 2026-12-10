@@ -264,10 +264,12 @@
       : 0;
     return Math.hypot(tap.x - start.x - along * dx, tap.y - start.y - along * dy);
   }
+  const markerPosition = $derived(position ?? lastFix?.position);
+  const centerLabel = $derived(!fresh && markerPosition ? 'Center on last known position' : 'Center on vessel');
   export function recenter() {
-    if (!position || !map) return;
+    if (!markerPosition || !map) return;
     following = true;
-    map.jumpTo({ center: position });
+    map.jumpTo({ center: markerPosition });
   }
   onMount(() => {
     const abort = new AbortController();
@@ -978,7 +980,6 @@
   });
   $effect(() => {
     if (!map || !marker) return;
-    const markerPosition = position ?? lastFix?.position;
     if (!markerPosition) {
       marker.remove();
       return;
@@ -1158,8 +1159,9 @@
   <button
     class="center"
     onclick={recenter}
-    disabled={!fresh}
-    aria-label="Center on vessel"
+    disabled={!map || !markerPosition}
+    aria-label={centerLabel}
+    title={centerLabel}
   >
     <Crosshair size={20} />
   </button>

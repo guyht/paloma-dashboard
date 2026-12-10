@@ -40,10 +40,28 @@ test('withhold current distance and keep the watch armed during GPS loss', async
       page.getByRole('region', { name: 'Anchor watch' }),
     ).toContainText('— m');
     await expect(page.getByText('TO BOUNDARY', { exact: true }).locator('..')).toContainText('— m');
-    await expect(page.getByLabel('Last known position', { exact: true })).toBeVisible();
+    const marker = page.getByLabel('Last known position', { exact: true });
+    await expect(marker).toBeVisible();
     const fixAge = page.getByText(/^Last fix \d+ s ago$/);
     await expect(fixAge).toBeVisible();
-    await captureChart(page, 'last-fix-' + info.project.name);
+    const chart = (await page.locator('.canvas').boundingBox())!;
+    const x = chart.x + chart.width / 2;
+    const y = chart.y + chart.height / 2;
+    await page.mouse.move(x + 24, y + 20);
+    await page.mouse.down();
+    await page.mouse.move(x + 126, y + 20, { steps: 12 });
+    await page.mouse.up();
+    const offsetFromCenter = async () => {
+      const box = (await marker.boundingBox())!;
+      return Math.hypot(box.x + box.width / 2 - x, box.y + box.height / 2 - y);
+    };
+    await expect.poll(offsetFromCenter).toBeGreaterThan(55);
+    const center = page.getByRole('button', { name: 'Center on last known position' });
+    if (info.project.use.hasTouch) await center.tap();
+    else await center.click();
+    await expect.poll(offsetFromCenter).toBeLessThan(3);
+    await expect(fixAge).toBeVisible();
+    await captureChart(page, 'center-last-fix-' + info.project.name);
     lose = false;
     await expect(page.getByText('Watch armed', { exact: true })).toBeVisible();
     await expect(page.getByLabel('Vessel position', { exact: true })).toBeVisible();

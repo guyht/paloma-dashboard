@@ -25,7 +25,7 @@ async function seedSurvey(page: Page) {
         time: start + [0, 10000, 80000][i],
         trackName: i === 2 ? 'Approach survey' : undefined,
         position: [-79.91 + i * 0.008, 9.36 + i * 0.007],
-        readings: { 'navigation.speedOverGround': 2 + i },
+        readings: { 'navigation.speedOverGround': 2 + i, 'environment.depth.belowKeel': [8, 6, 3][i] },
       });
     await new Promise<void>((resolve, reject) => {
       tx.oncomplete = () => resolve();
@@ -35,6 +35,32 @@ async function seedSurvey(page: Page) {
     return start;
   });
 }
+
+test('saved trip trends and depth minimum follow the selected fix', async ({ page }, info) => {
+  await page.goto('/');
+  const panel = page.getByRole('complementary', { name: 'Recorded tracks' });
+  await page.getByRole('button', { name: 'Pages', exact: true }).click();
+  await page.getByRole('button', { name: 'History', exact: true }).click();
+  await expect(panel.getByRole('button', { name: 'Export GPX' })).toBeVisible({ timeout: 15000 });
+  await seedSurvey(page);
+  await panel.getByRole('button', { name: /Approach survey/ }).click();
+  const slider = panel.getByLabel('Recorded time', { exact: true });
+  const minimum = panel.getByText('Minimum depth · last hour').locator('..').locator('dd');
+  const trend = panel.getByRole('img', { name: 'Depth below keel in the two hours before the recorded fix' });
+  await expect(minimum).toHaveText('8.0 m');
+  await expect(trend).toHaveCount(0);
+  await slider.fill('1');
+  await expect(minimum).toHaveText('6.0 m');
+  await expect(trend.locator('path')).toHaveAttribute('d', /L100\.00 /);
+  await minimum.scrollIntoViewIfNeeded();
+  await captureChart(page, 'trip-trend-' + info.project.name);
+  await slider.fill('2');
+  await expect(minimum).toHaveText('3.0 m');
+  await expect(trend.locator('path')).toHaveAttribute('d', /M100\.00 /);
+  await slider.fill('0');
+  await expect(minimum).toHaveText('8.0 m');
+  await expect(trend).toHaveCount(0);
+});
 
 test('rename a local trip, export its name and confirm deletion of that trip alone', async ({
   page,

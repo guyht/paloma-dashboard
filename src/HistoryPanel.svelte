@@ -142,11 +142,12 @@
     playing = false;
     index = next;
   }
+  const instrumentRows = $derived(matched?.sourceRows ?? rows);
   const trends = $derived(
-    matched && record ? recordedTrendPaths(matched.sourceRows, record.time) : {},
+    record ? recordedTrendPaths(instrumentRows, record.time) : {},
   );
   const depthMinimum = $derived(
-    matched && record ? recordedDepthMinimum(matched.sourceRows, record.time) : undefined,
+    record ? recordedDepthMinimum(instrumentRows, record.time) : undefined,
   );
   const summary = $derived(
     trackSummary(matched ? rows.slice(0, matched.sample + 1) : rows),
@@ -286,7 +287,7 @@
             </dt>
             <dd>{formatReading(record.readings[path], unit)} {unit === '° relative' ? '' : unit}</dd>
           </div>
-          {#if path === 'environment.depth.belowKeel' && matched}
+          {#if path === 'environment.depth.belowKeel'}
             <div><dt>Minimum depth · last hour</dt><dd>{formatReading(depthMinimum, 'm')} m</dd></div>
           {/if}
         {/each}{/each}

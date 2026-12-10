@@ -999,3 +999,7 @@ The instrument rail and recorded history plot course over ground, true heading a
 ### Iteration 166 · recorded solar output
 
 History looks up solar controller paths for the selected vessel and time range before requesting instrument values. Standard readings remain available when the path catalogue is missing. All four responsive Chromium tests passed with a history API fixture that exercises a stopped controller, duplicate paths and a missing catalogue. Type checking and the production build passed. The running preview served the updated build and reported an empty server history provider registry. [Screenshots](evidence/iteration-166/)
+
+### Iteration 167 · saved trip instrument playback
+
+Selecting a fix in a locally saved trip displays its preceding instrument trends and the shallowest depth below keel recorded in that trip during the preceding hour. The cursor test checks a later shallow sounding, stepping backward, and a recording gap on all four Chromium layouts. Type checking and the production build passed. Separate live preview checks recorded simulator fixes and verified the 8.2 m minimum and depth trend across all four layouts. [Screenshots](evidence/iteration-167/)

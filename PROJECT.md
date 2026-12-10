@@ -245,3 +245,13 @@ Plan and Passage share the planning speed during the session. Plan calculates du
 The screenshots exercise chart insertion, undo, redo and selection in an unsaved preview draft. The automated plan flows use an isolated Signal K server for route and waypoint writes.
 
 All 32 route, waypoint and forecast checks passed across four Chromium viewport profiles. Svelte reported zero errors and warnings. The production package installed in an isolated Signal K instance and rendered the coastline and live vessel speed.
+
+### Iteration 21 · recover a route draft after refresh
+
+The route editor keeps unsaved names and chart coordinates in the current browser tab's session storage. After refreshing, open Plan to resume editing. The recovered route is independent of any previously saved Signal K route. Saving creates a new route and clears the draft. Discarding also clears the draft. If the browser refuses storage, the editor prompts the operator to save before refreshing. Undo and redo start fresh after recovery.
+
+| Desktop | iPad landscape | iPad portrait | Phone |
+|---|---|---|---|
+| [Recovered route](evidence/iteration-21/recovered-desktop.png) | [Recovered route](evidence/iteration-21/recovered-ipad-landscape.png) | [Recovered route](evidence/iteration-21/recovered-ipad-portrait.png) | [Recovered route](evidence/iteration-21/recovered-phone.png) |
+
+Twenty route checks passed across four Chromium viewport profiles. Coverage includes invalid stored geometry, recovery, discard and saving a copy while preserving the source route. The production package passed its isolated Signal K installation check.

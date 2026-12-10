@@ -99,6 +99,42 @@ export class RouteEditor {
   busy = $state(false);
   future = $state<Point[][]>([]);
   original = $state.raw<Resource>();
+  draftNotice = $state('');
+  restoreDraft(key: string) {
+    try {
+      const stored = sessionStorage.getItem(key);
+      if (!stored) return;
+      const draft = JSON.parse(stored);
+      if (
+        typeof draft?.name !== 'string' ||
+        !Array.isArray(draft.points) ||
+        !draft.points.every(validPoint)
+      )
+        return;
+      this.name = draft.name;
+      this.points = draft.points;
+      this.loadedPoints = $state.snapshot(this.points);
+      this.draftNotice =
+        'Draft recovered in this tab. Save route creates a new route.';
+    } catch {
+      // Storage may be disabled or contain an incomplete record.
+    }
+  }
+  persistDraft(key: string) {
+    try {
+      if (this.dirty) {
+        sessionStorage.setItem(
+          key,
+          JSON.stringify({ name: this.name, points: this.points }),
+        );
+      } else {
+        sessionStorage.removeItem(key);
+      }
+    } catch {
+      this.draftNotice =
+        'Tab storage unavailable. Save the route before refreshing.';
+    }
+  }
   get dirty() {
     const saved = this.original?.feature.geometry.coordinates ?? [];
     return (
@@ -114,6 +150,7 @@ export class RouteEditor {
     const coords = resource?.feature.geometry.coordinates;
     if (resource && (!Array.isArray(coords) || !coords.every(validPoint)))
       throw Error('Unsupported route geometry');
+    this.draftNotice = '';
     this.original = resource;
     this.id = id;
     this.name = resource?.name ?? 'New route';
@@ -184,6 +221,7 @@ export class RouteEditor {
       delete data.timestamp;
       delete data.$source;
       await putResource('routes', id, data);
+      this.draftNotice = '';
       this.original = data;
       this.name = data.name;
       this.history = [];

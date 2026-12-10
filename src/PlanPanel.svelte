@@ -80,6 +80,7 @@
 
 <aside class="plan-panel" aria-label="Route editor">
   <h1>Route planner</h1>
+  {#if editor.draftNotice}<p role="status">{editor.draftNotice}</p>{/if}
   <dialog
     bind:this={dialog}
     aria-label="Discard route edits"

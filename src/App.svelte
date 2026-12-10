@@ -73,6 +73,10 @@
     page = hours < 0 ? 'History' : 'Weather';
   }
   const editor = new RouteEditor();
+  const draftKey =
+    'paloma-route-draft-v1:' + location.pathname.replace(/\/$/, '');
+  editor.restoreDraft(draftKey);
+  $effect(() => editor.persistDraft(draftKey));
   let mode = $state<'Plan' | 'Sail' | 'Anchor'>('Sail');
   let weatherViews = $state({
     Plan: weatherDisplay('wind'),

@@ -108,3 +108,33 @@ test('tap a plotted leg to insert a point and clear redo after a different edit'
     'true',
   );
 });
+
+test('recover a draft after refresh and clear it on discard', async ({
+  page,
+}, info) => {
+  await page.goto('/');
+  const plan = page.getByRole('button', { name: 'Plan', exact: true });
+  const name = page.getByLabel('Route name', { exact: true });
+  await plan.click();
+  await expect(page.locator('.chart')).toHaveAttribute('data-ready', 'true');
+  await name.fill('Harbour approach');
+  const chart = page.locator('.canvas');
+  const bounds = (await chart.boundingBox())!;
+  for (const x of [0.25, 0.65]) {
+    await chart.click({
+      position: { x: bounds.width * x, y: bounds.height * 0.4 },
+    });
+  }
+  await page.reload();
+  await plan.click();
+  await expect(name).toHaveValue('Harbour approach');
+  await expect(page.getByText(/Draft recovered in this tab/)).toBeVisible();
+  await expect(page.getByRole('button', { name: /WP 2/ })).toBeVisible();
+  await captureChart(page, 'recovered-' + info.project.name);
+  await page.getByRole('button', { name: 'Discard edits' }).click();
+  await page.getByRole('button', { name: 'Discard changes' }).click();
+  await page.reload();
+  await plan.click();
+  await expect(name).toHaveValue('New route');
+  await expect(page.getByRole('button', { name: /WP 2/ })).toHaveCount(0);
+});

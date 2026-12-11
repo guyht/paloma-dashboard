@@ -1303,3 +1303,7 @@ All 20 targeted checks passed across the four Chromium layouts. They covered com
 A report is stale at three minutes. The chart symbol shows its age and suppresses the course vector and closest approach. At six minutes the contact moves from the live chart and list to Lost contacts, which shows the last position and report age. At twelve minutes the report expires. The drawer can clear its current lost entries, and a new position returns the contact to the chart.
 
 The 36-case review exercised expiry boundaries, chart and list transitions, dismissal, recovery, drawer filters and lightning across four Chromium layouts. Strict types and the installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-218/)
+
+### Iteration 219 · deterministic lightning rendering check
+
+The full review captured both strike symbols on the desktop chart while the rendered-feature probe still reported zero. The probe updates when the map reaches idle. The focused lightning scenario now pauses wind animation before using that probe. All 20 lightning checks then passed across the four Chromium layouts.

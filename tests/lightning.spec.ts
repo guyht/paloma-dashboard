@@ -13,6 +13,8 @@ test('reported strikes draw at Now and clear when forecasting', async ({
   await openWeather(page);
   const chart = page.locator('.chart');
   await waitForChart(page);
+  // The rendered-feature probe updates on the map's idle event.
+  await page.getByLabel('Animated wind trails').uncheck();
   const toggle = page.getByLabel('Observed lightning');
   await toggle.check();
   await expect(page.getByText('2 reported strikes')).toBeVisible();

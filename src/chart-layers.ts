@@ -31,6 +31,18 @@ export function installChartLayers(chart: Map) {
       'line-dasharray': [4, 3],
     },
   });
+  addCollection('traffic-range-rings');
+  chart.addLayer({
+    id: 'traffic-range-rings',
+    source: 'traffic-range-rings',
+    type: 'line',
+    paint: {
+      'line-color': '#6a94a3',
+      'line-opacity': 0.9,
+      'line-width': 1.25,
+      'line-dasharray': [4, 4],
+    },
+  });
   addCollection('lightning');
   chart.addLayer({
     id: 'lightning',

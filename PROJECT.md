@@ -1473,3 +1473,9 @@ The four Chromium layouts verified the requests against the simulator. The insta
 The portrait layout reserves enough room for the chart when the instrument panel grows. The compass, centre and measure controls reposition at short chart heights to keep their targets accessible.
 
 The 390×660 browser check measured control overlap and operated Measure. The phone also passed the day and night WCAG scans. The installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-247/)
+
+### Iteration 248 · AIS range rings
+
+Chart sources can show dashed range rings centred on the vessel’s current fix. Under way the circles mark 3, 6 and 12 nautical miles. Range-based assessment shows the 0.1 and 0.3 nautical-mile anchor thresholds. The circles clear when the fix is lost.
+
+Eight checks across four Chromium layouts verified geographic distances across the date line, the transition between both sets of rings and clearing on GPS loss. The installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-248/)

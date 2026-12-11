@@ -272,8 +272,8 @@ const approachLimits = {
   coastal: { danger: [0.2, 10], caution: [0.5, 20] },
   inshore: { danger: [0.1, 6], caution: [0.25, 12] },
 } as const;
-const anchoredDanger = 0.1;
-const anchoredCaution = 0.3;
+export const anchorTrafficRadii = [0.1, 0.3] as const;
+const [anchoredDanger, anchoredCaution] = anchorTrafficRadii;
 const crossingDistance = 0.5 * 1852;
 const alertReleaseDistance = 0.05 * 1852;
 const alertReleaseTime = 30_000;

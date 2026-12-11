@@ -30,6 +30,7 @@
   import { placeTrafficChartLabels } from './traffic-chart-labels';
   import { chooseTrafficChartTargets } from './traffic-chart-budget';
   import { groupOverlappingTraffic, placeTrafficCluster } from './traffic-chart-clusters';
+  import { trafficRangeRadii, trafficRangeRings } from './traffic-range-rings';
   import type { Watch } from './anchor';
   import { swingFeatures, type SwingHistory } from './anchor-swing';
   import type { GeoJSONSource, PaddingOptions } from 'maplibre-gl';
@@ -207,6 +208,13 @@
   let trafficViewVersion = $state(0);
   const aisChartStorageKey = 'paloma-chart-ais';
   let chartTrafficEnabled = $state(true);
+  let rangeRingsEnabled = $state(false);
+  const rangeRadii = $derived(trafficRangeRadii(trafficUsesRange));
+  const ringCenter = $derived(rangeRingsEnabled && !weather && fresh ? position : undefined);
+  $effect(() => {
+    if (!map || !coastReady) return;
+    map.getSource<GeoJSONSource>('traffic-range-rings')?.setData(trafficRangeRings(ringCenter, rangeRadii));
+  });
   const chartTrafficVisible = $derived(weather || chartTrafficEnabled);
   function setChartTraffic(enabled: boolean) {
     chartTrafficEnabled = enabled;
@@ -1329,6 +1337,7 @@
       <span class="visually-hidden">Chart sources</span>
     </button>
     {#if showSwing}<small class="swing-legend">Observed swing</small>{/if}
+    {#if ringCenter}<small class="observation-caption">AIS range rings · {rangeRadii.join(' / ')} nm</small>{/if}
     {#each visibleObservations as tiles (tiles.id)}
       <small class="observation-caption" role={failedObservations.includes(tiles.id) ? 'status' : undefined}>
         {tiles.name} · {failedObservations.includes(tiles.id) ? 'Some tiles unavailable' : 'Observation time unavailable'}
@@ -1348,6 +1357,7 @@
             <input type="checkbox" checked={chartTrafficEnabled}
               onchange={event => setChartTraffic(event.currentTarget.checked)} /> AIS contacts on chart
           </label>
+          <label><input type="checkbox" bind:checked={rangeRingsEnabled} /> AIS range rings</label>
         {/if}
         {#each observations as tiles (tiles.id)}
           <label>

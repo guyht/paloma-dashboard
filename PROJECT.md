@@ -1319,3 +1319,7 @@ All 16 watch-roster and position-lifetime checks passed across the four Chromium
 AIS danger appears below the anchor watch band and opens the affected contact’s inspector. An active danger remains visible after acknowledgement. When its assessment clears or becomes unavailable, any unacknowledged event remains identified until dismissal. A critical anchor alarm takes priority and the AIS alert returns when it clears.
 
 All 32 AIS, navigation and anchor-blind checks passed in the four Chromium layouts. They exercised simultaneous alarms, switching to the contact inspector, clearance and acknowledgement. Strict types and the installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-221/)
+
+### Iteration 222 · deterministic timeline playback checks
+
+A desktop regression run missed the three-hour frame while real-time playback advanced. The scenario now pauses the browser clock and advances one 900 ms playback step at a time. The four Chromium profiles verified wrap from 48 hours to Now, advance to three hours, and stop when recorded playback reaches Now.

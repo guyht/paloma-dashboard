@@ -1307,3 +1307,9 @@ The 36-case review exercised expiry boundaries, chart and list transitions, dism
 ### Iteration 219 · deterministic lightning rendering check
 
 The full review captured both strike symbols on the desktop chart while the rendered-feature probe still reported zero. The probe updates when the map reaches idle. The focused lightning scenario now pauses wind animation before using that probe. All 20 lightning checks then passed across the four Chromium layouts.
+
+### Iteration 220 · local AIS watch roster
+
+The inspector can add or remove an AIS contact from a device-local watch roster. The roster displays the current report state and opens an available contact directly, even when the regular list is filtered. Entries survive a reload and can be removed when their signal is absent.
+
+All 16 watch-roster and position-lifetime checks passed across the four Chromium layouts. The browser checks added, restored and removed a contact without sending a Signal K write. Strict types and the installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-220/)

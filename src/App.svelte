@@ -26,7 +26,8 @@
   import WaypointPanel from './WaypointPanel.svelte';
   import PlanPanel from './PlanPanel.svelte';
   import TrafficPanel from './TrafficPanel.svelte';
-  import { aisLostAfter, aisPositionState } from './ais-lifetime';
+  import { aisPositionState } from './ais-lifetime';
+  import { readWatchedContacts, toggleWatchedContact, type WatchedContact } from './watched-traffic';
   import { defaultTrafficFilters, readTrafficFilters, type TrafficFilterSettings } from './traffic-filters';
   import { assessTrafficContacts, sortTrafficContacts, targetsFrom, TrafficAlertStability, trafficPresetNames, type Point, type TrafficContact, type TrafficOrder, type TrafficPreset } from './traffic';
   import SeaMap from './SeaMap.svelte';
@@ -148,6 +149,11 @@
     trafficOrder = $state<TrafficOrder>('priority'),
     trafficPreset = $state<TrafficPreset>('coastal');
   let trafficFilters = $state<TrafficFilterSettings>({ ...defaultTrafficFilters });
+  let watchedContacts = $state.raw<WatchedContact[]>([]);
+  function toggleTrafficWatch(contact: WatchedContact) {
+    watchedContacts = toggleWatchedContact(watchedContacts, contact);
+    try { localStorage.setItem('paloma-watched-contacts', JSON.stringify(watchedContacts)); } catch {}
+  }
   function openTraffic() {
     openPage('Chart');
     if (mode === 'Plan') mode = 'Sail';
@@ -166,7 +172,7 @@
   let lostTrafficClearedAt = $state(0);
   const activeTargets = $derived(targets.filter(target => aisPositionState(target.time, now) !== 'lost'));
   const lostTargets = $derived(targets.filter(target =>
-    aisPositionState(target.time, now) === 'lost' && target.time + aisLostAfter > lostTrafficClearedAt,
+    aisPositionState(target.time, now) === 'lost',
   ).sort((a, b) => b.time - a.time));
   let expanded = $state(false);
   const fresh = (path: string) =>
@@ -203,6 +209,7 @@
       if (savedTrafficPreset && Object.hasOwn(trafficPresetNames, savedTrafficPreset))
         trafficPreset = savedTrafficPreset as TrafficPreset;
       trafficFilters = readTrafficFilters(localStorage.getItem('paloma-traffic-filters'));
+      watchedContacts = readWatchedContacts(localStorage.getItem('paloma-watched-contacts'));
     } catch {}
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
@@ -529,7 +536,10 @@
           bind:vectorMinutes
           contacts={trafficContacts}
           lost={lostTargets}
+          {lostTrafficClearedAt}
           onclearlost={() => (lostTrafficClearedAt = now)}
+          watched={watchedContacts}
+          ontogglewatch={toggleTrafficWatch}
           filters={trafficFilters}
           onfilters={filters => {
             trafficFilters = filters;

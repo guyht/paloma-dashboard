@@ -1,7 +1,11 @@
 <script lang="ts">
   import CopyMmsi from './CopyMmsi.svelte';
+  import { Star } from '@lucide/svelte';
+  import { aisLostAfter } from './ais-lifetime';
   import LostTraffic from './LostTraffic.svelte';
   import TrafficFilters from './TrafficFilters.svelte';
+  import WatchedTraffic from './WatchedTraffic.svelte';
+  import type { WatchedContact } from './watched-traffic';
   import { filterTraffic, type TrafficFilterSettings } from './traffic-filters';
   import {
     recent,
@@ -21,7 +25,10 @@
   let {
     contacts,
     lost,
+    lostTrafficClearedAt,
     onclearlost,
+    watched,
+    ontogglewatch,
     filters,
     onfilters,
     vectorMinutes = $bindable(),
@@ -38,7 +45,10 @@
   }: {
     contacts: TrafficContact[];
     lost: Target[];
+    lostTrafficClearedAt: number;
     onclearlost: () => void;
+    watched: WatchedContact[];
+    ontogglewatch: (contact: WatchedContact) => void;
     filters: TrafficFilterSettings;
     onfilters: (filters: TrafficFilterSettings) => void;
     vectorMinutes: number;
@@ -54,11 +64,17 @@
     onclose: () => void;
   } = $props();
   const shownContacts = $derived(filterTraffic(contacts, filters));
+  const shownLost = $derived(
+    lost.filter(
+      (contact) => contact.time + aisLostAfter > lostTrafficClearedAt,
+    ),
+  );
   const selectedIndex = $derived(
     shownContacts.findIndex((row) => row.target.id === selected),
   );
   const current = $derived(contacts.find((row) => row.target.id === selected));
   const target = $derived(current?.target);
+  const watching = $derived(watched.some((entry) => entry.id === target?.id));
   const metrics = $derived(current?.metrics);
   const crossing = $derived(nearbyTrackCrossing(metrics, preset, ownSpeed));
   const approachReason = $derived(
@@ -232,7 +248,14 @@
           : 'Awaiting vessel reports'}
       </p>{/each}
   </div>
-  <LostTraffic contacts={lost} {now} onclear={onclearlost} />
+  <WatchedTraffic
+    {watched}
+    {contacts}
+    {lost}
+    {onselect}
+    onremove={ontogglewatch}
+  />
+  <LostTraffic contacts={shownLost} {now} onclear={onclearlost} />
   {#if target && current}
     <section class="instrument-group">
       <h2>{target.name}</h2>
@@ -288,6 +311,18 @@
           <CopyMmsi mmsi={target.mmsi} />
         {/key}
       {/if}
+      <button
+        class="watch-contact"
+        aria-pressed={watching}
+        onclick={() => target && ontogglewatch(target)}
+      >
+        <Star
+          size={20}
+          fill={watching ? 'currentColor' : 'none'}
+          aria-hidden="true"
+        />
+        Watch contact
+      </button>
       <dl>
         {#each readings as [name, value]}
           <div>
@@ -302,6 +337,12 @@
 </aside>
 
 <style>
+  .watch-contact {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-block: 4px;
+  }
   .contact-navigation {
     display: flex;
     align-items: center;

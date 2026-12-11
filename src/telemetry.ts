@@ -116,6 +116,18 @@ const trafficPaths = new Set<string>([
   'navigation.speedOverGround',
   'navigation.courseOverGroundTrue',
 ]);
+const ownPaths = [
+  ...paths.filter(path => !trafficPaths.has(path)),
+  'electrical.solar.*.power',
+  'electrical.solar.*.panelPower',
+];
+
+function subscription(context: string, requested: Iterable<string>) {
+  return JSON.stringify({
+    context,
+    subscribe: Array.from(requested, path => ({ path, policy: 'instant' })),
+  });
+}
 
 function trafficIdentity(body: unknown): Samples {
   const fields: Samples = {};
@@ -279,11 +291,16 @@ export function connect(
         onChange({}, self);
         onTraffic({});
       }
-      const url = new URL('/signalk/v1/stream?subscribe=all', location.href);
+      const url = new URL('/signalk/v1/stream?subscribe=none', location.href);
       url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-      socket = new WebSocket(url);
-      socket.onclose = reconnect;
-      socket.onmessage = (event) => {
+      const connection = new WebSocket(url);
+      socket = connection;
+      connection.onopen = () => {
+        connection.send(subscription(self, ownPaths));
+        connection.send(subscription('vessels.*', trafficPaths));
+      };
+      connection.onclose = reconnect;
+      connection.onmessage = (event) => {
         const delta = readDelta(event.data);
         if (!delta) return;
         if (delta.context !== self) {

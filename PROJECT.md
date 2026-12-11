@@ -1461,3 +1461,9 @@ All four Chromium profiles passed a close-range danger fixture, including select
 Weather can save the selected forecast field’s next 48 hours as one regional pack in this browser. The pack has a 50 MB storage limit. The download shows progress and can be cancelled. Failed replacement leaves the existing pack intact. Use saved forecast selects its model frames locally, and the panel retains the issue date and stale-run status.
 
 All four saved-pack browser cases passed on desktop, both iPad orientations and phone. They rejected a failed replacement, cleared the ordinary weather cache, blocked network requests and read a saved frame the operator had never opened. Strict types and the installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-245/)
+
+### Iteration 246 · narrow Signal K stream subscriptions
+
+The helm requests the vessel instrument channels and the AIS fields it uses. Own navigation fields shared with AIS arrive through the vessel wildcard. Solar controller prefixes can vary. Reconnect establishes both subscriptions again.
+
+The four Chromium layouts verified the requests against the simulator. The installed Signal K package read live speed, reopened offline, and recovered the feed.

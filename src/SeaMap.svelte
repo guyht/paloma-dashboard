@@ -28,6 +28,7 @@
   import { courseVectors, formatTrafficDistance, targetState, trafficAssessmentLabels, type Target, type TrafficContact } from './traffic';
   import { fitTrafficVectors } from './traffic-vector-view';
   import { placeTrafficChartLabels } from './traffic-chart-labels';
+  import { chooseTrafficChartTargets } from './traffic-chart-budget';
   import type { Watch } from './anchor';
   import { swingFeatures, type SwingHistory } from './anchor-swing';
   import type { GeoJSONSource, PaddingOptions } from 'maplibre-gl';
@@ -201,6 +202,11 @@
     visibleVectorEndpoints = $state(0),
     visibleOffScaleEndpoints = $state(0);
   let trafficViewVersion = $state(0);
+  const chartTargets = $derived.by(() => {
+    void trafficViewVersion;
+    const reference = fresh ? position : map?.getCenter().toArray();
+    return chooseTrafficChartTargets(targets, trafficById, reference, selectedContactId);
+  });
   let charts = $state<RasterChart[]>([]);
   let selected = $state<RasterChart>();
   let chooser = $state(false);
@@ -957,7 +963,7 @@
     void trafficViewVersion;
     const chart = map;
     const canvas = chart.getCanvas();
-    const vectors = courseVectors(targets, now, vectorMinutes);
+    const vectors = courseVectors(chartTargets, now, vectorMinutes);
     chart.getSource<GeoJSONSource>('traffic-vectors')?.setData(fitTrafficVectors(vectors, {
       centerLongitude: chart.getCenter().lng,
       shorterEdge: Math.min(canvas.clientWidth, canvas.clientHeight),
@@ -968,13 +974,13 @@
   const contacts = new globalThis.Map<string, Marker>();
   $effect(() => {
     if (!map) return;
-    const ids = new Set(targets.map((t) => t.id));
+    const ids = new Set(chartTargets.map((t) => t.id));
     for (const [id, contact] of contacts)
       if (!ids.has(id)) {
         contact.remove();
         contacts.delete(id);
       }
-    for (const target of targets) {
+    for (const target of chartTargets) {
       let marker = contacts.get(target.id);
       if (!marker) {
         const button = document.createElement('button');
@@ -1014,7 +1020,7 @@
   });
   $effect(() => {
     if (!map) return;
-    const target = targets.find(contact => contact.id === selectedContactId);
+    const target = chartTargets.find(contact => contact.id === selectedContactId);
     if (!target) {
       contactLabel.remove();
       return;
@@ -1054,7 +1060,7 @@
         right: box.right - canvas.left + 4, bottom: box.bottom - canvas.top + 4,
       });
     }
-    const candidates = targets.flatMap(target => {
+    const candidates = chartTargets.flatMap(target => {
       const contact = trafficById.get(target.id);
       if (!contact || contact.target.id === selectedContactId) return [];
       const point = chart.project([nearLongitude(target.position[0], centerLongitude), target.position[1]]);
@@ -1145,11 +1151,15 @@
   data-visible-traffic-headings={visibleHeadingVectors}
   data-visible-traffic-endpoints={visibleVectorEndpoints}
   data-visible-traffic-off-scale={visibleOffScaleEndpoints}
+  data-chart-contacts={chartTargets.length}
   data-visible-laylines={visibleLaylines}
   data-arrival-boundary={arrivalBoundaryVisible}
   data-visible-route-points={visibleRoutePoints}
   aria-label="Vessel position map"
 >
+  {#if chartTargets.length < targets.length}<div class="traffic-render-count">
+    AIS chart · {chartTargets.length} of {targets.length} contacts
+  </div>{/if}
   <div hidden>
     <div
       bind:this={anchorSymbol}

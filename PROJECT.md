@@ -1377,3 +1377,9 @@ The earlier 716-case Chromium review finished with 711 passed, three failed and 
 AIS bursts are coalesced into one published snapshot per second. Position, name and motion reports from the same burst arrive together in the chart and drawer. Per-vessel snapshots are isolated from subsequent deltas, and the assessment samples own motion on the contact frame or chart tick. A vessel or connection change still invalidates the relevant state immediately.
 
 All 12 focused cases passed on desktop, both iPad orientations and phone. A controlled-clock test sent separate position and motion deltas, verified that the old values stayed visible until the next frame, and read the last reported speed after it published. Strict types and the installed-package offline/reconnect rehearsal passed.
+
+### Iteration 232 · AIS chart contact budget
+
+The chart prioritises all danger and caution contacts, followed by the selection and the nearest contacts up to the regular budget of 60. The chart reports how many contacts it plots when it applies the budget. The drawer still shows and can select more distant contacts.
+
+Twelve checks passed across desktop, both iPad orientations and phone. The cases included 66 concurrent reports and a separate scenario with more than 60 alerting contacts. The installed-package offline/reconnect rehearsal and live preview check passed. [Screenshots](evidence/iteration-232/)

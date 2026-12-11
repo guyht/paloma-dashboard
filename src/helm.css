@@ -470,6 +470,11 @@ header nav button[aria-pressed='true'] {
 .watch-distance-history small {
   margin-top: 4px;
 }
+.watch-history-panel {
+  right: auto;
+  left: 12px;
+  width: min(280px, calc(100% - 80px));
+}
 .watch-summary {
   display: grid;
   gap: 4px;

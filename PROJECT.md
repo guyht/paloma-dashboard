@@ -1419,3 +1419,9 @@ Forty chart, weather imagery and tools checks passed across desktop, both iPad o
 Animated wind trails now use the field’s colour scale and grow wider with speed. Static wind and current arrows use the same scale and a light casing. Their width carries the speed information with reduced motion enabled.
 
 Sixteen checks passed on desktop, both iPad orientations and phone. The review measured pixels from the animated canvas and covered the reduced-motion, stale-run and field-change paths. The installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-238/)
+
+### Iteration 239 · anchor details preserve chart height
+
+Distance history now opens above the chart in the same type of panel as the watch settings. The chart retains its height, and the camera controls keep their place on the phone layout. Opening another anchor option closes the history panel.
+
+All eight focused checks passed on desktop, both iPad orientations and phone. They compared the chart’s bounds before and after opening the watch summary and exercised the circular watch’s readings and controls. The installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-239/)

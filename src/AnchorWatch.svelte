@@ -370,21 +370,23 @@
         <small>DEPTH BELOW KEEL</small><b>{depth === undefined ? '—' : depth.toFixed(1) + ' m'}</b>
       </div>
       {#if active}
-        <details class="watch-distance-history" bind:open={historyOpen}>
+        <details class="watch-distance-history" name="anchor-options" bind:open={historyOpen}>
           <summary>Distance history</summary>
-          <dl class="watch-summary">
-            <div><dt>Dropped</dt><dd>{Number.isFinite(droppedAt)
-              ? new Date(droppedAt).toISOString().slice(11, 16) + ' UTC'
-              : '—'}</dd></div>
-            <div><dt>Peak true wind seen here</dt><dd>{peakWind === undefined ? '—' : formatReading(peakWind, 'kn') + ' kn'}</dd></div>
-            <div title="Combined coverage of observed 10-degree sectors"><dt>Swing coverage</dt><dd>{coveredSwing === undefined ? '—' : coveredSwing + '°'}</dd></div>
-          </dl>
-          {#if distanceLine}
-            <InstrumentTrend line={distanceLine} label="Distance from anchor over the last two hours" />
-            <small>THIS DASHBOARD · UP TO 2 H</small>
-          {:else}
-            <small>Waiting for distance readings</small>
-          {/if}
+          <div class="watch-settings-panel watch-history-panel">
+            <dl class="watch-summary">
+              <div><dt>Dropped</dt><dd>{Number.isFinite(droppedAt)
+                ? new Date(droppedAt).toISOString().slice(11, 16) + ' UTC'
+                : '—'}</dd></div>
+              <div><dt>Peak true wind seen here</dt><dd>{peakWind === undefined ? '—' : formatReading(peakWind, 'kn') + ' kn'}</dd></div>
+              <div title="Combined coverage of observed 10-degree sectors"><dt>Swing coverage</dt><dd>{coveredSwing === undefined ? '—' : coveredSwing + '°'}</dd></div>
+            </dl>
+            {#if distanceLine}
+              <InstrumentTrend line={distanceLine} label="Distance from anchor over the last two hours" />
+              <small>THIS DASHBOARD · UP TO 2 H</small>
+            {:else}
+              <small>Waiting for distance readings</small>
+            {/if}
+          </div>
         </details>
       {/if}
       {#if !fix}

@@ -63,9 +63,13 @@ test('chart the current watch swings and retain them through GPS loss', async ({
   sendFix(projectDistance(anchor, -Math.PI / 6, 38), 11);
   await expect(chart).toHaveAttribute('data-swing-sectors', '1');
   const watch = page.getByRole('region', { name: 'Anchor watch' });
+  const openChart = await chart.boundingBox();
   await watch.getByText('Distance history', { exact: true }).click();
   const summary = watch.locator('.watch-summary');
   await expect(summary.getByText('21.4 kn', { exact: true })).toBeVisible();
+  const detailedChart = await chart.boundingBox();
+  expect(detailedChart?.height).toBe(openChart?.height);
+  expect(detailedChart?.y).toBe(openChart?.y);
   await expect(summary.getByText(droppedAt.slice(11, 16) + ' UTC', { exact: true })).toBeVisible();
   sendFix(projectDistance(anchor, Math.PI / 3, 39), 7);
   await expect(chart).toHaveAttribute('data-swing-sectors', '2');

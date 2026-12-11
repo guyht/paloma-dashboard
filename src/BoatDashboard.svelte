@@ -72,9 +72,15 @@
 
   const controllerWatts = $derived(
     sensors
-      .filter(s => /^electrical\.solar\.[^.]+\.panelPower$/.test(s.path))
+      .filter(s => /^electrical\.solar\.[^.]+\.(panelPower|power)$/.test(s.path))
       .filter(s => s.unit === 'W' && now - s.time < 10000 && typeof s.value === 'number')
       .map(s => ({ id: s.path.split('.')[2], watts: s.value as number })),
+  );
+  const solarPath = $derived(
+    sensors.some(s => s.path === 'electrical.venus.totalPanelPower')
+      ? 'electrical.venus.totalPanelPower'
+      : (sensors.find(s => /^electrical\.solar\.[^.]+\.(panelPower|power)$/.test(s.path))?.path ??
+        'electrical.venus.totalPanelPower'),
   );
   const solarWatts = $derived(
     numericReading(sensors, now, 'electrical.venus.totalPanelPower', 'W') ??
@@ -212,7 +218,7 @@
   const powerSeries = $derived(
     lines(
       [
-        { path: 'electrical.venus.totalPanelPower', colour: 'var(--bd-solar)', label: 'Solar' },
+        { path: solarPath, colour: 'var(--bd-solar)', label: 'Solar' },
         { path: 'electrical.batteries.house.power', colour: 'var(--bd-warn)', label: 'House' },
       ],
       'W',

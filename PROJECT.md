@@ -1235,3 +1235,9 @@ Browser sound is an explicit opt-in for the open tab. A near-boundary or drift a
 The four Chromium profiles passed native audio activation, mocked playback and acknowledgement, and the existing blind-watch transition checks. Strict types and the installed-package offline/reconnect rehearsal passed. Speaker output and background delivery on the physical helm remain open. [Screenshots](evidence/iteration-206/)
 
 The full review at iteration 200 completed with 633 passed, 17 failed and two desktop touch-only skips. All failing scenarios passed in targeted reruns after correcting the forecast clock fixtures, waiting for a rendered chart before inspecting markers, and fixing camera movement during measurements. The remaining failures from the original run passed on rerun. A full run on the current build is still needed.
+
+### Iteration 207 · rode, scope and radius estimate
+
+Anchor mode can calculate scope from rode paid out and the measured vertical distance from the seabed to the bow roller. The estimate adds 10% of the horizontal reach and a user-entered GPS allowance, then rounds up to a metre. The crew can transfer it to the radius field while keeping the existing provider confirmation flow.
+
+All four Chromium profiles passed the calculation and form-transfer checks. The fixture recorded zero arm commands after applying the estimate. Strict types and the installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-207/)

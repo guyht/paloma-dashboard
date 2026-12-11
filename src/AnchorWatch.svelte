@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import InstrumentTrend from './InstrumentTrend.svelte';
+  import AnchorScope from './AnchorScope.svelte';
   import { observeSwing, type SwingHistory } from './anchor-swing';
   import { playWatchTone, type WatchTone } from './anchor-sound';
   import { appendWatchFix, observedDrift, type WatchFix } from './anchor-motion';
@@ -393,9 +394,9 @@
         </button>{/if}
     {/if}
     {#if active}
-      <details class="watch-sound">
+      <details class="watch-sound" name="anchor-options">
         <summary>Browser sound</summary>
-        <div class="watch-sound-panel">
+        <div class="watch-settings-panel">
           <p>The watch provider runs the boat’s alarm. Browser sound depends on this tab and its audio connection.</p>
           <button type="button" aria-pressed={!!audio} onclick={toggleSound}>
             {audio ? 'Disable sound' : 'Enable sound'}
@@ -405,6 +406,15 @@
             : audio ? 'Sound paused' : audioUnavailable ? 'Sound unavailable' : 'Sound off'}</small>
         </div>
       </details>
+      <AnchorScope onradius={available && connected && (!watch || watch.radius !== undefined)
+        ? (estimate) => {
+          radius = estimate;
+          if (watch) {
+            editing = true;
+            confirmRaise = false;
+          }
+        }
+        : undefined} />
       <form
         onsubmit={(event) => {
           event.preventDefault();

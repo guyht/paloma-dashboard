@@ -430,27 +430,37 @@ header nav button[aria-pressed='true'] {
 }
 .watch-gps summary,
 .watch-distance-history summary,
-.watch-sound summary {
+.watch-sound summary,
+.watch-scope summary {
   cursor: pointer;
   padding: 10px 12px;
   border: 1px solid #d49739;
   border-radius: 6px;
 }
 .watch-gps p { margin: 6px 0; }
-.watch-sound-panel {
+.watch-settings-panel {
   position: absolute;
   z-index: 6;
   top: calc(100% + 6px);
   right: 12px;
-  width: min(260px, calc(100vw - 24px));
+  width: min(280px, calc(100vw - 24px));
+  max-height: 52dvh;
+  overflow: auto;
   padding: 12px;
   background: #162329;
   border: 1px solid #819190;
   border-radius: 8px;
   box-shadow: 0 4px 16px #07111455;
 }
-.watch-sound-panel p { margin: 0 0 10px; }
-.watch-sound-panel small { margin-top: 4px; }
+.watch-settings-panel p { margin: 0 0 10px; }
+.watch-settings-panel small { margin-top: 4px; }
+.watch-scope label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.watch-scope button { margin-top: 8px; }
 .watch-distance-history .instrument-trend {
   height: 24px;
   color: #65beb1;

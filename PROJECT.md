@@ -1491,3 +1491,9 @@ Eight Chromium checks covered both behaviours across desktop, both iPad orientat
 The review runner builds desktop, iPad landscape, iPad portrait and phone from one hashed snapshot. Each has its own simulator, preview, log, screenshots and HTML report. Two layouts run at a time by default. The single archive contains all four reports with their attachments and snapshot metadata.
 
 The focused matrix passed 28 checks. All four reports and their source metadata were present in the archive and shared the same snapshot digest. [Review archive](test-reviews/review-amFY0m/helm-review.tar.gz)
+
+### Iteration 251 · extended wind and gust forecasts
+
+Weather can extend its future timeline to the last supplied wind or gust forecast, up to seven days from the cursor’s reference time. Beyond 48 hours fast scrubbing and playback advance six hours at a time. A field with shorter coverage restores the standard view. History and Weather keep the same cursor during a scrub.
+
+All four Chromium layouts requested the seventh-day frame, crossed into History and back, and returned to the standard horizon when switching to a short wave forecast. This used a seven-day fixture. The preview simulator’s default feed still supplies 48 hours. Strict types and the installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-251/)

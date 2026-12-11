@@ -90,6 +90,7 @@
   let offset = $state(0);
   let timelineOrigin = $state<number>();
   let timelinePlaying = $state(false);
+  let forecastHours = $state(48);
   const selectedInstant = $derived(
     timelineOrigin === undefined ? undefined : timelineOrigin + offset * 3600000,
   );
@@ -106,6 +107,7 @@
     offset = 0;
     timelineOrigin = undefined;
     timelinePlaying = false;
+    forecastHours = 48;
     page = destination;
     menu = false;
     showTraffic = false;
@@ -486,7 +488,7 @@
                 Back to live
               </button>{/if}
           </div>
-          <TimeAxis {now} {offset} instant={selectedInstant} bind:playing={timelinePlaying} onchange={scrub} />
+          <TimeAxis {now} {offset} {forecastHours} instant={selectedInstant} bind:playing={timelinePlaying} onchange={scrub} />
           {#if page === 'History'}
             {#if selectedInstant !== undefined && historyLightning}
               <LightningOverlay
@@ -524,6 +526,8 @@
               }}
               {now}
               instant={selectedInstant}
+              timelineReference={timelineOrigin ?? now}
+              onhorizon={hours => (forecastHours = hours)}
               point={picked ?? (fresh(positionPath) ? position : undefined)}
               onresetpoint={picked ? () => (picked = undefined) : undefined}
               onselectspot={(point) => {

@@ -1018,7 +1018,6 @@ main.night {
 }
 .axis-scale span:nth-child(2) {
   position: absolute;
-  left: 33.3333%;
   transform: translateX(-50%);
 }
 .axis-scale span:nth-child(2)::before {

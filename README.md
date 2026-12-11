@@ -103,6 +103,8 @@ Weather and History share a time axis from 24 hours ago to 48 hours ahead. The s
 
 In Weather, tap the timeline or drag quickly to select a three-hour interval. Drag slowly or use the arrow keys to select individual hours. The −6 h, +6 h and +24 h buttons step relative to the selected time.
 
+When the selected wind or gust feed runs past 48 hours, **Extended forecast** expands the future end of the timeline up to seven days. After 48 hours, quick scrubbing and playback step six hours at a time. The chart marks the provider’s actual frame time. Choosing a field with a shorter horizon returns to the 48-hour view.
+
 Move the timeline into the past and enable **Show archived forecast** to replay the selected model field. The chart and legend use a frame previously cached by this browser. The panel shows its source, run time and valid time. When a recorded vessel position is available, it also shows the forecast value at that fix. The browser reports a gap if it has no matching frame.
 
 On the Sail chart, open **Chart sources → Upwind laylines** and set the target wind angle for the boat. The dashed port and dotted starboard lines project the two close-hauled approaches back from the active waypoint using live true-wind direction. The default angle is 45°. These geometric projections omit current and leeway. Missing wind, position or destination clears the lines.

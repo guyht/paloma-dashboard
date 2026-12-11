@@ -29,6 +29,7 @@
     type WeatherDisplay,
     forecastAge,
     forecastCellDegrees,
+    windForecastHours,
     staleForecast,
     type Manifest,
     type Grid,
@@ -47,6 +48,8 @@
     onselectspot,
     onresetpoint,
     instant,
+    timelineReference,
+    onhorizon,
     onsatellite,
     onpoints,
     onoverlay,
@@ -55,6 +58,8 @@
     display: WeatherDisplay;
     onchange: (patch: Partial<WeatherDisplay>) => void;
     instant?: number;
+    timelineReference: number;
+    onhorizon: (hours: number) => void;
     point?: Point;
     coast?: WeatherCoast;
     onselectspot: (point: Point) => void;
@@ -195,6 +200,9 @@
   const feedController = new AbortController();
   let refreshingFeed = $state(false);
   let feedUnavailable = $state(false);
+  $effect(() => {
+    if (manifest || feedUnavailable) onhorizon(windForecastHours(layer, field, timelineReference));
+  });
 
   async function refreshFeed() {
     if (savedPack) return;

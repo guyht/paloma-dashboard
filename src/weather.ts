@@ -398,6 +398,13 @@ export function coversForecastTime(layer: Layer, time: number) {
   );
 }
 
+export function windForecastHours(layer: Layer | undefined, field: Field, reference: number) {
+  if (!layer || (field !== 'wind' && field !== 'gust')) return 48;
+  const frame = layer.frames.at(-1);
+  if (!frame) return 48;
+  return Math.max(48, Math.min(168, Math.floor((Date.parse(frame.valid) - reference) / 3600000)));
+}
+
 function radarMaxAge(layer: Layer) {
   const minutes = layer.maxAgeMinutes ?? 30;
   return Number.isFinite(minutes) && minutes > 0 ? minutes * 60000 : 0;

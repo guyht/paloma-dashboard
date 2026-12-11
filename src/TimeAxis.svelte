@@ -4,12 +4,14 @@
     offset,
     now,
     instant,
+    forecastHours = 48,
     playing = $bindable(false),
     onchange,
   }: {
     offset: number;
     now: number;
     instant?: number;
+    forecastHours?: number;
     playing?: boolean;
     onchange: (hours: number) => void;
   } = $props();
@@ -33,6 +35,9 @@
   );
   const hourMs = 3600000;
   const dayMs = 24 * hourMs;
+  let extended = $state(false);
+  const endHour = $derived(extended ? forecastHours : 48);
+  const duration = $derived((24 + endHour) * hourMs);
   const playbackPaces = [
     { label: 'Standard', delay: 900 },
     { label: '48 h in 12 s', delay: 750 },
@@ -50,11 +55,11 @@
   const dayFormat = new Intl.DateTimeFormat('en-GB', {
     weekday: 'short', day: 'numeric', timeZone: 'UTC',
   });
+  const weekdayFormat = new Intl.DateTimeFormat('en-GB', { weekday: 'short', timeZone: 'UTC' });
   // Use the same reference instant as the cursor while inspecting a frame.
   const start = $derived((instant === undefined ? now : instant - offset * hourMs) - dayMs);
   const hourTicks = $derived.by(() => {
-    const interval = 6 * hourMs;
-    const duration = 3 * dayMs;
+    const interval = (extended ? 24 : 6) * hourMs;
     const ticks = [];
     for (let time = Math.ceil(start / interval) * interval; time < start + duration; time += interval) {
       const percent = 100 * (time - start) / duration;
@@ -66,11 +71,12 @@
     return ticks;
   });
   const days = $derived.by(() => {
-    const end = start + 3 * dayMs;
+    const end = start + duration;
     const segments = [];
     for (let day = Math.floor(start / dayMs) * dayMs; day < end; day += dayMs) {
-      const duration = Math.min(end, day + dayMs) - Math.max(start, day);
-      segments.push({ day, duration, label: duration >= 8 * hourMs ? dayFormat.format(day) : '' });
+      const span = Math.min(end, day + dayMs) - Math.max(start, day);
+      const format = extended ? weekdayFormat : dayFormat;
+      segments.push({ day, duration: span, label: span >= (extended ? 18 : 8) * hourMs ? format.format(day) : '' });
     }
     return segments;
   });
@@ -88,7 +94,10 @@
         drag.hour = rawHour;
         drag.time = time;
       }
-      if (!drag.precise) hour = Math.round(rawHour / 3) * 3;
+      if (!drag.precise) {
+        const step = extended && rawHour > 48 ? 6 : 3;
+        hour = Math.min(endHour, Math.round(rawHour / step) * step);
+      }
       input.valueAsNumber = hour;
     }
     if (hour !== offset) selectHour(hour);
@@ -100,19 +109,25 @@
 
   function selectHour(hours: number) {
     playing = false;
-    onchange(Math.max(-24, Math.min(48, hours)));
+    onchange(Math.max(-24, Math.min(endHour, hours)));
   }
+
+  $effect(() => {
+    if (forecastHours <= 48) extended = false;
+    if (offset > endHour) selectHour(endHour);
+  });
 
   $effect(() => {
     if (!playing) return;
     const hours = offset;
+    const end = endHour;
     const t = setTimeout(() => {
       const next =
         hours < 0
           ? Math.min(0, hours + 1)
-          : hours >= 48
+          : hours >= end
             ? 0
-            : Math.min(48, hours + 3);
+            : Math.min(end, hours + (extended && hours >= 48 ? 6 : 3));
       if (hours < 0 && next === 0) playing = false;
       onchange(next);
     }, playbackDelay);
@@ -136,7 +151,7 @@
       aria-valuetext={accessibleTime}
       type="range"
       min="-24"
-      max="48"
+      max={endHour}
       step="1"
       value={offset}
       onpointerdown={(event) => {
@@ -151,7 +166,7 @@
     />
   </label>
   <div class="axis-scale">
-    <span>−24 h</span><span>Now</span><span>+48 h</span>
+    <span>−24 h</span><span style:left={2400 / (24 + endHour) + '%'}>Now</span><span>+{endHour} h</span>
   </div>
   <div class="axis-hours" role="group" aria-label="Timeline hours in UTC">
     {#each hourTicks as tick}
@@ -177,13 +192,20 @@
     </select>
     {#each [-6, 6, 24] as jump}
       <button
-        disabled={jump < 0 ? offset === -24 : offset === 48}
+        disabled={jump < 0 ? offset === -24 : offset === endHour}
         onclick={() => selectHour(offset + jump)}
       >
         {jump > 0 ? '+' : '−'}{Math.abs(jump)} h
       </button>
     {/each}
     <button disabled={offset === 48} onclick={() => selectHour(48)}>48 h</button>
+    {#if forecastHours > 48}<button
+        aria-pressed={extended}
+        onclick={() => {
+          playing = false;
+          extended = !extended;
+        }}
+      >Extended forecast</button>{/if}
     {#if offset !== 0}<button
         onclick={() => {
           selectHour(0);

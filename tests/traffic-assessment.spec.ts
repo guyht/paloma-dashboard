@@ -5,7 +5,7 @@ import {
   sortTrafficContacts,
   type Target,
 } from '../src/traffic';
-import { captureChart } from './capture';
+import { captureChart, waitForChart } from './capture';
 
 const encounter = {
   range: 2000,
@@ -172,13 +172,23 @@ test('inspect AIS assessments and remember the selected preset', async ({
   const preset = panel.getByLabel('Traffic limits');
   const marker = page.getByRole('button', { name: 'Inspect Test cargo' });
   const badge = page.locator('.traffic-toggle .traffic-count');
+  const mapLabel = page
+    .locator('.traffic-chart-label')
+    .filter({ hasText: 'Test cargo' });
   async function openContact() {
     await marker.click();
     await expect(
       panel.getByRole('heading', { name: 'Test cargo' }),
     ).toBeVisible();
   }
+  await waitForChart(page);
+  if (info.project.name.startsWith('phone'))
+    await page.getByRole('button', { name: 'Full chart', exact: true }).click();
+  await expect(mapLabel).toHaveText('Test cargo · CPA 0.16 nm');
+  await expect(mapLabel).toHaveAttribute('data-assessment', 'danger');
+  await captureChart(page, 'ais-threat-chart-label-' + info.project.name);
   await openContact();
+  await expect(mapLabel).toHaveCount(0);
   await expect(preset).toHaveValue('coastal');
   await expect(cargo.locator('[data-assessment]')).toHaveText('Danger');
   await expect(panel.locator('section [data-assessment]')).toHaveText('Danger');

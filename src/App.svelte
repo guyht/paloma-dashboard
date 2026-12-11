@@ -194,6 +194,7 @@
   );
   const position = $derived(coordinates(samples[positionPath]?.value));
   const ownTrafficPosition = $derived(fresh(positionPath) ? position : undefined);
+  const trafficUsesRange = $derived(trafficPreset === 'anchor' || usesAnchoredRange(speed));
   const trafficAlertStability = new TrafficAlertStability();
   const trafficAudio = new BrowserAudio();
   let trafficLog = $state.raw<TrafficLogEntry[]>([]);
@@ -374,7 +375,7 @@
       }}
     />
     <TrafficAlarm contacts={assessedContacts} {vessel} {now} {anchorCritical} audio={trafficAudio}
-      basis={trafficPreset === 'anchor' || usesAnchoredRange(speed) ? 'range' : 'approach'}
+      basis={trafficUsesRange ? 'range' : 'approach'}
       oninspect={selectTarget} onlog={recordTrafficEvent} />
     <WatchedTrafficAlarm watched={watchedContacts} {targets} {vessel} {now} {anchorCritical} />
   </div>
@@ -419,6 +420,7 @@
       selectedContactId={showTraffic ? selected : undefined}
       targets={page === 'Weather' && !weatherViews[mode].traffic ? [] : activeTargets}
       {trafficById}
+      {trafficUsesRange}
       showRoute={page !== 'Weather' || weatherViews[mode].route}
       showWaypoints={page !== 'Weather' || weatherViews[mode].waypoints}
       {now}

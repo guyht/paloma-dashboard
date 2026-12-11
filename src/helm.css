@@ -714,6 +714,22 @@ footer .quick-pages + button {
   pointer-events: none;
   z-index: 2;
 }
+.traffic-chart-label {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 3px 7px;
+  border: 1px solid #4b6a73;
+  border-radius: 4px;
+  background: #f8fbfa;
+  color: #152d35;
+  font: 600 12px/1.35 system-ui, sans-serif;
+  pointer-events: none;
+}
+.traffic-chart-label[data-assessment='danger'] { background: #762b28; border-color: #762b28; color: #fff2ef; }
+.traffic-chart-label[data-assessment='caution'] { background: #f7db9c; border-color: #94632a; color: #4a3110; }
+.night .traffic-chart-label[data-assessment='clear'] { background: #182d33; color: #d8e9eb; }
 .traffic-marker::after {
   content: '';
   position: absolute;

@@ -1357,3 +1357,9 @@ All 52 traffic checks passed across the four Chromium profiles. The tests verifi
 The chart fits moving contact vectors to a minimum length of eight pixels and a maximum of 40% of the chart’s shorter edge. A hollow endpoint identifies a vector adjusted for scale. Camera changes update the fit without changing the distance used for calculations. The camera listener does not resubscribe the vessel follower when the map moves.
 
 All eight chart zoom and date-line checks passed across the four Chromium layouts after fixing the camera callback. Strict types and the installed-package offline/reconnect rehearsal passed. The exact staged build matched the live preview. [Screenshots](evidence/iteration-228/)
+
+### Iteration 229 · prioritised AIS chart labels
+
+The chart places current danger and caution labels before ordinary names. Standard moving, Class B and stationary names appear at their individual scale limits. Labels avoid chart controls, own vessel, the selected callout and higher-priority labels. If space is limited, Full chart can make a nearby label visible on phone.
+
+The geometry and browser review passed 19 cases across the four profiles, with the compact phone chart suppressing a label that had no clear placement. The explicit phone Full chart check passed on rerun. The installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-229/)

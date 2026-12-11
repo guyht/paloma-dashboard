@@ -27,6 +27,7 @@
   import circle from '@turf/circle';
   import { courseVectors, formatTrafficDistance, targetState, trafficAssessmentLabels, type Target, type TrafficContact } from './traffic';
   import { fitTrafficVectors } from './traffic-vector-view';
+  import { placeTrafficChartLabels } from './traffic-chart-labels';
   import type { Watch } from './anchor';
   import { swingFeatures, type SwingHistory } from './anchor-swing';
   import type { GeoJSONSource, PaddingOptions } from 'maplibre-gl';
@@ -69,6 +70,7 @@
     course,
     targets,
     trafficById,
+    trafficUsesRange,
     selectedContactId,
     vectorMinutes,
     showRoute,
@@ -81,6 +83,7 @@
   }: {
     targets: Target[];
     trafficById: ReadonlyMap<string, TrafficContact>;
+    trafficUsesRange: boolean;
     selectedContactId?: string;
     vectorMinutes: number;
     showRoute: boolean;
@@ -1028,6 +1031,59 @@
     }
     contactLabel.setLngLat(target.position);
     if (!label.isConnected) contactLabel.addTo(map);
+  });
+  const trafficLabels = new globalThis.Map<string, Marker>();
+  const labelContext = document.createElement('canvas').getContext('2d');
+  if (labelContext) labelContext.font = '600 12px system-ui';
+  $effect(() => {
+    if (!map || !coastReady) return;
+    void trafficViewVersion;
+    const chart = map;
+    const canvas = chart.getCanvas().getBoundingClientRect();
+    const centerLongitude = chart.getCenter().lng;
+    const midX = canvas.width / 2, midY = canvas.height / 2;
+    const scale = leg(chart.unproject([midX - 50, midY]).toArray(), chart.unproject([midX + 50, midY]).toArray()).nm;
+    const bounds = { left: 4, top: 4, right: canvas.width - 4, bottom: canvas.height - 4 };
+    const obstacles = [];
+    const controls = chart.getContainer().parentElement?.querySelectorAll('.maplibregl-ctrl, .chart-source, .source-list, .measure, .measure-result');
+    for (const element of [marker?.getElement(), anchorPin?.getElement(), contactLabel?.getElement(), ...(controls ?? [])]) {
+      if (!element?.isConnected) continue;
+      const box = element.getBoundingClientRect();
+      if (box.width && box.height) obstacles.push({
+        left: box.left - canvas.left - 4, top: box.top - canvas.top - 4,
+        right: box.right - canvas.left + 4, bottom: box.bottom - canvas.top + 4,
+      });
+    }
+    const candidates = targets.flatMap(target => {
+      const contact = trafficById.get(target.id);
+      if (!contact || contact.target.id === selectedContactId) return [];
+      const point = chart.project([nearLongitude(target.position[0], centerLongitude), target.position[1]]);
+      return [{ contact, point }];
+    });
+    const placements = placeTrafficChartLabels(candidates, scale, bounds, obstacles,
+      text => Math.min(204, labelContext?.measureText(text).width ?? text.length * 7), trafficUsesRange);
+    const keeping = new Set(placements.map(placement => placement.contact.target.id));
+    for (const [id, caption] of trafficLabels) {
+      if (keeping.has(id)) continue;
+      caption.remove();
+      trafficLabels.delete(id);
+    }
+    for (const { contact, text, offset } of placements) {
+      const target = contact.target;
+      let caption = trafficLabels.get(target.id);
+      if (!caption) {
+        const label = document.createElement('span');
+        label.className = 'traffic-chart-label';
+        label.setAttribute('aria-hidden', 'true');
+        caption = new Marker({ element: label });
+        trafficLabels.set(target.id, caption);
+      }
+      const label = caption.getElement();
+      if (label.textContent !== text) label.textContent = text;
+      label.dataset.assessment = contact.assessment;
+      caption.setOffset(offset).setLngLat(target.position);
+      if (!label.isConnected) caption.addTo(chart);
+    }
   });
   const showSwing = $derived(anchorMode && !!watch && !!swingHistory?.size);
   $effect(() => {

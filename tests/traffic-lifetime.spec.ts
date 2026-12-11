@@ -53,8 +53,13 @@ test('move aged reports into the lost list and recover when a new fix arrives', 
   const panel = page.getByRole('complementary', { name: 'AIS traffic' });
   const active = panel.getByRole('group', { name: 'Reported contacts' });
   const lost = panel.getByRole('list', { name: 'Lost contacts' });
+  const advisory = page.getByRole('region', { name: 'Watched AIS advisory' });
   const summary = panel.locator('summary').filter({ hasText: 'Lost contacts' });
-  await expect(active.getByText('Harbour pilot')).toBeVisible();
+  await active.getByRole('button', { name: /Harbour pilot/ }).click();
+  await panel
+    .getByRole('button', { name: 'Watch contact', exact: true })
+    .click();
+  await expect(advisory).toHaveCount(0);
   await page.clock.setSystemTime(new Date(fix + 420_000));
   await expect(marker).toHaveCount(0);
   await expect(active.getByText('Harbour pilot')).toHaveCount(0);
@@ -62,10 +67,16 @@ test('move aged reports into the lost list and recover when a new fix arrives', 
   await expect(lost).toContainText('Harbour pilot');
   await expect(lost).toContainText('Last reported 7 min ago');
   await expect(lost).toContainText('079° 53.400′ W');
+  await expect(advisory).toContainText('Watched contact lost Harbour pilot');
+  await expect(advisory).toContainText('Last reported 7 min ago');
   await lost.scrollIntoViewIfNeeded();
   await captureChart(page, 'ais-lost-contacts-' + info.project.name);
   await panel.getByRole('button', { name: 'Clear lost contacts' }).click();
   await expect(summary).toHaveCount(0);
+  await expect(advisory).toBeVisible();
+  await captureChart(page, 'ais-watched-contact-lost-' + info.project.name);
+  await advisory.getByRole('button', { name: 'Dismiss' }).click();
+  await expect(advisory).toHaveCount(0);
 
   const recovered = await page.evaluate(() => Date.now());
   publish!(recovered);
@@ -74,6 +85,8 @@ test('move aged reports into the lost list and recover when a new fix arrives', 
   await page.clock.setSystemTime(new Date(recovered + 420_000));
   await expect(marker).toHaveCount(0);
   await expect(summary).toBeVisible();
+  await expect(advisory).toBeVisible();
   await page.clock.setSystemTime(new Date(recovered + 720_000));
   await expect(summary).toHaveCount(0);
+  await expect(advisory).toContainText('Last reported 12 min ago');
 });

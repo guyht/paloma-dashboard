@@ -27,6 +27,7 @@
   import PlanPanel from './PlanPanel.svelte';
   import TrafficPanel from './TrafficPanel.svelte';
   import TrafficAlarm from './TrafficAlarm.svelte';
+  import WatchedTrafficAlarm from './WatchedTrafficAlarm.svelte';
   import { BrowserAudio } from './browser-audio.svelte';
   import { aisPositionState } from './ais-lifetime';
   import { readWatchedContacts, toggleWatchedContact, type WatchedContact } from './watched-traffic';
@@ -356,6 +357,7 @@
     <TrafficAlarm contacts={assessedContacts} {vessel} {now} {anchorCritical} audio={trafficAudio}
       basis={trafficPreset === 'anchor' || usesAnchoredRange(speed) ? 'range' : 'approach'}
       oninspect={selectTarget} />
+    <WatchedTrafficAlarm watched={watchedContacts} {targets} {vessel} {now} {anchorCritical} />
   </div>
   <div class="workspace" class:expanded>
     <SeaMap

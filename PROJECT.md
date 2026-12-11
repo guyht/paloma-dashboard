@@ -1329,3 +1329,9 @@ A desktop regression run missed the three-hour frame while real-time playback ad
 The traffic drawer can enable browser sound for AIS danger. An unsilenced danger plays three short beeps and repeats every 30 seconds. Acknowledgement silences that encounter for 60 seconds. AIS sound stops while a critical anchor alarm takes priority and resumes while a pending danger remains. The anchor and AIS controls share the browser audio lifecycle and tone generator.
 
 All 28 targeted anchor-sound, device-alert and AIS checks passed across four Chromium profiles. The browser harness observed three notes after opt-in, cancellation under an anchor alarm and acknowledgement, and restart when the anchor alarm cleared. Strict types and the installed-package offline/reconnect rehearsal passed. Physical speaker delivery remains open. [Screenshots](evidence/iteration-223/)
+
+### Iteration 224 · watched contact lost advisory
+
+A watched contact raises an advisory after six minutes without a fresh position during this session. The advisory shows the age of the last report, persists after the general Lost contacts list expires and can be dismissed locally. A fresh position clears the lost state and allows a later outage to raise a new advisory. Critical anchor alarms take priority.
+
+All 24 lifecycle, watch-roster and lost-advisory checks passed on desktop, both iPad orientations and phone. They covered dismissal, reappearance, and a watched advisory retained after the general contact expired. The installed package reopened offline and reconnected. [Screenshots](evidence/iteration-224/)

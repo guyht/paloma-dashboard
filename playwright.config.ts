@@ -50,8 +50,8 @@ export default defineConfig({
       command: 'npm --prefix test-server start',
       env: {
         PORT: String(serverPort),
-        TCPSTREAMPORT: review ? String(8394 + reviewSlot) : '8378',
-        NMEA0183PORT: review ? String(10124 + reviewSlot) : '10113',
+        TCPSTREAMPORT: review ? String(8420 + reviewSlot) : '8378',
+        NMEA0183PORT: review ? String(10200 + reviewSlot) : '10113',
       },
       url: serverOrigin + '/signalk/v1/api/vessels/self/navigation/position',
       reuseExistingServer: false,

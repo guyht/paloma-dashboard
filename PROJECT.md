@@ -1263,3 +1263,7 @@ The 24 anchor and scope checks passed in the four Chromium layouts. The browser 
 The traffic drawer and selected contact show Danger, Caution, Outside alert limits or Assessment unavailable. Choose Coastal, Inshore or At anchor. The selected limit is saved in the browser. Closest approach and time must both meet the selected threshold while under way. At anchor and below half a knot, fresh contacts are assessed by range. Default sorting puts danger first, then sorts by time to closest approach within each level.
 
 All 64 AIS checks passed across the four Chromium profiles. The scripted crossing exercise compared Coastal danger with Inshore caution, verified persistence after a reload and withheld assessment when motion disappeared. Strict types and the installed-package reconnect check passed. [Screenshots](evidence/iteration-211/)
+
+### Iteration 212 · isolated review transport ports
+
+Review slots reserve separate TCP and NMEA 0183 listener ranges so the Signal K test server can run alongside the live preview simulator. The four connected-helm checks passed in a separate desktop review. Both simulator transports listened on the new ports during the review, and the live preview remained available.

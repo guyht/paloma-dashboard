@@ -1167,3 +1167,9 @@ All four Chromium layouts passed the route-change scenario with zero stop comman
 The watch band retains the greatest fresh distance this dashboard has seen for the current anchor. A temporary loss of position preserves the peak. Reloading the dashboard, replacing the watch or moving the anchor clears it.
 
 The regression exercised a 51.5 m excursion, a return inside the 45 m radius, stale and future-dated measurements, and a replacement watch. It passed on all four Chromium layouts. Strict checks and the installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-195/)
+
+### Iteration 196 · recheck anchor before commands
+
+Anchor Watch cancels a radius edit or disarm confirmation when the provider reports a replacement watch or a changed radius. A fresh provider read immediately before dispatch checks the displayed session, drop time, position and radius. A detected change returns the crew to the current watch without sending a command. The provider does not expose an atomic precondition for these requests, so a change between the final read and the command remains possible.
+
+The replacement-watch regression passed in all four Chromium viewports and sent zero disarm commands. Strict type checks and the installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-196/)

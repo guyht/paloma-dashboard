@@ -81,6 +81,10 @@
   $effect(() => {
     if (!incident) ack = '';
   });
+  function sameAnchor(a: Watch | null, b: Watch | null) {
+    return a?.id === b?.id && a?.droppedAt === b?.droppedAt &&
+      a?.position[0] === b?.position[0] && a?.position[1] === b?.position[1];
+  }
   async function refresh() {
     const current = ++revision;
     try {
@@ -88,14 +92,15 @@
         AbortSignal.any([controller.signal, AbortSignal.timeout(4500)]),
       );
       if (current !== revision || controller.signal.aborted) return;
-      if (next?.id !== watch?.id || next?.radius !== watch?.radius) {
+      const anchorChanged = !sameAnchor(next, watch);
+      if (anchorChanged || next?.radius !== watch?.radius) {
+        const pending = editing || confirmRaise;
         editing = false;
         confirmRaise = false;
         radius = next?.radius ?? watch?.radius ?? 45;
-        message = '';
+        message = pending && !busy ? 'Watch changed · review the current watch' : '';
       }
-      if (next?.id !== watch?.id ||
-          next?.position[0] !== watch?.position[0] || next?.position[1] !== watch?.position[1]) {
+      if (anchorChanged) {
         observedPeak = undefined;
       }
       if (connected && fix && next?.distance !== undefined && currentReading(next.distanceTime, Date.now())) {
@@ -121,10 +126,20 @@
   });
   async function command(action: Parameters<typeof commandWatch>[0]) {
     if (busy || !available || !connected) return;
+    const expected = watch;
     const requestedRadius = radius;
     busy = true;
     message = '';
     try {
+      const current = await readWatch(AbortSignal.any([controller.signal, AbortSignal.timeout(4500)]));
+      if (controller.signal.aborted) return;
+      if (!sameAnchor(expected, current) || current?.radius !== expected?.radius) {
+        await refresh();
+        editing = false;
+        confirmRaise = false;
+        message = 'Watch changed · review the current watch';
+        return;
+      }
       await commandWatch(action, requestedRadius);
       await refresh();
       const confirmed =

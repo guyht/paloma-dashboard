@@ -178,3 +178,37 @@ test('display provider sector and polygon watch boundaries', async ({ page }, in
   await expect(watch).toContainText('Polygon');
   await captureChart(page, 'watch-polygon-' + info.project.name);
 });
+
+test('a pending disarm cannot raise a replacement watch', async ({ page }, info) => {
+  const droppedAt = new Date().toISOString();
+  let session = 'original';
+  let commands = 0;
+  await page.route('**/hoekens-anchor-alarm/sessions', route => route.fulfill({
+    json: { sessions: [{ id: session, droppedAt }] },
+  }));
+  await page.route('**/vessels/self/navigation/anchor', route => route.fulfill({
+    json: {
+      state: { value: 'on', $source: 'hoekens-anchor-alarm' },
+      position: { value: { longitude: -79.95, latitude: 9.38 } },
+      watchZone: { value: { type: 'circle', radius: 45 } },
+    },
+  }));
+  await page.route('**/vessels/self/notifications/navigation/anchor', route => route.fulfill({ status: 404 }));
+  await page.route('**/hoekens-anchor-alarm/raiseAnchor', route => {
+    commands++;
+    return route.fulfill({ json: { statusCode: 200, state: 'COMPLETED' } });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Anchor', exact: true }).click();
+  const band = page.getByRole('region', { name: 'Anchor watch' });
+  await band.getByRole('button', { name: 'Disarm', exact: true }).click();
+  const confirm = band.getByRole('button', { name: 'Confirm disarm' });
+  await expect(confirm).toBeVisible();
+  session = 'replacement';
+  await confirm.evaluate(button => (button as HTMLButtonElement).click());
+  await expect(band.getByRole('status')).toHaveText('Watch changed · review the current watch');
+  await expect(confirm).toHaveCount(0);
+  await expect(band.getByRole('button', { name: 'Disarm', exact: true })).toBeVisible();
+  expect(commands).toBe(0);
+  await captureChart(page, 'replacement-anchor-watch-' + info.project.name);
+});

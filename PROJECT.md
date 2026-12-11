@@ -1395,3 +1395,9 @@ All 32 focused checks passed across desktop, both iPad orientations and phone, i
 The first selection requests only that contact’s Signal K vessel resource. It fills gaps in the streamed name, radio identity, dimensions, class and ship type. The cache belongs to the current vessel session. Current stream fields take precedence, and the snapshot contributes no position, speed or other timed navigation data.
 
 The traffic suite passed 60 checks, followed by 20 checks on the final staged build including chart expansion, coalesced AIS frames and a conflicting REST position. The expiry and clipboard checks also passed in the broad traffic run. Strict types and the installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-234/)
+
+### Iteration 235 · current anchor watch summary
+
+Distance history shows drop time in UTC, the highest fresh true-wind reading this dashboard observed after the drop, and the combined coverage of visited 10-degree swing sectors. A new watch clears those observations. Losing GPS retains the swing already observed.
+
+Twenty-four Chromium checks passed on desktop, both iPad orientations and phone. The fixtures cover restart of the watch, GPS loss, custom zones and live commands. The installed-package offline/reconnect rehearsal and live preview check passed. [Screenshots](evidence/iteration-235/)

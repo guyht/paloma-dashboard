@@ -5,6 +5,10 @@ import type { Point } from './traffic';
 export type SwingHistory = ReadonlyMap<number, number>;
 const sectorDegrees = 10;
 
+export function swingCoverage(history: SwingHistory) {
+  return history.size ? history.size * sectorDegrees : undefined;
+}
+
 export function observeSwing(history: SwingHistory, anchor: Point, position: Point): SwingHistory {
   const { nm, bearing } = leg(anchor, position);
   const distance = nm * 1852;

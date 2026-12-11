@@ -469,6 +469,21 @@ header nav button[aria-pressed='true'] {
 .watch-distance-history small {
   margin-top: 4px;
 }
+.watch-summary {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0;
+  font-size: 0.75rem;
+}
+.watch-summary div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.watch-summary dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
 .watch-title {
   color: #f4bb65;
 }

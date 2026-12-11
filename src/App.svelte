@@ -380,6 +380,7 @@
       {lastFix}
       {vessel}
       depth={currentNumber(depthPath)}
+      trueWind={samples['environment.wind.speedTrue']}
       satellites={currentNumber('navigation.gnss.satellites')}
       connected={status === 'Connected'}
       {now}

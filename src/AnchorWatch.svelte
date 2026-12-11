@@ -3,7 +3,7 @@
   import InstrumentTrend from './InstrumentTrend.svelte';
   import AnchorScope from './AnchorScope.svelte';
   import ArmWatchButton from './ArmWatchButton.svelte';
-  import { observeSwing, type SwingHistory } from './anchor-swing';
+  import { observeSwing, swingCoverage, type SwingHistory } from './anchor-swing';
   import { playWatchTone, type WatchTone } from './alarm-sound';
   import { BrowserAudio } from './browser-audio.svelte';
   import { requestAnchorDeviceAlerts, showAnchorDeviceAlert, type AnchorDeviceAlerts } from './anchor-device-alert';
@@ -13,6 +13,7 @@
   import { formatPosition, formatTrueBearing } from './navigation';
   import { Anchor, Bell } from '@lucide/svelte';
   import { commandWatch, readWatch, type Watch } from './anchor';
+  import { formatReading, type Sample } from './telemetry';
   let {
     active,
     fix,
@@ -20,6 +21,7 @@
     vessel,
     satellites,
     depth,
+    trueWind,
     connected,
     now,
     onwatch,
@@ -30,6 +32,7 @@
     vessel: string;
     satellites?: number;
     depth?: number;
+    trueWind?: Sample;
     connected: boolean;
     now: number;
     onwatch: (watch: Watch | null, outsideBy: number | undefined, swing: SwingHistory, critical: boolean) => void;
@@ -70,6 +73,7 @@
   }
   const historyWindow = 2 * 60 * 60 * 1000;
   let observedPeak = $state<number>();
+  let peakWind = $state<number>();
   let driftFixes = $state.raw<WatchFix[]>([]);
   let watchVessel = $state('');
   let swingHistory = $state.raw<SwingHistory>(new Map());
@@ -100,6 +104,15 @@
       ? watch.distance
       : undefined,
   );
+  const droppedAt = $derived(watch ? Date.parse(watch.droppedAt) : NaN);
+  $effect(() => {
+    const value = trueWind?.value;
+    if (!Number.isFinite(droppedAt) || !connected || vessel !== watchVessel || !trueWind ||
+      !currentReading(trueWind.time, now) || trueWind.time < droppedAt ||
+      typeof value !== 'number' || !Number.isFinite(value) || value < 0) return;
+    peakWind = Math.max(untrack(() => peakWind ?? 0), value);
+  });
+  const coveredSwing = $derived(swingCoverage(swingHistory));
   const bearing = $derived(watch?.bearingToAnchor);
   const trueBearing = $derived(
     available && connected && fix && bearing && currentReading(bearing.time, now)
@@ -220,6 +233,7 @@
       const receivedAt = Date.now();
       if (anchorChanged || vessel !== watchVessel) {
         driftFixes = [];
+        peakWind = undefined;
         watchVessel = vessel;
         swingHistory = new Map();
       }
@@ -358,6 +372,13 @@
       {#if active}
         <details class="watch-distance-history" bind:open={historyOpen}>
           <summary>Distance history</summary>
+          <dl class="watch-summary">
+            <div><dt>Dropped</dt><dd>{Number.isFinite(droppedAt)
+              ? new Date(droppedAt).toISOString().slice(11, 16) + ' UTC'
+              : '—'}</dd></div>
+            <div><dt>Peak true wind seen here</dt><dd>{peakWind === undefined ? '—' : formatReading(peakWind, 'kn') + ' kn'}</dd></div>
+            <div title="Combined coverage of observed 10-degree sectors"><dt>Swing coverage</dt><dd>{coveredSwing === undefined ? '—' : coveredSwing + '°'}</dd></div>
+          </dl>
           {#if distanceLine}
             <InstrumentTrend line={distanceLine} label="Distance from anchor over the last two hours" />
             <small>THIS DASHBOARD · UP TO 2 H</small>

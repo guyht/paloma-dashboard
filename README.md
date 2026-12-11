@@ -42,6 +42,8 @@ Record tasks and matching original design files in PROJECT.md. Verify the produc
 
 To generate a shareable HTML report with the screenshots attached to their test results, run `npm run test:review -- timeline.spec.ts`. Each review copies the current app, tests, configuration and simulator inputs into its own workspace before building. Edits made during the run apply to the next review. The copy uses the installed dependencies and runs on separate simulator and preview ports (3014 and 5186). The HTML report metadata and the bundled `report/source.json` identify the Git revision, the working-tree state of the review inputs and a SHA-256 digest of the copied files. The command prints the review directory and preserves previous runs. Open the report with `npx playwright show-report <review-directory>/report`. Send the generated `helm-review.tar.gz` to share the report and its attachments together. Extract it and open the report with `npx playwright show-report report`. Each failed browser test automatically includes a screenshot and a trace when available. The original PNGs are in the sibling screenshots directory. Set `HELM_TEST_BROWSER=webkit` to use the installed WebKit engine.
 
+Run `npm run test:review -- accessibility.spec.ts` to check the live Sail chart with axe in both day and night display. The report identifies the rule, element and repair guidance for any detected violation. The same checks run as part of `npm test`.
+
 For example, capture the Passage comparison and wind chart on all four layouts with:
 
 ```sh

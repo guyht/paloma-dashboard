@@ -1179,3 +1179,9 @@ The replacement-watch regression passed in all four Chromium viewports and sent 
 Anchor mode adds a collapsible distance plot below the watch readings. It uses up to two hours of fresh provider measurements collected by this dashboard. The line breaks when a reading is unavailable and clears when the watch or anchor changes.
 
 The masked-reading and replacement-watch checks passed in Chromium on desktop, both iPad orientations and phone. The installed app reopened offline and reconnected in the package rehearsal. [Screenshots](evidence/iteration-197/)
+
+### Iteration 198 · automated accessibility checks
+
+Playwright runs axe on the Sail chart in day and night display using the four standard viewports. The scan found two issues. The boat marker now exposes its position label as an image. The chart source control includes its visible caption in its accessible name, followed by the control’s purpose.
+
+All eight scans passed after the fixes. The Playwright report retains the test output and screenshots for both themes. This verifies the Sail chart with automated rules. Manual screen-reader and focus-order reviews remain open. [Screenshots](evidence/iteration-198/)

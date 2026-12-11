@@ -1065,6 +1065,7 @@
     class="ownship"
     class:stale={!fresh}
     bind:this={symbol}
+    role="img"
     aria-label={fresh ? 'Vessel position' : 'Last known position'}
   >
     {#if fresh}<Navigation2 size={32} fill="currentColor" />{:else}<Crosshair size={28} />{/if}
@@ -1072,17 +1073,15 @@
   <div class="map-caption">
     <button
       class="chart-source"
-      aria-label="Chart sources"
       aria-expanded={chooser}
       onclick={() => (chooser = !chooser)}
     >
-      <Layers size={20} /><span>
-        <b>{selected?.name ?? 'Position plot'}</b><small>
-          {selected
-            ? 'Signal K · Local raster chart'
-            : 'Natural Earth · General coastline'}
-        </small>
+      <Layers size={20} />
+      <span>
+        <b>{selected?.name ?? 'Position plot'}</b>
+        <small>{selected ? 'Signal K · Local raster chart' : 'Natural Earth · General coastline'}</small>
       </span>
+      <span class="visually-hidden">Chart sources</span>
     </button>
     {#if !fresh && lastFix}
       <small class="fix-age">Last fix {Math.max(0, Math.floor((now - lastFix.time) / 1000))} s ago</small>
@@ -1209,3 +1208,16 @@
     <Crosshair size={20} />
   </button>
 </section>
+
+<style>
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+</style>

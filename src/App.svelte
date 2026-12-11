@@ -17,8 +17,9 @@
   import PassagePanel from './PassagePanel.svelte';
   import { weatherDisplay, type Field, type Overlay } from './weather';
   import type { WeatherCoast } from './weather-coast';
-  import { Anchor, Cloud, Ellipsis, Map as MapIcon, Menu, Radar, Route } from '@lucide/svelte';
+  import { Anchor, Cloud, Ellipsis, Gauge, Map as MapIcon, Menu, Radar, Route } from '@lucide/svelte';
   import SystemsPanel from './SystemsPanel.svelte';
+  import BoatDashboard from './BoatDashboard.svelte';
   import HistoryPanel from './HistoryPanel.svelte';
   import { writeRecord, type RecordPoint } from './records';
   import { readCourse, type Course } from './course';
@@ -58,6 +59,7 @@
   let planningSpeed = $state(6);
   const pages = [
     'Chart',
+    'Boat',
     'Weather',
     'Tides',
     'Passage',
@@ -103,6 +105,40 @@
       pageList?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();
     }
   }
+  /* Screens you flip between with a horizontal swipe. The chart is the working
+     screen; Boat is the full-screen boat information dashboard. A swipe is
+     ignored when it starts on the chart canvas (that is a map pan) or inside a
+     control, so only deliberate gestures on the rail, the footer or the
+     dashboard itself page the deck. */
+  const deck = ['Chart', 'Boat'] as const;
+  let swipe: { x: number; y: number; moved: boolean } | null = null;
+  function deckDown(event: PointerEvent) {
+    const target = event.target as Element | null;
+    if (!target || event.button !== 0) return;
+    if (
+      target.closest(
+        '.maplibregl-canvas, canvas, input, select, textarea, .bd-plot, .bd-bar, .quick-pages, .time-axis',
+      )
+    ) {
+      swipe = null;
+      return;
+    }
+    swipe = { x: event.clientX, y: event.clientY, moved: false };
+  }
+  function deckUp(event: PointerEvent) {
+    const start = swipe;
+    swipe = null;
+    if (!start) return;
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx)) return;
+    const index = deck.indexOf(page as (typeof deck)[number]);
+    if (index < 0) return;
+    const next = index + (dx < 0 ? 1 : -1);
+    if (next < 0 || next >= deck.length) return;
+    openPage(deck[next]);
+  }
+
   function openPage(destination: (typeof pages)[number]) {
     offset = 0;
     timelineOrigin = undefined;
@@ -144,6 +180,7 @@
   let anchorMode = $derived(mode === 'Anchor');
   const quickLinks = $derived([
     ['Chart', MapIcon],
+    ['Boat', Gauge],
     anchorMode ? ['Anchor', Anchor] as const : ['Passage', Route] as const,
     ['Weather', Cloud],
   ] as const);
@@ -400,7 +437,12 @@
       oninspect={selectTarget} onlog={recordTrafficEvent} />
     <WatchedTrafficAlarm watched={watchedContacts} {targets} {vessel} {now} {anchorCritical} />
   </div>
-  <div class="workspace" class:expanded>
+  {#if page === 'Boat'}
+  <div class="screen-boat" onpointerdown={deckDown} onpointerup={deckUp} onpointercancel={() => (swipe = null)}>
+    <BoatDashboard {now} {vessel} position={fresh(positionPath) ? position : undefined} />
+  </div>
+  {:else}
+  <div class="workspace" class:expanded onpointerdown={deckDown} onpointerup={deckUp} onpointercancel={() => (swipe = null)}>
     <SeaMap
       bind:this={seaMap}
       onmarkpick={page === 'Waypoints' || page === 'Chart notes'
@@ -630,7 +672,17 @@
         />{/if}
     </div>
   </div>
-  <footer>
+  {/if}
+  <footer onpointerdown={deckDown} onpointerup={deckUp} onpointercancel={() => (swipe = null)}>
+    <div class="screen-pager" role="group" aria-label="Screens">
+      {#each deck as destination, index}
+        <button
+          aria-pressed={page === destination}
+          aria-label={destination + ' screen'}
+          onclick={() => openPage(destination)}
+        ><span>{index + 1}</span></button>
+      {/each}
+    </div>
     <div>
       <small>GPS FIX</small><b>
         {position && fresh(positionPath)
@@ -684,6 +736,7 @@
         <Ellipsis size={20} aria-hidden="true" />More
       </button>
     </nav>
+    {#if page !== 'Boat'}
     <button aria-expanded={!expanded} onclick={() => (expanded = !expanded)}>
       {#if expanded}<PanelRightOpen size={18} />
         {page === 'Chart'
@@ -692,5 +745,6 @@
             : 'Instruments'
           : page}{:else}<PanelRightClose size={18} /> Full chart{/if}
     </button>
+    {/if}
   </footer>
 </main>

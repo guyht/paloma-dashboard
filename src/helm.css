@@ -1,5 +1,14 @@
 :root {
-  font-family: system-ui, sans-serif;
+  /* Type roles carried over from the previous helm: Space Grotesk sets the
+     numerals and letterspaced caps labels, Chivo Mono carries units and
+     secondary values. Nothing reads a raw family name. */
+  --font-ui: 'Space Grotesk', ui-sans-serif, system-ui, -apple-system,
+    'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+  --font-label: var(--font-ui);
+  --font-mono: 'Chivo Mono', ui-monospace, SFMono-Regular, Menlo, Consolas,
+    'Liberation Mono', monospace;
+  --t-label: 600 10px/1.2 var(--font-label);
+  font-family: var(--font-ui);
   color: #17272d;
   background: #0c181c;
   font-variant-numeric: tabular-nums;
@@ -62,7 +71,7 @@ i {
 time,
 .reading b,
 footer b {
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-mono), monospace;
 }
 .workspace {
   display: grid;
@@ -71,6 +80,34 @@ footer b {
 }
 .workspace.expanded {
   grid-template-columns: 1fr;
+}
+.screen-boat {
+  min-height: 0;
+  overflow: hidden;
+  display: grid;
+}
+/* Screen pager: one dot per swapped screen, in the footer beside the fix data. */
+.screen-pager {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.screen-pager button {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: transparent;
+  color: #cfe3e0;
+  font: 600 10px/1 var(--font-mono);
+}
+.screen-pager button[aria-pressed='true'] {
+  background: #43d6c5;
+  border-color: transparent;
+  color: #062225;
 }
 .chart {
   container: helm-chart / size;
@@ -110,7 +147,7 @@ footer b {
 .map-caption .observation-caption {
   margin: 0;
   padding: 4px 8px;
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-mono), monospace;
   border-top: 1px solid #a8bec0;
 }
 .swing-legend::before {
@@ -417,7 +454,7 @@ header nav button[aria-pressed='true'] {
 .watch-band small,
 .watch-band b {
   display: block;
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-mono), monospace;
 }
 .watch-band small {
   font-size: 0.6rem;
@@ -580,7 +617,7 @@ footer .quick-pages + button {
   min-height: 1.25rem;
   padding: 0 0.22rem;
   border-radius: 4px;
-  font: 700 0.73rem ui-monospace, monospace;
+  font: 700 0.73rem var(--font-mono), monospace;
 }
 :is(.traffic-assessment, .traffic-count)[data-assessment='danger'] {
   background: #762b28;
@@ -603,7 +640,7 @@ footer .quick-pages + button {
 }
 .traffic-panel dd {
   overflow-wrap: anywhere;
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-mono), monospace;
 }
 .traffic-marker {
   background: #153a42;
@@ -705,7 +742,7 @@ footer .quick-pages + button {
   border-radius: 4px;
   background: #72291e;
   color: white;
-  font: bold 0.75rem ui-monospace, monospace;
+  font: bold 0.75rem var(--font-mono), monospace;
   white-space: nowrap;
 }
 .anchor-pin {
@@ -732,7 +769,7 @@ footer .quick-pages + button {
   border: 1px solid #d7e6e4;
   border-radius: 4px;
   padding: 3px 7px;
-  font: 600 12px/1.35 system-ui, sans-serif;
+  font: 600 12px/1.35 var(--font-ui);
   pointer-events: none;
   z-index: 2;
 }
@@ -746,7 +783,7 @@ footer .quick-pages + button {
   border-radius: 4px;
   background: #f8fbfa;
   color: #152d35;
-  font: 600 12px/1.35 system-ui, sans-serif;
+  font: 600 12px/1.35 var(--font-ui);
   pointer-events: none;
 }
 .traffic-chart-label[data-assessment='danger'] { background: #762b28; border-color: #762b28; color: #fff2ef; }
@@ -761,7 +798,7 @@ footer .quick-pages + button {
   border-radius: 4px;
   background: #142f34;
   color: #ebf7f5;
-  font: 600 0.73rem ui-monospace, monospace;
+  font: 600 0.73rem var(--font-mono), monospace;
   pointer-events: none;
 }
 .traffic-cluster {
@@ -785,7 +822,7 @@ footer .quick-pages + button {
   border-radius: 50%;
   background: #264951;
   color: #f0fffe;
-  font: 700 0.8rem ui-monospace, monospace;
+  font: 700 0.8rem var(--font-mono), monospace;
 }
 .traffic-marker:is([data-assessment='danger'], [data-assessment='caution']) { z-index: 1; }
 .traffic-marker::after {
@@ -963,7 +1000,7 @@ main.night {
   position: relative;
   height: 1.35rem;
   margin-inline: 8px;
-  font: 0.7rem ui-monospace, monospace;
+  font: 0.7rem var(--font-mono), monospace;
 }
 .axis-hours span {
   position: absolute;
@@ -980,7 +1017,7 @@ main.night {
 .axis-days {
   display: flex;
   margin: 0 8px 8px;
-  font: 0.75rem ui-monospace, monospace;
+  font: 0.75rem var(--font-mono), monospace;
 }
 .axis-days span {
   flex-basis: 0;
@@ -1030,7 +1067,7 @@ main.night {
 }
 .time-axis time {
   display: block;
-  font: 0.78rem ui-monospace, monospace;
+  font: 0.78rem var(--font-mono), monospace;
 }
 .weather-panel .forecast-age-note {
   color: #84500b;
@@ -1173,7 +1210,7 @@ main.night {
   border-radius: .3rem;
   color: #f2f7f6;
   background: #18282e;
-  font: 600 .68rem/1.4 ui-monospace, monospace;
+  font: 600 .68rem/1.4 var(--font-mono), monospace;
   white-space: nowrap;
 }
 
@@ -1211,7 +1248,7 @@ main.night {
   padding: 1px 3px;
   color: #fff2dc;
   background: #513508;
-  font: 700 0.65rem ui-monospace, monospace;
+  font: 700 0.65rem var(--font-mono), monospace;
   pointer-events: none;
 }
 
@@ -1223,7 +1260,7 @@ main.night {
   border-radius: .3rem;
   color: #174457;
   background: #f6fbfd;
-  font: 600 .75rem system-ui, sans-serif;
+  font: 600 .75rem var(--font-ui);
   text-align: center;
   pointer-events: none;
 }
@@ -1252,7 +1289,7 @@ main.night {
   border: 1px solid #397f77;
   background: #f3fffc;
   color: #215e57;
-  font: 600 13px system-ui, sans-serif;
+  font: 600 13px var(--font-ui);
   cursor: pointer;
 }
 .night .route-snap-pin { background: #16302d; color: #a4d6ce; }
@@ -1279,7 +1316,7 @@ main.night {
   border-radius: 4px 4px 4px 0;
   background: #fff8fb;
   color: #692044;
-  font: 600 12px/1.35 system-ui, sans-serif;
+  font: 600 12px/1.35 var(--font-ui);
   overflow-wrap: anywhere;
   pointer-events: none;
 }
@@ -1302,7 +1339,7 @@ main.night {
   border: 1px solid #8ba4ad;
   border-radius: 5px;
   padding: 4px 7px;
-  font: 600 12px/1.35 ui-monospace, monospace;
+  font: 600 12px/1.35 var(--font-mono), monospace;
   pointer-events: none;
 }
 .weather-point-reading .maplibregl-popup-tip { visibility: hidden; }

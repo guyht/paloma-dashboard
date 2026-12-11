@@ -1509,3 +1509,9 @@ All four Chromium layouts sampled the expected transparency for 0, 5, 10 and 20 
 Picking a forecast point shows the field value and units next to the pin. The label follows the active frame and identifies stale values. The rail retains the detailed point readings. Returning to the vessel’s position removes the pin and label.
 
 All four Chromium layouts checked the selected reading against the rail, returned to the vessel’s position and verified the label was removed. Strict types and the installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-253/)
+
+### Iteration 254 · forecast label stacking on small charts
+
+The picked point and reading are drawn above the weather legend. The first phone screenshot showed the legend covering part of the reading when the two occupied the same area. Chart controls remain clickable.
+
+All four Chromium layouts confirmed the reading was the topmost content at its centre under the same interaction. Strict types and the installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-254/)

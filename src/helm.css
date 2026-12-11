@@ -1286,6 +1286,7 @@ main.night {
 .night .active-waypoint-flag { background: #281c24; color: #ebc5d6; }
 
 .weather-point {
+  z-index: 1;
   width: 20px;
   height: 20px;
   border: 2px solid white;
@@ -1294,6 +1295,7 @@ main.night {
   background: radial-gradient(circle, white 0 3px, #193f4a40 4px);
   pointer-events: none;
 }
+.weather-point-reading { z-index: 2; }
 .weather-point-reading .maplibregl-popup-content {
   background: #13242c;
   color: #f1fbfa;

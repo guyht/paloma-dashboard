@@ -1226,4 +1226,12 @@ A phone regression reproduced the unwanted recentering on the previous build. On
 
 An armed watch escalates visually after 45 seconds without a position fix or usable watch data. Losing Signal K escalates immediately. The band identifies the cause, withholds unavailable readings and stays visible after local acknowledgement. Recovery clears the acknowledgement for a subsequent incident.
 
-The four Chromium profiles passed the position-loss, provider-outage, reconnect and acknowledgement checks. The installed app reopened offline and reconnected. This iteration covers the on-screen warning. [Screenshots](evidence/iteration-205/)
+The four Chromium profiles passed the position-loss, provider-outage, disconnect and acknowledgement checks. The installed app reopened offline and reconnected. This iteration covers the on-screen warning. [Screenshots](evidence/iteration-205/)
+
+### Iteration 206 · browser anchor alarm
+
+Browser sound is an explicit opt-in for the open tab. A near-boundary or drift advisory gives one chime. A boundary alarm pulses, and a blind watch starts with a double beep. Local acknowledgement stops the sound for up to ten minutes. A new incident can sound again. The sound controls open below the watch band without changing its height.
+
+The four Chromium profiles passed native audio activation, mocked playback and acknowledgement, and the existing blind-watch transition checks. Strict types and the installed-package offline/reconnect rehearsal passed. Speaker output and background delivery on the physical helm remain open. [Screenshots](evidence/iteration-206/)
+
+The full review at iteration 200 completed with 633 passed, 17 failed and two desktop touch-only skips. All failing scenarios passed in targeted reruns after correcting the forecast clock fixtures, waiting for a rendered chart before inspecting markers, and fixing camera movement during measurements. The remaining failures from the original run passed on rerun. A full run on the current build is still needed.

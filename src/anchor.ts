@@ -14,6 +14,7 @@ export interface Watch {
   distanceTime: number;
   bearingToAnchor?: { degrees: number; time: number };
   alert?: string;
+  alertLevel?: 'warn' | 'alert' | 'alarm' | 'emergency';
 }
 export function customBoundary(position: Point, zone: unknown): Watch['customBoundary'] {
   if (!zone || typeof zone !== 'object' || !('type' in zone)) return;
@@ -58,6 +59,10 @@ export async function readWatch(signal: AbortSignal): Promise<Watch | null> {
   const data = await geometry.json();
   const node = notification.ok ? await notification.json() : null;
   const notice = node?.$source === 'hoekens-anchor-alarm' ? node.value : null;
+  const level = notice?.state;
+  const alertLevel = level === 'warn' || level === 'alert' || level === 'alarm' || level === 'emergency'
+    ? level as Watch['alertLevel']
+    : undefined;
   const position = coordinates(data.position?.value);
   if (
     data.state?.value !== 'on' ||
@@ -85,10 +90,8 @@ export async function readWatch(signal: AbortSignal): Promise<Watch | null> {
       ? data.currentRadius.value
       : undefined,
     distanceTime: Date.parse(data.currentRadius?.timestamp),
-    alert:
-      notice && ['alarm', 'emergency', 'warn', 'alert'].includes(notice.state)
-        ? notice.message
-        : undefined,
+    alert: alertLevel && typeof notice.message === 'string' ? notice.message : undefined,
+    alertLevel,
   };
 }
 

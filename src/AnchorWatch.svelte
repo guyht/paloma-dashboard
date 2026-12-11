@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import InstrumentTrend from './InstrumentTrend.svelte';
   import { observeSwing, type SwingHistory } from './anchor-swing';
+  import { playWatchTone, type WatchTone } from './anchor-sound';
   import { appendWatchFix, observedDrift, type WatchFix } from './anchor-motion';
   import { trendPath } from './instrument-trends';
   import type { Point } from './traffic';
@@ -36,8 +37,48 @@
     radius = $state(45);
   let editing = $state(false),
     ack = $state(''),
+    acknowledgedUntil = $state(0),
     confirmRaise = $state(false);
   let watchRegion = $state<HTMLElement>();
+  let audio = $state.raw<AudioContext>();
+  let audioRunning = $state(false);
+  let audioUnavailable = $state(false);
+
+  function disableSound() {
+    const previous = audio;
+    audio = undefined;
+    audioRunning = false;
+    if (previous && previous.state !== 'closed') void previous.close().catch(() => {});
+  }
+  async function resumeSound() {
+    const context = audio;
+    if (!context) return;
+    try {
+      await context.resume();
+      if (audio === context) audioRunning = context.state === 'running';
+    } catch {
+      if (audio !== context) return;
+      disableSound();
+      audioUnavailable = true;
+    }
+  }
+  function toggleSound() {
+    if (audio) {
+      disableSound();
+      return;
+    }
+    try {
+      const context = new AudioContext();
+      audio = context;
+      audioUnavailable = false;
+      context.onstatechange = () => {
+        if (audio === context) audioRunning = context.state === 'running';
+      };
+      void resumeSound();
+    } catch {
+      audioUnavailable = true;
+    }
+  }
   export function focusWatch() {
     watchRegion?.focus();
   }
@@ -88,10 +129,12 @@
       : undefined,
   );
   const outside = $derived(boundaryMargin !== undefined && boundaryMargin < 0);
+  const danger = $derived(outside || watch?.alertLevel === 'alarm' || watch?.alertLevel === 'emergency');
   const nearBoundary = $derived(
     !outside && knownDistance !== undefined && watch?.radius !== undefined &&
       knownDistance >= watch.radius * 0.8,
   );
+  const driftAdvisory = $derived(drift !== undefined && drift > 0.3);
   const blindDelay = 45000;
   let positionLostSince = $state<number>();
   let watchDataLostSince = $state<number>();
@@ -115,7 +158,10 @@
     if (!fix) return 'No position';
     if (watch.alert) return watch.alert;
     if (outside) return 'Outside watch radius';
+    if (danger) return 'Anchor alarm';
+    if (watch.alertLevel) return 'Anchor advisory';
     if (nearBoundary) return 'Near watch boundary';
+    if (driftAdvisory) return 'Drift above 0.3 kn';
     return knownDistance === undefined ? 'Watch armed · distance unavailable' : 'Watch armed';
   });
   $effect(() => {
@@ -125,13 +171,35 @@
       swingHistory,
     );
   });
-  const incident = $derived(
-    watch && (blindReason || watch.alert || outside)
-      ? watch.id + (blindReason ? ' blind: ' + blindReason : watch.alert ? ' alarm' : ' outside')
-      : '',
-  );
+  const incident = $derived.by(() => {
+    if (!watch) return '';
+    const kind = blindReason ? 'blind: ' + blindReason : danger ? 'boundary' : watch.alertLevel;
+    return kind ? watch.id + ' ' + kind : '';
+  });
   $effect(() => {
     if (ack && ack !== incident) ack = '';
+  });
+  const acknowledged = $derived(!!incident && ack === incident && now < acknowledgedUntil);
+  const tone = $derived.by((): WatchTone | undefined => {
+    if (!watch || acknowledged) return;
+    if (blindReason) return 'blind';
+    if (danger) return 'dragging';
+    if (nearBoundary || driftAdvisory) return 'advisory';
+  });
+  $effect(() => {
+    const context = audio;
+    const sound = tone;
+    if (!context || !audioRunning || !sound) return;
+    const started = performance.now();
+    let stop = playWatchTone(context, sound, 0);
+    const interval = sound === 'advisory' ? undefined : setInterval(() => {
+      stop();
+      stop = playWatchTone(context, sound, (performance.now() - started) / 1000);
+    }, 2000);
+    return () => {
+      clearInterval(interval);
+      stop();
+    };
   });
   function sameAnchor(a: Watch | null, b: Watch | null) {
     return a?.id === b?.id && a?.droppedAt === b?.droppedAt &&
@@ -196,7 +264,11 @@
       if (!controller.signal.aborted) timer = setTimeout(poll, 2000);
     }
     poll();
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && audio?.state !== 'running') void resumeSound();
+    }, { signal: controller.signal });
     return () => {
+      disableSound();
       controller.abort();
       clearTimeout(timer);
     };
@@ -242,13 +314,13 @@
     bind:this={watchRegion}
     tabindex="-1"
     class="watch-band"
-    class:near-boundary={nearBoundary && !incident}
-    class:alarm={!!incident}
+    class:near-boundary={(nearBoundary || driftAdvisory || !!watch?.alertLevel) && !danger && !blindReason}
+    class:alarm={danger || !!blindReason}
     class:blind={!!blindReason}
     class:missing-fix={available && connected && !!watch && !fix}
     aria-label="Anchor watch"
   >
-    <div class="watch-title" role={blindReason ? 'alert' : undefined}>
+    <div class="watch-title" role={blindReason || danger ? 'alert' : undefined}>
       <Anchor size={20} /><strong>{status}</strong>
     </div>
     {#if watch}
@@ -309,15 +381,30 @@
         </details>
       {/if}
       {#if incident}<button
-          disabled={ack === incident}
-          onclick={() => (ack = incident)}
+          disabled={acknowledged}
+          onclick={() => {
+            ack = incident;
+            acknowledgedUntil = Date.now() + 600000;
+          }}
         >
-          <Bell size={16} />{ack === incident
+          <Bell size={16} />{acknowledged
             ? 'Acknowledged here'
             : 'Acknowledge here'}
         </button>{/if}
     {/if}
     {#if active}
+      <details class="watch-sound">
+        <summary>Browser sound</summary>
+        <div class="watch-sound-panel">
+          <p>The watch provider runs the boat’s alarm. Browser sound depends on this tab and its audio connection.</p>
+          <button type="button" aria-pressed={!!audio} onclick={toggleSound}>
+            {audio ? 'Disable sound' : 'Enable sound'}
+          </button>
+          <small role="status">{audioRunning
+            ? 'Sound enabled'
+            : audio ? 'Sound paused' : audioUnavailable ? 'Sound unavailable' : 'Sound off'}</small>
+        </div>
+      </details>
       <form
         onsubmit={(event) => {
           event.preventDefault();

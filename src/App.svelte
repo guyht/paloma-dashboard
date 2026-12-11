@@ -16,6 +16,7 @@
   import TidePanel from './TidePanel.svelte';
   import PassagePanel from './PassagePanel.svelte';
   import { weatherDisplay, type Field, type Overlay } from './weather';
+  import type { WeatherCoast } from './weather-coast';
   import { Anchor, Cloud, Ellipsis, Map as MapIcon, Menu, Radar, Route } from '@lucide/svelte';
   import SystemsPanel from './SystemsPanel.svelte';
   import HistoryPanel from './HistoryPanel.svelte';
@@ -52,6 +53,7 @@
     recording = false;
   let night = $state(false);
   let tideSite = $state.raw<TideStation>();
+  let weatherCoast = $state.raw<WeatherCoast>();
   let tideStation = $state<string>();
   let planningSpeed = $state(6);
   const pages = [
@@ -430,6 +432,7 @@
         : null}
       weather={page === 'Weather'}
       showObservations={page === 'Chart' || (page === 'Weather' && offset === 0)}
+      oncoast={coast => (weatherCoast = coast)}
       weatherPoint={page === 'Weather' && offset >= 0 ? picked : undefined}
       onpick={(p) => (picked = p)}
       {course}
@@ -497,6 +500,7 @@
             {/if}
             <HistoryPanel
               bind:this={historyPanel}
+              coast={weatherCoast}
               field={historyField ?? weatherViews[mode].field}
               onoverlay={(o) => (overlay = o)}
               instant={selectedInstant}
@@ -511,6 +515,7 @@
             />
           {:else}<WeatherPanel
               bind:this={weatherPanel}
+              coast={weatherCoast}
               onsatellite={(image) => (satellite = image)}
               onpoints={(points) => (strikes = points)}
               display={weatherViews[mode]}

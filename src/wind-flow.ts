@@ -1,5 +1,6 @@
 import type { Map } from 'maplibre-gl';
 import { cellAt, fieldColor, limits, type Grid, type Layer } from './weather';
+import type { Point } from './traffic';
 
 const bands = 7;
 const maximum = limits.wind[1];
@@ -8,7 +9,7 @@ const trails = Array.from({ length: bands }, (_, index) => ({
   width: 1 + index * 2 / (bands - 1),
 }));
 
-export function drawWindFlow(map: Map, layer: Layer, grid: Grid) {
+export function drawWindFlow(map: Map, layer: Layer, grid: Grid, isLand?: (position: Point) => boolean) {
   const canvas = document.createElement('canvas');
   canvas.className = 'wind-flow';
   canvas.setAttribute('aria-hidden', 'true');
@@ -65,7 +66,8 @@ export function drawWindFlow(map: Map, layer: Layer, grid: Grid) {
     for (let i = 0; i < particles.length; i++) {
       const p = particles[i];
       const location = map.unproject([p.x, p.y]).wrap();
-      const cell = cellAt(layer, [location.lng, location.lat]);
+      const point: Point = [location.lng, location.lat];
+      const cell = isLand?.(point) ? null : cellAt(layer, point);
       const east = cell === null ? null : grid.values[cell];
       const v = cell === null ? null : north[cell];
       p.life -= dt;

@@ -1479,3 +1479,9 @@ The 390×660 browser check measured control overlap and operated Measure. The ph
 Chart sources can show dashed range rings centred on the vessel’s current fix. Under way the circles mark 3, 6 and 12 nautical miles. Range-based assessment shows the 0.1 and 0.3 nautical-mile anchor thresholds. The circles clear when the fix is lost.
 
 Eight checks across four Chromium layouts verified geographic distances across the date line, the transition between both sets of rings and clearing on GPS loss. The installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-248/)
+
+### Iteration 249 · coastline mask for weather fields
+
+Modeled weather shading, arrows and wind trails leave the underlying chart visible over land. The same coastline mask applies to archived model frames. Observed radar and satellite retain their full geographic coverage. Point sampling accepts both longitude conventions in a field that crosses the date line.
+
+Eight Chromium checks covered both behaviours across desktop, both iPad orientations and phone. The browser inspected the composed image for both transparent land pixels and opaque water pixels. The installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-249/)

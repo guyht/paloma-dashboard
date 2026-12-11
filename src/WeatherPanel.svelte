@@ -37,11 +37,13 @@
     type ChartImage,
   } from './weather';
   import type { Point } from './traffic';
+  import type { WeatherCoast } from './weather-coast';
   let {
     now,
     display,
     onchange,
     point,
+    coast,
     onselectspot,
     onresetpoint,
     instant,
@@ -54,6 +56,7 @@
     onchange: (patch: Partial<WeatherDisplay>) => void;
     instant?: number;
     point?: Point;
+    coast?: WeatherCoast;
     onselectspot: (point: Point) => void;
     onresetpoint?: () => void;
     onsatellite: (image?: SatelliteImage) => void;
@@ -280,7 +283,7 @@
     return () => controller.abort();
   });
   const image = $derived(
-    layer && grid ? fieldImage(layer, grid, field, display.arrows) : null,
+    layer && grid ? fieldImage(layer, grid, field, display.arrows, field === 'radar' ? undefined : coast) : null,
   );
   $effect(() => {
     onoverlay(
@@ -288,7 +291,8 @@
         ? {
             ...image,
             forecastCellDegrees: field === 'radar' ? undefined : forecastCellDegrees(layer),
-            windFlow: display.windFlow && field === 'wind' && grid?.north && layer && !stale && display.fieldOpacity > 0 ? { layer, grid } : undefined,
+            windFlow: display.windFlow && field === 'wind' && grid?.north && !stale && display.fieldOpacity > 0
+              ? { layer, grid, isLand: coast?.mask(layer.bounds).contains } : undefined,
             field,
             valid: valid!,
             cached: grid?.cached,

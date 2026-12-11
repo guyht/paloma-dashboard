@@ -2,6 +2,7 @@
   import { installChartLayers } from './chart-layers';
   import { nearLongitude, formatPosition, formatLeg, projectCourse, upwindLaylines } from './navigation';
   import { drawWindFlow } from './wind-flow';
+  import { WeatherCoast, type CoastGeometry } from './weather-coast';
   import { onMount, tick, untrack } from 'svelte';
   import {
     Map,
@@ -68,6 +69,7 @@
     overlay,
     weather,
     showObservations,
+    oncoast,
     weatherPoint,
     onpick,
     editor,
@@ -108,6 +110,7 @@
     overlay: Overlay | null;
     weather: boolean;
     showObservations: boolean;
+    oncoast: (coast: WeatherCoast) => void;
     weatherPoint?: Point;
     onpick: (p: Point) => void;
     editor: RouteEditor;
@@ -297,7 +300,7 @@
   let satelliteLoaded = $state(false);
   $effect(() => {
     if (map && coastReady && overlay?.windFlow && !areaForecast) {
-      return drawWindFlow(map, overlay.windFlow.layer, overlay.windFlow.grid);
+      return drawWindFlow(map, overlay.windFlow.layer, overlay.windFlow.grid, overlay.windFlow.isLand);
     }
   });
   $effect(() => {
@@ -602,10 +605,12 @@
             await fetch(coastline, { signal: abort.signal })
           ).json();
           if (abort.signal.aborted) return;
+          const coast = feature(topology, topology.objects.land) as CoastGeometry;
           chart.addSource('coast', {
             type: 'geojson',
-            data: feature(topology, topology.objects.land),
+            data: coast,
           });
+          oncoast(new WeatherCoast(coast));
           chart.addLayer({
             id: 'land',
             type: 'fill',

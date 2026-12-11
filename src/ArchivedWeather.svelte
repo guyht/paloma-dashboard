@@ -11,14 +11,17 @@
     type Overlay,
   } from './weather';
   import type { Point } from './traffic';
+  import type { WeatherCoast } from './weather-coast';
   let {
     instant,
     field,
+    coast,
     onoverlay,
     position,
   }: {
     instant: number;
     field: Field;
+    coast?: WeatherCoast;
     position?: Point;
     onoverlay: (value: Overlay | null) => void;
   } = $props();
@@ -67,7 +70,7 @@
   $effect(() => {
     if (frame && layer && show) {
       onoverlay({
-        ...fieldImage(layer, frame.grid, frame.info.field),
+        ...fieldImage(layer, frame.grid, frame.info.field, false, radar ? undefined : coast),
         opacity: 0.55,
         field: frame.info.field,
         valid: frame.info.valid,

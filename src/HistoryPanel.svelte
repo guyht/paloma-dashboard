@@ -9,6 +9,7 @@
   import TrackActions from './TrackActions.svelte';
   import ArchivedWeather from './ArchivedWeather.svelte';
   import type { Field, Overlay } from './weather';
+  import type { WeatherCoast } from './weather-coast';
   import { readHistoryWindow, atInstant } from './server-history';
   import {
     readTracks,
@@ -19,6 +20,7 @@
   import { formatReading, visibleInstrumentGroups } from './telemetry';
   let {
     field,
+    coast,
     onoverlay,
     vessel,
     instant,
@@ -28,6 +30,7 @@
     storageError,
   }: {
     field: Field;
+    coast?: WeatherCoast;
     onoverlay: (overlay: Overlay | null) => void;
     instant?: number;
     onbrowse: () => void;
@@ -170,7 +173,7 @@
 </script>
 
 {#if instant}<p>Viewing history · {trackTime(instant)}</p>
-  <ArchivedWeather {instant} {field} {onoverlay} position={record?.position} />
+  <ArchivedWeather {instant} {field} {coast} {onoverlay} position={record?.position} />
   <button onclick={onbrowse}>Browse saved tracks</button>{/if}
 {#if serverMatch}
   <p>Signal K history · 10 s samples</p>

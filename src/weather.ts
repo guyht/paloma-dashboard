@@ -5,6 +5,8 @@ import {
 } from './observations';
 import { satelliteLayer, type SatelliteLayer } from './satellite';
 import { forecastResponse } from './forecast-cache';
+import { clearForecastOverLand, type WeatherCoast } from './weather-coast';
+import { nearLongitude } from './navigation';
 import type { Point } from './traffic';
 const weatherClock = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',
@@ -112,7 +114,7 @@ export interface ChartImage {
   corners: [Point, Point, Point, Point];
 }
 export interface Overlay extends ChartImage {
-  windFlow?: { layer: Layer; grid: Grid };
+  windFlow?: { layer: Layer; grid: Grid; isLand?: (point: Point) => boolean };
   forecastCellDegrees?: [number, number];
   archivedSource?: string;
   cached?: boolean;
@@ -147,6 +149,9 @@ export async function loadManifest(signal: AbortSignal): Promise<Manifest> {
       !bounds.every(Number.isFinite) ||
       bounds[0] >= bounds[2] ||
       bounds[1] >= bounds[3] ||
+      bounds[2] - bounds[0] > 360 ||
+      Math.max(Math.abs(bounds[0]), Math.abs(bounds[2])) > 540 ||
+      bounds[1] < -90 || bounds[3] > 90 ||
       ![layer.width, layer.height].every(
         (n) => Number.isInteger(n) && n >= 2 && n <= 512,
       ) ||
@@ -238,8 +243,9 @@ export function intensity(grid: Grid, i: number) {
 }
 export function cellAt(layer: Layer, p: Point) {
   const [w, s, e, n] = layer.bounds;
-  if (p[0] < w || p[0] > e || p[1] < s || p[1] > n) return null;
-  const x = Math.round(((p[0] - w) / (e - w)) * (layer.width - 1)),
+  const longitude = nearLongitude(p[0], (w + e) / 2);
+  if (longitude < w || longitude > e || p[1] < s || p[1] > n) return null;
+  const x = Math.round(((longitude - w) / (e - w)) * (layer.width - 1)),
     y = Math.round(((n - p[1]) / (n - s)) * (layer.height - 1));
   return y * layer.width + x;
 }
@@ -350,6 +356,7 @@ export function fieldImage(
   grid: Grid,
   field: Field,
   arrows = false,
+  coast?: WeatherCoast,
 ): ChartImage {
   const canvas = document.createElement('canvas');
   canvas.width = layer.width;
@@ -372,11 +379,10 @@ export function fieldImage(
   }
   ctx.putImageData(pixels, 0, 0);
   const [w, s, e, n] = layer.bounds;
+  const image = arrows && grid.north ? vectorImage(canvas, grid, field) : canvas;
+  const masked = coast ? clearForecastOverLand(image, coast.mask(layer.bounds)) : image;
   return {
-    image: (arrows && grid.north
-      ? vectorImage(canvas, grid, field)
-      : canvas
-    ).toDataURL(),
+    image: masked.toDataURL(),
     corners: [
       [w, n],
       [e, n],

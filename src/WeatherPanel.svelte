@@ -4,6 +4,7 @@
   import type { SatelliteImage } from './satellite';
   import PointReading from './PointReading.svelte';
   import PointForecast from './PointForecast.svelte';
+  import ForecastSpots from './ForecastSpots.svelte';
   import LightningOverlay from './LightningOverlay.svelte';
   import { drawIsobars } from './isobars';
   import { onMount } from 'svelte';
@@ -37,6 +38,7 @@
     display,
     onchange,
     point,
+    onselectspot,
     onresetpoint,
     instant,
     onsatellite,
@@ -48,6 +50,7 @@
     onchange: (patch: Partial<WeatherDisplay>) => void;
     instant?: number;
     point?: Point;
+    onselectspot: (point: Point) => void;
     onresetpoint?: () => void;
     onsatellite: (image?: SatelliteImage) => void;
     onpoints: (p: Point[]) => void;
@@ -143,6 +146,10 @@
   const stalePressure = $derived(
     staleForecast(manifest?.layers.pressure, manifest?.maxAgeMinutes, now),
   );
+  const spotWind = $derived(manifest?.layers.wind);
+  const spotIndex = $derived(spotWind && coversForecastTime(spotWind, instant ?? now)
+    ? nearestFrame(spotWind, instant ?? now)
+    : undefined);
   const picked = $derived(
     point && grid && layer ? sample(layer, grid, point) : null,
   );
@@ -410,6 +417,13 @@
     <PointForecast {layer} {index} {point} {stale} unit={fields[field]} />
   {/if}
 {/if}
+<ForecastSpots
+  point={onresetpoint ? point : undefined}
+  wind={spotWind}
+  index={spotIndex}
+  stale={staleForecast(spotWind, manifest?.maxAgeMinutes, now)}
+  onselect={onselectspot}
+/>
 {#if manifest}
   {#if !layer}<p>{manifest.source}</p>{/if}
   <LightningOverlay

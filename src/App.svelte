@@ -520,6 +520,10 @@
               instant={selectedInstant}
               point={picked ?? (fresh(positionPath) ? position : undefined)}
               onresetpoint={picked ? () => (picked = undefined) : undefined}
+              onselectspot={(point) => {
+                picked = point;
+                seaMap.centerOnPoint(point);
+              }}
               onoverlay={(o) => (overlay = o)}
             />
           {/if}

@@ -1401,3 +1401,9 @@ The traffic suite passed 60 checks, followed by 20 checks on the final staged bu
 Distance history shows drop time in UTC, the highest fresh true-wind reading this dashboard observed after the drop, and the combined coverage of visited 10-degree swing sectors. A new watch clears those observations. Losing GPS retains the swing already observed.
 
 Twenty-four Chromium checks passed on desktop, both iPad orientations and phone. The fixtures cover restart of the watch, GPS loss, custom zones and live commands. The installed-package offline/reconnect rehearsal and live preview check passed. [Screenshots](evidence/iteration-235/)
+
+### Iteration 236 · saved forecast spots
+
+Weather can save a picked chart position by name and reopen it after a reload. The list uses one set of wind frames for every saved spot and reports the wind range, the number of available frames and stale-run status over the next 24 hours. Opening a spot centres the chart and updates the point inspector.
+
+All 68 forecast and passage checks passed on desktop, both iPad orientations and phone. The saved-spot case covers a missing frame, an excluded frame beyond 24 hours, persistence and reopening the chart marker. The installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-236/)

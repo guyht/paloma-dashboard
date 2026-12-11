@@ -2,6 +2,7 @@
   import { onMount, untrack } from 'svelte';
   import InstrumentTrend from './InstrumentTrend.svelte';
   import AnchorScope from './AnchorScope.svelte';
+  import AnchorForecast from './AnchorForecast.svelte';
   import ArmWatchButton from './ArmWatchButton.svelte';
   import { observeSwing, swingCoverage, type SwingHistory } from './anchor-swing';
   import { playWatchTone, type WatchTone } from './alarm-sound';
@@ -369,6 +370,9 @@
       <div>
         <small>DEPTH BELOW KEEL</small><b>{depth === undefined ? '—' : depth.toFixed(1) + ' m'}</b>
       </div>
+      {#key watch.id}
+        <AnchorForecast longitude={watch.position[0]} latitude={watch.position[1]} {active} {now} />
+      {/key}
       {#if active}
         <details class="watch-distance-history" name="anchor-options" bind:open={historyOpen}>
           <summary>Distance history</summary>

@@ -1431,3 +1431,9 @@ All eight focused checks passed on desktop, both iPad orientations and phone. Th
 The shared Weather and History timeline can play a 48-hour forecast in 12, 24 or 48 seconds. Standard retains the existing pace, and the browser keeps the selected setting. Changing the pace updates playback while preserving the cursor and live vessel position.
 
 All eight focused checks passed across desktop, both iPad orientations and phone. The tests hold the virtual clock immediately before and after the selected step, verify persistence, and cover forecast looping and recorded playback stopping at Now. The final review waits for the chart before pausing the clock. Strict types and the installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-240/)
+
+### Iteration 241 · forecast wind advisory at anchor
+
+An armed watch can monitor a browser-configured wind threshold using the forecast at the anchor’s position. The watch shows the first threshold crossing in the next 12 hours and the model issue time. Expired or uncovered forecasts clear the advisory. It remains visible in Sail and the setting can be turned off independently of the watch.
+
+All four Chromium layouts passed a fixture with a 26-knot forecast, a 25-knot threshold, a switch to Sail and model expiry. The installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-241/)

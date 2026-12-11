@@ -1313,3 +1313,9 @@ The full review captured both strike symbols on the desktop chart while the rend
 The inspector can add or remove an AIS contact from a device-local watch roster. The roster displays the current report state and opens an available contact directly, even when the regular list is filtered. Entries survive a reload and can be removed when their signal is absent.
 
 All 16 watch-roster and position-lifetime checks passed across the four Chromium layouts. The browser checks added, restored and removed a contact without sending a Signal K write. Strict types and the installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-220/)
+
+### Iteration 221 · persistent AIS danger banner
+
+AIS danger appears below the anchor watch band and opens the affected contact’s inspector. An active danger remains visible after acknowledgement. When its assessment clears or becomes unavailable, any unacknowledged event remains identified until dismissal. A critical anchor alarm takes priority and the AIS alert returns when it clears.
+
+All 32 AIS, navigation and anchor-blind checks passed in the four Chromium layouts. They exercised simultaneous alarms, switching to the contact inspector, clearance and acknowledgement. Strict types and the installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-221/)

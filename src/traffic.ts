@@ -258,7 +258,7 @@ export function trafficLimitSummary(
   return `CPA and TCPA · Danger <${danger[0].toFixed(2)} nm in <${danger[1]} min · Caution <${caution[0].toFixed(2)} nm in <${caution[1]} min`;
 }
 
-function usesAnchoredRange(ownSpeed: number | undefined) {
+export function usesAnchoredRange(ownSpeed: number | undefined) {
   return (
     ownSpeed !== undefined && ownSpeed >= 0 && ownSpeed < (0.5 * 1852) / 3600
   );

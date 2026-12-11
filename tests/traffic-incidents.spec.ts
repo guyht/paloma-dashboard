@@ -1,0 +1,179 @@
+import { expect, test } from '@playwright/test';
+import { TrafficIncidents } from '../src/traffic-incidents';
+import type { TrafficAssessment, TrafficContact } from '../src/traffic';
+import { captureChart } from './capture';
+
+function contact(
+  id: string,
+  assessment: TrafficAssessment,
+  seconds = 300,
+): TrafficContact {
+  return {
+    target: {
+      id,
+      name: id,
+      time: 1000,
+      position: [0, 0],
+      speed: 3,
+      course: Math.PI,
+    },
+    motion: assessment === 'unknown' ? 'Stale fix' : 'Moving',
+    assessment,
+    metrics:
+      assessment === 'unknown' ? undefined : { range: 700, cpa: 100, seconds },
+  };
+}
+
+test('retain danger until clearance and acknowledgement while prioritising live danger', () => {
+  const tracker = new TrafficIncidents();
+  let incidents = tracker.update(
+    [contact('B', 'danger'), contact('A', 'danger', 100)],
+    'vessel',
+    'approach',
+  );
+  expect(incidents.map((item) => item.id)).toEqual(['A', 'B']);
+  incidents = tracker.acknowledge('B', 5000);
+  expect(incidents[1].silencedUntil).toBe(65_000);
+  incidents = tracker.update(
+    [contact('B', 'danger'), contact('A', 'clear')],
+    'vessel',
+    'approach',
+  );
+  expect(incidents.map((item) => [item.id, item.state])).toEqual([
+    ['B', 'danger'],
+    ['A', 'cleared'],
+  ]);
+  incidents = tracker.update(
+    [contact('B', 'caution'), contact('A', 'clear')],
+    'vessel',
+    'range',
+  );
+  expect(incidents.map((item) => item.id)).toEqual(['A']);
+  expect(tracker.acknowledge('A', 66_000)).toEqual([]);
+});
+
+test('withhold new danger for missing input and reset incidents when the vessel changes', () => {
+  const tracker = new TrafficIncidents();
+  expect(
+    tracker.update([contact('A', 'unknown')], 'vessel', 'approach'),
+  ).toEqual([]);
+  expect(
+    tracker.update([contact('A', 'danger')], 'vessel', 'range')[0].basis,
+  ).toBe('range');
+  expect(
+    tracker.update([contact('A', 'unknown')], 'vessel', 'range')[0].state,
+  ).toBe('unavailable');
+  expect(tracker.update([], 'another vessel', 'range')).toEqual([]);
+});
+
+test('queue AIS danger while a critical anchor alarm is displayed', async ({
+  page,
+  request,
+}, info) => {
+  const vessel = await (await request.get('/signalk/v1/api/self')).json();
+  const time = new Date();
+  const timestamp = time.toISOString();
+  await page.clock.setFixedTime(time);
+  let anchorDistance = 23;
+  let reportContact!: (speed: number | null) => void;
+  await page.route('**/hoekens-anchor-alarm/sessions', (route) =>
+    route.fulfill({
+      json: {
+        sessions: [
+          {
+            id: 'ais-anchor-watch',
+            droppedAt: new Date(time.getTime() - 60000).toISOString(),
+          },
+        ],
+      },
+    }),
+  );
+  await page.route('**/vessels/self/navigation/anchor', (route) =>
+    route.fulfill({
+      json: {
+        state: { value: 'on', $source: 'hoekens-anchor-alarm' },
+        position: { value: { longitude: -79.951, latitude: 9.38 } },
+        watchZone: { value: { type: 'circle', radius: 45 } },
+        currentRadius: { value: anchorDistance, timestamp },
+      },
+    }),
+  );
+  await page.route('**/notifications/navigation/anchor', (route) =>
+    route.fulfill({ status: 404 }),
+  );
+  await page.routeWebSocket('**/signalk/v1/stream*', (socket) => {
+    socket.send(
+      JSON.stringify({
+        context: vessel,
+        updates: [
+          {
+            timestamp,
+            values: [
+              {
+                path: 'navigation.position',
+                value: { longitude: -79.95, latitude: 9.38 },
+              },
+              { path: 'navigation.speedOverGround', value: 3 },
+              { path: 'navigation.courseOverGroundTrue', value: 0 },
+            ],
+          },
+        ],
+      }),
+    );
+    reportContact = (speed) =>
+      socket.send(
+        JSON.stringify({
+          context: 'vessels.urn:mrn:imo:mmsi:123456788',
+          updates: [
+            {
+              timestamp,
+              values: [
+                { path: 'name', value: 'Harbour ferry' },
+                {
+                  path: 'navigation.position',
+                  value: { longitude: -79.94727, latitude: 9.398 },
+                },
+                { path: 'navigation.speedOverGround', value: speed },
+                { path: 'navigation.courseOverGroundTrue', value: Math.PI },
+              ],
+            },
+          ],
+        }),
+      );
+    reportContact(1);
+  });
+
+  await page.goto('/');
+  const anchor = page.getByRole('region', { name: 'Anchor watch' });
+  const ais = page.getByRole('region', { name: 'AIS advisory' });
+  const acknowledge = ais.getByRole('button', {
+    name: 'Acknowledge AIS',
+    exact: true,
+  });
+  await expect(anchor.getByText('Watch armed', { exact: true })).toBeVisible();
+  await expect(ais).toContainText('AIS danger');
+  await expect(ais).toContainText('CPA 0.16 nm in 8 min');
+  await ais.getByRole('button', { name: 'Harbour ferry' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Harbour ferry' }),
+  ).toBeVisible();
+  await captureChart(page, 'ais-danger-banner-' + info.project.name);
+
+  anchorDistance = 55;
+  await expect(anchor.getByRole('alert')).toHaveText('Outside watch radius');
+  await expect(ais).toHaveCount(0);
+  anchorDistance = 23;
+  await expect(ais).toContainText('AIS danger');
+  reportContact(null);
+  await expect(ais).toContainText('AIS assessment unavailable');
+  await acknowledge.click();
+  await expect(ais).toHaveCount(0);
+  reportContact(1);
+  await acknowledge.click();
+  await expect(
+    ais.getByRole('button', { name: 'Acknowledged', exact: true }),
+  ).toBeDisabled();
+  await expect(ais).toContainText('AIS danger');
+  reportContact(null);
+  await expect(ais).toHaveCount(0);
+});

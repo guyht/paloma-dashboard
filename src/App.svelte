@@ -26,10 +26,11 @@
   import WaypointPanel from './WaypointPanel.svelte';
   import PlanPanel from './PlanPanel.svelte';
   import TrafficPanel from './TrafficPanel.svelte';
+  import TrafficAlarm from './TrafficAlarm.svelte';
   import { aisPositionState } from './ais-lifetime';
   import { readWatchedContacts, toggleWatchedContact, type WatchedContact } from './watched-traffic';
   import { defaultTrafficFilters, readTrafficFilters, type TrafficFilterSettings } from './traffic-filters';
-  import { assessTrafficContacts, sortTrafficContacts, targetsFrom, TrafficAlertStability, trafficPresetNames, type Point, type TrafficContact, type TrafficOrder, type TrafficPreset } from './traffic';
+  import { assessTrafficContacts, sortTrafficContacts, targetsFrom, TrafficAlertStability, trafficPresetNames, usesAnchoredRange, type Point, type TrafficContact, type TrafficOrder, type TrafficPreset } from './traffic';
   import SeaMap from './SeaMap.svelte';
   import {
     connect,
@@ -141,6 +142,7 @@
   ] as const);
   let watch = $state<Watch | null>(null);
   let outsideBy = $state<number>();
+  let anchorCritical = $state(false);
   let swingHistory = $state.raw<SwingHistory>(new Map());
   let traffic = $state<Record<string, Samples>>({}),
     showTraffic = $state(false),
@@ -342,12 +344,16 @@
       satellites={currentNumber('navigation.gnss.satellites')}
       connected={status === 'Connected'}
       {now}
-      onwatch={(value, excess, history) => {
+      onwatch={(value, excess, history, critical) => {
         watch = value;
         outsideBy = excess;
         swingHistory = history;
+        anchorCritical = critical;
       }}
     />
+    <TrafficAlarm contacts={assessedContacts} {vessel} {now} {anchorCritical}
+      basis={trafficPreset === 'anchor' || usesAnchoredRange(speed) ? 'range' : 'approach'}
+      oninspect={selectTarget} />
   </div>
   <div class="workspace" class:expanded>
     <SeaMap

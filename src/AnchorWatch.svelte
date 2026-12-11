@@ -31,7 +31,7 @@
     depth?: number;
     connected: boolean;
     now: number;
-    onwatch: (watch: Watch | null, outsideBy: number | undefined, swing: SwingHistory) => void;
+    onwatch: (watch: Watch | null, outsideBy: number | undefined, swing: SwingHistory, critical: boolean) => void;
   } = $props();
   let watch = $state<Watch | null>(null),
     available = $state(false),
@@ -191,6 +191,7 @@
       watch,
       boundaryMargin !== undefined && boundaryMargin < 0 ? -boundaryMargin : undefined,
       swingHistory,
+      danger || Boolean(blindReason),
     );
   });
   const incident = $derived.by(() => {

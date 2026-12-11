@@ -1,0 +1,133 @@
+<script lang="ts">
+  import { formatTrafficDistance, type TrafficContact } from './traffic';
+  import { TrafficIncidents, type TrafficIncident } from './traffic-incidents';
+
+  let {
+    contacts,
+    vessel,
+    now,
+    anchorCritical,
+    basis,
+    oninspect,
+  }: {
+    contacts: TrafficContact[];
+    vessel: string;
+    now: number;
+    anchorCritical: boolean;
+    basis: TrafficIncident['basis'];
+    oninspect: (id: string) => void;
+  } = $props();
+
+  const tracker = new TrafficIncidents();
+  let incidents = $state.raw<TrafficIncident[]>([]);
+  $effect(() => {
+    incidents = tracker.update(contacts, vessel, basis);
+  });
+  const incident = $derived(incidents[0]);
+  const silenced = $derived(
+    incident?.silencedUntil !== undefined && now < incident.silencedUntil,
+  );
+  const canInspect = $derived(
+    contacts.some((contact) => contact.target.id === incident?.id),
+  );
+  const status = $derived(
+    incident?.state === 'danger'
+      ? 'AIS danger'
+      : incident?.state === 'cleared'
+        ? 'AIS danger cleared'
+        : 'AIS assessment unavailable',
+  );
+  const approach = $derived(
+    incident?.basis === 'range'
+      ? `${formatTrafficDistance(incident?.range)} range`
+      : `CPA ${formatTrafficDistance(incident?.cpa)}${incident?.seconds === undefined ? '' : incident.seconds < 60 ? ' in <1 min' : ` in ${Math.round(incident.seconds / 60)} min`}`,
+  );
+</script>
+
+{#if incident && !anchorCritical}
+  <section
+    class="traffic-alarm"
+    data-state={incident.state}
+    aria-label="AIS advisory"
+  >
+    <div class="incident" role="alert">
+      <strong>{status}</strong>
+      {#if canInspect}
+        <button class="inspect-incident" onclick={() => oninspect(incident.id)}>
+          {incident.name}
+        </button>
+      {:else}<span>{incident.name}</span>{/if}
+    </div>
+    {#if incident.state === 'danger'}<span class="approach">
+        {approach}
+      </span>{/if}
+    {#if incidents.length > 1}<span class="other-incidents">
+        +{incidents.length - 1}
+      </span>{/if}
+    <button
+      type="button"
+      disabled={silenced}
+      onclick={() => (incidents = tracker.acknowledge(incident.id, now))}
+    >
+      {silenced ? 'Acknowledged' : 'Acknowledge AIS'}
+    </button>
+  </section>
+{/if}
+
+<style>
+  .traffic-alarm {
+    display: flex;
+    align-items: center;
+    gap: 6px 12px;
+    flex-wrap: wrap;
+    padding: 4px clamp(8px, 2vw, 18px);
+    border-block: 2px solid #b46722;
+    color: #ffeac9;
+    background: #3c2a18;
+  }
+  .traffic-alarm[data-state='danger'] {
+    border-color: #f4776a;
+    background: #54251f;
+    color: #fff1ef;
+  }
+  .incident {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0 8px;
+    min-width: 0;
+  }
+  .incident strong {
+    font-size: 0.82rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .approach,
+  .other-incidents {
+    font:
+      600 0.79rem ui-monospace,
+      monospace;
+  }
+  button {
+    min-height: 44px;
+    border-radius: 5px;
+    padding: 0 8px;
+    color: inherit;
+    font: inherit;
+  }
+  .inspect-incident {
+    border: 0;
+    padding: 0;
+    background: transparent;
+    text-decoration: underline;
+    overflow-wrap: anywhere;
+  }
+  .traffic-alarm > button {
+    margin-left: auto;
+    border: 1px solid currentColor;
+    background: #ffffff16;
+  }
+  .traffic-alarm > button:disabled {
+    opacity: 0.75;
+  }
+</style>

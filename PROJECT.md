@@ -1273,3 +1273,9 @@ Review slots reserve separate TCP and NMEA 0183 listener ranges so the Signal K 
 The chart, drawer and toolbar share one assessment per contact. Danger uses a solid ring and caution a dashed ring around the corresponding chart marker. The Traffic button counts current danger and caution contacts. Its accessible name includes both counts, and the affected marker identifies its alert level.
 
 All 68 traffic and navigation checks passed across the four Chromium layouts. The review switched presets, checked that the badge and ring agreed with the drawer, and verified that the warning cleared as motion went unavailable. The installed package reopened offline and reconnected. The tested assets matched the live preview. [Screenshots](evidence/iteration-213/)
+
+### Iteration 214 · projected AIS crossings
+
+Closest approach and projected course crossings use the same east and north motion components. The inspector describes a nearby crossing as ahead or astern and estimates when it occurs. A crossing within 0.5 nautical miles ahead and inside the preset’s caution window raises the encounter one level. Crossings astern and parallel or opening tracks do not raise a level.
+
+Twenty targeted checks passed across the four Chromium profiles, including direct geometry cases and a simulated crossing through the chart and inspector. Strict types and the installed-package offline/reconnect rehearsal passed. The verified app is on the live preview. The full Chromium review is running on the same application build. [Screenshots](evidence/iteration-214/)

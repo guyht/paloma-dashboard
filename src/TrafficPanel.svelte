@@ -3,6 +3,7 @@
   import {
     recent,
     formatTrafficDistance,
+    nearbyTrackCrossing,
     type TrafficOrder,
     type TrafficPreset,
     trafficPresetNames,
@@ -46,6 +47,7 @@
   const current = $derived(contacts[selectedIndex]);
   const target = $derived(current?.target);
   const metrics = $derived(current?.metrics);
+  const crossing = $derived(nearbyTrackCrossing(metrics, preset, ownSpeed));
   const approachReason = $derived(
     !own
       ? 'Own vessel position unavailable'
@@ -118,6 +120,14 @@
             : []),
           ['CPA', formatTrafficDistance(metrics?.cpa)],
           ['TCPA', minutesToApproach(metrics?.seconds)],
+          ...(crossing
+            ? [
+                [
+                  'Projected crossing',
+                  `${formatTrafficDistance(Math.abs(crossing.aheadMetres))} ${crossing.aheadMetres >= 0 ? 'ahead' : 'astern'} · ${minutesToApproach(crossing.seconds)}`,
+                ],
+              ]
+            : []),
           ['Speed', motionReading(target.speed, 'kn', target.speedTime, now)],
           [
             'Course over ground',

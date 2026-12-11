@@ -146,6 +146,16 @@ function velocity(speed: number | undefined, course: number | undefined) {
   return { east: speed * Math.sin(course), north: speed * Math.cos(course) };
 }
 
+interface RelativeMotion {
+  range: number;
+  bearing?: number;
+  rangeRate?: number;
+  seconds?: number;
+  cpa?: number;
+  reason?: string;
+  trackCrossing?: { seconds: number; aheadMetres: number };
+}
+
 // Local tangent plane, east/north metres. Courses are true radians and speeds m/s.
 export function relativeMotion(
   own: Point,
@@ -154,7 +164,7 @@ export function relativeMotion(
   ownCourse?: number,
   speed?: number,
   course?: number,
-) {
+): RelativeMotion {
   const rad = Math.PI / 180,
     earth = 6371008.8;
   const east =
@@ -181,11 +191,30 @@ export function relativeMotion(
   if (square < 0.0001)
     return { range, bearing, rangeRate, reason: 'Relative speed too low' };
   const seconds = Math.max(0, -radialProduct / square);
+  let trackCrossing: RelativeMotion['trackCrossing'];
+  if (ownSpeed && ownCourse !== undefined) {
+    const forwardEast = Math.sin(ownCourse);
+    const forwardNorth = Math.cos(ownCourse);
+    const acrossTrack = east * forwardNorth - north * forwardEast;
+    const acrossSpeed = vx * forwardNorth - vy * forwardEast;
+    if (Math.abs(acrossSpeed) > 1e-6) {
+      const crossingSeconds = -acrossTrack / acrossSpeed;
+      if (crossingSeconds > 0) {
+        trackCrossing = {
+          seconds: crossingSeconds,
+          aheadMetres:
+            (east + vx * crossingSeconds) * forwardEast +
+            (north + vy * crossingSeconds) * forwardNorth,
+        };
+      }
+    }
+  }
   return {
     range,
     bearing,
     seconds,
     rangeRate,
+    trackCrossing,
     cpa: Math.hypot(east + vx * seconds, north + vy * seconds),
   };
 }
@@ -205,6 +234,7 @@ const approachLimits = {
 } as const;
 const anchoredDanger = 0.1;
 const anchoredCaution = 0.3;
+const crossingDistance = 0.5 * 1852;
 const assessmentOrder: Record<TrafficAssessment, number> = {
   danger: 0,
   caution: 1,
@@ -234,8 +264,23 @@ function usesAnchoredRange(ownSpeed: number | undefined) {
   );
 }
 
+export function nearbyTrackCrossing(
+  metrics: RelativeMotion | undefined,
+  preset: TrafficPreset,
+  ownSpeed?: number,
+) {
+  if (preset === 'anchor' || usesAnchoredRange(ownSpeed)) return;
+  const crossing = metrics?.trackCrossing;
+  if (
+    crossing &&
+    Math.abs(crossing.aheadMetres) < crossingDistance &&
+    crossing.seconds < approachLimits[preset].caution[1] * 60
+  )
+    return crossing;
+}
+
 export function assessTraffic(
-  metrics: ReturnType<typeof relativeMotion> | undefined,
+  metrics: RelativeMotion | undefined,
   state: ReturnType<typeof targetState>,
   preset: TrafficPreset,
   ownSpeed?: number,
@@ -252,12 +297,14 @@ export function assessTraffic(
   if ((metrics.rangeRate ?? 0) > 0 && metrics.range >= anchoredDanger * 1852)
     return 'clear';
   const limits = approachLimits[preset];
+  const crossing = nearbyTrackCrossing(metrics, preset, ownSpeed);
+  const crossesCloseAhead = crossing && crossing.aheadMetres > 0;
   for (const level of ['danger', 'caution'] as const) {
     const [cpa, minutes] = limits[level];
     if (metrics.cpa < cpa * 1852 && metrics.seconds < minutes * 60)
-      return level;
+      return crossesCloseAhead ? 'danger' : level;
   }
-  return 'clear';
+  return crossesCloseAhead ? 'caution' : 'clear';
 }
 
 export function formatTrafficDistance(metres: number | undefined) {

@@ -97,6 +97,7 @@ test('inspect AIS assessments and remember the selected preset', async ({
 }, info) => {
   const self = await (await request.get('/signalk/v1/api/self')).json();
   let contactSpeed: number | null = 1;
+  let crossingAhead = false;
   await page.routeWebSocket('**/signalk/v1/stream*', (route) => {
     const upstream = route.connectToServer();
     upstream.onMessage((message) => {
@@ -139,10 +140,15 @@ test('inspect AIS assessments and remember the selected preset', async ({
                 { path: 'name', value: 'Test cargo' },
                 {
                   path: 'navigation.position',
-                  value: { longitude: -79.94727, latitude: 9.398 },
+                  value: crossingAhead
+                    ? { longitude: -79.95912, latitude: 9.38989 }
+                    : { longitude: -79.94727, latitude: 9.398 },
                 },
                 { path: 'navigation.speedOverGround', value: contactSpeed },
-                { path: 'navigation.courseOverGroundTrue', value: Math.PI },
+                {
+                  path: 'navigation.courseOverGroundTrue',
+                  value: crossingAhead ? Math.PI / 2 : Math.PI,
+                },
               ],
             },
           ],
@@ -203,4 +209,16 @@ test('inspect AIS assessments and remember the selected preset', async ({
   );
   await expect(marker).toHaveAttribute('data-assessment', 'unknown');
   await expect(marker).not.toHaveAttribute('aria-description');
+
+  await preset.selectOption('coastal');
+  crossingAhead = true;
+  contactSpeed = 5;
+  const crossing = panel
+    .getByText('Projected crossing', { exact: true })
+    .locator('..')
+    .locator('dd');
+  await expect(crossing).toHaveText('0.27 nm ahead · 3 min');
+  await expect(marker).toHaveAttribute('data-assessment', 'danger');
+  await crossing.scrollIntoViewIfNeeded();
+  await captureChart(page, 'ais-crossing-ahead-' + info.project.name);
 });

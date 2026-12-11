@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   let {
     offset,
     now,
@@ -32,6 +33,20 @@
   );
   const hourMs = 3600000;
   const dayMs = 24 * hourMs;
+  const playbackPaces = [
+    { label: 'Standard', delay: 900 },
+    { label: '48 h in 12 s', delay: 750 },
+    { label: '48 h in 24 s', delay: 1500 },
+    { label: '48 h in 48 s', delay: 3000 },
+  ];
+  const playbackKey = 'paloma-timeline-pace';
+  let playbackDelay = $state(playbackPaces[0].delay);
+  onMount(() => {
+    try {
+      const saved = Number(localStorage.getItem(playbackKey));
+      if (playbackPaces.some(pace => pace.delay === saved)) playbackDelay = saved;
+    } catch {}
+  });
   const dayFormat = new Intl.DateTimeFormat('en-GB', {
     weekday: 'short', day: 'numeric', timeZone: 'UTC',
   });
@@ -100,7 +115,7 @@
             : Math.min(48, hours + 3);
       if (hours < 0 && next === 0) playing = false;
       onchange(next);
-    }, 900);
+    }, playbackDelay);
     return () => clearTimeout(t);
   });
 </script>
@@ -152,6 +167,14 @@
     <button onclick={() => (playing = !playing)}>
       {playing ? 'Pause' : 'Play'}
     </button>
+    <select aria-label="Timeline playback pace" value={playbackDelay} onchange={event => {
+      playbackDelay = Number(event.currentTarget.value);
+      try { localStorage.setItem(playbackKey, String(playbackDelay)); } catch {}
+    }}>
+      {#each playbackPaces as pace (pace.delay)}
+        <option value={pace.delay}>{pace.label}</option>
+      {/each}
+    </select>
     {#each [-6, 6, 24] as jump}
       <button
         disabled={jump < 0 ? offset === -24 : offset === 48}
@@ -171,3 +194,14 @@
       </button>{/if}
   </div>
 </section>
+
+<style>
+  select {
+    min-height: 44px;
+    padding: 0 0.75rem;
+    border: 1px solid #829397;
+    border-radius: 6px;
+    background: #142329;
+    color: #e7f2ef;
+  }
+</style>

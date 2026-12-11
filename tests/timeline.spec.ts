@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { captureChart } from './capture';
+import { captureChart, waitForChart } from './capture';
 
 test('scrub across recorded and forecast time while keeping the live vessel', async ({
   page,
@@ -187,6 +187,32 @@ test('forecast playback loops and recorded playback stops at now', async ({
   await expect(play).toBeVisible();
   await expect(back).toHaveCount(0);
   await expect(timeline.locator('time')).toHaveCount(0);
+});
+
+test('change and retain the timeline playback pace', async ({ page }, info) => {
+  await page.clock.install();
+  await page.goto('/');
+  async function openWeather() {
+    await page.getByRole('button', { name: 'Pages', exact: true }).click();
+    await page.getByRole('button', { name: 'Weather', exact: true }).click();
+  }
+  await openWeather();
+  const axis = page.getByRole('region', { name: 'Weather and history timeline' });
+  const pace = axis.getByRole('combobox', { name: 'Timeline playback pace' });
+  const slider = axis.getByLabel('Viewing time');
+  await pace.selectOption({ label: '48 h in 48 s' });
+  await waitForChart(page);
+  await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 5000);
+  await axis.getByRole('button', { name: 'Play', exact: true }).click();
+  await page.clock.runFor(2999);
+  await expect(slider).toHaveValue('0');
+  await page.clock.runFor(1);
+  await expect(slider).toHaveValue('3');
+  await axis.getByRole('button', { name: 'Pause', exact: true }).click();
+  await captureChart(page, 'timeline-pace-' + info.project.name);
+  await page.reload();
+  await openWeather();
+  await expect(pace).toHaveValue('3000');
 });
 
 test('step through recorded and forecast hours within the timeline limits', async ({

@@ -5,6 +5,10 @@
     trafficList,
     formatTrafficDistance,
     type TrafficOrder,
+    type TrafficPreset,
+    trafficPresetNames,
+    trafficLimitSummary,
+    trafficAssessmentLabels,
     targetState,
     type Point,
     type Target,
@@ -14,6 +18,8 @@
     targets,
     vectorMinutes = $bindable(),
     order = $bindable(),
+    preset,
+    onpreset,
     now,
     own,
     ownSpeed,
@@ -26,6 +32,8 @@
     targets: Target[];
     vectorMinutes: number;
     order: TrafficOrder;
+    preset: TrafficPreset;
+    onpreset: (preset: TrafficPreset) => void;
     now: number;
     own?: Point;
     ownSpeed?: number;
@@ -36,7 +44,7 @@
     onclose: () => void;
   } = $props();
   const contacts = $derived(
-    trafficList(targets, now, own, ownSpeed, ownCourse, order),
+    trafficList(targets, now, own, ownSpeed, ownCourse, order, preset),
   );
   const selectedIndex = $derived(
     contacts.findIndex((row) => row.target.id === selected),
@@ -158,13 +166,26 @@
   <label class="vector-duration">
     Sort contacts
     <select bind:value={order}>
+      <option value="priority">Alert priority</option>
       <option value="cpa">Closest approach</option>
       <option value="range">Current range</option>
       <option value="seconds">Time to CPA</option>
     </select>
   </label>
+  <label class="vector-duration">
+    Traffic limits
+    <select
+      value={preset}
+      onchange={(event) => onpreset(event.currentTarget.value as TrafficPreset)}
+    >
+      {#each Object.entries(trafficPresetNames) as [key, label]}
+        <option value={key}>{label}</option>
+      {/each}
+    </select>
+  </label>
+  <p class="traffic-limit-summary">{trafficLimitSummary(preset, ownSpeed)}</p>
   <div class="contact-list" role="group" aria-label="Reported contacts">
-    {#each contacts as { target: entry, metrics: approach } (entry.id)}
+    {#each contacts as { target: entry, metrics: approach, assessment } (entry.id)}
       <button
         class="target-row"
         aria-pressed={entry.id === selected}
@@ -172,6 +193,9 @@
       >
         <span class="identity">
           <strong>{entry.name}</strong><small>{targetState(entry, now)}</small>
+          <small class="traffic-assessment" data-assessment={assessment}>
+            {trafficAssessmentLabels[assessment]}
+          </small>
         </span>
         <small>
           Range {formatTrafficDistance(approach?.range)} · CPA {formatTrafficDistance(
@@ -184,6 +208,9 @@
   {#if target}
     <section class="instrument-group">
       <h2>{target.name}</h2>
+      <p class="traffic-assessment" data-assessment={current.assessment}>
+        {trafficAssessmentLabels[current.assessment]}
+      </p>
       {#if contacts.length > 1}
         <div
           class="contact-navigation"
@@ -237,6 +264,9 @@
             <dd>{value}</dd>
           </div>{/each}
       </dl>
+      <p class="traffic-limit-summary">
+        AIS advisory only. Keep a visual watch.
+      </p>
     </section>{/if}
 </aside>
 

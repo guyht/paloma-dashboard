@@ -1257,3 +1257,9 @@ Twenty targeted checks passed across the four Chromium layouts. They cover opt-i
 Arming requires a deliberate 800 ms press with mouse, touch or keyboard. Releasing early, leaving the control or switching away cancels the hold. An assistive click opens an explicit confirmation. The radius must be a whole metre within the provider limits and the GPS fix must still be fresh at the time of the command.
 
 The 24 anchor and scope checks passed in the four Chromium layouts. The browser tests verified that a short press sends no arm command and that a completed hold sends exactly one. The installed app reopened offline and reconnected. The tested assets matched the served preview. [Screenshots](evidence/iteration-210/)
+
+### Iteration 211 · AIS alert limits
+
+The traffic drawer and selected contact show Danger, Caution, Outside alert limits or Assessment unavailable. Choose Coastal, Inshore or At anchor. The selected limit is saved in the browser. Closest approach and time must both meet the selected threshold while under way. At anchor and below half a knot, fresh contacts are assessed by range. Default sorting puts danger first, then sorts by time to closest approach within each level.
+
+All 64 AIS checks passed across the four Chromium profiles. The scripted crossing exercise compared Coastal danger with Inshore caution, verified persistence after a reload and withheld assessment when motion disappeared. Strict types and the installed-package reconnect check passed. [Screenshots](evidence/iteration-211/)

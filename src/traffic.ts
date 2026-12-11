@@ -190,17 +190,96 @@ export function relativeMotion(
   };
 }
 
-export type TrafficOrder = 'cpa' | 'range' | 'seconds';
+export const trafficPresetNames = {
+  coastal: 'Coastal',
+  inshore: 'Inshore',
+  anchor: 'At anchor',
+} as const;
+export type TrafficPreset = keyof typeof trafficPresetNames;
+export type TrafficAssessment = 'danger' | 'caution' | 'clear' | 'unknown';
+export type TrafficOrder = 'priority' | 'cpa' | 'range' | 'seconds';
+
+const approachLimits = {
+  coastal: { danger: [0.2, 10], caution: [0.5, 20] },
+  inshore: { danger: [0.1, 6], caution: [0.25, 12] },
+} as const;
+const anchoredDanger = 0.1;
+const anchoredCaution = 0.3;
+const assessmentOrder: Record<TrafficAssessment, number> = {
+  danger: 0,
+  caution: 1,
+  clear: 2,
+  unknown: 3,
+};
+export const trafficAssessmentLabels: Record<TrafficAssessment, string> = {
+  danger: 'Danger',
+  caution: 'Caution',
+  clear: 'Outside alert limits',
+  unknown: 'Assessment unavailable',
+};
+
+export function trafficLimitSummary(
+  preset: TrafficPreset,
+  ownSpeed: number | undefined,
+) {
+  if (preset === 'anchor' || usesAnchoredRange(ownSpeed))
+    return `Range · Danger <${anchoredDanger.toFixed(2)} nm · Caution <${anchoredCaution.toFixed(2)} nm`;
+  const { danger, caution } = approachLimits[preset];
+  return `CPA and TCPA · Danger <${danger[0].toFixed(2)} nm in <${danger[1]} min · Caution <${caution[0].toFixed(2)} nm in <${caution[1]} min`;
+}
+
+function usesAnchoredRange(ownSpeed: number | undefined) {
+  return (
+    ownSpeed !== undefined && ownSpeed >= 0 && ownSpeed < (0.5 * 1852) / 3600
+  );
+}
+
+export function assessTraffic(
+  metrics: ReturnType<typeof relativeMotion> | undefined,
+  state: ReturnType<typeof targetState>,
+  preset: TrafficPreset,
+  ownSpeed?: number,
+): TrafficAssessment {
+  if (!metrics || state === 'Stale fix' || state === 'Motion unknown')
+    return 'unknown';
+  if (preset === 'anchor' || usesAnchoredRange(ownSpeed)) {
+    if (metrics.range < anchoredDanger * 1852) return 'danger';
+    if (metrics.range < anchoredCaution * 1852) return 'caution';
+    return 'clear';
+  }
+  if (metrics.cpa === undefined || metrics.seconds === undefined)
+    return 'unknown';
+  if ((metrics.rangeRate ?? 0) > 0 && metrics.range >= anchoredDanger * 1852)
+    return 'clear';
+  const limits = approachLimits[preset];
+  for (const level of ['danger', 'caution'] as const) {
+    const [cpa, minutes] = limits[level];
+    if (metrics.cpa < cpa * 1852 && metrics.seconds < minutes * 60)
+      return level;
+  }
+  return 'clear';
+}
 
 export function formatTrafficDistance(metres: number | undefined) {
   return metres === undefined ? '—' : formatLegDistance(metres / 1852);
 }
 
 export function contactMotion(
-  target: Target, now: number, own?: Point, speed?: number, course?: number,
+  target: Target,
+  now: number,
+  own?: Point,
+  speed?: number,
+  course?: number,
 ) {
   if (!own || !recent(target.time, now)) return;
-  return relativeMotion(own, target.position, speed, course, target.speed, target.course);
+  return relativeMotion(
+    own,
+    target.position,
+    speed,
+    course,
+    target.speed,
+    target.course,
+  );
 }
 
 export function trafficList(
@@ -210,14 +289,33 @@ export function trafficList(
   speed: number | undefined,
   course: number | undefined,
   order: TrafficOrder,
+  preset: TrafficPreset = 'coastal',
 ) {
-  const rows = targets.map((target) => ({
-    target,
-    metrics: contactMotion(target, now, own, speed, course),
-  }));
+  const rows = targets.map((target) => {
+    const metrics = contactMotion(target, now, own, speed, course);
+    return {
+      target,
+      metrics,
+      assessment: assessTraffic(
+        metrics,
+        targetState(target, now),
+        preset,
+        speed,
+      ),
+    };
+  });
   return rows.sort((a, b) => {
-    const first = a.metrics?.[order] ?? Infinity;
-    const second = b.metrics?.[order] ?? Infinity;
+    if (order === 'priority') {
+      const difference =
+        assessmentOrder[a.assessment] - assessmentOrder[b.assessment];
+      if (difference) return difference;
+      const secondsA = a.metrics?.seconds ?? Infinity;
+      const secondsB = b.metrics?.seconds ?? Infinity;
+      if (secondsA !== secondsB) return secondsA - secondsB;
+    }
+    const metric = order === 'priority' ? 'cpa' : order;
+    const first = a.metrics?.[metric] ?? Infinity;
+    const second = b.metrics?.[metric] ?? Infinity;
     if (first !== second) return first - second;
     const rangeA = a.metrics?.range ?? Infinity;
     const rangeB = b.metrics?.range ?? Infinity;

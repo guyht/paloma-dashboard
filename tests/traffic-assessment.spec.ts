@@ -1,0 +1,186 @@
+import { expect, test } from '@playwright/test';
+import { assessTraffic, trafficList, type Target } from '../src/traffic';
+import { captureChart } from './capture';
+
+const encounter = {
+  range: 2000,
+  bearing: 8,
+  cpa: 300,
+  seconds: 500,
+  rangeRate: -4,
+};
+
+test('apply both closest approach limits and require fresh motion', () => {
+  expect(assessTraffic(encounter, 'Moving', 'coastal', 3)).toBe('danger');
+  expect(assessTraffic(encounter, 'Moving', 'inshore', 3)).toBe('caution');
+  expect(
+    assessTraffic({ ...encounter, seconds: 600 }, 'Moving', 'coastal', 3),
+  ).toBe('caution');
+  expect(
+    assessTraffic({ ...encounter, seconds: 1200 }, 'Moving', 'coastal', 3),
+  ).toBe('clear');
+  expect(
+    assessTraffic({ ...encounter, cpa: 0.5 * 1852 }, 'Moving', 'coastal', 3),
+  ).toBe('clear');
+  expect(
+    assessTraffic({ ...encounter, rangeRate: 2 }, 'Moving', 'coastal', 3),
+  ).toBe('clear');
+  expect(assessTraffic(encounter, 'Stale fix', 'coastal', 3)).toBe('unknown');
+  expect(assessTraffic(encounter, 'Motion unknown', 'coastal', 3)).toBe(
+    'unknown',
+  );
+  expect(
+    assessTraffic(
+      { range: 2000, bearing: 8, reason: 'Contact course unavailable' },
+      'Moving',
+      'coastal',
+      3,
+    ),
+  ).toBe('unknown');
+});
+
+test('use range while anchored or below half a knot and sort alerts first', () => {
+  expect(
+    assessTraffic(
+      { range: 185, bearing: 8, reason: 'Contact course unavailable' },
+      'Stationary',
+      'anchor',
+    ),
+  ).toBe('danger');
+  expect(
+    assessTraffic(
+      { range: 200, bearing: 8, reason: 'Contact course unavailable' },
+      'Moving',
+      'coastal',
+      0.25,
+    ),
+  ).toBe('caution');
+  expect(
+    assessTraffic(
+      { range: 600, bearing: 8, reason: 'Contact course unavailable' },
+      'Moving',
+      'anchor',
+    ),
+  ).toBe('clear');
+  expect(
+    assessTraffic(
+      { range: 100, bearing: 8, reason: 'Contact course unavailable' },
+      'Motion unknown',
+      'anchor',
+    ),
+  ).toBe('unknown');
+  const base: Target = {
+    id: 'base',
+    name: 'Contact',
+    time: 1000,
+    position: [0, 0.018],
+    speed: 1,
+    course: Math.PI,
+  };
+  const entries: Target[] = [
+    { ...base, id: 'stale', time: -240000 },
+    { ...base, id: 'caution', position: [0.005, 0.014] },
+    { ...base, id: 'danger later', position: [0.0027, 0.018] },
+    { ...base, id: 'danger earlier', position: [0.0027, 0.012] },
+    { ...base, id: 'clear', position: [0.012, 0.014] },
+  ];
+  expect(
+    trafficList(entries, 1000, [0, 0], 3, 0, 'priority').map(
+      ({ target }) => target.id,
+    ),
+  ).toEqual(['danger earlier', 'danger later', 'caution', 'clear', 'stale']);
+});
+
+test('inspect AIS assessments and remember the selected preset', async ({
+  page,
+  request,
+}, info) => {
+  const self = await (await request.get('/signalk/v1/api/self')).json();
+  let contactSpeed: number | null = 1;
+  await page.routeWebSocket('**/signalk/v1/stream*', (route) => {
+    const upstream = route.connectToServer();
+    upstream.onMessage((message) => {
+      const packet = JSON.parse(message.toString());
+      if (
+        packet.context !== self ||
+        !packet.updates?.some((update: { values?: { path: string }[] }) =>
+          update.values?.some(({ path }) => path === 'navigation.position'),
+        )
+      ) {
+        route.send(message);
+        return;
+      }
+      const timestamp = new Date().toISOString();
+      route.send(
+        JSON.stringify({
+          context: self,
+          updates: [
+            {
+              timestamp,
+              values: [
+                {
+                  path: 'navigation.position',
+                  value: { longitude: -79.95, latitude: 9.38 },
+                },
+                { path: 'navigation.speedOverGround', value: 3 },
+                { path: 'navigation.courseOverGroundTrue', value: 0 },
+              ],
+            },
+          ],
+        }),
+      );
+      route.send(
+        JSON.stringify({
+          context: 'vessels.urn:mrn:imo:mmsi:123456788',
+          updates: [
+            {
+              timestamp,
+              values: [
+                { path: 'name', value: 'Test cargo' },
+                {
+                  path: 'navigation.position',
+                  value: { longitude: -79.94727, latitude: 9.398 },
+                },
+                { path: 'navigation.speedOverGround', value: contactSpeed },
+                { path: 'navigation.courseOverGroundTrue', value: Math.PI },
+              ],
+            },
+          ],
+        }),
+      );
+    });
+  });
+  await page.goto('/');
+  const panel = page.getByRole('complementary', { name: 'AIS traffic' });
+  const cargo = panel.getByRole('button', { name: /Test cargo/ });
+  const preset = panel.getByLabel('Traffic limits');
+  async function openContact() {
+    await page.getByRole('button', { name: 'Inspect Test cargo' }).click();
+    await expect(
+      panel.getByRole('heading', { name: 'Test cargo' }),
+    ).toBeVisible();
+  }
+  await openContact();
+  await expect(preset).toHaveValue('coastal');
+  await expect(cargo.locator('[data-assessment]')).toHaveText('Danger');
+  await expect(panel.locator('section [data-assessment]')).toHaveText('Danger');
+  await preset.scrollIntoViewIfNeeded();
+  await captureChart(page, 'ais-alert-limits-' + info.project.name);
+  await preset.selectOption('inshore');
+  await expect(cargo.locator('[data-assessment]')).toHaveText('Caution');
+  await page.reload();
+  await openContact();
+  await expect(preset).toHaveValue('inshore');
+  await expect(cargo.locator('[data-assessment]')).toHaveText('Caution');
+  await preset.selectOption('anchor');
+  await expect(
+    panel.getByText('Range · Danger <0.10 nm · Caution <0.30 nm'),
+  ).toBeVisible();
+  await expect(cargo.locator('[data-assessment]')).toHaveText(
+    'Outside alert limits',
+  );
+  contactSpeed = null;
+  await expect(cargo.locator('[data-assessment]')).toHaveText(
+    'Assessment unavailable',
+  );
+});

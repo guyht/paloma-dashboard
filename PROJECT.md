@@ -1279,3 +1279,9 @@ All 68 traffic and navigation checks passed across the four Chromium layouts. Th
 Closest approach and projected course crossings use the same east and north motion components. The inspector describes a nearby crossing as ahead or astern and estimates when it occurs. A crossing within 0.5 nautical miles ahead and inside the preset’s caution window raises the encounter one level. Crossings astern and parallel or opening tracks do not raise a level.
 
 Twenty targeted checks passed across the four Chromium profiles, including direct geometry cases and a simulated crossing through the chart and inspector. Strict types and the installed-package offline/reconnect rehearsal passed. The verified app is on the live preview. The full Chromium review is running on the same application build. [Screenshots](evidence/iteration-214/)
+
+### Iteration 215 · compact phone traffic badge
+
+The phone navigation places the AIS alert count beside the Traffic icon so the icon and label retain their usual size and alignment. The received count remains available in the button’s accessible name when there are no alerts.
+
+All 16 traffic and navigation checks passed across the four Chromium profiles. The phone check measured the badge and icon position within the touch target. The installed package reopened offline and reconnected. [Phone screenshot](evidence/iteration-215/ais-chart-alerts-phone.png)

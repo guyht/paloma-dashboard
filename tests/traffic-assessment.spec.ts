@@ -176,6 +176,25 @@ test('inspect AIS assessments and remember the selected preset', async ({
   await expect(marker).toHaveAttribute('aria-description', 'Danger');
   await expect(badge).toHaveText('1');
   await expect(badge).toHaveAttribute('data-assessment', 'danger');
+  if (info.project.name.startsWith('phone')) {
+    const trafficButton = page.getByRole('button', {
+      name: 'Traffic, 1 danger, 0 caution',
+    });
+    const navigationIcon = trafficButton.locator('svg');
+    await expect(navigationIcon).toBeVisible();
+    const { count, icon, button } = await trafficButton.evaluate((element) => ({
+      count: element
+        .querySelector('.traffic-count')!
+        .getBoundingClientRect()
+        .toJSON(),
+      icon: element.querySelector('svg')!.getBoundingClientRect().toJSON(),
+      button: element.getBoundingClientRect().toJSON(),
+    }));
+    expect(count.top).toBeGreaterThanOrEqual(button.top);
+    expect(count.bottom).toBeLessThan(button.bottom);
+    expect(count.top).toBeLessThan(icon.bottom);
+    expect(icon.height).toBe(20);
+  }
   const border = () =>
     marker.evaluate(
       (element) => getComputedStyle(element, '::before').borderTopStyle,

@@ -578,7 +578,7 @@
         {#if trafficCounts.danger || trafficCounts.caution}
           <span class="traffic-count" data-assessment={trafficCounts.danger ? 'danger' : 'caution'}
           >{trafficCounts.danger + trafficCounts.caution}</span>
-        {:else} · {targets.length}{/if}
+        {:else}<span class="traffic-reported"> · {targets.length}</span>{/if}
       </button>
       <button class="quick-link" aria-label="More" aria-expanded={menu} onclick={toggleMore}>
         <Ellipsis size={20} aria-hidden="true" />More

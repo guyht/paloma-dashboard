@@ -225,20 +225,45 @@ test('read signed house power, bank temperature and consumed charge with their u
   await captureChart(page, 'house-readings-' + info.project.name);
 });
 
-test('read a short chart measurement in metres', async ({ page }, info) => {
+test('keep a short chart measurement steady as the boat moves', async ({ page, request }, info) => {
+  const vessel = await (await request.get('/signalk/v1/api/self')).json();
+  const longitude = -79.95, latitude = 9.38;
+  let sendFix!: (latitude: number) => void;
+  await page.routeWebSocket('**/signalk/v1/stream*', socket => {
+    sendFix = latitude => socket.send(JSON.stringify({
+      context: vessel,
+      updates: [{
+        timestamp: new Date().toISOString(),
+        values: [{ path: 'navigation.position', value: { longitude, latitude } }],
+      }],
+    }));
+    sendFix(latitude);
+  });
   await page.goto('/');
   await waitForChart(page);
   const zoom = page.getByRole('button', { name: 'Zoom in', exact: true });
   for (let i = 0; i < 9; i++) await zoom.click({ delay: 300 });
-  await page.getByRole('button', { name: 'Measure distance and bearing' }).click();
+  sendFix(latitude);
+  await page.getByRole('button', { name: 'Center on vessel' }).click();
+  const toggle = page.getByRole('button', { name: 'Measure distance and bearing' });
+  await toggle.click();
   const canvas = page.locator('canvas.maplibregl-canvas');
+  const marker = page.getByRole('img', { name: 'Vessel position', exact: true });
+  const markerStart = (await marker.boundingBox())!;
   const bounds = (await canvas.boundingBox())!;
   const point = { x: Math.round(bounds.width * .4), y: Math.round(bounds.height * .56) };
   const place = (x: number) => info.project.use.hasTouch
     ? canvas.tap({ position: { ...point, x } })
     : canvas.click({ position: { ...point, x } });
   await place(point.x);
+  await expect(page.locator('.measure-result [role=status]')).toHaveText('Tap end point');
+
+  const markerShift = async () => Math.abs((await marker.boundingBox())!.y - markerStart.y);
+  sendFix(latitude + 0.0001);
+  await expect.poll(markerShift).toBeGreaterThan(8);
   await place(point.x + 12);
   await expect(page.locator('.measure-result [role=status]')).toHaveText(/^(?:<1|[1-9]\d?) m · 090° T$/);
   await captureChart(page, 'short-range-' + info.project.name);
+  await toggle.click();
+  await expect.poll(markerShift).toBeLessThan(3);
 });

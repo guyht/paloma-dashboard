@@ -1215,3 +1215,9 @@ The selected reruns passed for desktop forecast pairing, iPad landscape GPS loss
 The Anchor chart shades the 10° sectors covered by fresh GPS fixes collected during the current watch. Each sector extends to the farthest recorded fix, clipped to the watch radius when the boundary is circular. GPS loss preserves the observed sectors. A replacement watch, a moved anchor, or a reload starts a fresh overlay.
 
 The geometry check covers skipped sectors, the farthest fix, the radius limit and the date line. The browser checks cover successive fixes, GPS loss and watch replacement in all four Chromium viewports. Strict types and the installed package's offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-203/)
+
+### Iteration 204 · steady camera while measuring
+
+Measure pauses automatic camera following while leaving the vessel marker live. Completing a measurement or closing the tool preserves normal chart controls. Closing the tool restores automatic following when it was active beforehand.
+
+A phone regression reproduced the unwanted recentering on the previous build. On the fixed build, a simulated GPS update moved the marker while the chart stayed steady between taps. The short eastbound measurement and the keyboard endpoint checks passed on all four Chromium layouts. [Screenshots](evidence/iteration-204/)

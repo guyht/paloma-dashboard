@@ -1043,9 +1043,9 @@
       .setLngLat(markerPosition)
       .setRotation(fresh ? heading ?? 0 : 0)
       .addTo(map);
-    // A position update can arrive during a zoom or compass reset.
-    // setCenter stops the camera animation, so follow on the next fix.
-    if (following && fresh && position && !planning && !map.isMoving()) map.setCenter(position);
+    // Keep the view steady between measurement taps and during camera animations.
+    if (following && fresh && position && !planning && !measuring && !map.isMoving())
+      map.setCenter(position);
   });
 </script>
 

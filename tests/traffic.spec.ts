@@ -77,11 +77,34 @@ test('project moving contacts along course over ground at the chosen duration', 
   ];
   for (const minutes of [3, 6, 12]) {
     const { features } = courseVectors(contacts, 1000, minutes);
-    expect(features).toHaveLength(1);
-    const [lon, lat] = features[0].geometry.coordinates[1];
+    expect(features.map((feature) => feature.properties?.kind)).toEqual([
+      'course',
+      'endpoint',
+      'heading',
+    ]);
+    const [course, endpoint, heading] = features.map(
+      (feature) => feature.geometry,
+    );
+    if (course.type !== 'LineString' || heading.type !== 'LineString')
+      throw Error('Course or heading vector unavailable');
+    const [lon, lat] = course.coordinates[1];
     expect(lat).toBeCloseTo(0, 5);
     expect(lon).toBeCloseTo(179.99 + (minutes * 600) / 111195, 5);
+    expect(endpoint).toEqual({
+      type: 'Point',
+      coordinates: course.coordinates[1],
+    });
+    expect(heading.coordinates[1][0]).toBeCloseTo(179.99, 5);
+    expect(heading.coordinates[1][1]).toBeCloseTo(-(minutes * 600) / 111195, 5);
   }
+  const nearlyNorth = courseVectors(
+    [{ ...contact, course: Math.PI / 180, heading: (359 * Math.PI) / 180 }],
+    1000,
+    6,
+  );
+  expect(
+    nearlyNorth.features.map((feature) => feature.properties?.kind),
+  ).toEqual(['course', 'endpoint']);
   expect(courseVectors(contacts, 1000, 0).features).toHaveLength(0);
 });
 test('relative motion, passing targets and stale reports', () => {
@@ -552,6 +575,13 @@ test('update a chart contact from stationary to moving and withhold stale approa
   await expect(course).toHaveText('90°T');
   await expect(marker).toHaveAttribute('data-ais-class', 'B');
   await expect(marker).toHaveAttribute('style', /rotateZ?\(180deg\)/);
+  const chart = page.locator('.chart');
+  await expect(chart).toHaveAttribute('data-visible-traffic-headings', '1');
+  await expect(chart).toHaveAttribute(
+    'data-visible-traffic-endpoints',
+    /[1-9]/,
+  );
+  await captureChart(page, 'ais-course-and-heading-' + info.project.name);
   const sort = panel.getByLabel('Sort contacts');
   await sort.selectOption('range');
   const selectedRow = panel.getByRole('button', { name: /Harbour tug/ });
@@ -583,6 +613,7 @@ test('update a chart contact from stationary to moving and withhold stale approa
   await expect(panel.getByText('Big Bay', { exact: true })).toHaveCount(0);
   await expect(heading).toHaveText('—');
   await expect(marker).toHaveAttribute('style', /rotateZ?\(90deg\)/);
+  await expect(chart).toHaveAttribute('data-visible-traffic-headings', '0');
   await panel.getByRole('button', { name: 'Instruments' }).click();
   await expect(chartLabel).toHaveCount(0);
   await page.locator('.traffic-toggle').click();

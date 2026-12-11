@@ -37,8 +37,8 @@ export function courseVectors(
   targets: Target[],
   now: number,
   minutes: number,
-): GeoJSON.FeatureCollection<GeoJSON.LineString> {
-  const features: GeoJSON.Feature<GeoJSON.LineString>[] = [];
+): GeoJSON.FeatureCollection<GeoJSON.LineString | GeoJSON.Point> {
+  const features: GeoJSON.Feature<GeoJSON.LineString | GeoJSON.Point>[] = [];
   if (minutes > 0) {
     for (const target of targets) {
       if (targetState(target, now) !== 'Moving') continue;
@@ -48,11 +48,40 @@ export function courseVectors(
         target.course,
         minutes * 60,
       );
-      if (end)
+      if (!end) continue;
+      features.push(
+        {
+          type: 'Feature',
+          properties: { target: target.id, kind: 'course' },
+          geometry: { type: 'LineString', coordinates: [target.position, end] },
+        },
+        {
+          type: 'Feature',
+          properties: { target: target.id, kind: 'endpoint' },
+          geometry: { type: 'Point', coordinates: end },
+        },
+      );
+      const { heading, course } = target;
+      if (heading === undefined || course === undefined) continue;
+      const difference = heading - course;
+      const separation = Math.abs(
+        Math.atan2(Math.sin(difference), Math.cos(difference)),
+      );
+      if (separation <= Math.PI / 18) continue;
+      const headingEnd = projectCourse(
+        target.position,
+        target.speed,
+        heading,
+        minutes * 60,
+      );
+      if (headingEnd)
         features.push({
           type: 'Feature',
-          properties: { target: target.id },
-          geometry: { type: 'LineString', coordinates: [target.position, end] },
+          properties: { target: target.id, kind: 'heading' },
+          geometry: {
+            type: 'LineString',
+            coordinates: [target.position, headingEnd],
+          },
         });
     }
   }

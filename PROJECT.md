@@ -1345,3 +1345,9 @@ The iPad portrait full run timed out before chart initialisation in the waypoint
 The traffic drawer retains the latest 20 observed danger events in IndexedDB. Each row shows the vessel, UTC onset, first acknowledgement and the CPA/TCPA or range measured when the warning first appeared. One event remains one record across subsequent reports. The local database writes events and acknowledgements in a single transaction and the drawer keeps a session copy if storage is unavailable.
 
 All 28 alert-log, anchor-priority and watched-contact checks passed in the four Chromium layouts. These included the record limit, acknowledgement after clearance and restoring the logged items after reloading. Strict types and the installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-226/)
+
+### Iteration 227 · AIS course and heading vectors
+
+Moving contacts show a solid course-over-ground vector with a predicted endpoint. A separate dashed line shows true heading when its shortest angular difference from course exceeds 10°. The lookout duration applies to both lines. Stale or missing motion clears the vectors.
+
+All 52 traffic checks passed across the four Chromium profiles. The tests verified direction across the date line, suppression near the north wrap and the heading line appearing and disappearing with a live report. Strict types and the installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-227/)

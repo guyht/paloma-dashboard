@@ -192,7 +192,9 @@
   let visibleStrikes = $state(0);
   let visibleRoutePoints = $state(0),
     visibleLaylines = $state(0),
-    visibleVectors = $state(0);
+    visibleVectors = $state(0),
+    visibleHeadingVectors = $state(0),
+    visibleVectorEndpoints = $state(0);
   let charts = $state<RasterChart[]>([]);
   let selected = $state<RasterChart>();
   let chooser = $state(false);
@@ -460,12 +462,14 @@
               .queryRenderedFeatures({ layers: ['lightning'] })
               .map((f) => f.properties.index),
           ).size;
-        if (chart.getLayer('traffic-vectors'))
-          visibleVectors = new Set(
-            chart
-              .queryRenderedFeatures({ layers: ['traffic-vectors'] })
-              .map((feature) => feature.properties.target),
-          ).size;
+        if (chart.getLayer('traffic-vectors')) {
+          const vectors = chart.queryRenderedFeatures({ layers: ['traffic-vectors', 'traffic-heading-vectors', 'traffic-vector-endpoints'] });
+          const countType = (kind: string) => new Set(vectors.filter(feature => feature.properties.kind === kind)
+            .map(feature => feature.properties.target)).size;
+          visibleVectors = countType('course');
+          visibleHeadingVectors = countType('heading');
+          visibleVectorEndpoints = countType('endpoint');
+        }
         if (chart.getLayer('layline-port')) {
           visibleLaylines = new Set(
             chart
@@ -1066,6 +1070,8 @@
   data-satellite-loaded={satelliteLoaded}
   data-visible-strikes={visibleStrikes}
   data-visible-vectors={visibleVectors}
+  data-visible-traffic-headings={visibleHeadingVectors}
+  data-visible-traffic-endpoints={visibleVectorEndpoints}
   data-visible-laylines={visibleLaylines}
   data-arrival-boundary={arrivalBoundaryVisible}
   data-visible-route-points={visibleRoutePoints}

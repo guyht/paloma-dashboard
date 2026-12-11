@@ -170,10 +170,33 @@ export function installChartLayers(chart: Map) {
     id: 'traffic-vectors',
     source: 'traffic-vectors',
     type: 'line',
+    filter: ['==', 'kind', 'course'],
     paint: {
       'line-color': '#337f80',
       'line-width': 2.5,
+    },
+  });
+  chart.addLayer({
+    id: 'traffic-heading-vectors',
+    source: 'traffic-vectors',
+    type: 'line',
+    filter: ['==', 'kind', 'heading'],
+    paint: {
+      'line-color': '#426270',
+      'line-width': 2,
       'line-dasharray': [3, 2],
+    },
+  });
+  chart.addLayer({
+    id: 'traffic-vector-endpoints',
+    source: 'traffic-vectors',
+    type: 'circle',
+    filter: ['==', 'kind', 'endpoint'],
+    paint: {
+      'circle-color': '#337f80',
+      'circle-radius': 3,
+      'circle-stroke-color': '#daf1ec',
+      'circle-stroke-width': 1,
     },
   });
   addCollection('prediction');

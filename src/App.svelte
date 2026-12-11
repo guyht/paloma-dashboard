@@ -26,6 +26,7 @@
   import WaypointPanel from './WaypointPanel.svelte';
   import PlanPanel from './PlanPanel.svelte';
   import TrafficPanel from './TrafficPanel.svelte';
+  import { defaultTrafficFilters, readTrafficFilters, type TrafficFilterSettings } from './traffic-filters';
   import { assessTrafficContacts, sortTrafficContacts, targetsFrom, TrafficAlertStability, trafficPresetNames, type Point, type TrafficContact, type TrafficOrder, type TrafficPreset } from './traffic';
   import SeaMap from './SeaMap.svelte';
   import {
@@ -145,6 +146,7 @@
     vectorMinutes = $state(6),
     trafficOrder = $state<TrafficOrder>('priority'),
     trafficPreset = $state<TrafficPreset>('coastal');
+  let trafficFilters = $state<TrafficFilterSettings>({ ...defaultTrafficFilters });
   function openTraffic() {
     openPage('Chart');
     if (mode === 'Plan') mode = 'Sail';
@@ -194,6 +196,7 @@
       const savedTrafficPreset = localStorage.getItem('paloma-traffic-preset');
       if (savedTrafficPreset && Object.hasOwn(trafficPresetNames, savedTrafficPreset))
         trafficPreset = savedTrafficPreset as TrafficPreset;
+      trafficFilters = readTrafficFilters(localStorage.getItem('paloma-traffic-filters'));
     } catch {}
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
@@ -516,6 +519,11 @@
           }}
           bind:vectorMinutes
           contacts={trafficContacts}
+          filters={trafficFilters}
+          onfilters={filters => {
+            trafficFilters = filters;
+            try { localStorage.setItem('paloma-traffic-filters', JSON.stringify(filters)); } catch {}
+          }}
           {now}
           {selected}
           own={ownTrafficPosition}

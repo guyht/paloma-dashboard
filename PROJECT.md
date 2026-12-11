@@ -1291,3 +1291,9 @@ All 16 traffic and navigation checks passed across the four Chromium profiles. T
 A higher threat level appears immediately. A downgrade waits for 30 continuous seconds beyond the release limits, which add 0.05 nautical miles to the corresponding distance thresholds. An unavailable position or motion report clears the assessment immediately. A vessel or preset change starts a new assessment. The chart, drawer and traffic badge show the same level during the hold.
 
 All 80 targeted traffic checks passed across the four Chromium layouts. The direct checks covered duration, the distance margin, and reset conditions. The browser checks verified a held alert after the projected CPA improved and immediate expiry when the AIS motion report went missing. Strict types and the installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-216/)
+
+### Iteration 217 · traffic drawer filters
+
+The traffic drawer can show all ranges or limit the list to 3, 6 or 12 nautical miles from own vessel. Moving only and Threats only combine with the range setting. The drawer reports the number shown and the number received, and an already selected contact stays open even if its row is filtered out. Filters persist in the browser.
+
+All 20 targeted checks passed across the four Chromium layouts. They covered combining filters, counting contacts, inspecting a filtered contact and restoring settings after reload. Strict types and the installed-package reconnect rehearsal passed. The reviewed build is live. [Screenshots](evidence/iteration-217/)

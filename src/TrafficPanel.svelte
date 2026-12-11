@@ -1,5 +1,7 @@
 <script lang="ts">
   import CopyMmsi from './CopyMmsi.svelte';
+  import TrafficFilters from './TrafficFilters.svelte';
+  import { filterTraffic, type TrafficFilterSettings } from './traffic-filters';
   import {
     recent,
     formatTrafficDistance,
@@ -16,6 +18,8 @@
   import { formatReading } from './telemetry';
   let {
     contacts,
+    filters,
+    onfilters,
     vectorMinutes = $bindable(),
     order = $bindable(),
     preset,
@@ -29,6 +33,8 @@
     onclose,
   }: {
     contacts: TrafficContact[];
+    filters: TrafficFilterSettings;
+    onfilters: (filters: TrafficFilterSettings) => void;
     vectorMinutes: number;
     order: TrafficOrder;
     preset: TrafficPreset;
@@ -41,10 +47,11 @@
     onselect: (id: string) => void;
     onclose: () => void;
   } = $props();
+  const shownContacts = $derived(filterTraffic(contacts, filters));
   const selectedIndex = $derived(
-    contacts.findIndex((row) => row.target.id === selected),
+    shownContacts.findIndex((row) => row.target.id === selected),
   );
-  const current = $derived(contacts[selectedIndex]);
+  const current = $derived(contacts.find((row) => row.target.id === selected));
   const target = $derived(current?.target);
   const metrics = $derived(current?.metrics);
   const crossing = $derived(nearbyTrackCrossing(metrics, preset, ownSpeed));
@@ -188,15 +195,21 @@
     </select>
   </label>
   <p class="traffic-limit-summary">{trafficLimitSummary(preset, ownSpeed)}</p>
+  <TrafficFilters
+    {filters}
+    {onfilters}
+    shown={shownContacts.length}
+    received={contacts.length}
+  />
   <div class="contact-list" role="group" aria-label="Reported contacts">
-    {#each contacts as { target: entry, metrics: approach, assessment } (entry.id)}
+    {#each shownContacts as { target: entry, metrics: approach, assessment, motion } (entry.id)}
       <button
         class="target-row"
         aria-pressed={entry.id === selected}
         onclick={() => onselect(entry.id)}
       >
         <span class="identity">
-          <strong>{entry.name}</strong><small>{targetState(entry, now)}</small>
+          <strong>{entry.name}</strong><small>{motion}</small>
           <small class="traffic-assessment" data-assessment={assessment}>
             {trafficAssessmentLabels[assessment]}
           </small>
@@ -207,9 +220,13 @@
           )} · TCPA {minutesToApproach(approach?.seconds)}
         </small>
       </button>
-    {:else}<p>Awaiting vessel reports</p>{/each}
+    {:else}<p>
+        {contacts.length
+          ? 'No contacts match the filters'
+          : 'Awaiting vessel reports'}
+      </p>{/each}
   </div>
-  {#if target}
+  {#if target && current}
     <section class="instrument-group">
       <h2>{target.name}</h2>
       <p class="traffic-assessment" data-assessment={current.assessment}>
@@ -218,7 +235,7 @@
       {#if current.holdingAlert}<p class="traffic-limit-summary">
           Holding alert while the encounter clears
         </p>{/if}
-      {#if contacts.length > 1}
+      {#if selectedIndex >= 0 && shownContacts.length > 1}
         <div
           class="contact-navigation"
           role="group"
@@ -226,14 +243,14 @@
         >
           <button
             disabled={selectedIndex === 0}
-            onclick={() => onselect(contacts[selectedIndex - 1].target.id)}
+            onclick={() => onselect(shownContacts[selectedIndex - 1].target.id)}
           >
             Previous contact
           </button>
-          <span>{selectedIndex + 1} of {contacts.length}</span>
+          <span>{selectedIndex + 1} of {shownContacts.length}</span>
           <button
-            disabled={selectedIndex === contacts.length - 1}
-            onclick={() => onselect(contacts[selectedIndex + 1].target.id)}
+            disabled={selectedIndex === shownContacts.length - 1}
+            onclick={() => onselect(shownContacts[selectedIndex + 1].target.id)}
           >
             Next contact
           </button>

@@ -1,7 +1,8 @@
 import { test, expect } from '@playwright/test';
 import {
   courseVectors,
-  trafficList,
+  assessTrafficContacts,
+  sortTrafficContacts,
   relativeMotion,
   recent,
   targetsFrom,
@@ -26,15 +27,14 @@ test('sort AIS contacts by approach or range with stale reports last', () => {
     { ...base, id: 'old', name: 'Old', time: -200000 },
     { ...base, id: 'far', name: 'Far' },
   ];
+  const contacts = assessTrafficContacts(targets, 1000, [0, 0], 0, undefined);
   const sorted = (order: 'cpa' | 'range' | 'seconds') =>
-    trafficList(targets, 1000, [0, 0], 0, undefined, order).map(
-      (row) => row.target.id,
-    );
+    sortTrafficContacts(contacts, order).map((row) => row.target.id);
   expect(sorted('cpa')).toEqual(['far', 'near', 'old']);
   expect(sorted('range')).toEqual(['near', 'far', 'old']);
   expect(sorted('seconds')).toEqual(['near', 'far', 'old']);
   expect(
-    trafficList(targets, 1000, undefined, 0, undefined, 'range').every(
+    assessTrafficContacts(targets, 1000, undefined, 0, undefined).every(
       (row) => !row.metrics,
     ),
   ).toBe(true);

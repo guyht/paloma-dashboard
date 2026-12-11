@@ -26,7 +26,7 @@
   import WaypointPanel from './WaypointPanel.svelte';
   import PlanPanel from './PlanPanel.svelte';
   import TrafficPanel from './TrafficPanel.svelte';
-  import { targetsFrom, trafficList, trafficPresetNames, type Point, type TrafficOrder, type TrafficPreset } from './traffic';
+  import { assessTrafficContacts, sortTrafficContacts, targetsFrom, TrafficAlertStability, trafficPresetNames, type Point, type TrafficContact, type TrafficOrder, type TrafficPreset } from './traffic';
   import SeaMap from './SeaMap.svelte';
   import {
     connect,
@@ -175,7 +175,13 @@
   );
   const position = $derived(coordinates(samples[positionPath]?.value));
   const ownTrafficPosition = $derived(fresh(positionPath) ? position : undefined);
-  const trafficContacts = $derived(trafficList(targets, now, ownTrafficPosition, speed, courseRadians, trafficOrder, trafficPreset));
+  const trafficAlertStability = new TrafficAlertStability();
+  let assessedContacts = $state.raw<TrafficContact[]>([]);
+  $effect(() => {
+    const contacts = assessTrafficContacts(targets, now, ownTrafficPosition, speed, courseRadians, trafficPreset);
+    assessedContacts = trafficAlertStability.update(contacts, now, vessel, trafficPreset, speed);
+  });
+  const trafficContacts = $derived(sortTrafficContacts(assessedContacts, trafficOrder));
   const trafficById = $derived(new Map(trafficContacts.map(contact => [contact.target.id, contact])));
   const trafficCounts = $derived(trafficContacts.reduce((counts, { assessment }) => {
     if (assessment === 'danger' || assessment === 'caution') counts[assessment]++;

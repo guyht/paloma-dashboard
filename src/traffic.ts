@@ -235,6 +235,8 @@ const approachLimits = {
 const anchoredDanger = 0.1;
 const anchoredCaution = 0.3;
 const crossingDistance = 0.5 * 1852;
+const alertReleaseDistance = 0.05 * 1852;
+const alertReleaseTime = 30_000;
 const assessmentOrder: Record<TrafficAssessment, number> = {
   danger: 0,
   caution: 1,
@@ -268,12 +270,13 @@ export function nearbyTrackCrossing(
   metrics: RelativeMotion | undefined,
   preset: TrafficPreset,
   ownSpeed?: number,
+  margin = 0,
 ) {
   if (preset === 'anchor' || usesAnchoredRange(ownSpeed)) return;
   const crossing = metrics?.trackCrossing;
   if (
     crossing &&
-    Math.abs(crossing.aheadMetres) < crossingDistance &&
+    Math.abs(crossing.aheadMetres) < crossingDistance + margin &&
     crossing.seconds < approachLimits[preset].caution[1] * 60
   )
     return crossing;
@@ -284,24 +287,28 @@ export function assessTraffic(
   state: ReturnType<typeof targetState>,
   preset: TrafficPreset,
   ownSpeed?: number,
+  margin = 0,
 ): TrafficAssessment {
   if (!metrics || state === 'Stale fix' || state === 'Motion unknown')
     return 'unknown';
   if (preset === 'anchor' || usesAnchoredRange(ownSpeed)) {
-    if (metrics.range < anchoredDanger * 1852) return 'danger';
-    if (metrics.range < anchoredCaution * 1852) return 'caution';
+    if (metrics.range < anchoredDanger * 1852 + margin) return 'danger';
+    if (metrics.range < anchoredCaution * 1852 + margin) return 'caution';
     return 'clear';
   }
   if (metrics.cpa === undefined || metrics.seconds === undefined)
     return 'unknown';
-  if ((metrics.rangeRate ?? 0) > 0 && metrics.range >= anchoredDanger * 1852)
+  if (
+    (metrics.rangeRate ?? 0) > 0 &&
+    metrics.range >= anchoredDanger * 1852 + margin
+  )
     return 'clear';
   const limits = approachLimits[preset];
-  const crossing = nearbyTrackCrossing(metrics, preset, ownSpeed);
+  const crossing = nearbyTrackCrossing(metrics, preset, ownSpeed, margin);
   const crossesCloseAhead = crossing && crossing.aheadMetres > 0;
   for (const level of ['danger', 'caution'] as const) {
     const [cpa, minutes] = limits[level];
-    if (metrics.cpa < cpa * 1852 && metrics.seconds < minutes * 60)
+    if (metrics.cpa < cpa * 1852 + margin && metrics.seconds < minutes * 60)
       return crossesCloseAhead ? 'danger' : level;
   }
   return crossesCloseAhead ? 'caution' : 'clear';
@@ -329,29 +336,39 @@ export function contactMotion(
   );
 }
 
-export function trafficList(
+export interface TrafficContact {
+  target: Target;
+  metrics?: RelativeMotion;
+  assessment: TrafficAssessment;
+  motion: ReturnType<typeof targetState>;
+  holdingAlert?: boolean;
+}
+
+export function assessTrafficContacts(
   targets: Target[],
   now: number,
   own: Point | undefined,
   speed: number | undefined,
   course: number | undefined,
-  order: TrafficOrder,
   preset: TrafficPreset = 'coastal',
-) {
-  const rows = targets.map((target) => {
+): TrafficContact[] {
+  return targets.map((target) => {
     const metrics = contactMotion(target, now, own, speed, course);
+    const motion = targetState(target, now);
     return {
       target,
       metrics,
-      assessment: assessTraffic(
-        metrics,
-        targetState(target, now),
-        preset,
-        speed,
-      ),
+      motion,
+      assessment: assessTraffic(metrics, motion, preset, speed),
     };
   });
-  return rows.sort((a, b) => {
+}
+
+export function sortTrafficContacts(
+  contacts: TrafficContact[],
+  order: TrafficOrder,
+) {
+  return [...contacts].sort((a, b) => {
     if (order === 'priority') {
       const difference =
         assessmentOrder[a.assessment] - assessmentOrder[b.assessment];
@@ -374,4 +391,75 @@ export function trafficList(
   });
 }
 
-export type TrafficContact = ReturnType<typeof trafficList>[number];
+interface AlertState {
+  assessment: TrafficAssessment;
+  releaseSince?: number;
+}
+
+export class TrafficAlertStability {
+  private levels = new Map<string, AlertState>();
+  private scope = '';
+
+  update(
+    contacts: TrafficContact[],
+    now: number,
+    vessel: string,
+    preset: TrafficPreset,
+    speed?: number,
+  ) {
+    const scope = JSON.stringify([
+      vessel,
+      preset,
+      preset === 'anchor' || usesAnchoredRange(speed),
+    ]);
+    if (this.scope !== scope) {
+      this.levels.clear();
+      this.scope = scope;
+    }
+    const next = new Map<string, AlertState>();
+    const display = contacts.map((contact) => {
+      const { target, assessment, metrics, motion } = contact;
+      const previous = this.levels.get(target.id);
+      if (
+        !previous ||
+        assessment === 'unknown' ||
+        assessmentOrder[assessment] <= assessmentOrder[previous.assessment]
+      ) {
+        next.set(target.id, { assessment });
+        return contact;
+      }
+
+      const buffered = assessTraffic(
+        metrics,
+        motion,
+        preset,
+        speed,
+        alertReleaseDistance,
+      );
+      const canRelease =
+        assessmentOrder[buffered] > assessmentOrder[previous.assessment];
+      const releaseSince = canRelease
+        ? Math.min(previous.releaseSince ?? now, now)
+        : undefined;
+      if (
+        releaseSince !== undefined &&
+        now - releaseSince >= alertReleaseTime
+      ) {
+        next.set(target.id, { assessment: buffered });
+        return {
+          ...contact,
+          assessment: buffered,
+          holdingAlert: buffered !== assessment,
+        };
+      }
+      next.set(target.id, { assessment: previous.assessment, releaseSince });
+      return {
+        ...contact,
+        assessment: previous.assessment,
+        holdingAlert: true,
+      };
+    });
+    this.levels = next;
+    return display;
+  }
+}

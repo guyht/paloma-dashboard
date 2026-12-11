@@ -215,6 +215,9 @@
       <p class="traffic-assessment" data-assessment={current.assessment}>
         {trafficAssessmentLabels[current.assessment]}
       </p>
+      {#if current.holdingAlert}<p class="traffic-limit-summary">
+          Holding alert while the encounter clears
+        </p>{/if}
       {#if contacts.length > 1}
         <div
           class="contact-navigation"

@@ -1,5 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { assessTraffic, trafficList, type Target } from '../src/traffic';
+import {
+  assessTraffic,
+  assessTrafficContacts,
+  sortTrafficContacts,
+  type Target,
+} from '../src/traffic';
 import { captureChart } from './capture';
 
 const encounter = {
@@ -85,9 +90,10 @@ test('use range while anchored or below half a knot and sort alerts first', () =
     { ...base, id: 'clear', position: [0.012, 0.014] },
   ];
   expect(
-    trafficList(entries, 1000, [0, 0], 3, 0, 'priority').map(
-      ({ target }) => target.id,
-    ),
+    sortTrafficContacts(
+      assessTrafficContacts(entries, 1000, [0, 0], 3, 0),
+      'priority',
+    ).map(({ target }) => target.id),
   ).toEqual(['danger earlier', 'danger later', 'caution', 'clear', 'stale']);
 });
 
@@ -98,6 +104,7 @@ test('inspect AIS assessments and remember the selected preset', async ({
   const self = await (await request.get('/signalk/v1/api/self')).json();
   let contactSpeed: number | null = 1;
   let crossingAhead = false;
+  let passingClear = false;
   await page.routeWebSocket('**/signalk/v1/stream*', (route) => {
     const upstream = route.connectToServer();
     upstream.onMessage((message) => {
@@ -142,7 +149,10 @@ test('inspect AIS assessments and remember the selected preset', async ({
                   path: 'navigation.position',
                   value: crossingAhead
                     ? { longitude: -79.95912, latitude: 9.38989 }
-                    : { longitude: -79.94727, latitude: 9.398 },
+                    : {
+                        longitude: passingClear ? -79.93365 : -79.94727,
+                        latitude: 9.398,
+                      },
                 },
                 { path: 'navigation.speedOverGround', value: contactSpeed },
                 {
@@ -240,4 +250,16 @@ test('inspect AIS assessments and remember the selected preset', async ({
   await expect(marker).toHaveAttribute('data-assessment', 'danger');
   await crossing.scrollIntoViewIfNeeded();
   await captureChart(page, 'ais-crossing-ahead-' + info.project.name);
+
+  crossingAhead = false;
+  passingClear = true;
+  contactSpeed = 1;
+  const hold = panel.getByText('Holding alert while the encounter clears');
+  await expect(hold).toBeVisible();
+  await expect(marker).toHaveAttribute('data-assessment', 'danger');
+  await hold.scrollIntoViewIfNeeded();
+  await captureChart(page, 'ais-alert-hold-' + info.project.name);
+  contactSpeed = null;
+  await expect(hold).toHaveCount(0);
+  await expect(marker).toHaveAttribute('data-assessment', 'unknown');
 });

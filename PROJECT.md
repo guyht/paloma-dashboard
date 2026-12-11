@@ -1285,3 +1285,9 @@ Twenty targeted checks passed across the four Chromium profiles, including direc
 The phone navigation places the AIS alert count beside the Traffic icon so the icon and label retain their usual size and alignment. The received count remains available in the button’s accessible name when there are no alerts.
 
 All 16 traffic and navigation checks passed across the four Chromium profiles. The phone check measured the badge and icon position within the touch target. The installed package reopened offline and reconnected. [Phone screenshot](evidence/iteration-215/ais-chart-alerts-phone.png)
+
+### Iteration 216 · stable AIS alert downgrades
+
+A higher threat level appears immediately. A downgrade waits for 30 continuous seconds beyond the release limits, which add 0.05 nautical miles to the corresponding distance thresholds. An unavailable position or motion report clears the assessment immediately. A vessel or preset change starts a new assessment. The chart, drawer and traffic badge show the same level during the hold.
+
+All 80 targeted traffic checks passed across the four Chromium layouts. The direct checks covered duration, the distance margin, and reset conditions. The browser checks verified a held alert after the projected CPA improved and immediate expiry when the AIS motion report went missing. Strict types and the installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-216/)

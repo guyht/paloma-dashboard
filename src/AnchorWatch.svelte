@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import InstrumentTrend from './InstrumentTrend.svelte';
+  import { appendWatchFix, observedDrift, type WatchFix } from './anchor-motion';
   import { trendPath } from './instrument-trends';
   import type { Point } from './traffic';
   import { formatPosition, formatTrueBearing } from './navigation';
@@ -10,6 +11,7 @@
     active,
     fix,
     lastFix,
+    vessel,
     satellites,
     depth,
     connected,
@@ -19,6 +21,7 @@
     active: boolean;
     fix: boolean;
     lastFix?: { position: Point; time: number };
+    vessel: string;
     satellites?: number;
     depth?: number;
     connected: boolean;
@@ -39,6 +42,11 @@
   }
   const historyWindow = 2 * 60 * 60 * 1000;
   let observedPeak = $state<number>();
+  let driftFixes = $state.raw<WatchFix[]>([]);
+  let driftVessel = $state('');
+  const drift = $derived(
+    available && connected && fix && vessel === driftVessel ? observedDrift(driftFixes, now) : undefined,
+  );
   let historyOpen = $state(false);
   let distanceSamples = $state.raw<{ time: number; value: number | null }[]>([]);
   const distanceLine = $derived.by(() => {
@@ -126,6 +134,15 @@
         distanceSamples = [];
       }
       const receivedAt = Date.now();
+      if (anchorChanged || vessel !== driftVessel) {
+        driftFixes = [];
+        driftVessel = vessel;
+      }
+      if (next && connected && fix && lastFix && currentReading(lastFix.time, receivedAt)) {
+        driftFixes = appendWatchFix(driftFixes, lastFix);
+      } else {
+        driftFixes = [];
+      }
       if (connected && fix && next?.distance !== undefined && currentReading(next.distanceTime, receivedAt)) {
         observedPeak = Math.max(observedPeak ?? 0, next.distance);
         recordDistance(next.distanceTime, next.distance);
@@ -137,6 +154,7 @@
     } catch {
       if (current === revision && !controller.signal.aborted) {
         available = false;
+        driftFixes = [];
         recordDistance(Date.now(), null);
       }
     }
@@ -217,6 +235,9 @@
       </div>
       <div>
         <small>BEARING TO ANCHOR</small><b>{trueBearing}</b>
+      </div>
+      <div title="Net GPS movement over ten minutes">
+        <small>DRIFT · 10 MIN</small><b>{drift === undefined ? '—' : drift.toFixed(1) + ' kn'}</b>
       </div>
       <div>
         <small>{watch.radius !== undefined ? 'WATCH RADIUS' : 'WATCH ZONE'}</small><b>

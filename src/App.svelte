@@ -299,6 +299,7 @@
       active={anchorMode}
       fix={!!position && fresh(positionPath)}
       {lastFix}
+      {vessel}
       depth={currentNumber(depthPath)}
       satellites={currentNumber('navigation.gnss.satellites')}
       connected={status === 'Connected'}

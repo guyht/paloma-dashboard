@@ -124,11 +124,15 @@ test('keep sounder depth independent of GPS while watching the anchor', async ({
   await page.goto('/');
   const watch = page.getByRole('region', { name: 'Anchor watch' });
   const keel = watch.getByText('DEPTH BELOW KEEL', { exact: true }).locator('..');
+  const drift = watch.getByText('DRIFT · 10 MIN', { exact: true }).locator('..').locator('b');
+  await expect(drift).toHaveText('—');
   await waitForChart(page);
+  await captureChart(page, 'anchor-drift-awaiting-fixes-' + info.project.name);
   fix = null;
   sound(8.2);
   await expect(watch).toContainText('No position');
   await expect(keel).toContainText('8.2 m');
+  await expect(drift).toHaveText('—');
   sound(null);
   await expect(keel).toContainText('—');
   sound(0);

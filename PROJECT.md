@@ -1197,3 +1197,9 @@ The regression checked readings immediately below and at the advisory threshold,
 A review slot from 0 through 3 selects an independent set of HTTP, TCP stream, and NMEA ports. Each invocation keeps its own snapshot, simulator data, screenshots and HTML report. The default ports are unchanged.
 
 Desktop and phone passed the connected helm and reconnect scenario while their two review benches ran concurrently. An out-of-range slot failed during configuration before starting a server.
+
+### Iteration 201 · ten-minute anchor drift
+
+The anchor band reports net GPS displacement in knots once the current watch has collected ten minutes of consecutive fixes. A break of more than ten seconds between fixes starts a new window. A changed vessel or anchor and an unavailable position or watch clear the reading.
+
+The calculation checks cover a stationary boat, a one-nautical-mile displacement across the date line, and stale or interrupted fixes. The browser checks verified the blank reading with insufficient data and during GPS loss across all four Chromium layouts. Strict types and the packaged offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-201/)

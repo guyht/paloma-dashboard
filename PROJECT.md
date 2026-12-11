@@ -1413,3 +1413,9 @@ All 68 forecast and passage checks passed on desktop, both iPad orientations and
 Chart sources can enable the configured NWS Caribbean and RainViewer radar feeds and EUMETSAT lightning as raster overlays. The navigation chart stays selected. The overlays disappear while viewing another instant, with the operator’s selection retained for Now. The caption reports missing observation time and tile errors.
 
 Forty chart, weather imagery and tools checks passed across desktop, both iPad orientations and phone. The catalogue fixture served a successful radar tile and an unavailable lightning tile through the same routes the dashboard uses. The installed-package offline/reconnect rehearsal passed. The test used fixture tiles. [Screenshots](evidence/iteration-237/)
+
+### Iteration 238 · wind and current motion marks
+
+Animated wind trails now use the field’s colour scale and grow wider with speed. Static wind and current arrows use the same scale and a light casing. Their width carries the speed information with reduced motion enabled.
+
+Sixteen checks passed on desktop, both iPad orientations and phone. The review measured pixels from the animated canvas and covered the reduced-motion, stale-run and field-change paths. The installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-238/)

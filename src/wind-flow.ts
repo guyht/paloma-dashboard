@@ -1,5 +1,12 @@
 import type { Map } from 'maplibre-gl';
-import { cellAt, type Grid, type Layer } from './weather';
+import { cellAt, fieldColor, limits, type Grid, type Layer } from './weather';
+
+const bands = 7;
+const maximum = limits.wind[1];
+const trails = Array.from({ length: bands }, (_, index) => ({
+  color: fieldColor('wind', index * maximum / (bands - 1)),
+  width: 1 + index * 2 / (bands - 1),
+}));
 
 export function drawWindFlow(map: Map, layer: Layer, grid: Grid) {
   const canvas = document.createElement('canvas');
@@ -50,10 +57,8 @@ export function drawWindFlow(map: Map, layer: Layer, grid: Grid) {
     ctx.fillStyle = 'rgba(0,0,0,.13)';
     ctx.fillRect(0, 0, width, height);
     ctx.globalCompositeOperation = 'source-over';
-    ctx.strokeStyle = 'rgba(255,255,255,.88)';
-    ctx.lineWidth = 1.5;
     ctx.lineCap = 'round';
-    ctx.beginPath();
+    const paths = trails.map(() => new Path2D());
     const angle = (map.getBearing() * Math.PI) / 180;
     const cos = Math.cos(angle),
       sin = Math.sin(angle);
@@ -76,14 +81,21 @@ export function drawWindFlow(map: Map, layer: Layer, grid: Grid) {
         particles[i] = seed();
         continue;
       }
-      if (Math.hypot(east, v) < 0.01) continue;
+      const speed = Math.hypot(east, v);
+      if (speed < 0.01) continue;
+      const band = Math.min(bands - 1, Math.round(speed * (bands - 1) / maximum));
+      const path = paths[band];
       // Screen motion illustrates relative wind speed; it is not a distance scale.
-      ctx.moveTo(p.x, p.y);
+      path.moveTo(p.x, p.y);
       p.x += (east * cos - v * sin) * dt * 2;
       p.y -= (east * sin + v * cos) * dt * 2;
-      ctx.lineTo(p.x, p.y);
+      path.lineTo(p.x, p.y);
     }
-    ctx.stroke();
+    paths.forEach((path, index) => {
+      ctx.strokeStyle = trails[index].color;
+      ctx.lineWidth = trails[index].width;
+      ctx.stroke(path);
+    });
   }
   function updateMotion() {
     cancelAnimationFrame(frame);

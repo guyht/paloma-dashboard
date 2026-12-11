@@ -314,6 +314,18 @@ export function weatherNumber(value: number, unit: string) {
 function fieldRamp(field: Field) {
   return fields[field] === '°' ? directionRamp : magnitudeRamp;
 }
+function rampPosition(value: number, low: number, high: number, stops: number) {
+  return Math.max(0, Math.min(1, (value - low) / (high - low))) * (stops - 1);
+}
+export function fieldColor(field: Field, value: number) {
+  const [low, high] = limits[field];
+  const ramp = fieldRamp(field);
+  const position = rampPosition(fields[field] === '°' ? compassDegrees(value) : value, low, high, ramp.length);
+  const start = Math.floor(position);
+  const end = Math.min(start + 1, ramp.length - 1);
+  return 'rgb(' + ramp[start].map((channel, i) =>
+    Math.round(channel + (ramp[end][i] - channel) * (position - start))).join(',') + ')';
+}
 export function fieldGradient(field: Field) {
   return (
     'linear-gradient(to right,' +
@@ -346,8 +358,7 @@ export function fieldImage(
     const v = intensity(grid, i);
     if (v === null) continue;
     const value = angular ? compassDegrees(v) : v;
-    const t =
-        Math.max(0, Math.min(1, (value - lo) / (hi - lo))) * (ramp.length - 1),
+    const t = rampPosition(value, lo, hi, ramp.length),
       a = Math.floor(t),
       b = Math.min(a + 1, ramp.length - 1);
     for (let k = 0; k < 3; k++)
@@ -358,7 +369,7 @@ export function fieldImage(
   const [w, s, e, n] = layer.bounds;
   return {
     image: (arrows && grid.north
-      ? vectorImage(canvas, grid)
+      ? vectorImage(canvas, grid, field)
       : canvas
     ).toDataURL(),
     corners: [
@@ -418,7 +429,7 @@ export function nearestFrame(layer: Layer, time: number) {
   );
 }
 
-function vectorImage(field: HTMLCanvasElement, grid: Grid): HTMLCanvasElement {
+function vectorImage(field: HTMLCanvasElement, grid: Grid, kind: Field): HTMLCanvasElement {
   const image = document.createElement('canvas');
   image.width = 768;
   image.height = Math.max(
@@ -430,9 +441,7 @@ function vectorImage(field: HTMLCanvasElement, grid: Grid): HTMLCanvasElement {
   ctx.lineWidth = 2;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  ctx.strokeStyle = '#fff';
-  ctx.shadowColor = '#16363f';
-  ctx.shadowBlur = 2;
+  const maximum = limits[kind][1];
   for (let y = 24; y < image.height; y += 48) {
     for (let x = 24; x < image.width; x += 48) {
       const col = Math.floor((x / image.width) * field.width);
@@ -440,8 +449,10 @@ function vectorImage(field: HTMLCanvasElement, grid: Grid): HTMLCanvasElement {
       const index = row * field.width + col;
       const east = grid.values[index],
         north = grid.north![index];
-      if (east === null || north === null || Math.hypot(east, north) < 0.01)
-        continue;
+      if (east === null || north === null) continue;
+      const speed = Math.hypot(east, north);
+      if (speed < 0.01) continue;
+      const width = 1.25 + Math.min(speed / maximum, 1) * 1.75;
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(Math.atan2(-north, east));
@@ -451,6 +462,11 @@ function vectorImage(field: HTMLCanvasElement, grid: Grid): HTMLCanvasElement {
       ctx.lineTo(4, -4);
       ctx.moveTo(9, 0);
       ctx.lineTo(4, 4);
+      ctx.strokeStyle = '#f0faf7';
+      ctx.lineWidth = width + 2;
+      ctx.stroke();
+      ctx.strokeStyle = fieldColor(kind, speed);
+      ctx.lineWidth = width;
       ctx.stroke();
       ctx.restore();
     }

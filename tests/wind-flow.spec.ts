@@ -1,5 +1,12 @@
 import { expect, test } from '@playwright/test';
 import { captureChart } from './capture';
+import { fieldColor } from '../src/weather';
+
+test('use the wind field colours for motion marks and clamp values at the ends', () => {
+  expect(fieldColor('wind', -5)).toBe(fieldColor('wind', 0));
+  expect(fieldColor('wind', 60)).toBe(fieldColor('wind', 45));
+  expect(fieldColor('wind', 20)).not.toBe(fieldColor('wind', 6));
+});
 
 test('animate the selected wind field and stop for reduced motion, stale data or another field', async ({
   page,
@@ -35,6 +42,13 @@ test('animate the selected wind field and stop for reduced motion, stale data or
   await expect.poll(pixels).toBeGreaterThan(0);
   const first = await pixels();
   await expect.poll(pixels).not.toBe(first);
+  await expect.poll(() => trails.evaluate((canvas: HTMLCanvasElement) => {
+    const data = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] > 90 && Math.abs(data[i] - data[i + 1]) > 10) return true;
+    }
+    return false;
+  })).toBe(true);
   await captureChart(page, 'wind-trails-' + info.project.name);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(trails).toBeHidden();

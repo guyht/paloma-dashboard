@@ -1443,3 +1443,9 @@ All four Chromium layouts passed a fixture with a 26-knot forecast, a 25-knot th
 When the viewport spans less than 1.5 forecast grid intervals in both directions, Weather shows the model grid size in the legend and hides the filled field and animated trails. The point reading, forecast times and available pressure contours remain. Zooming out restores the shading and trails.
 
 All 12 focused forecast and wind-flow checks passed across desktop, both iPad orientations and phone. The zoom checks verified both transitions and read the point forecast while the shading was hidden. The installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-242/)
+
+### Iteration 243 · chart timing probe
+
+The timing probe opens the 1024×768 weather chart, verifies the wind shading and pressure contours, pans the chart and records browser animation callback time for frames that submit WebGL draws. It saves the raw samples and a screenshot.
+
+The Cloud simulator run recorded 237 frames. Main-thread work was 1.60 ms at the median and 15.90 ms at the 95th percentile. The run used headless Chromium on the Cloud machine. Confirming render time on the physical helm requires a run on that device. [Timing report](evidence/iteration-243/chart-frame-work.json)

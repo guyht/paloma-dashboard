@@ -61,6 +61,12 @@ HELM_EVIDENCE=evidence/passage-review npm test -- passage-weather.spec.ts
 
 The application lives in src, the simulator scenario in test-server/scenario, and the browser checks in tests. Originals and verification hashes live in references. Each iteration owns a directory under evidence.
 
+Run the chart timing probe on the helm computer with Chromium and its usual graphics configuration. Use a dashboard build with a wind forecast and pressure isobars. The probe opens the 1024×768 view, pans the chart, and saves a screenshot and a timing report. The report measures main-thread drawing work and WebGL submission. Use a GPU trace on the helm for GPU render time.
+
+```sh
+HELM_PERF_HEADED=1 node scripts/measure-helm.mjs http://localhost:3000/paloma-dashboard/ evidence/helm-timing
+```
+
 ## Helm workspaces
 
 Each fresh instrument reading shows its sample age in seconds. Expand the age to inspect the source when the vessel reports one. The live depth card shows the shallowest sounding received for this vessel in the last 30 minutes of the current session. The Instruments rail displays **Climate** when the vessel reports an outside air temperature, water temperature, or outside humidity. Temperatures are in Celsius and humidity is a percentage. History uses the same units for recorded readings. When viewing a recorded fix, it queries the Signal K history catalogue for solar controllers in that time window and displays their recorded watts. Course over ground, true heading and true wind direction have one-minute live trends and two-hour recorded trends where samples are available. The lines follow the shortest turn across north and break at missing readings. In a saved trip, moving the Recorded time slider updates the trends and the minimum depth below keel during the preceding hour using fixes from that trip. On phone and portrait iPad, the docked strip opens on **Navigation**. Tap **Sensors** for climate, true heading, the wind-from compass (degrees true), apparent wind angle (P for port and S for starboard), wave height, battery charge and individual solar controller outputs.

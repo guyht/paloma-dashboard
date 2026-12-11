@@ -306,6 +306,15 @@ const magnitudeRamp = [
   [233, 137, 85],
   [153, 68, 150],
 ];
+const windRamp = [
+  [40, 77, 122],
+  [47, 127, 168],
+  [37, 176, 166],
+  [159, 212, 92],
+  [242, 197, 61],
+  [232, 112, 63],
+  [176, 63, 160],
+];
 // Bearings wrap back to north at the right edge of the legend.
 const directionRamp = [
   [55, 119, 177],
@@ -323,7 +332,11 @@ export function weatherNumber(value: number, unit: string) {
     : value.toFixed(1);
 }
 function fieldRamp(field: Field) {
+  if (field === 'wind' || field === 'gust') return windRamp;
   return fields[field] === '°' ? directionRamp : magnitudeRamp;
+}
+function fieldAlpha(field: Field, value: number) {
+  return field === 'wind' || field === 'gust' ? Math.min(1, Math.max(0, value / 10)) : 1;
 }
 function rampPosition(value: number, low: number, high: number, stops: number) {
   return Math.max(0, Math.min(1, (value - low) / (high - low))) * (stops - 1);
@@ -338,10 +351,15 @@ export function fieldColor(field: Field, value: number) {
     Math.round(channel + (ramp[end][i] - channel) * (position - start))).join(',') + ')';
 }
 export function fieldGradient(field: Field) {
+  const ramp = fieldRamp(field);
+  const [low, high] = limits[field];
   return (
     'linear-gradient(to right,' +
-    fieldRamp(field)
-      .map((color) => 'rgb(' + color.join(',') + ')')
+    ramp
+      .map((color, i) => {
+        const value = low + i / (ramp.length - 1) * (high - low);
+        return 'rgba(' + color.join(',') + ',' + fieldAlpha(field, value) + ')';
+      })
       .join(',') +
     ')'
   );
@@ -375,7 +393,7 @@ export function fieldImage(
       b = Math.min(a + 1, ramp.length - 1);
     for (let k = 0; k < 3; k++)
       pixels.data[i * 4 + k] = ramp[a][k] + (ramp[b][k] - ramp[a][k]) * (t - a);
-    pixels.data[i * 4 + 3] = 255;
+    pixels.data[i * 4 + 3] = 255 * fieldAlpha(field, value);
   }
   ctx.putImageData(pixels, 0, 0);
   const [w, s, e, n] = layer.bounds;

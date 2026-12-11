@@ -1497,3 +1497,9 @@ The focused matrix passed 28 checks. All four reports and their source metadata 
 Weather can extend its future timeline to the last supplied wind or gust forecast, up to seven days from the cursor’s reference time. Beyond 48 hours fast scrubbing and playback advance six hours at a time. A field with shorter coverage restores the standard view. History and Weather keep the same cursor during a scrub.
 
 All four Chromium layouts requested the seventh-day frame, crossed into History and back, and returned to the standard horizon when switching to a short wave forecast. This used a seven-day fixture. The preview simulator’s default feed still supplies 48 hours. Strict types and the installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-251/)
+
+### Iteration 252 · wind shading preserves the chart in calm conditions
+
+The wind and gust palette fades to transparent in calm cells and reaches full field opacity at 10 kn. The operator’s opacity control still applies. The field, static arrows and animated trails use the same wind colours.
+
+All four Chromium layouts sampled the expected transparency for 0, 5, 10 and 20 kn. All eight accompanying coastline checks passed. Strict types and the installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-252/)

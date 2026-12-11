@@ -1191,3 +1191,9 @@ All eight scans passed after the fixes. The Playwright report retains the test o
 A circular watch shows an amber advisory when a fresh measurement reaches 80% of the radius. The red boundary alert still begins after crossing the radius. Custom zones and unavailable distance readings do not trigger the advisory.
 
 The regression checked readings immediately below and at the advisory threshold, on the boundary, beyond it and during interrupted readings. The four Chromium layouts passed. The installed package reopened offline and reconnected. [Screenshots](evidence/iteration-199/)
+
+### Iteration 200 · simultaneous reviews with independent simulators
+
+A review slot from 0 through 3 selects an independent set of HTTP, TCP stream, and NMEA ports. Each invocation keeps its own snapshot, simulator data, screenshots and HTML report. The default ports are unchanged.
+
+Desktop and phone passed the connected helm and reconnect scenario while their two review benches ran concurrently. An out-of-range slot failed during configuration before starting a server.

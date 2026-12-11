@@ -2,8 +2,12 @@ import { defineConfig } from '@playwright/test';
 import { existsSync } from 'node:fs';
 const webkit = process.env.HELM_TEST_BROWSER === 'webkit';
 const review = process.env.HELM_REVIEW_RUN === '1';
-const serverPort = review ? '3014' : '3003';
-const previewPort = review ? '5186' : '5176';
+const reviewSlot = Number(process.env.HELM_REVIEW_SLOT ?? 0);
+if (review && (!Number.isInteger(reviewSlot) || reviewSlot < 0 || reviewSlot > 3)) {
+  throw Error('HELM_REVIEW_SLOT must be an integer from 0 to 3');
+}
+const serverPort = review ? 3014 + reviewSlot : 3003;
+const previewPort = review ? 5186 + reviewSlot : 5176;
 const serverOrigin = 'http://127.0.0.1:' + serverPort;
 const previewOrigin = 'http://127.0.0.1:' + previewPort;
 const screens = [
@@ -44,7 +48,11 @@ export default defineConfig({
   webServer: [
     {
       command: 'npm --prefix test-server start',
-      env: { PORT: serverPort, TCPSTREAMPORT: review ? '8394' : '8378', NMEA0183PORT: review ? '10124' : '10113' },
+      env: {
+        PORT: String(serverPort),
+        TCPSTREAMPORT: review ? String(8394 + reviewSlot) : '8378',
+        NMEA0183PORT: review ? String(10124 + reviewSlot) : '10113',
+      },
       url: serverOrigin + '/signalk/v1/api/vessels/self/navigation/position',
       reuseExistingServer: false,
     },

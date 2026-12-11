@@ -205,8 +205,16 @@
     visibleVectorEndpoints = $state(0),
     visibleOffScaleEndpoints = $state(0);
   let trafficViewVersion = $state(0);
+  const aisChartStorageKey = 'paloma-chart-ais';
+  let chartTrafficEnabled = $state(true);
+  const chartTrafficVisible = $derived(weather || chartTrafficEnabled);
+  function setChartTraffic(enabled: boolean) {
+    chartTrafficEnabled = enabled;
+    try { localStorage.setItem(aisChartStorageKey, enabled ? 'on' : 'off'); } catch {}
+  }
   const chartTargets = $derived.by(() => {
     void trafficViewVersion;
+    if (!chartTrafficVisible) return [];
     const reference = fresh ? position : map?.getCenter().toArray();
     return chooseTrafficChartTargets(targets, trafficById, reference, selectedContactId);
   });
@@ -370,6 +378,7 @@
     map.jumpTo({ center: markerPosition });
   }
   onMount(() => {
+    try { chartTrafficEnabled = localStorage.getItem(aisChartStorageKey) !== 'off'; } catch {}
     const abort = new AbortController();
     try {
       setWorkerUrl(workerUrl);
@@ -1281,7 +1290,7 @@
   data-visible-route-points={visibleRoutePoints}
   aria-label="Vessel position map"
 >
-  {#if chartTargets.length < targets.length}<div class="traffic-render-count">
+  {#if chartTrafficVisible && chartTargets.length < targets.length}<div class="traffic-render-count">
     AIS chart · {chartTargets.length} of {targets.length} contacts
   </div>{/if}
   <div hidden>
@@ -1334,6 +1343,12 @@
         <label>
           <input type="checkbox" bind:checked={prediction} /> 6-minute course predictor
         </label>
+        {#if !weather}
+          <label>
+            <input type="checkbox" checked={chartTrafficEnabled}
+              onchange={event => setChartTraffic(event.currentTarget.checked)} /> AIS contacts on chart
+          </label>
+        {/if}
         {#each observations as tiles (tiles.id)}
           <label>
             <input type="checkbox" value={tiles.id} bind:group={enabledObservations} disabled={!showObservations} />

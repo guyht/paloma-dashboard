@@ -1383,3 +1383,9 @@ All 12 focused cases passed on desktop, both iPad orientations and phone. A cont
 The chart prioritises all danger and caution contacts, followed by the selection and the nearest contacts up to the regular budget of 60. The chart reports how many contacts it plots when it applies the budget. The drawer still shows and can select more distant contacts.
 
 Twelve checks passed across desktop, both iPad orientations and phone. The cases included 66 concurrent reports and a separate scenario with more than 60 alerting contacts. The installed-package offline/reconnect rehearsal and live preview check passed. [Screenshots](evidence/iteration-232/)
+
+### Iteration 233 · overlapping AIS contacts
+
+At wide scales, nearby assessed-clear contacts can share a numbered chart symbol. The group leaves space for the own-vessel marker and alerting contacts. Danger, caution, selection and unavailable-report symbols stay individually visible. Selecting the count zooms to the group. Keyboard activation moves focus to a contact in the expanded group.
+
+All 32 focused checks passed across desktop, both iPad orientations and phone, including keyboard expansion and touch. Strict types and the installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-233/)

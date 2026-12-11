@@ -742,6 +742,30 @@ footer .quick-pages + button {
   font: 600 0.73rem ui-monospace, monospace;
   pointer-events: none;
 }
+.traffic-cluster {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: zoom-in;
+}
+.traffic-cluster span {
+  display: grid;
+  min-width: 28px;
+  height: 28px;
+  align-items: center;
+  padding: 0 5px;
+  border: 2px solid #d8efeb;
+  border-radius: 50%;
+  background: #264951;
+  color: #f0fffe;
+  font: 700 0.8rem ui-monospace, monospace;
+}
+.traffic-marker:is([data-assessment='danger'], [data-assessment='caution']) { z-index: 1; }
 .traffic-marker::after {
   content: '';
   position: absolute;

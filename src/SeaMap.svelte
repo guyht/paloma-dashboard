@@ -2,7 +2,7 @@
   import { installChartLayers } from './chart-layers';
   import { nearLongitude, formatPosition, formatLeg, projectCourse, upwindLaylines } from './navigation';
   import { drawWindFlow } from './wind-flow';
-  import { onMount, untrack } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import {
     Map,
     Marker,
@@ -29,6 +29,7 @@
   import { fitTrafficVectors } from './traffic-vector-view';
   import { placeTrafficChartLabels } from './traffic-chart-labels';
   import { chooseTrafficChartTargets } from './traffic-chart-budget';
+  import { groupOverlappingTraffic, placeTrafficCluster } from './traffic-chart-clusters';
   import type { Watch } from './anchor';
   import { swingFeatures, type SwingHistory } from './anchor-swing';
   import type { GeoJSONSource, PaddingOptions } from 'maplibre-gl';
@@ -206,6 +207,30 @@
     void trafficViewVersion;
     const reference = fresh ? position : map?.getCenter().toArray();
     return chooseTrafficChartTargets(targets, trafficById, reference, selectedContactId);
+  });
+  function trafficChartScale(chart: Map) {
+    const canvas = chart.getCanvas();
+    const x = canvas.clientWidth / 2, y = canvas.clientHeight / 2;
+    return leg(chart.unproject([x - 50, y]).toArray(), chart.unproject([x + 50, y]).toArray()).nm;
+  }
+  const trafficClusters = $derived.by(() => {
+    void trafficViewVersion;
+    if (!map || !coastReady || trafficChartScale(map) <= 3) return [];
+    const chart = map;
+    const canvas = chart.getCanvas();
+    const longitude = chart.getCenter().lng;
+    return groupOverlappingTraffic(chartTargets.flatMap(target => {
+      if (target.id === selectedContactId || trafficById.get(target.id)?.assessment !== 'clear') return [];
+      const motion = targetState(target, now);
+      if (motion !== 'Moving' && motion !== 'Stationary') return [];
+      const point = chart.project([nearLongitude(target.position[0], longitude), target.position[1]]);
+      if (point.x < 0 || point.x > canvas.clientWidth || point.y < 0 || point.y > canvas.clientHeight) return [];
+      return [{ id: target.id, point }];
+    }));
+  });
+  const individualTargets = $derived.by(() => {
+    const grouped = new Set(trafficClusters.flatMap(group => group.members));
+    return chartTargets.filter(target => !grouped.has(target.id));
   });
   let charts = $state<RasterChart[]>([]);
   let selected = $state<RasterChart>();
@@ -963,7 +988,7 @@
     void trafficViewVersion;
     const chart = map;
     const canvas = chart.getCanvas();
-    const vectors = courseVectors(chartTargets, now, vectorMinutes);
+    const vectors = courseVectors(individualTargets, now, vectorMinutes);
     chart.getSource<GeoJSONSource>('traffic-vectors')?.setData(fitTrafficVectors(vectors, {
       centerLongitude: chart.getCenter().lng,
       shorterEdge: Math.min(canvas.clientWidth, canvas.clientHeight),
@@ -974,13 +999,13 @@
   const contacts = new globalThis.Map<string, Marker>();
   $effect(() => {
     if (!map) return;
-    const ids = new Set(chartTargets.map((t) => t.id));
+    const ids = new Set(individualTargets.map((t) => t.id));
     for (const [id, contact] of contacts)
       if (!ids.has(id)) {
         contact.remove();
         contacts.delete(id);
       }
-    for (const target of chartTargets) {
+    for (const target of individualTargets) {
       let marker = contacts.get(target.id);
       if (!marker) {
         const button = document.createElement('button');
@@ -1018,6 +1043,56 @@
         .addTo(map);
     }
   });
+  const clusterMarkers = new globalThis.Map<string, Marker>();
+  $effect(() => {
+    if (!map) return;
+    const chart = map;
+    const canvas = chart.getCanvas();
+    const centerLongitude = chart.getCenter().lng;
+    const project = (point: Point) => chart.project([nearLongitude(point[0], centerLongitude), point[1]]);
+    const protectedPoints: { x: number; y: number }[] = individualTargets.filter(target => {
+      const assessment = trafficById.get(target.id)?.assessment;
+      return target.id === selectedContactId || assessment === 'caution' || assessment === 'danger';
+    }).map(target => project(target.position));
+    if (markerPosition) protectedPoints.push(project(markerPosition));
+    if (watch) protectedPoints.push(project(watch.position));
+    const keeping = new Set(trafficClusters.map(group => group.members[0]));
+    for (const [id, pin] of clusterMarkers) {
+      if (keeping.has(id)) continue;
+      pin.remove();
+      clusterMarkers.delete(id);
+    }
+    for (const { members, center } of trafficClusters) {
+      const id = members[0];
+      let pin = clusterMarkers.get(id);
+      if (!pin) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'traffic-cluster';
+        button.append(document.createElement('span'));
+        pin = new Marker({ element: button });
+        clusterMarkers.set(id, pin);
+      }
+      const button = pin.getElement();
+      const label = 'Zoom to ' + members.length + ' AIS contacts';
+      button.setAttribute('aria-label', label);
+      button.title = label;
+      button.firstElementChild!.textContent = String(members.length);
+      button.inert = planning || weather || measuring || browseTracks || Boolean(onmarkpick);
+      const position = chart.unproject([center.x, center.y]);
+      button.onclick = (event) => {
+        event.stopPropagation();
+        following = false;
+        const restoreFocus = event.detail === 0;
+        chart.jumpTo({ center: position, zoom: Math.max(chart.getZoom() + 2, 13) });
+        if (restoreFocus) void tick().then(() => contacts.get(id)?.getElement().focus({ preventScroll: true }));
+      };
+      const placement = placeTrafficCluster(center, protectedPoints, canvas.clientWidth, canvas.clientHeight);
+      protectedPoints.push(placement);
+      pin.setLngLat(chart.unproject([placement.x, placement.y]));
+      if (!button.isConnected) pin.addTo(chart);
+    }
+  });
   $effect(() => {
     if (!map) return;
     const target = chartTargets.find(contact => contact.id === selectedContactId);
@@ -1047,12 +1122,12 @@
     const chart = map;
     const canvas = chart.getCanvas().getBoundingClientRect();
     const centerLongitude = chart.getCenter().lng;
-    const midX = canvas.width / 2, midY = canvas.height / 2;
-    const scale = leg(chart.unproject([midX - 50, midY]).toArray(), chart.unproject([midX + 50, midY]).toArray()).nm;
+    const scale = trafficChartScale(chart);
     const bounds = { left: 4, top: 4, right: canvas.width - 4, bottom: canvas.height - 4 };
     const obstacles = [];
     const controls = chart.getContainer().parentElement?.querySelectorAll('.maplibregl-ctrl, .chart-source, .source-list, .measure, .measure-result');
-    for (const element of [marker?.getElement(), anchorPin?.getElement(), contactLabel?.getElement(), ...(controls ?? [])]) {
+    const clusterElements = Array.from(clusterMarkers.values(), pin => pin.getElement());
+    for (const element of [marker?.getElement(), anchorPin?.getElement(), contactLabel?.getElement(), ...clusterElements, ...(controls ?? [])]) {
       if (!element?.isConnected) continue;
       const box = element.getBoundingClientRect();
       if (box.width && box.height) obstacles.push({
@@ -1060,7 +1135,7 @@
         right: box.right - canvas.left + 4, bottom: box.bottom - canvas.top + 4,
       });
     }
-    const candidates = chartTargets.flatMap(target => {
+    const candidates = individualTargets.flatMap(target => {
       const contact = trafficById.get(target.id);
       if (!contact || contact.target.id === selectedContactId) return [];
       const point = chart.project([nearLongitude(target.position[0], centerLongitude), target.position[1]]);

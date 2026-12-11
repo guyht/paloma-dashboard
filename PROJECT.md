@@ -1363,3 +1363,11 @@ All eight chart zoom and date-line checks passed across the four Chromium layout
 The chart places current danger and caution labels before ordinary names. Standard moving, Class B and stationary names appear at their individual scale limits. Labels avoid chart controls, own vessel, the selected callout and higher-priority labels. If space is limited, Full chart can make a nearby label visible on phone.
 
 The geometry and browser review passed 19 cases across the four profiles, with the compact phone chart suppressing a label that had no clear placement. The explicit phone Full chart check passed on rerun. The installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-229/)
+
+### Iteration 230 · relative motion in the AIS inspector
+
+The selected contact shows CPA and TCPA together and a north-up plot of the current relative position, the point of closest approach and the six-minute position. All three use the same motion calculation. When required reports are unavailable, the plot clears and the inspector explains the missing input.
+
+The final eight checks passed on desktop, both iPad orientations and phone. They exercised the calculation, inspected an actual rendered pixel and verified that a missing speed report clears the plot. Strict types and the installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-230/)
+
+The earlier 716-case Chromium review finished with 711 passed, three failed and two desktop touch-only skips. Each failure passed its focused rerun after the lightning rendering probe, timeline clock and waypoint readiness fixtures were corrected. A full run on the current revision is still needed.

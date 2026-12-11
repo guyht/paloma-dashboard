@@ -6,6 +6,7 @@
   import LostTraffic from './LostTraffic.svelte';
   import TrafficFilters from './TrafficFilters.svelte';
   import TrafficAlertLog from './TrafficAlertLog.svelte';
+  import RelativeMotionPlot from './RelativeMotionPlot.svelte';
   import type { TrafficLogEntry } from './traffic-log';
   import WatchedTraffic from './WatchedTraffic.svelte';
   import type { WatchedContact } from './watched-traffic';
@@ -156,8 +157,6 @@
           ...(approachReason
             ? [['Closest approach unavailable', approachReason]]
             : []),
-          ['CPA', formatTrafficDistance(metrics?.cpa)],
-          ['TCPA', minutesToApproach(metrics?.seconds)],
           ...(crossing
             ? [
                 [
@@ -322,6 +321,17 @@
           </button>
         </div>
       {/if}
+      <dl class="approach-key">
+        <div>
+          <dt>CPA</dt>
+          <dd>{formatTrafficDistance(metrics?.cpa)}</dd>
+        </div>
+        <div>
+          <dt>TCPA</dt>
+          <dd>{minutesToApproach(metrics?.seconds)}</dd>
+        </div>
+      </dl>
+      {#if metrics?.track}<RelativeMotionPlot track={metrics.track} />{/if}
       <p>
         {[
           target.shipType,
@@ -373,6 +383,15 @@
 </aside>
 
 <style>
+  .approach-key {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .approach-key dd {
+    font-size: 1.25rem;
+    font-weight: 650;
+  }
   .traffic-actions {
     display: flex;
     gap: 4px;

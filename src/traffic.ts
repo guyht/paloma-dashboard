@@ -181,6 +181,13 @@ interface RelativeMotion {
   cpa?: number;
   reason?: string;
   trackCrossing?: { seconds: number; aheadMetres: number };
+  track?: RelativeTrack;
+}
+
+export interface RelativeTrack {
+  contact: { east: number; north: number };
+  closest: { east: number; north: number };
+  sixMinutes: { east: number; north: number };
 }
 
 // Local tangent plane, east/north metres. Courses are true radians and speeds m/s.
@@ -218,6 +225,7 @@ export function relativeMotion(
   if (square < 0.0001)
     return { range, bearing, rangeRate, reason: 'Relative speed too low' };
   const seconds = Math.max(0, -radialProduct / square);
+  const closest = { east: east + vx * seconds, north: north + vy * seconds };
   let trackCrossing: RelativeMotion['trackCrossing'];
   if (ownSpeed && ownCourse !== undefined) {
     const forwardEast = Math.sin(ownCourse);
@@ -242,7 +250,12 @@ export function relativeMotion(
     seconds,
     rangeRate,
     trackCrossing,
-    cpa: Math.hypot(east + vx * seconds, north + vy * seconds),
+    cpa: Math.hypot(closest.east, closest.north),
+    track: {
+      contact: { east, north },
+      closest,
+      sixMinutes: { east: east + vx * 360, north: north + vy * 360 },
+    },
   };
 }
 

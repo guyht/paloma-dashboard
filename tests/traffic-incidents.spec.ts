@@ -1,6 +1,10 @@
 import { expect, test } from '@playwright/test';
 import { TrafficIncidents } from '../src/traffic-incidents';
-import type { TrafficAssessment, TrafficContact } from '../src/traffic';
+import {
+  relativeMotion,
+  type TrafficAssessment,
+  type TrafficContact,
+} from '../src/traffic';
 import { captureChart } from './capture';
 import { installAudioProbe } from './audio-probe';
 
@@ -24,6 +28,24 @@ function contact(
       assessment === 'unknown' ? undefined : { range: 700, cpa: 100, seconds },
   };
 }
+
+test('plot the current, closest and six-minute relative positions from the same motion', () => {
+  const motion = relativeMotion(
+    [0, 0],
+    [0.01, 0],
+    0,
+    undefined,
+    4,
+    Math.PI * 1.5,
+  );
+  expect(motion.track?.contact.east).toBeCloseTo(1111.95, 1);
+  expect(motion.track?.closest.east).toBeCloseTo(0);
+  expect(motion.track?.sixMinutes.east).toBeCloseTo(1111.95 - 1440, 1);
+  expect(motion.track?.sixMinutes.north).toBeCloseTo(0);
+  expect(
+    relativeMotion([0, 0], [0.01, 0], undefined, undefined, 4, Math.PI).track,
+  ).toBeUndefined();
+});
 
 test('retain danger until clearance and acknowledgement while prioritising live danger', () => {
   const tracker = new TrafficIncidents();
@@ -163,6 +185,23 @@ test('queue AIS danger while a critical anchor alarm is displayed', async ({
   await expect(
     page.getByRole('heading', { name: 'Harbour ferry' }),
   ).toBeVisible();
+  const plot = traffic.getByRole('img', {
+    name: /Relative motion of the contact/,
+  });
+  await expect
+    .poll(() =>
+      plot.evaluate((element) => {
+        const canvas = element.querySelector('canvas');
+        if (!canvas?.width || !canvas.height) return false;
+        const pixel = canvas
+          .getContext('2d')
+          ?.getImageData(canvas.width >> 1, canvas.height >> 1, 1, 1).data;
+        return pixel?.[3] === 255;
+      }),
+    )
+    .toBe(true);
+  await plot.scrollIntoViewIfNeeded();
+  await captureChart(page, 'ais-relative-motion-' + info.project.name);
   await captureChart(page, 'ais-danger-banner-' + info.project.name);
   await traffic.getByRole('button', { name: 'Enable traffic sound' }).click();
   const soundStatus = traffic.getByText('Traffic sound enabled', {
@@ -181,6 +220,7 @@ test('queue AIS danger while a critical anchor alarm is displayed', async ({
   await expect(output).toHaveAttribute('data-tones', '6');
   reportContact(null);
   await expect(ais).toContainText('AIS assessment unavailable');
+  await expect(plot).toHaveCount(0);
   await acknowledge.click();
   await expect(ais).toHaveCount(0);
   reportContact(1);

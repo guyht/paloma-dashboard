@@ -404,6 +404,13 @@ header nav button[aria-pressed='true'] {
   border-color: #fa8167;
   background: #42211e;
 }
+.watch-band.blind {
+  border-color: #eda1d3;
+  background: repeating-linear-gradient(135deg, #351c31 0 12px, #42253a 12px 24px);
+}
+.watch-band.blind .watch-title {
+  color: #ffd2ef;
+}
 .watch-band small,
 .watch-band b {
   display: block;

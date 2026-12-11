@@ -92,7 +92,24 @@
     !outside && knownDistance !== undefined && watch?.radius !== undefined &&
       knownDistance >= watch.radius * 0.8,
   );
+  const blindDelay = 45000;
+  let positionLostSince = $state<number>();
+  let watchDataLostSince = $state<number>();
+  $effect(() => {
+    if (!watch || fix) positionLostSince = undefined;
+    else positionLostSince ??= now;
+    if (!watch || (available && (!fix || knownDistance !== undefined))) watchDataLostSince = undefined;
+    else watchDataLostSince ??= now;
+  });
+  const blindReason = $derived.by(() => {
+    if (!watch) return;
+    if (!connected) return 'Signal K disconnected';
+    if (!fix && now - (lastFix?.time ?? positionLostSince ?? now) >= blindDelay) return 'No position';
+    if (watchDataLostSince !== undefined && now - watchDataLostSince >= blindDelay)
+      return 'Watch data unavailable';
+  });
   const status = $derived.by(() => {
+    if (blindReason) return 'Watch blind · ' + blindReason;
     if (!available || !connected) return 'Watch status unavailable';
     if (!watch) return 'Anchor watch off';
     if (!fix) return 'No position';
@@ -109,12 +126,12 @@
     );
   });
   const incident = $derived(
-    watch && (watch.alert || outside)
-      ? watch.id + (watch.alert ? ' alarm' : ' outside')
+    watch && (blindReason || watch.alert || outside)
+      ? watch.id + (blindReason ? ' blind: ' + blindReason : watch.alert ? ' alarm' : ' outside')
       : '',
   );
   $effect(() => {
-    if (!incident) ack = '';
+    if (ack && ack !== incident) ack = '';
   });
   function sameAnchor(a: Watch | null, b: Watch | null) {
     return a?.id === b?.id && a?.droppedAt === b?.droppedAt &&
@@ -138,6 +155,8 @@
       if (anchorChanged) {
         observedPeak = undefined;
         distanceSamples = [];
+        positionLostSince = undefined;
+        watchDataLostSince = undefined;
       }
       const receivedAt = Date.now();
       if (anchorChanged || vessel !== watchVessel) {
@@ -225,10 +244,11 @@
     class="watch-band"
     class:near-boundary={nearBoundary && !incident}
     class:alarm={!!incident}
+    class:blind={!!blindReason}
     class:missing-fix={available && connected && !!watch && !fix}
     aria-label="Anchor watch"
   >
-    <div class="watch-title">
+    <div class="watch-title" role={blindReason ? 'alert' : undefined}>
       <Anchor size={20} /><strong>{status}</strong>
     </div>
     {#if watch}

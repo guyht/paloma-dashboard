@@ -1221,3 +1221,9 @@ The geometry check covers skipped sectors, the farthest fix, the radius limit an
 Measure pauses automatic camera following while leaving the vessel marker live. Completing a measurement or closing the tool preserves normal chart controls. Closing the tool restores automatic following when it was active beforehand.
 
 A phone regression reproduced the unwanted recentering on the previous build. On the fixed build, a simulated GPS update moved the marker while the chart stayed steady between taps. The short eastbound measurement and the keyboard endpoint checks passed on all four Chromium layouts. [Screenshots](evidence/iteration-204/)
+
+### Iteration 205 · blind anchor watch warning
+
+An armed watch escalates visually after 45 seconds without a position fix or usable watch data. Losing Signal K escalates immediately. The band identifies the cause, withholds unavailable readings and stays visible after local acknowledgement. Recovery clears the acknowledgement for a subsequent incident.
+
+The four Chromium profiles passed the position-loss, provider-outage, reconnect and acknowledgement checks. The installed app reopened offline and reconnected. This iteration covers the on-screen warning. [Screenshots](evidence/iteration-205/)

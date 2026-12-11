@@ -186,10 +186,7 @@ for (const entry of ['Plan', 'Waypoints']) {
     entry + ' retries a lost save confirmation on the same waypoint',
     async ({ page, request }, info) => {
       await page.goto('/');
-      await expect(page.locator('.chart')).toHaveAttribute(
-        'data-ready',
-        'true',
-      );
+      await waitForChart(page);
       if (entry === 'Waypoints') {
         await page.getByRole('button', { name: 'Pages' }).click();
         await page.getByRole('button', { name: entry, exact: true }).click();

@@ -1335,3 +1335,7 @@ All 28 targeted anchor-sound, device-alert and AIS checks passed across four Chr
 A watched contact raises an advisory after six minutes without a fresh position during this session. The advisory shows the age of the last report, persists after the general Lost contacts list expires and can be dismissed locally. A fresh position clears the lost state and allows a later outage to raise a new advisory. Critical anchor alarms take priority.
 
 All 24 lifecycle, watch-roster and lost-advisory checks passed on desktop, both iPad orientations and phone. They covered dismissal, reappearance, and a watched advisory retained after the general contact expired. The installed package reopened offline and reconnected. [Screenshots](evidence/iteration-224/)
+
+### Iteration 225 · waypoint retry waits for the chart
+
+The iPad portrait full run timed out before chart initialisation in the waypoint retry scenario. Plan and Waypoints now use the shared chart readiness check before placing the test mark. All eight save-retry scenarios passed across the four Chromium layouts and kept one provider record after retry.

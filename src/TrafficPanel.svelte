@@ -1,6 +1,7 @@
 <script lang="ts">
   import CopyMmsi from './CopyMmsi.svelte';
-  import { Star } from '@lucide/svelte';
+  import { Star, Volume2, VolumeX } from '@lucide/svelte';
+  import type { BrowserAudio } from './browser-audio.svelte';
   import { aisLostAfter } from './ais-lifetime';
   import LostTraffic from './LostTraffic.svelte';
   import TrafficFilters from './TrafficFilters.svelte';
@@ -24,6 +25,7 @@
   import { formatReading } from './telemetry';
   let {
     contacts,
+    audio,
     lost,
     lostTrafficClearedAt,
     onclearlost,
@@ -44,6 +46,7 @@
     onclose,
   }: {
     contacts: TrafficContact[];
+    audio: BrowserAudio;
     lost: Target[];
     lostTrafficClearedAt: number;
     onclearlost: () => void;
@@ -185,8 +188,34 @@
 <aside class="traffic-panel" aria-label="AIS traffic">
   <div class="panel-heading">
     <h1>AIS traffic</h1>
-    <button onclick={onclose}>Instruments</button>
+    <div class="traffic-actions">
+      <button
+        type="button"
+        aria-pressed={!!audio.context}
+        aria-label={audio.context
+          ? 'Disable traffic sound'
+          : 'Enable traffic sound'}
+        title={audio.context ? 'Disable traffic sound' : 'Enable traffic sound'}
+        onclick={audio.toggle}
+      >
+        {#if audio.context}<Volume2
+            size={20}
+            aria-hidden="true"
+          />{:else}<VolumeX size={20} aria-hidden="true" />{/if}
+      </button>
+      <button onclick={onclose}>Instruments</button>
+    </div>
   </div>
+  {#if audio.context || audio.unavailable}<p
+      role="status"
+      class="traffic-limit-summary"
+    >
+      {audio.running
+        ? 'Traffic sound enabled'
+        : audio.context
+          ? 'Traffic sound paused'
+          : 'Traffic sound unavailable'}
+    </p>{/if}
   <label class="vector-duration">
     Course vectors
     <select bind:value={vectorMinutes}>
@@ -337,6 +366,18 @@
 </aside>
 
 <style>
+  .traffic-actions {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+  }
+  .traffic-actions button:first-child {
+    display: grid;
+    place-items: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+  }
   .watch-contact {
     display: inline-flex;
     align-items: center;

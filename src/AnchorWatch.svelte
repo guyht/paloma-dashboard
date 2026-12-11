@@ -4,7 +4,8 @@
   import AnchorScope from './AnchorScope.svelte';
   import ArmWatchButton from './ArmWatchButton.svelte';
   import { observeSwing, type SwingHistory } from './anchor-swing';
-  import { playWatchTone, type WatchTone } from './anchor-sound';
+  import { playWatchTone, type WatchTone } from './alarm-sound';
+  import { BrowserAudio } from './browser-audio.svelte';
   import { requestAnchorDeviceAlerts, showAnchorDeviceAlert, type AnchorDeviceAlerts } from './anchor-device-alert';
   import { appendWatchFix, observedDrift, type WatchFix } from './anchor-motion';
   import { trendPath } from './instrument-trends';
@@ -43,9 +44,7 @@
     acknowledgedUntil = $state(0),
     confirmRaise = $state(false);
   let watchRegion = $state<HTMLElement>();
-  let audio = $state.raw<AudioContext>();
-  let audioRunning = $state(false);
-  let audioUnavailable = $state(false);
+  const audio = new BrowserAudio();
   let deviceAlerts = $state.raw<AnchorDeviceAlerts>();
   let requestingAlerts = $state(false);
   let deviceAlertsUnavailable = $state(false);
@@ -66,41 +65,6 @@
     }
   }
 
-  function disableSound() {
-    const previous = audio;
-    audio = undefined;
-    audioRunning = false;
-    if (previous && previous.state !== 'closed') void previous.close().catch(() => {});
-  }
-  async function resumeSound() {
-    const context = audio;
-    if (!context) return;
-    try {
-      await context.resume();
-      if (audio === context) audioRunning = context.state === 'running';
-    } catch {
-      if (audio !== context) return;
-      disableSound();
-      audioUnavailable = true;
-    }
-  }
-  function toggleSound() {
-    if (audio) {
-      disableSound();
-      return;
-    }
-    try {
-      const context = new AudioContext();
-      audio = context;
-      audioUnavailable = false;
-      context.onstatechange = () => {
-        if (audio === context) audioRunning = context.state === 'running';
-      };
-      void resumeSound();
-    } catch {
-      audioUnavailable = true;
-    }
-  }
   export function focusWatch() {
     watchRegion?.focus();
   }
@@ -210,9 +174,9 @@
     if (nearBoundary || driftAdvisory) return 'advisory';
   });
   $effect(() => {
-    const context = audio;
+    const context = audio.context;
     const sound = tone;
-    if (!context || !audioRunning || !sound) return;
+    if (!context || !audio.running || !sound) return;
     const started = performance.now();
     let stop = playWatchTone(context, sound, 0);
     const interval = sound === 'advisory' ? undefined : setInterval(() => {
@@ -292,10 +256,10 @@
     }
     poll();
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible' && audio?.state !== 'running') void resumeSound();
+      if (document.visibilityState === 'visible' && !audio.running) void audio.resume();
     }, { signal: controller.signal });
     return () => {
-      disableSound();
+      audio.disable();
       controller.abort();
       clearTimeout(timer);
     };
@@ -429,12 +393,12 @@
         <div class="watch-settings-panel">
           <p>The watch provider runs the boat’s alarm. Browser alerts depend on this tab and device support.</p>
           <div class="watch-sound">
-            <button type="button" aria-pressed={!!audio} onclick={toggleSound}>
-              {audio ? 'Disable sound' : 'Enable sound'}
+            <button type="button" aria-pressed={!!audio.context} onclick={audio.toggle}>
+              {audio.context ? 'Disable sound' : 'Enable sound'}
             </button>
-            <small role="status">{audioRunning
+            <small role="status">{audio.running
               ? 'Sound enabled'
-              : audio ? 'Sound paused' : audioUnavailable ? 'Sound unavailable' : 'Sound off'}</small>
+              : audio.context ? 'Sound paused' : audio.unavailable ? 'Sound unavailable' : 'Sound off'}</small>
           </div>
           <div class="watch-device-alerts">
             <button type="button" aria-pressed={!!deviceAlerts} disabled={requestingAlerts} onclick={toggleDeviceAlerts}>

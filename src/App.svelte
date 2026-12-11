@@ -27,6 +27,7 @@
   import PlanPanel from './PlanPanel.svelte';
   import TrafficPanel from './TrafficPanel.svelte';
   import TrafficAlarm from './TrafficAlarm.svelte';
+  import { BrowserAudio } from './browser-audio.svelte';
   import { aisPositionState } from './ais-lifetime';
   import { readWatchedContacts, toggleWatchedContact, type WatchedContact } from './watched-traffic';
   import { defaultTrafficFilters, readTrafficFilters, type TrafficFilterSettings } from './traffic-filters';
@@ -192,6 +193,7 @@
   const position = $derived(coordinates(samples[positionPath]?.value));
   const ownTrafficPosition = $derived(fresh(positionPath) ? position : undefined);
   const trafficAlertStability = new TrafficAlertStability();
+  const trafficAudio = new BrowserAudio();
   let assessedContacts = $state.raw<TrafficContact[]>([]);
   $effect(() => {
     const contacts = assessTrafficContacts(activeTargets, now, ownTrafficPosition, speed, courseRadians, trafficPreset);
@@ -351,7 +353,7 @@
         anchorCritical = critical;
       }}
     />
-    <TrafficAlarm contacts={assessedContacts} {vessel} {now} {anchorCritical}
+    <TrafficAlarm contacts={assessedContacts} {vessel} {now} {anchorCritical} audio={trafficAudio}
       basis={trafficPreset === 'anchor' || usesAnchoredRange(speed) ? 'range' : 'approach'}
       oninspect={selectTarget} />
   </div>
@@ -541,6 +543,7 @@
           }}
           bind:vectorMinutes
           contacts={trafficContacts}
+          audio={trafficAudio}
           lost={lostTargets}
           {lostTrafficClearedAt}
           onclearlost={() => (lostTrafficClearedAt = now)}

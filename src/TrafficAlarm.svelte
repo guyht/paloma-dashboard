@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { onDestroy } from 'svelte';
+  import { playTrafficTone } from './alarm-sound';
+  import type { BrowserAudio } from './browser-audio.svelte';
   import { formatTrafficDistance, type TrafficContact } from './traffic';
   import { TrafficIncidents, type TrafficIncident } from './traffic-incidents';
 
@@ -7,6 +10,7 @@
     vessel,
     now,
     anchorCritical,
+    audio,
     basis,
     oninspect,
   }: {
@@ -14,6 +18,7 @@
     vessel: string;
     now: number;
     anchorCritical: boolean;
+    audio: BrowserAudio;
     basis: TrafficIncident['basis'];
     oninspect: (id: string) => void;
   } = $props();
@@ -23,7 +28,13 @@
   $effect(() => {
     incidents = tracker.update(contacts, vessel, basis);
   });
-  const incident = $derived(incidents[0]);
+  const pending = $derived(
+    incidents.find(
+      (item) => item.state === 'danger' && (item.silencedUntil ?? 0) <= now,
+    ),
+  );
+  const incident = $derived(pending ?? incidents[0]);
+  const audibleId = $derived(pending?.id);
   const silenced = $derived(
     incident?.silencedUntil !== undefined && now < incident.silencedUntil,
   );
@@ -42,7 +53,28 @@
       ? `${formatTrafficDistance(incident?.range)} range`
       : `CPA ${formatTrafficDistance(incident?.cpa)}${incident?.seconds === undefined ? '' : incident.seconds < 60 ? ' in <1 min' : ` in ${Math.round(incident.seconds / 60)} min`}`,
   );
+  $effect(() => {
+    const context = audio.context;
+    if (!context || !audio.running || anchorCritical || !audibleId) return;
+    let stop = playTrafficTone(context);
+    const repeat = setInterval(() => {
+      stop();
+      stop = playTrafficTone(context);
+    }, 30_000);
+    return () => {
+      clearInterval(repeat);
+      stop();
+    };
+  });
+  onDestroy(() => audio.disable());
 </script>
+
+<svelte:document
+  onvisibilitychange={() => {
+    if (document.visibilityState === 'visible' && !audio.running)
+      void audio.resume();
+  }}
+/>
 
 {#if incident && !anchorCritical}
   <section

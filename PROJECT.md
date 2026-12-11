@@ -1323,3 +1323,9 @@ All 32 AIS, navigation and anchor-blind checks passed in the four Chromium layou
 ### Iteration 222 · deterministic timeline playback checks
 
 A desktop regression run missed the three-hour frame while real-time playback advanced. The scenario now pauses the browser clock and advances one 900 ms playback step at a time. The four Chromium profiles verified wrap from 48 hours to Now, advance to three hours, and stop when recorded playback reaches Now.
+
+### Iteration 223 · opt-in AIS danger sound
+
+The traffic drawer can enable browser sound for AIS danger. An unsilenced danger plays three short beeps and repeats every 30 seconds. Acknowledgement silences that encounter for 60 seconds. AIS sound stops while a critical anchor alarm takes priority and resumes while a pending danger remains. The anchor and AIS controls share the browser audio lifecycle and tone generator.
+
+All 28 targeted anchor-sound, device-alert and AIS checks passed across four Chromium profiles. The browser harness observed three notes after opt-in, cancellation under an anchor alarm and acknowledgement, and restart when the anchor alarm cleared. Strict types and the installed-package offline/reconnect rehearsal passed. Physical speaker delivery remains open. [Screenshots](evidence/iteration-223/)

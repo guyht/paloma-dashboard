@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { TrafficIncidents } from '../src/traffic-incidents';
 import type { TrafficAssessment, TrafficContact } from '../src/traffic';
 import { captureChart } from './capture';
+import { installAudioProbe } from './audio-probe';
 
 function contact(
   id: string,
@@ -70,6 +71,7 @@ test('queue AIS danger while a critical anchor alarm is displayed', async ({
   page,
   request,
 }, info) => {
+  await installAudioProbe(page);
   const vessel = await (await request.get('/signalk/v1/api/self')).json();
   const time = new Date();
   const timestamp = time.toISOString();
@@ -146,6 +148,8 @@ test('queue AIS danger while a critical anchor alarm is displayed', async ({
   await page.goto('/');
   const anchor = page.getByRole('region', { name: 'Anchor watch' });
   const ais = page.getByRole('region', { name: 'AIS advisory' });
+  const output = page.locator('body');
+  const traffic = page.getByRole('complementary', { name: 'AIS traffic' });
   const acknowledge = ais.getByRole('button', {
     name: 'Acknowledge AIS',
     exact: true,
@@ -153,27 +157,40 @@ test('queue AIS danger while a critical anchor alarm is displayed', async ({
   await expect(anchor.getByText('Watch armed', { exact: true })).toBeVisible();
   await expect(ais).toContainText('AIS danger');
   await expect(ais).toContainText('CPA 0.16 nm in 8 min');
+  await expect(output).not.toHaveAttribute('data-tones');
   await ais.getByRole('button', { name: 'Harbour ferry' }).click();
   await expect(
     page.getByRole('heading', { name: 'Harbour ferry' }),
   ).toBeVisible();
   await captureChart(page, 'ais-danger-banner-' + info.project.name);
+  await traffic.getByRole('button', { name: 'Enable traffic sound' }).click();
+  const soundStatus = traffic.getByText('Traffic sound enabled', { exact: true });
+  await expect(soundStatus).toBeVisible();
+  await expect(output).toHaveAttribute('data-tones', '3');
+  await captureChart(page, 'ais-traffic-sound-' + info.project.name);
 
   anchorDistance = 55;
   await expect(anchor.getByRole('alert')).toHaveText('Outside watch radius');
   await expect(ais).toHaveCount(0);
+  await expect(output).toHaveAttribute('data-stopped-tones', '3');
   anchorDistance = 23;
   await expect(ais).toContainText('AIS danger');
+  await expect(output).toHaveAttribute('data-tones', '6');
   reportContact(null);
   await expect(ais).toContainText('AIS assessment unavailable');
   await acknowledge.click();
   await expect(ais).toHaveCount(0);
   reportContact(1);
+  await expect(output).toHaveAttribute('data-tones', '9');
   await acknowledge.click();
   await expect(
     ais.getByRole('button', { name: 'Acknowledged', exact: true }),
   ).toBeDisabled();
   await expect(ais).toContainText('AIS danger');
+  await expect(output).toHaveAttribute('data-stopped-tones', '9');
   reportContact(null);
   await expect(ais).toHaveCount(0);
+  await traffic.getByRole('button', { name: 'Disable traffic sound' }).click();
+  await expect(soundStatus).toHaveCount(0);
+  await expect(traffic.getByRole('button', { name: 'Enable traffic sound' })).toBeVisible();
 });

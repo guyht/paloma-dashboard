@@ -1,39 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { captureChart, waitForChart } from './capture';
+import { installAudioProbe } from './audio-probe';
 
 test('enable browser watch sound and silence a boundary alarm without clearing the watch', async ({ page, request }, info) => {
-  await page.addInitScript(() => {
-    class AudioProbe {
-      currentTime = 0;
-      state = 'suspended';
-      onstatechange?: () => void;
-      destination = {};
-      async resume() {
-        this.state = 'running';
-        this.onstatechange?.();
-      }
-      async close() {
-        this.state = 'closed';
-      }
-      createOscillator() {
-        return {
-          frequency: { value: 0 },
-          connect() {},
-          disconnect() {},
-          start() {
-            document.body.dataset.tones = String(Number(document.body.dataset.tones ?? 0) + 1);
-          },
-          stop(at?: number) {
-            if (at === undefined) document.body.dataset.toneStopped = 'true';
-          },
-        };
-      }
-      createGain() {
-        return { connect() {}, disconnect() {}, gain: { setValueAtTime() {}, linearRampToValueAtTime() {} } };
-      }
-    }
-    Object.defineProperty(window, 'AudioContext', { value: AudioProbe });
-  });
+  await installAudioProbe(page);
   const vessel = await (await request.get('/signalk/v1/api/self')).json();
   const droppedAt = new Date().toISOString();
   let distance = 23;
@@ -81,7 +51,7 @@ test('enable browser watch sound and silence a boundary alarm without clearing t
   await expect(body).toHaveAttribute('data-tones', /^[1-9]\d*$/);
 
   await watch.getByRole('button', { name: 'Acknowledge here' }).click();
-  await expect(body).toHaveAttribute('data-tone-stopped', 'true');
+  await expect(body).toHaveAttribute('data-stopped-tones', /^[1-9]\d*$/);
   await expect(watch.getByRole('alert')).toHaveText('Outside watch radius');
   await expect(watch.getByRole('button', { name: 'Acknowledged here' })).toBeDisabled();
   await captureChart(page, 'anchor-browser-sound-' + info.project.name);

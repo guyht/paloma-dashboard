@@ -1209,3 +1209,9 @@ The calculation checks cover a stationary boat, a one-nautical-mile displacement
 GPS-loss and active-waypoint checks wait for the chart to render before inspecting markers. Forecast tests with a frozen browser clock select a chart position up front. Later simulator fixes can have timestamps beyond that clock and are independent of the point forecast being verified.
 
 The selected reruns passed for desktop forecast pairing, iPad landscape GPS loss, iPad portrait radar expiry, and phone wind direction. The separate phone arrival-circle case passed. The broader review continues on its original snapshot.
+
+### Iteration 203 · observed anchor swing
+
+The Anchor chart shades the 10° sectors covered by fresh GPS fixes collected during the current watch. Each sector extends to the farthest recorded fix, clipped to the watch radius when the boundary is circular. GPS loss preserves the observed sectors. A replacement watch, a moved anchor, or a reload starts a fresh overlay.
+
+The geometry check covers skipped sectors, the farthest fix, the radius limit and the date line. The browser checks cover successive fixes, GPS loss and watch replacement in all four Chromium viewports. Strict types and the installed package's offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-203/)

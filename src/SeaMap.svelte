@@ -27,6 +27,7 @@
   import circle from '@turf/circle';
   import { contactMotion, courseVectors, formatTrafficDistance, targetState, type Target } from './traffic';
   import type { Watch } from './anchor';
+  import { swingFeatures, type SwingHistory } from './anchor-swing';
   import type { GeoJSONSource, PaddingOptions } from 'maplibre-gl';
   import { discoverCharts, type RasterChart } from './charts';
   import { Anchor, Crosshair, Layers, Navigation2 } from '@lucide/svelte';
@@ -50,6 +51,7 @@
     fresh,
     watch,
     outsideBy,
+    swingHistory,
     anchorMode,
     planning,
     reviewPoints,
@@ -84,6 +86,7 @@
     onselect: (id: string) => void;
     watch: Watch | null;
     outsideBy?: number;
+    swingHistory?: SwingHistory;
     anchorMode: boolean;
     planning: boolean;
     reviewPoints?: Point[];
@@ -996,6 +999,15 @@
     contactLabel.setLngLat(target.position);
     if (!label.isConnected) contactLabel.addTo(map);
   });
+  const showSwing = $derived(anchorMode && !!watch && !!swingHistory?.size);
+  $effect(() => {
+    if (!map || !coastReady) return;
+    map.getSource<GeoJSONSource>('watch-swing')?.setData(
+      showSwing && watch && swingHistory
+        ? swingFeatures(swingHistory, watch.position, watch.radius)
+        : { type: 'FeatureCollection', features: [] },
+    );
+  });
   let focusedId = '';
   $effect(() => {
     if (!map || !coastReady) return;
@@ -1040,6 +1052,7 @@
 <section
   class="chart"
   data-ready={coastReady}
+  data-swing-sectors={showSwing ? swingHistory?.size : 0}
   data-satellite-loaded={satelliteLoaded}
   data-visible-strikes={visibleStrikes}
   data-visible-vectors={visibleVectors}
@@ -1083,6 +1096,7 @@
       </span>
       <span class="visually-hidden">Chart sources</span>
     </button>
+    {#if showSwing}<small class="swing-legend">Observed swing</small>{/if}
     {#if !fresh && lastFix}
       <small class="fix-age">Last fix {Math.max(0, Math.floor((now - lastFix.time) / 1000))} s ago</small>
     {/if}

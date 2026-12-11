@@ -5,6 +5,7 @@
   import InstrumentRail from './InstrumentRail.svelte';
   import AnchorWatch from './AnchorWatch.svelte';
   import type { Watch } from './anchor';
+  import type { SwingHistory } from './anchor-swing';
   import { RouteEditor, type RouteSnapMark } from './routes.svelte';
   import TimeAxis from './TimeAxis.svelte';
   import type { SatelliteImage } from './satellite';
@@ -137,6 +138,7 @@
   ] as const);
   let watch = $state<Watch | null>(null);
   let outsideBy = $state<number>();
+  let swingHistory = $state.raw<SwingHistory>(new Map());
   let traffic = $state<Record<string, Samples>>({}),
     showTraffic = $state(false),
     selected = $state(''),
@@ -304,9 +306,10 @@
       satellites={currentNumber('navigation.gnss.satellites')}
       connected={status === 'Connected'}
       {now}
-      onwatch={(value, excess) => {
+      onwatch={(value, excess, history) => {
         watch = value;
         outsideBy = excess;
+        swingHistory = history;
       }}
     />
   </div>
@@ -356,6 +359,7 @@
       onselect={selectTarget}
       {watch}
       {outsideBy}
+      swingHistory={page === 'Chart' ? swingHistory : undefined}
       {anchorMode}
       {lastFix}
       {position}

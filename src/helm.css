@@ -104,11 +104,20 @@ footer b {
   font-size: 0.7rem;
   margin-top: 2px;
 }
+.map-caption .swing-legend,
 .map-caption .fix-age {
   margin: 0;
   padding: 4px 8px;
   font-family: ui-monospace, monospace;
   border-top: 1px solid #a8bec0;
+}
+.swing-legend::before {
+  content: '';
+  display: inline-block;
+  width: 0.7em;
+  height: 0.7em;
+  margin-right: 0.5em;
+  background: #198b7d;
 }
 .map-error {
   top: 65px;

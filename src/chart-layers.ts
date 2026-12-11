@@ -14,6 +14,13 @@ export function installChartLayers(chart: Map) {
     source: 'watch-zone',
     paint: { 'fill-color': ['case', ['==', ['get', 'outside'], true], '#cf4b39', '#db9335'], 'fill-opacity': 0.16 },
   });
+  addCollection('watch-swing');
+  chart.addLayer({
+    id: 'watch-swing',
+    type: 'fill',
+    source: 'watch-swing',
+    paint: { 'fill-color': '#198b7d', 'fill-opacity': 0.42 },
+  });
   chart.addLayer({
     id: 'watch-line',
     type: 'line',

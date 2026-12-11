@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import InstrumentTrend from './InstrumentTrend.svelte';
+  import { observeSwing, type SwingHistory } from './anchor-swing';
   import { appendWatchFix, observedDrift, type WatchFix } from './anchor-motion';
   import { trendPath } from './instrument-trends';
   import type { Point } from './traffic';
@@ -26,7 +27,7 @@
     depth?: number;
     connected: boolean;
     now: number;
-    onwatch: (watch: Watch | null, outsideBy: number | undefined) => void;
+    onwatch: (watch: Watch | null, outsideBy: number | undefined, swing: SwingHistory) => void;
   } = $props();
   let watch = $state<Watch | null>(null),
     available = $state(false),
@@ -43,9 +44,10 @@
   const historyWindow = 2 * 60 * 60 * 1000;
   let observedPeak = $state<number>();
   let driftFixes = $state.raw<WatchFix[]>([]);
-  let driftVessel = $state('');
+  let watchVessel = $state('');
+  let swingHistory = $state.raw<SwingHistory>(new Map());
   const drift = $derived(
-    available && connected && fix && vessel === driftVessel ? observedDrift(driftFixes, now) : undefined,
+    available && connected && fix && vessel === watchVessel ? observedDrift(driftFixes, now) : undefined,
   );
   let historyOpen = $state(false);
   let distanceSamples = $state.raw<{ time: number; value: number | null }[]>([]);
@@ -100,7 +102,11 @@
     return knownDistance === undefined ? 'Watch armed · distance unavailable' : 'Watch armed';
   });
   $effect(() => {
-    onwatch(watch, boundaryMargin !== undefined && boundaryMargin < 0 ? -boundaryMargin : undefined);
+    onwatch(
+      watch,
+      boundaryMargin !== undefined && boundaryMargin < 0 ? -boundaryMargin : undefined,
+      swingHistory,
+    );
   });
   const incident = $derived(
     watch && (watch.alert || outside)
@@ -134,12 +140,17 @@
         distanceSamples = [];
       }
       const receivedAt = Date.now();
-      if (anchorChanged || vessel !== driftVessel) {
+      if (anchorChanged || vessel !== watchVessel) {
         driftFixes = [];
-        driftVessel = vessel;
+        watchVessel = vessel;
+        swingHistory = new Map();
       }
       if (next && connected && fix && lastFix && currentReading(lastFix.time, receivedAt)) {
         driftFixes = appendWatchFix(driftFixes, lastFix);
+        const droppedAt = Date.parse(next.droppedAt);
+        if (!Number.isFinite(droppedAt) || lastFix.time >= droppedAt) {
+          swingHistory = observeSwing(swingHistory, next.position, lastFix.position);
+        }
       } else {
         driftFixes = [];
       }

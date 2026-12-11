@@ -1485,3 +1485,9 @@ Eight checks across four Chromium layouts verified geographic distances across t
 Modeled weather shading, arrows and wind trails leave the underlying chart visible over land. The same coastline mask applies to archived model frames. Observed radar and satellite retain their full geographic coverage. Point sampling accepts both longitude conventions in a field that crosses the date line.
 
 Eight Chromium checks covered both behaviours across desktop, both iPad orientations and phone. The browser inspected the composed image for both transparent land pixels and opaque water pixels. The installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-249/)
+
+### Iteration 250 · shared-snapshot browser review matrix
+
+The review runner builds desktop, iPad landscape, iPad portrait and phone from one hashed snapshot. Each has its own simulator, preview, log, screenshots and HTML report. Two layouts run at a time by default. The single archive contains all four reports with their attachments and snapshot metadata.
+
+The focused matrix passed 28 checks. All four reports and their source metadata were present in the archive and shared the same snapshot digest. [Review archive](test-reviews/review-amFY0m/helm-review.tar.gz)

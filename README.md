@@ -42,16 +42,21 @@ Record tasks and matching original design files in PROJECT.md. Verify the produc
 
 To generate a shareable HTML report with the screenshots attached to their test results, run `npm run test:review -- timeline.spec.ts`. Each review copies the current app, tests, configuration and simulator inputs into its own workspace before building. Edits made during the run apply to the next review. The copy uses the installed dependencies and runs on separate simulator and preview ports (3014 and 5186). The HTML report metadata and the bundled `report/source.json` identify the Git revision, the working-tree state of the review inputs and a SHA-256 digest of the copied files. The command prints the review directory and preserves previous runs. Open the report with `npx playwright show-report <review-directory>/report`. Send the generated `helm-review.tar.gz` to share the report and its attachments together. Extract it and open the report with `npx playwright show-report report`. Each failed browser test automatically includes a screenshot and a trace when available. The original PNGs are in the sibling screenshots directory. Set `HELM_TEST_BROWSER=webkit` to use the installed WebKit engine.
 
-For simultaneous reviews on one machine, assign each invocation its own `HELM_REVIEW_SLOT` from 0 to 3. Each slot starts a separate simulator and preview, so tests can change routes and watches independently. For example, run these in separate terminals:
+Run the four layouts in parallel from one source snapshot with the matrix command. Each layout has its own simulator, ports, log, report and screenshots. The combined archive contains all four HTML reports.
 
 ```sh
-HELM_REVIEW_SLOT=0 VITE_TIDE_ORIGIN=/weather/tides npm run test:review -- --project=desktop
-HELM_REVIEW_SLOT=1 VITE_TIDE_ORIGIN=/weather/tides npm run test:review -- --project=ipad-landscape
-HELM_REVIEW_SLOT=2 VITE_TIDE_ORIGIN=/weather/tides npm run test:review -- --project=ipad-portrait
-HELM_REVIEW_SLOT=3 VITE_TIDE_ORIGIN=/weather/tides npm run test:review -- --project=phone
+VITE_TIDE_ORIGIN=/weather/tides npm run test:review -- --matrix
 ```
 
+Append Playwright file or title filters to narrow all four runs. Open one report with `npx playwright show-report <review-directory>/<layout>/report`. The matrix runs two layouts at a time by default. Set `HELM_MATRIX_LANES` to 1, 2, 3 or 4 to match the test machine’s capacity. For a separate review during a matrix run, set `HELM_REVIEW_SLOT` to a free slot from 4 to 7.
+
 Run `npm run test:review -- accessibility.spec.ts` to check the live Sail chart with axe in both day and night display. The report identifies the rule, element and repair guidance for any detected violation. The same checks run as part of `npm test`.
+
+Run the chart timing probe on the helm computer with Chromium and its usual graphics configuration. Use a dashboard build with a wind forecast and pressure isobars. The probe opens the 1024×768 view, pans the chart, and saves a screenshot and a timing report. The report measures main-thread drawing work and WebGL submission. Use a GPU trace on the helm for GPU render time.
+
+```sh
+HELM_PERF_HEADED=1 node scripts/measure-helm.mjs http://localhost:3000/paloma-dashboard/ evidence/helm-timing
+```
 
 For example, capture the Passage comparison and wind chart on all four layouts with:
 
@@ -60,12 +65,6 @@ HELM_EVIDENCE=evidence/passage-review npm test -- passage-weather.spec.ts
 ```
 
 The application lives in src, the simulator scenario in test-server/scenario, and the browser checks in tests. Originals and verification hashes live in references. Each iteration owns a directory under evidence.
-
-Run the chart timing probe on the helm computer with Chromium and its usual graphics configuration. Use a dashboard build with a wind forecast and pressure isobars. The probe opens the 1024×768 view, pans the chart, and saves a screenshot and a timing report. The report measures main-thread drawing work and WebGL submission. Use a GPU trace on the helm for GPU render time.
-
-```sh
-HELM_PERF_HEADED=1 node scripts/measure-helm.mjs http://localhost:3000/paloma-dashboard/ evidence/helm-timing
-```
 
 ## Helm workspaces
 

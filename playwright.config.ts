@@ -3,8 +3,8 @@ import { existsSync } from 'node:fs';
 const webkit = process.env.HELM_TEST_BROWSER === 'webkit';
 const review = process.env.HELM_REVIEW_RUN === '1';
 const reviewSlot = Number(process.env.HELM_REVIEW_SLOT ?? 0);
-if (review && (!Number.isInteger(reviewSlot) || reviewSlot < 0 || reviewSlot > 3)) {
-  throw Error('HELM_REVIEW_SLOT must be an integer from 0 to 3');
+if (review && (!Number.isInteger(reviewSlot) || reviewSlot < 0 || reviewSlot > 7)) {
+  throw Error('HELM_REVIEW_SLOT must be an integer from 0 to 7');
 }
 const serverPort = review ? 3014 + reviewSlot : 3003;
 const previewPort = review ? 5186 + reviewSlot : 5176;

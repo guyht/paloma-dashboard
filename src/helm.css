@@ -1294,6 +1294,16 @@ main.night {
   background: radial-gradient(circle, white 0 3px, #193f4a40 4px);
   pointer-events: none;
 }
+.weather-point-reading .maplibregl-popup-content {
+  background: #13242c;
+  color: #f1fbfa;
+  border: 1px solid #8ba4ad;
+  border-radius: 5px;
+  padding: 4px 7px;
+  font: 600 12px/1.35 ui-monospace, monospace;
+  pointer-events: none;
+}
+.weather-point-reading .maplibregl-popup-tip { visibility: hidden; }
 
 footer .quick-pages { display: contents; }
 footer .quick-link, footer .quick-icon { display: none; }

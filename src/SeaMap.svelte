@@ -7,6 +7,7 @@
   import {
     Map,
     Marker,
+    Popup,
     setWorkerUrl,
     LngLatBounds,
     NavigationControl,
@@ -1010,6 +1011,19 @@
     element.setAttribute('aria-label', 'Picked weather point');
     const pin = new Marker({ element }).setLngLat(weatherPoint).addTo(map);
     return () => pin.remove();
+  });
+  $effect(() => {
+    const reading = overlay?.pointReading;
+    if (!map || !weatherPoint || !reading) return;
+    const popup = new Popup({
+      className: 'weather-point-reading',
+      closeButton: false,
+      closeOnClick: false,
+      focusAfterOpen: false,
+      offset: 15,
+    }).setLngLat(weatherPoint).setText(reading).addTo(map);
+    popup.getElement().setAttribute('aria-hidden', 'true');
+    return () => popup.remove();
   });
   $effect(() => {
     if (!map || !coastReady || !mark) return;

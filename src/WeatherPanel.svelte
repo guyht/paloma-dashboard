@@ -180,6 +180,9 @@
   const picked = $derived(
     point && grid && layer ? sample(layer, grid, point) : null,
   );
+  const pickedReading = $derived(picked === null ? '' :
+    weatherNumber(picked, fields[field]) + (fields[field] === '°' ? '' : ' ') + fields[field],
+  );
   const bearing = $derived(
     point && grid && layer ? pointDirection(layer, grid, point, field) : null,
   );
@@ -298,6 +301,8 @@
       image && layer
         ? {
             ...image,
+            pointReading: onresetpoint && pickedReading
+              ? pickedReading + (stale ? ' · Stale' : '') : undefined,
             forecastCellDegrees: field === 'radar' ? undefined : forecastCellDegrees(layer),
             windFlow: display.windFlow && field === 'wind' && grid?.north && !stale && display.fieldOpacity > 0
               ? { layer, grid, isLand: coast?.mask(layer.bounds).contains } : undefined,
@@ -410,11 +415,7 @@
   </p>
   {#if onresetpoint}<button onclick={onresetpoint}>Use vessel position</button>{/if}
   <strong>
-    {picked !== null
-      ? weatherNumber(picked, fields[field]) +
-        (fields[field] === '°' ? '' : ' ') +
-        fields[field]
-      : beyond
+    {pickedReading || (beyond
         ? '—'
         : !point
           ? '—'
@@ -422,7 +423,7 @@
             ? 'No coverage'
             : error
               ? 'Unavailable'
-              : 'Loading…'}
+              : 'Loading…')}
   </strong>
   {#if picked !== null && stale}
     <p class="forecast-age-note">Stale run · issued {issueTime}</p>

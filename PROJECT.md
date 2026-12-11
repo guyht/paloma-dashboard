@@ -1503,3 +1503,9 @@ All four Chromium layouts requested the seventh-day frame, crossed into History 
 The wind and gust palette fades to transparent in calm cells and reaches full field opacity at 10 kn. The operator’s opacity control still applies. The field, static arrows and animated trails use the same wind colours.
 
 All four Chromium layouts sampled the expected transparency for 0, 5, 10 and 20 kn. All eight accompanying coastline checks passed. Strict types and the installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-252/)
+
+### Iteration 253 · forecast readings on the chart
+
+Picking a forecast point shows the field value and units next to the pin. The label follows the active frame and identifies stale values. The rail retains the detailed point readings. Returning to the vessel’s position removes the pin and label.
+
+All four Chromium layouts checked the selected reading against the rail, returned to the vessel’s position and verified the label was removed. Strict types and the installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-253/)

@@ -22,12 +22,16 @@ test('inspect a forecast field, scrub time and return to now', async ({
   await expect(panel.locator('strong')).toHaveText(/^\d+\.\d m$/);
   const pin = page.getByRole('img', { name: 'Picked weather point' });
   await expect(pin).toBeVisible();
+  const callout = page.locator('.weather-point-reading');
+  await expect(callout).toBeVisible();
+  await expect(callout).toHaveText((await panel.locator('strong').textContent())!.trim());
   await expect(panel.getByText(/° [0-9.]+′ N · [0-9]+° [0-9.]+′ W/)).toBeVisible();
   const reset = panel.getByRole('button', { name: 'Use vessel position' });
   await reset.scrollIntoViewIfNeeded();
   await captureChart(page, 'picked-location-' + info.project.name);
   await reset.click();
   await expect(pin).toHaveCount(0);
+  await expect(callout).toHaveCount(0);
   await expect(panel.getByRole('heading', { name: 'Vessel position' })).toBeVisible();
   await panel.getByRole('button', { name: 'Play', exact: true }).click();
   await expect(panel.getByLabel('Viewing time')).not.toHaveValue('5');

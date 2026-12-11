@@ -1203,3 +1203,9 @@ Desktop and phone passed the connected helm and reconnect scenario while their t
 The anchor band reports net GPS displacement in knots once the current watch has collected ten minutes of consecutive fixes. A break of more than ten seconds between fixes starts a new window. A changed vessel or anchor and an unavailable position or watch clear the reading.
 
 The calculation checks cover a stationary boat, a one-nautical-mile displacement across the date line, and stale or interrupted fixes. The browser checks verified the blank reading with insufficient data and during GPS loss across all four Chromium layouts. Strict types and the packaged offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-201/)
+
+### Iteration 202 · readiness checks for chart and weather tests
+
+GPS-loss and active-waypoint checks wait for the chart to render before inspecting markers. Forecast tests with a frozen browser clock select a chart position up front. Later simulator fixes can have timestamps beyond that clock and are independent of the point forecast being verified.
+
+The selected reruns passed for desktop forecast pairing, iPad landscape GPS loss, iPad portrait radar expiry, and phone wind direction. The separate phone arrival-circle case passed. The broader review continues on its original snapshot.

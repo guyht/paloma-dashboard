@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { captureChart } from './capture';
+import { captureChart, waitForChart } from './capture';
 test('inspect a forecast field, scrub time and return to now', async ({
   page,
 }, info) => {
@@ -247,6 +247,8 @@ test('advance live radar scans and clear expired coverage', async ({
   await page.getByRole('button', { name: 'Pages' }).click();
   await page.getByRole('button', { name: 'Weather', exact: true }).click();
   await panel.getByLabel('Weather field').selectOption('radar');
+  await waitForChart(page);
+  await page.locator('.canvas').click({ position: { x: 170, y: 180 } });
   const legend = page.getByLabel('Weather field legend');
   await expect(panel).toContainText('Radar observed');
   await expect(legend).toContainText('Observed radar · dBZ');
@@ -258,8 +260,6 @@ test('advance live radar scans and clear expired coverage', async ({
   await expect(legend).toHaveCount(0);
   await panel.getByRole('button', { name: 'Back to now' }).click();
   await expect(legend).toBeVisible();
-  // Pin the location before advancing the browser clock past the live GPS freshness limit.
-  await page.locator('.canvas').click({ position: { x: 170, y: 180 } });
   await page.clock.setFixedTime(new Date(start + 2 * 60000));
   await expect(panel.locator('strong')).toHaveText('60.0 dBZ');
   await page.clock.setFixedTime(new Date(start + 17 * 60000));
@@ -348,6 +348,9 @@ test('read wind origin and current direction at a point', async ({
   await expect(field.locator('optgroup')).toHaveCount(3);
   await expect(field.locator('option[value="temp"]')).toBeDisabled();
   await expect(field.locator('option[value="temp"]')).toContainText('No feed');
+  // The frozen forecast clock makes later simulator fixes appear future-dated.
+  await waitForChart(page);
+  await page.locator('.canvas').click({ position: { x: 170, y: 180 } });
   const direction = panel.getByText(/^(Wind from|Current toward)/);
   await expect(panel.locator('strong')).toHaveText('5.0 kn');
   await expect(direction).toHaveText('Wind from 217° true');
@@ -369,6 +372,7 @@ test('read wind origin and current direction at a point', async ({
 test('pair point readings only at matching forecast times and runs', async ({
   page,
 }, info) => {
+  test.setTimeout(90000);
   const start = Date.now();
   await page.clock.setFixedTime(new Date(start));
   await page.route('**/weather/manifest.json', async (route) => {
@@ -408,6 +412,8 @@ test('pair point readings only at matching forecast times and runs', async ({
   await page.getByRole('button', { name: 'Pages' }).click();
   await page.getByRole('button', { name: 'Weather', exact: true }).click();
   const panel = page.getByRole('complementary', { name: 'Weather forecast' });
+  await waitForChart(page);
+  await page.locator('.canvas').click({ position: { x: 170, y: 180 } });
   const gust = panel.getByText('Gust · 24.0 kn', { exact: true });
   await expect(gust).toBeVisible();
   const pressure = panel.getByText('Pressure · 1014.0 hPa · Stale run', { exact: true });

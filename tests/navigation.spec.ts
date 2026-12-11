@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { leg } from '../src/routes.svelte';
-import { captureChart } from './capture';
+import { captureChart, waitForChart } from './capture';
 import {
   formatLeg,
   formatPosition,
@@ -280,6 +280,7 @@ test('chart follows the active waypoint and its reported arrival radius', async 
       }),
   );
   await page.goto('/');
+  await waitForChart(page);
   const flag = page.locator('.active-waypoint-flag');
   await expect(flag).toHaveText('Next · Channel mark · 600 m radius');
   const zoom = page.getByRole('button', { name: 'Zoom in', exact: true });

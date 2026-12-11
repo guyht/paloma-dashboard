@@ -7,8 +7,8 @@
   import { cellAt, intensity, loadFrame, weatherNumber, type Layer } from './weather';
 
   let {
-    point, wind, index, stale, onselect,
-  }: { point?: Point; wind?: Layer; index?: number; stale: boolean; onselect: (point: Point) => void } = $props();
+    point, wind, index, stale, onselect, load = loadFrame,
+  }: { point?: Point; wind?: Layer; index?: number; stale: boolean; onselect: (point: Point) => void; load?: typeof loadFrame } = $props();
   const storageKey = 'paloma-forecast-spots';
   let open = $state(false);
   let spots = $state.raw<ForecastSpot[]>([]);
@@ -63,7 +63,7 @@
     const cells = spots.map(spot => cellAt(layer, spot.point));
     const controller = new AbortController();
     const { signal } = controller;
-    async function load() {
+    async function loadOutlook() {
       const values = cells.map(cell => cell === null ? undefined : [] as number[]);
       if (!cells.some(cell => cell !== null)) {
         outlook = values;
@@ -76,7 +76,7 @@
         const hour = Math.ceil(hours);
         if (hour === previousHour) continue;
         previousHour = hour;
-        const grid = await loadFrame(layer, i, AbortSignal.any([signal, AbortSignal.timeout(5000)])).catch(() => undefined);
+        const grid = await load(layer, i, AbortSignal.any([signal, AbortSignal.timeout(5000)])).catch(() => undefined);
         if (signal.aborted) return;
         if (!grid) continue;
         cells.forEach((cell, index) => {
@@ -86,7 +86,7 @@
       }
       if (!signal.aborted) outlook = values;
     }
-    void load();
+    void loadOutlook();
     return () => controller.abort();
   });
 </script>

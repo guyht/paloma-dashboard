@@ -15,7 +15,8 @@
     point,
     unit,
     stale,
-  }: { layer: Layer; index: number; point: Point; stale: boolean; unit: string } = $props();
+    load = loadFrame,
+  }: { layer: Layer; index: number; point: Point; stale: boolean; unit: string; load?: typeof loadFrame } = $props();
   let open = $state(false);
   let readings =
     $state.raw<{ time: string; value: number | null; cached: boolean }[]>();
@@ -44,7 +45,7 @@
         const hour = Math.ceil(hours);
         if (hour === lastHour || hours <= 0) continue;
         lastHour = hour;
-        const grid = await loadFrame(
+        const grid = await load(
           source,
           i,
           AbortSignal.any([signal, AbortSignal.timeout(8000)]),

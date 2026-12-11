@@ -1455,3 +1455,9 @@ The Cloud simulator run recorded 237 frames. Main-thread work was 1.60 ms at the
 Chart sources can hide contact symbols, labels and vectors on the navigation chart. The setting is saved in the browser. Traffic reports, selection and alerts continue to work, and Weather keeps its own AIS overlay control.
 
 All four Chromium profiles passed a close-range danger fixture, including selecting the contact from the drawer while the chart marks were hidden and restoring the marks after a reload. The installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-244/)
+
+### Iteration 245 · downloadable weather pack
+
+Weather can save the selected forecast field’s next 48 hours as one regional pack in this browser. The pack has a 50 MB storage limit. The download shows progress and can be cancelled. Failed replacement leaves the existing pack intact. Use saved forecast selects its model frames locally, and the panel retains the issue date and stale-run status.
+
+All four saved-pack browser cases passed on desktop, both iPad orientations and phone. They rejected a failed replacement, cleared the ordinary weather cache, blocked network requests and read a saved frame the operator had never opened. Strict types and the installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-245/)

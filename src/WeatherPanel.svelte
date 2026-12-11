@@ -5,6 +5,8 @@
   import PointReading from './PointReading.svelte';
   import PointForecast from './PointForecast.svelte';
   import ForecastSpots from './ForecastSpots.svelte';
+  import ForecastPackPanel from './ForecastPackPanel.svelte';
+  import { readForecastPackFrame, type ForecastPack } from './forecast-pack';
   import LightningOverlay from './LightningOverlay.svelte';
   import { drawIsobars } from './isobars';
   import { onMount } from 'svelte';
@@ -30,6 +32,7 @@
     staleForecast,
     type Manifest,
     type Grid,
+    type Layer,
     type Overlay,
     type ChartImage,
   } from './weather';
@@ -57,11 +60,26 @@
     onpoints: (p: Point[]) => void;
     onoverlay: (overlay: Overlay | null) => void;
   } = $props();
-  let manifest = $state.raw<Manifest>(),
+  let liveManifest = $state.raw<Manifest>(),
     grid = $state.raw<Grid>(),
     pressure = $state.raw<ChartImage & { cached?: boolean }>(),
     pressureError = $state(''),
     error = $state('');
+  let savedPack = $state.raw<ForecastPack>();
+  const manifest = $derived(savedPack ? {
+    source: savedPack.source,
+    maxAgeMinutes: savedPack.maxAgeMinutes,
+    layers: { [savedPack.field]: savedPack.layer },
+    cached: true,
+  } : liveManifest);
+  async function readGrid(layer: Layer, index: number, signal: AbortSignal): Promise<Grid> {
+    const pack = savedPack;
+    if (!pack || pack.layer !== layer) return loadFrame(layer, index, signal);
+    signal.throwIfAborted();
+    const data = await readForecastPackFrame(pack, index);
+    signal.throwIfAborted();
+    return data;
+  }
   let frameAttempt = $state(0);
   const fieldGroups = [
     {
@@ -111,11 +129,11 @@
       ['swellDirection', 'Swell direction'],
     ],
   } as const;
-  const field = $derived(
-    manifest && !manifest.layers[display.field]
-      ? (Object.keys(manifest.layers)[0] as Field)
-      : display.field,
-  );
+  function availableField(source: Manifest | undefined, preferred: Field) {
+    return source && !source.layers[preferred] ? (Object.keys(source.layers)[0] as Field) : preferred;
+  }
+  const liveField = $derived(availableField(liveManifest, display.field));
+  const field = $derived(savedPack?.field ?? liveField);
   export function lightningLayer() {
     return manifest?.lightning;
   }
@@ -176,6 +194,7 @@
   let feedUnavailable = $state(false);
 
   async function refreshFeed() {
+    if (savedPack) return;
     if (refreshingFeed) return;
     refreshingFeed = true;
     try {
@@ -184,9 +203,9 @@
       );
       if (feedController.signal.aborted) return;
       feedUnavailable = false;
-      if (JSON.stringify(manifest) !== JSON.stringify(next)) manifest = next;
+      if (JSON.stringify(liveManifest) !== JSON.stringify(next)) liveManifest = next;
     } catch {
-      if (!feedController.signal.aborted && !manifest) feedUnavailable = true;
+      if (!feedController.signal.aborted && !liveManifest) feedUnavailable = true;
     } finally {
       refreshingFeed = false;
     }
@@ -209,7 +228,7 @@
     error = '';
     if (!l || !l.frames[i] || beyond) return;
     const cancel = new AbortController();
-    loadFrame(l, i, AbortSignal.any([cancel.signal, AbortSignal.timeout(8000)]))
+    readGrid(l, i, AbortSignal.any([cancel.signal, AbortSignal.timeout(8000)]))
       .then((data) => {
         if (!cancel.signal.aborted) {
           grid = data;
@@ -238,7 +257,7 @@
     const data =
       field === 'pressure'
         ? Promise.resolve(grid)
-        : loadFrame(source, frame, controller.signal);
+        : readGrid(source, frame, controller.signal);
     data
       .then((g) => {
         if (!g || controller.signal.aborted) return;
@@ -283,7 +302,7 @@
   });
 </script>
 
-{#if manifest && layer}<p>{manifest.source}{stale ? ' · Stale run' : ''}</p>
+{#if manifest && layer}<p>{savedPack ? 'Saved forecast · ' : ''}{manifest.source}{stale ? ' · Stale run' : ''}</p>
   {#if field !== 'radar'}
     <p>
       {issueTime
@@ -416,7 +435,7 @@
         {/if}
       {/each}
     {/if}
-    <PointForecast {layer} {index} {point} {stale} unit={fields[field]} />
+    <PointForecast {layer} {index} {point} {stale} unit={fields[field]} load={readGrid} />
   {/if}
 {/if}
 <ForecastSpots
@@ -425,6 +444,13 @@
   index={spotIndex}
   stale={staleForecast(spotWind, manifest?.maxAgeMinutes, now)}
   onselect={onselectspot}
+  load={readGrid}
+/>
+<ForecastPackPanel manifest={liveManifest} field={liveField} {now} active={savedPack}
+  onselect={pack => {
+    savedPack = pack;
+    if (!pack) void refreshFeed();
+  }}
 />
 {#if manifest}
   {#if !layer}<p>{manifest.source}</p>{/if}

@@ -1339,3 +1339,9 @@ All 24 lifecycle, watch-roster and lost-advisory checks passed on desktop, both 
 ### Iteration 225 · waypoint retry waits for the chart
 
 The iPad portrait full run timed out before chart initialisation in the waypoint retry scenario. Plan and Waypoints now use the shared chart readiness check before placing the test mark. All eight save-retry scenarios passed across the four Chromium layouts and kept one provider record after retry.
+
+### Iteration 226 · recent AIS alert log
+
+The traffic drawer retains the latest 20 observed danger events in IndexedDB. Each row shows the vessel, UTC onset, first acknowledgement and the CPA/TCPA or range measured when the warning first appeared. One event remains one record across subsequent reports. The local database writes events and acknowledgements in a single transaction and the drawer keeps a session copy if storage is unavailable.
+
+All 28 alert-log, anchor-priority and watched-contact checks passed in the four Chromium layouts. These included the record limit, acknowledgement after clearance and restoring the logged items after reloading. Strict types and the installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-226/)

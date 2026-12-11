@@ -27,6 +27,7 @@
   import PlanPanel from './PlanPanel.svelte';
   import TrafficPanel from './TrafficPanel.svelte';
   import TrafficAlarm from './TrafficAlarm.svelte';
+  import { applyTrafficLogEvent, loadTrafficLog, saveTrafficLogEvents, type TrafficLogEntry, type TrafficLogEvent } from './traffic-log';
   import WatchedTrafficAlarm from './WatchedTrafficAlarm.svelte';
   import { BrowserAudio } from './browser-audio.svelte';
   import { aisPositionState } from './ais-lifetime';
@@ -195,6 +196,23 @@
   const ownTrafficPosition = $derived(fresh(positionPath) ? position : undefined);
   const trafficAlertStability = new TrafficAlertStability();
   const trafficAudio = new BrowserAudio();
+  let trafficLog = $state.raw<TrafficLogEntry[]>([]);
+  let trafficLogUnavailable = $state(false);
+  let pendingTrafficEvents: TrafficLogEvent[] = [];
+  let trafficLogTask = Promise.resolve();
+  function recordTrafficEvent(event: TrafficLogEvent) {
+    trafficLogTask = trafficLogTask.then(async () => {
+      pendingTrafficEvents = [...pendingTrafficEvents, event].slice(-40);
+      try {
+        trafficLog = await saveTrafficLogEvents(pendingTrafficEvents);
+        pendingTrafficEvents = [];
+        trafficLogUnavailable = false;
+      } catch {
+        trafficLog = applyTrafficLogEvent(trafficLog, event);
+        trafficLogUnavailable = true;
+      }
+    });
+  }
   let assessedContacts = $state.raw<TrafficContact[]>([]);
   $effect(() => {
     const contacts = assessTrafficContacts(activeTargets, now, ownTrafficPosition, speed, courseRadians, trafficPreset);
@@ -208,6 +226,7 @@
   }, { danger: 0, caution: 0 }));
   onMount(() => notes.connect());
   onMount(() => {
+    trafficLogTask = loadTrafficLog().then(entries => { trafficLog = entries; }).catch(() => { trafficLogUnavailable = true; });
     try {
       night = localStorage.getItem('paloma-night') === '1';
       const savedTrafficPreset = localStorage.getItem('paloma-traffic-preset');
@@ -356,7 +375,7 @@
     />
     <TrafficAlarm contacts={assessedContacts} {vessel} {now} {anchorCritical} audio={trafficAudio}
       basis={trafficPreset === 'anchor' || usesAnchoredRange(speed) ? 'range' : 'approach'}
-      oninspect={selectTarget} />
+      oninspect={selectTarget} onlog={recordTrafficEvent} />
     <WatchedTrafficAlarm watched={watchedContacts} {targets} {vessel} {now} {anchorCritical} />
   </div>
   <div class="workspace" class:expanded>
@@ -546,6 +565,8 @@
           bind:vectorMinutes
           contacts={trafficContacts}
           audio={trafficAudio}
+          log={trafficLog}
+          logUnavailable={trafficLogUnavailable}
           lost={lostTargets}
           {lostTrafficClearedAt}
           onclearlost={() => (lostTrafficClearedAt = now)}

@@ -77,6 +77,7 @@ test('queue AIS danger while a critical anchor alarm is displayed', async ({
   const timestamp = time.toISOString();
   await page.clock.setFixedTime(time);
   let anchorDistance = 23;
+  let initialContactSpeed: number | null = 1;
   let reportContact!: (speed: number | null) => void;
   await page.route('**/hoekens-anchor-alarm/sessions', (route) =>
     route.fulfill({
@@ -142,7 +143,7 @@ test('queue AIS danger while a critical anchor alarm is displayed', async ({
           ],
         }),
       );
-    reportContact(1);
+    reportContact(initialContactSpeed);
   });
 
   await page.goto('/');
@@ -164,7 +165,9 @@ test('queue AIS danger while a critical anchor alarm is displayed', async ({
   ).toBeVisible();
   await captureChart(page, 'ais-danger-banner-' + info.project.name);
   await traffic.getByRole('button', { name: 'Enable traffic sound' }).click();
-  const soundStatus = traffic.getByText('Traffic sound enabled', { exact: true });
+  const soundStatus = traffic.getByText('Traffic sound enabled', {
+    exact: true,
+  });
   await expect(soundStatus).toBeVisible();
   await expect(output).toHaveAttribute('data-tones', '3');
   await captureChart(page, 'ais-traffic-sound-' + info.project.name);
@@ -192,5 +195,27 @@ test('queue AIS danger while a critical anchor alarm is displayed', async ({
   await expect(ais).toHaveCount(0);
   await traffic.getByRole('button', { name: 'Disable traffic sound' }).click();
   await expect(soundStatus).toHaveCount(0);
-  await expect(traffic.getByRole('button', { name: 'Enable traffic sound' })).toBeVisible();
+  await expect(
+    traffic.getByRole('button', { name: 'Enable traffic sound' }),
+  ).toBeVisible();
+
+  const logControl = traffic
+    .locator('summary')
+    .filter({ hasText: 'Recent AIS alerts' });
+  const log = traffic.getByRole('list', { name: 'Recent AIS alerts' });
+  await logControl.click();
+  await expect(log.getByRole('listitem')).toHaveCount(2);
+  await expect(log.getByText(/Acknowledged .*UTC/)).toHaveCount(2);
+  await expect(
+    log.getByText('CPA 0.16 nm · 8 min', { exact: true }),
+  ).toHaveCount(2);
+  await log.scrollIntoViewIfNeeded();
+  await captureChart(page, 'ais-recent-alerts-' + info.project.name);
+
+  initialContactSpeed = null;
+  await page.reload();
+  await page.locator('.traffic-toggle').click();
+  await logControl.click();
+  await expect(log.getByRole('listitem')).toHaveCount(2);
+  await expect(log.getByText(/Acknowledged .*UTC/)).toHaveCount(2);
 });

@@ -5,6 +5,8 @@
   import { aisLostAfter } from './ais-lifetime';
   import LostTraffic from './LostTraffic.svelte';
   import TrafficFilters from './TrafficFilters.svelte';
+  import TrafficAlertLog from './TrafficAlertLog.svelte';
+  import type { TrafficLogEntry } from './traffic-log';
   import WatchedTraffic from './WatchedTraffic.svelte';
   import type { WatchedContact } from './watched-traffic';
   import { filterTraffic, type TrafficFilterSettings } from './traffic-filters';
@@ -26,6 +28,8 @@
   let {
     contacts,
     audio,
+    log,
+    logUnavailable,
     lost,
     lostTrafficClearedAt,
     onclearlost,
@@ -47,6 +51,8 @@
   }: {
     contacts: TrafficContact[];
     audio: BrowserAudio;
+    log: TrafficLogEntry[];
+    logUnavailable: boolean;
     lost: Target[];
     lostTrafficClearedAt: number;
     onclearlost: () => void;
@@ -285,6 +291,7 @@
     onremove={ontogglewatch}
   />
   <LostTraffic contacts={shownLost} {now} onclear={onclearlost} />
+  <TrafficAlertLog entries={log} sessionOnly={logUnavailable} />
   {#if target && current}
     <section class="instrument-group">
       <h2>{target.name}</h2>

@@ -1,13 +1,10 @@
 import type { TrafficContact } from './traffic';
+import type { TrafficLogEntry, TrafficLogEvent } from './traffic-log';
+import { resourceId } from './resource-id';
 
-export interface TrafficIncident {
+export interface TrafficIncident extends TrafficLogEntry {
   id: string;
-  name: string;
   state: 'danger' | 'cleared' | 'unavailable';
-  basis: 'approach' | 'range';
-  range?: number;
-  cpa?: number;
-  seconds?: number;
   silencedUntil?: number;
 }
 
@@ -16,11 +13,15 @@ const acknowledgementTime = 60_000;
 export class TrafficIncidents {
   private vessel = '';
   private byContact = new Map<string, TrafficIncident>();
+  constructor(
+    private readonly onlog: (event: TrafficLogEvent) => void = () => {},
+  ) {}
 
   update(
     contacts: TrafficContact[],
     vessel: string,
     basis: TrafficIncident['basis'],
+    now = Date.now(),
   ) {
     if (vessel !== this.vessel) {
       this.byContact.clear();
@@ -32,17 +33,23 @@ export class TrafficIncidents {
     const next = new Map<string, TrafficIncident>();
     for (const { target, assessment, metrics } of contacts) {
       if (assessment !== 'danger') continue;
-      const prior = this.byContact.get(target.id);
-      next.set(target.id, {
-        id: target.id,
+      const previous = this.byContact.get(target.id);
+      const prior = previous?.state === 'danger' ? previous : undefined;
+      const entry: TrafficLogEntry = {
+        key: prior?.key ?? resourceId(),
+        startedAt: prior?.startedAt ?? now,
         name: target.name,
-        state: 'danger',
         basis,
         range: metrics?.range,
         cpa: metrics?.cpa,
         seconds: metrics?.seconds,
-        silencedUntil:
-          prior?.state === 'danger' ? prior.silencedUntil : undefined,
+      };
+      if (!prior) this.onlog({ kind: 'danger', entry });
+      next.set(target.id, {
+        ...entry,
+        id: target.id,
+        state: 'danger',
+        silencedUntil: prior?.silencedUntil,
       });
     }
     for (const [id, previous] of this.byContact) {
@@ -62,6 +69,8 @@ export class TrafficIncidents {
 
   acknowledge(id: string, now: number) {
     const incident = this.byContact.get(id);
+    if (incident)
+      this.onlog({ kind: 'acknowledgement', key: incident.key, at: now });
     if (incident?.state === 'danger') {
       this.byContact.set(id, {
         ...incident,

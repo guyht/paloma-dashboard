@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import { playTrafficTone } from './alarm-sound';
   import type { BrowserAudio } from './browser-audio.svelte';
   import { formatTrafficDistance, type TrafficContact } from './traffic';
   import { TrafficIncidents, type TrafficIncident } from './traffic-incidents';
+  import type { TrafficLogEvent } from './traffic-log';
 
   let {
     contacts,
@@ -13,6 +14,7 @@
     audio,
     basis,
     oninspect,
+    onlog,
   }: {
     contacts: TrafficContact[];
     vessel: string;
@@ -21,12 +23,13 @@
     audio: BrowserAudio;
     basis: TrafficIncident['basis'];
     oninspect: (id: string) => void;
+    onlog: (event: TrafficLogEvent) => void;
   } = $props();
 
-  const tracker = new TrafficIncidents();
+  const tracker = new TrafficIncidents((event) => untrack(() => onlog(event)));
   let incidents = $state.raw<TrafficIncident[]>([]);
   $effect(() => {
-    incidents = tracker.update(contacts, vessel, basis);
+    incidents = tracker.update(contacts, vessel, basis, now);
   });
   const pending = $derived(
     incidents.find(

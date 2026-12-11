@@ -2,7 +2,7 @@
   import { installChartLayers } from './chart-layers';
   import { nearLongitude, formatPosition, formatLeg, projectCourse, upwindLaylines } from './navigation';
   import { drawWindFlow } from './wind-flow';
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import {
     Map,
     Marker,
@@ -26,6 +26,7 @@
   import type { RouteEditor, RouteSnapMark } from './routes.svelte';
   import circle from '@turf/circle';
   import { courseVectors, formatTrafficDistance, targetState, trafficAssessmentLabels, type Target, type TrafficContact } from './traffic';
+  import { fitTrafficVectors } from './traffic-vector-view';
   import type { Watch } from './anchor';
   import { swingFeatures, type SwingHistory } from './anchor-swing';
   import type { GeoJSONSource, PaddingOptions } from 'maplibre-gl';
@@ -194,7 +195,9 @@
     visibleLaylines = $state(0),
     visibleVectors = $state(0),
     visibleHeadingVectors = $state(0),
-    visibleVectorEndpoints = $state(0);
+    visibleVectorEndpoints = $state(0),
+    visibleOffScaleEndpoints = $state(0);
+  let trafficViewVersion = $state(0);
   let charts = $state<RasterChart[]>([]);
   let selected = $state<RasterChart>();
   let chooser = $state(false);
@@ -314,6 +317,10 @@
         },
       });
       map = chart;
+      // A camera update can synchronously fire moveend from another effect.
+      const updateTrafficView = () => untrack(() => trafficViewVersion++);
+      chart.on('moveend', updateTrafficView);
+      chart.on('resize', updateTrafficView);
       const label = document.createElement('span');
       label.className = 'selected-contact-label';
       contactLabel = new Marker({ element: label, anchor: 'bottom', offset: [0, -18] });
@@ -469,6 +476,8 @@
           visibleVectors = countType('course');
           visibleHeadingVectors = countType('heading');
           visibleVectorEndpoints = countType('endpoint');
+          visibleOffScaleEndpoints = new Set(vectors.filter(feature => feature.properties.offScale)
+            .map(feature => feature.properties.target)).size;
         }
         if (chart.getLayer('layline-port')) {
           visibleLaylines = new Set(
@@ -942,9 +951,16 @@
   });
   $effect(() => {
     if (!map || !coastReady) return;
-    map
-      .getSource<GeoJSONSource>('traffic-vectors')
-      ?.setData(courseVectors(targets, now, vectorMinutes));
+    void trafficViewVersion;
+    const chart = map;
+    const canvas = chart.getCanvas();
+    const vectors = courseVectors(targets, now, vectorMinutes);
+    chart.getSource<GeoJSONSource>('traffic-vectors')?.setData(fitTrafficVectors(vectors, {
+      centerLongitude: chart.getCenter().lng,
+      shorterEdge: Math.min(canvas.clientWidth, canvas.clientHeight),
+      project: point => chart.project(point),
+      unproject: point => chart.unproject(point).toArray(),
+    }));
   });
   const contacts = new globalThis.Map<string, Marker>();
   $effect(() => {
@@ -1072,6 +1088,7 @@
   data-visible-vectors={visibleVectors}
   data-visible-traffic-headings={visibleHeadingVectors}
   data-visible-traffic-endpoints={visibleVectorEndpoints}
+  data-visible-traffic-off-scale={visibleOffScaleEndpoints}
   data-visible-laylines={visibleLaylines}
   data-arrival-boundary={arrivalBoundaryVisible}
   data-visible-route-points={visibleRoutePoints}

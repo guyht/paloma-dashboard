@@ -193,9 +193,9 @@ export function installChartLayers(chart: Map) {
     type: 'circle',
     filter: ['==', 'kind', 'endpoint'],
     paint: {
-      'circle-color': '#337f80',
+      'circle-color': ['case', ['boolean', ['get', 'offScale'], false], 'rgba(0,0,0,0)', '#337f80'],
       'circle-radius': 3,
-      'circle-stroke-color': '#daf1ec',
+      'circle-stroke-color': ['case', ['boolean', ['get', 'offScale'], false], '#236365', '#daf1ec'],
       'circle-stroke-width': 1,
     },
   });

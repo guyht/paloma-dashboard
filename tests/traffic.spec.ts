@@ -214,10 +214,12 @@ test('recover closest approach when own course returns', async ({
 });
 test('inspect a crossing vessel on the live chart', async ({ page }, info) => {
   await page.goto('/');
-  await page
-    .getByRole('button', { name: 'Inspect Crossing simulator' })
-    .click();
   const panel = page.getByRole('complementary', { name: 'AIS traffic' });
+  await page.locator('.traffic-toggle').click();
+  await panel
+    .getByRole('group', { name: 'Reported contacts' })
+    .getByRole('button', { name: /Crossing simulator/ })
+    .click();
   await expect(panel.getByText('CPA', { exact: true })).toBeVisible();
   await expect(
     panel.getByText('Range', { exact: true }).locator('..').locator('dd'),
@@ -281,6 +283,19 @@ test('inspect a crossing vessel on the live chart', async ({ page }, info) => {
   }
   await expect(chart).toHaveAttribute('data-visible-vectors', /[1-9]/);
   await captureChart(page, 'ais-vectors-' + info.project.name);
+  await panel
+    .getByRole('button', { name: 'Center on contact', exact: true })
+    .click();
+  for (let i = 0; i < 3; i++) {
+    const before = await scale.textContent();
+    await zoom.click();
+    await expect(scale).not.toHaveText(before!);
+  }
+  await expect(chart).toHaveAttribute(
+    'data-visible-traffic-off-scale',
+    /[1-9]/,
+  );
+  await captureChart(page, 'ais-off-scale-vector-' + info.project.name);
   await panel.getByRole('button', { name: 'Instruments' }).click();
   await expect(
     page.getByRole('complementary', { name: 'Instruments' }),

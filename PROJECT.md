@@ -1351,3 +1351,9 @@ All 28 alert-log, anchor-priority and watched-contact checks passed in the four 
 Moving contacts show a solid course-over-ground vector with a predicted endpoint. A separate dashed line shows true heading when its shortest angular difference from course exceeds 10°. The lookout duration applies to both lines. Stale or missing motion clears the vectors.
 
 All 52 traffic checks passed across the four Chromium profiles. The tests verified direction across the date line, suppression near the north wrap and the heading line appearing and disappearing with a live report. Strict types and the installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-227/)
+
+### Iteration 228 · scale-aware AIS vectors
+
+The chart fits moving contact vectors to a minimum length of eight pixels and a maximum of 40% of the chart’s shorter edge. A hollow endpoint identifies a vector adjusted for scale. Camera changes update the fit without changing the distance used for calculations. The camera listener does not resubscribe the vessel follower when the map moves.
+
+All eight chart zoom and date-line checks passed across the four Chromium layouts after fixing the camera callback. Strict types and the installed-package offline/reconnect rehearsal passed. The exact staged build matched the live preview. [Screenshots](evidence/iteration-228/)

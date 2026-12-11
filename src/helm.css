@@ -407,13 +407,21 @@ header nav button[aria-pressed='true'] {
   align-items: center;
   gap: 6px;
 }
-.watch-gps summary {
+.watch-gps summary,
+.watch-distance-history summary {
   cursor: pointer;
   padding: 10px 12px;
   border: 1px solid #d49739;
   border-radius: 6px;
 }
 .watch-gps p { margin: 6px 0; }
+.watch-distance-history .instrument-trend {
+  height: 24px;
+  color: #65beb1;
+}
+.watch-distance-history small {
+  margin-top: 4px;
+}
 .watch-title {
   color: #f4bb65;
 }

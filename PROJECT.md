@@ -1173,3 +1173,9 @@ The regression exercised a 51.5 m excursion, a return inside the 45 m radius, st
 Anchor Watch cancels a radius edit or disarm confirmation when the provider reports a replacement watch or a changed radius. A fresh provider read immediately before dispatch checks the displayed session, drop time, position and radius. A detected change returns the crew to the current watch without sending a command. The provider does not expose an atomic precondition for these requests, so a change between the final read and the command remains possible.
 
 The replacement-watch regression passed in all four Chromium viewports and sent zero disarm commands. Strict type checks and the installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-196/)
+
+### Iteration 197 · anchor distance history
+
+Anchor mode adds a collapsible distance plot below the watch readings. It uses up to two hours of fresh provider measurements collected by this dashboard. The line breaks when a reading is unavailable and clears when the watch or anchor changes.
+
+The masked-reading and replacement-watch checks passed in Chromium on desktop, both iPad orientations and phone. The installed app reopened offline and reconnected in the package rehearsal. [Screenshots](evidence/iteration-197/)

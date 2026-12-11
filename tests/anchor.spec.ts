@@ -139,6 +139,10 @@ test('show the remaining circular watch margin and the distance outside', async 
   await expect(remaining.locator('..')).toContainText('1.0 m');
   await expect(peak).toContainText('51.5 m');
   await captureChart(page, 'observed-anchor-peak-' + info.project.name);
+  await watch.getByText('Distance history', { exact: true }).click();
+  const graph = watch.getByRole('img', { name: 'Distance from anchor over the last two hours' });
+  await expect(graph.locator('path')).toHaveAttribute('d', /M.*L.*M.*L/);
+  await captureChart(page, 'anchor-distance-history-' + info.project.name);
   await expect(chartWarning).toHaveCount(0);
   await page.getByRole('button', { name: 'Disarm', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Confirm disarm' })).toBeVisible();
@@ -147,6 +151,8 @@ test('show the remaining circular watch margin and the distance outside', async 
   circular = false;
   await expect(watch).toContainText('Custom zone');
   await expect(peak).toContainText('44.0 m');
+  await expect(graph).toHaveCount(0);
+  await expect(watch.getByText('Waiting for distance readings')).toBeVisible();
   await expect(age).toContainText('—');
   await expect(page.getByRole('button', { name: 'Confirm disarm' })).toHaveCount(0);
   await expect(remaining).toHaveCount(0);

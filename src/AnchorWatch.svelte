@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import InstrumentTrend from './InstrumentTrend.svelte';
+  import { trendPath } from './instrument-trends';
   import type { Point } from './traffic';
   import { formatPosition, formatTrueBearing } from './navigation';
   import { Anchor, Bell } from '@lucide/svelte';
@@ -35,7 +37,21 @@
   export function focusWatch() {
     watchRegion?.focus();
   }
+  const historyWindow = 2 * 60 * 60 * 1000;
   let observedPeak = $state<number>();
+  let historyOpen = $state(false);
+  let distanceSamples = $state.raw<{ time: number; value: number | null }[]>([]);
+  const distanceLine = $derived.by(() => {
+    if (!active || !historyOpen || !distanceSamples.length) return '';
+    const duration = Math.min(historyWindow, Math.max(1, now - distanceSamples[0].time));
+    return trendPath('navigation.anchor.currentRadius', distanceSamples, now, duration);
+  });
+
+  function recordDistance(time: number, value: number | null) {
+    const last = distanceSamples.at(-1);
+    if (last && (time <= last.time || (last.value === null && value === null))) return;
+    distanceSamples = [...distanceSamples.filter(sample => time - sample.time <= historyWindow), { time, value }];
+  }
   let revision = 0;
   const controller = new AbortController();
   function currentReading(time: number, now: number) {
@@ -102,14 +118,22 @@
       }
       if (anchorChanged) {
         observedPeak = undefined;
+        distanceSamples = [];
       }
-      if (connected && fix && next?.distance !== undefined && currentReading(next.distanceTime, Date.now())) {
+      const receivedAt = Date.now();
+      if (connected && fix && next?.distance !== undefined && currentReading(next.distanceTime, receivedAt)) {
         observedPeak = Math.max(observedPeak ?? 0, next.distance);
+        recordDistance(next.distanceTime, next.distance);
+      } else {
+        recordDistance(receivedAt, null);
       }
       watch = next;
       available = true;
     } catch {
-      if (current === revision && !controller.signal.aborted) available = false;
+      if (current === revision && !controller.signal.aborted) {
+        available = false;
+        recordDistance(Date.now(), null);
+      }
     }
   }
   onMount(() => {
@@ -206,6 +230,17 @@
       <div>
         <small>DEPTH BELOW KEEL</small><b>{depth === undefined ? '—' : depth.toFixed(1) + ' m'}</b>
       </div>
+      {#if active}
+        <details class="watch-distance-history" bind:open={historyOpen}>
+          <summary>Distance history</summary>
+          {#if distanceLine}
+            <InstrumentTrend line={distanceLine} label="Distance from anchor over the last two hours" />
+            <small>THIS DASHBOARD · UP TO 2 H</small>
+          {:else}
+            <small>Waiting for distance readings</small>
+          {/if}
+        </details>
+      {/if}
       {#if !fix}
         <details class="watch-gps">
           <summary>Check GPS</summary>

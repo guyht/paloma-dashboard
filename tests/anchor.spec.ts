@@ -106,9 +106,16 @@ test('show the remaining circular watch margin and the distance outside', async 
   await expect(bearing).toContainText('049° T');
   await captureChart(page, 'anchor-bearing-' + info.project.name);
   bearingDegrees = 359.9;
+  distance = 35.9;
+  await expect(remaining.locator('..')).toContainText('9.1 m');
+  await expect(watch.getByText('Near watch boundary')).toHaveCount(0);
+  distance = 36;
+  await expect(watch.getByText('Near watch boundary')).toBeVisible();
+  await expect(watch.getByRole('button', { name: 'Acknowledge here' })).toHaveCount(0);
+  await captureChart(page, 'anchor-near-boundary-' + info.project.name);
   distance = 45;
   await expect(remaining.locator('..')).toContainText('0.0 m');
-  await expect(watch).toContainText('Watch armed');
+  await expect(watch.getByText('Near watch boundary')).toBeVisible();
   await expect(swing).toContainText('100%');
   await expect(bearing).toContainText('000° T');
   bearingAge = 30000;

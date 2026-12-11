@@ -1185,3 +1185,9 @@ The masked-reading and replacement-watch checks passed in Chromium on desktop, b
 Playwright runs axe on the Sail chart in day and night display using the four standard viewports. The scan found two issues. The boat marker now exposes its position label as an image. The chart source control includes its visible caption in its accessible name, followed by the control’s purpose.
 
 All eight scans passed after the fixes. The Playwright report retains the test output and screenshots for both themes. This verifies the Sail chart with automated rules. Manual screen-reader and focus-order reviews remain open. [Screenshots](evidence/iteration-198/)
+
+### Iteration 199 · near the watch boundary
+
+A circular watch shows an amber advisory when a fresh measurement reaches 80% of the radius. The red boundary alert still begins after crossing the radius. Custom zones and unavailable distance readings do not trigger the advisory.
+
+The regression checked readings immediately below and at the advisory threshold, on the boundary, beyond it and during interrupted readings. The four Chromium layouts passed. The installed package reopened offline and reconnected. [Screenshots](evidence/iteration-199/)

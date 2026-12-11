@@ -78,12 +78,17 @@
       : undefined,
   );
   const outside = $derived(boundaryMargin !== undefined && boundaryMargin < 0);
+  const nearBoundary = $derived(
+    !outside && knownDistance !== undefined && watch?.radius !== undefined &&
+      knownDistance >= watch.radius * 0.8,
+  );
   const status = $derived.by(() => {
     if (!available || !connected) return 'Watch status unavailable';
     if (!watch) return 'Anchor watch off';
     if (!fix) return 'No position';
     if (watch.alert) return watch.alert;
     if (outside) return 'Outside watch radius';
+    if (nearBoundary) return 'Near watch boundary';
     return knownDistance === undefined ? 'Watch armed · distance unavailable' : 'Watch armed';
   });
   $effect(() => {
@@ -189,6 +194,7 @@
     bind:this={watchRegion}
     tabindex="-1"
     class="watch-band"
+    class:near-boundary={nearBoundary && !incident}
     class:alarm={!!incident}
     class:missing-fix={available && connected && !!watch && !fix}
     aria-label="Anchor watch"

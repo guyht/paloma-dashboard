@@ -2,6 +2,7 @@
   import { onMount, untrack } from 'svelte';
   import InstrumentTrend from './InstrumentTrend.svelte';
   import AnchorScope from './AnchorScope.svelte';
+  import ArmWatchButton from './ArmWatchButton.svelte';
   import { observeSwing, type SwingHistory } from './anchor-swing';
   import { playWatchTone, type WatchTone } from './anchor-sound';
   import { requestAnchorDeviceAlerts, showAnchorDeviceAlert, type AnchorDeviceAlerts } from './anchor-device-alert';
@@ -314,6 +315,10 @@
         message = 'Watch changed · review the current watch';
         return;
       }
+      if (action === 'dropAnchor' && !fix) {
+        message = 'Current GPS fix required to arm';
+        return;
+      }
       await commandWatch(action, requestedRadius);
       await refresh();
       const confirmed =
@@ -453,13 +458,14 @@
       <form
         onsubmit={(event) => {
           event.preventDefault();
-          if (fix && (!watch || editing)) command(watch ? 'setZone' : 'dropAnchor');
+          if (fix && watch && editing) command('setZone');
         }}
       >
         {#if !watch || editing}
           <label>
             Radius (m)<input
               type="number"
+              inputmode="numeric"
               min="1"
               max="10000"
               required
@@ -467,9 +473,14 @@
               bind:value={radius}
             />
           </label>
-          <button disabled={busy || !available || !connected || !fix}>
-            {watch ? 'Save radius' : 'Arm watch'}
-          </button>
+          {#if watch}
+            <button disabled={busy || !available || !connected || !fix}>Save radius</button>
+          {:else}
+            <ArmWatchButton
+              disabled={busy || !available || !connected || !fix || !Number.isInteger(radius) || radius < 1 || radius > 10000}
+              onarm={() => void command('dropAnchor')}
+            />
+          {/if}
         {:else if !confirmRaise}
           {#if watch.radius}<button
               type="button"

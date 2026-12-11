@@ -1251,3 +1251,9 @@ The scope fixture now covers an existing watch as well as the arm form. Filling 
 Browser alerts can request device notification permission and use vibration where available. Boundary and blind-watch incidents each notify once per incident. Local acknowledgement, watch recovery and switching device alerts off dismiss or cancel the current notification and vibration. Tapping a notification opens the installed helm or focuses its existing window.
 
 Twenty targeted checks passed across the four Chromium layouts. They cover opt-in, permission denial, alert dismissal, audio compatibility and the service-worker window action. Strict types and the installed-package offline/reconnect rehearsal passed. Physical delivery remains to be checked on helm devices. [Screenshots](evidence/iteration-209/)
+
+### Iteration 210 · hold to arm the anchor watch
+
+Arming requires a deliberate 800 ms press with mouse, touch or keyboard. Releasing early, leaving the control or switching away cancels the hold. An assistive click opens an explicit confirmation. The radius must be a whole metre within the provider limits and the GPS fix must still be fresh at the time of the command.
+
+The 24 anchor and scope checks passed in the four Chromium layouts. The browser tests verified that a short press sends no arm command and that a completed hold sends exactly one. The installed app reopened offline and reconnected. The tested assets matched the served preview. [Screenshots](evidence/iteration-210/)

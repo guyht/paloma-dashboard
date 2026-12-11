@@ -4,6 +4,7 @@ import { captureChart } from './capture';
 test('arm, edit, acknowledge and disarm a provider watch across workspaces', async ({
   page,
   request,
+  browserName,
 }, info) => {
   const plugin = '/plugins/hoekens-anchor-alarm/';
   const errors: string[] = [];
@@ -13,8 +14,48 @@ test('arm, edit, acknowledge and disarm a provider watch across workspaces', asy
   await page.getByRole('button', { name: 'Anchor', exact: true }).click();
   const radius = page.getByLabel('Radius (m)');
   await radius.fill('200');
-  await page.getByRole('button', { name: 'Arm watch' }).click();
-  await expect(page.getByText('Watch armed', { exact: true })).toBeVisible();
+  let drops = 0;
+  page.on('request', request => {
+    if (request.method() === 'POST' && request.url().endsWith(plugin + 'dropAnchor')) drops++;
+  });
+  const arm = page.getByRole('button', { name: 'Hold to arm watch' });
+  if (info.project.use.hasTouch) await arm.tap();
+  else await arm.click();
+  await expect(page.getByText('Anchor watch off', { exact: true })).toBeVisible();
+  await arm.focus();
+  await page.keyboard.down('Space');
+  await expect(arm).toHaveAttribute('data-holding', 'true');
+  await page.keyboard.up('Space');
+  await expect(arm).toHaveAttribute('data-holding', 'false');
+  expect(drops).toBe(0);
+  await arm.evaluate(button => (button as HTMLButtonElement).click());
+  await expect(page.getByRole('button', { name: 'Confirm arm watch', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  expect(drops).toBe(0);
+  await captureChart(page, 'hold-to-arm-' + info.project.name);
+
+  const box = (await arm.boundingBox())!;
+  const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const armed = page.getByText('Watch armed', { exact: true });
+  if (info.project.use.hasTouch && browserName === 'chromium') {
+    const touch = await page.context().newCDPSession(page);
+    try {
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+      await expect(armed).toBeVisible();
+    } finally {
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await touch.detach();
+    }
+  } else {
+    await page.mouse.move(point.x, point.y);
+    await page.mouse.down();
+    try {
+      await expect(armed).toBeVisible();
+    } finally {
+      await page.mouse.up();
+    }
+  }
+  expect(drops).toBe(1);
   await page.getByRole('button', { name: 'Edit radius' }).click();
   await radius.fill('90');
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();

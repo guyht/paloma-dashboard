@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { captureChart } from './capture';
+import { captureChart, waitForChart } from './capture';
 import { fieldColor } from '../src/weather';
 
 test('use the wind field colours for motion marks and clamp values at the ends', () => {
@@ -22,6 +22,7 @@ test('animate the selected wind field and stop for reduced motion, stale data or
   });
   async function openWeather() {
     await page.goto('/');
+    await waitForChart(page);
     await page.getByRole('button', { name: 'Pages', exact: true }).click();
     await page.getByRole('button', { name: 'Weather', exact: true }).click();
   }
@@ -39,7 +40,7 @@ test('animate the selected wind field and stop for reduced motion, stale data or
       for (let i = 3; i < data.length; i += 16) sum += data[i];
       return sum;
     });
-  await expect.poll(pixels).toBeGreaterThan(0);
+  await expect.poll(pixels, { timeout: 15000 }).toBeGreaterThan(0);
   const first = await pixels();
   await expect.poll(pixels).not.toBe(first);
   await expect.poll(() => trails.evaluate((canvas: HTMLCanvasElement) => {

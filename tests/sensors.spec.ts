@@ -86,13 +86,14 @@ test('read climate sensors in Celsius and percent', async ({ page, request }, in
 
 test('show house charge and each reporting solar controller', async ({ page, request }, info) => {
   const vessel = await (await request.get('/signalk/v1/api/self')).json();
+  let fixtureTime = Date.now();
   let send: (charge: number, watts: number) => void;
   await page.routeWebSocket('**/signalk/v1/stream*', socket => {
     const server = socket.connectToServer();
     server.onMessage(message => socket.send(message));
     send = (charge, watts) => socket.send(JSON.stringify({
       context: vessel,
-      updates: [{ timestamp: new Date().toISOString(), values: [
+      updates: [{ timestamp: new Date(fixtureTime).toISOString(), values: [
         { path: 'electrical.batteries.house.capacity.stateOfCharge', value: charge },
         { path: 'electrical.solar.deck.power', value: watts },
         { path: 'electrical.solar.arch.power', value: 0 },
@@ -104,6 +105,8 @@ test('show house charge and each reporting solar controller', async ({ page, req
   await expect(page.getByText('Signal K · Connected')).toBeVisible();
   const sensors = page.getByRole('button', { name: 'Sensors', exact: true });
   if (await sensors.isVisible()) await sensors.tap();
+  fixtureTime = Date.now();
+  await page.clock.setFixedTime(fixtureTime);
   send!(0.89, 108);
   const deck = page.locator('[data-path="electrical.solar.deck.power"]');
   const charge = page.locator('[data-path="electrical.batteries.house.capacity.stateOfCharge"] b');

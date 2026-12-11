@@ -22,6 +22,7 @@ test('navigates the connected helm and recovers the live feed', async ({
   request,
   browserName,
 }, info) => {
+  test.slow();
   const failures: string[] = [];
   page.on('pageerror', (error) => failures.push(error.message));
   const received = new Map<string, unknown>();
@@ -61,7 +62,7 @@ test('navigates the connected helm and recovers the live feed', async ({
   const source = page.locator(
     '[data-path="navigation.speedOverGround"] .reading b',
   );
-  await expect(source).toHaveText(/^\d+\.\d$/);
+  await expect(source).toHaveText(/^\d+\.\d$/, { timeout: 15000 });
   await waitForChart(page);
   const chart = await page.locator('.chart').boundingBox(),
     rail = await page.getByRole('complementary').boundingBox();

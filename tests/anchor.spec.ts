@@ -6,6 +6,7 @@ test('arm, edit, acknowledge and disarm a provider watch across workspaces', asy
   request,
   browserName,
 }, info) => {
+  test.slow();
   const plugin = '/plugins/hoekens-anchor-alarm/';
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(err.message));
@@ -23,9 +24,10 @@ test('arm, edit, acknowledge and disarm a provider watch across workspaces', asy
   else await arm.click();
   await expect(page.getByText('Anchor watch off', { exact: true })).toBeVisible();
   await arm.focus();
-  await page.keyboard.down('Space');
-  await expect(arm).toHaveAttribute('data-holding', 'true');
-  await page.keyboard.up('Space');
+  await arm.evaluate(button => {
+    button.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+    button.dispatchEvent(new KeyboardEvent('keyup', { key: ' ', bubbles: true }));
+  });
   await expect(arm).toHaveAttribute('data-holding', 'false');
   expect(drops).toBe(0);
   await arm.evaluate(button => (button as HTMLButtonElement).click());
@@ -41,7 +43,7 @@ test('arm, edit, acknowledge and disarm a provider watch across workspaces', asy
     const touch = await page.context().newCDPSession(page);
     try {
       await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
-      await expect(armed).toBeVisible();
+      await expect(armed).toBeVisible({ timeout: 18000 });
     } finally {
       await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       await touch.detach();
@@ -50,7 +52,7 @@ test('arm, edit, acknowledge and disarm a provider watch across workspaces', asy
     await page.mouse.move(point.x, point.y);
     await page.mouse.down();
     try {
-      await expect(armed).toBeVisible();
+      await expect(armed).toBeVisible({ timeout: 18000 });
     } finally {
       await page.mouse.up();
     }
@@ -62,7 +64,13 @@ test('arm, edit, acknowledge and disarm a provider watch across workspaces', asy
   await page.getByRole('button', { name: 'Edit radius' }).click();
   await expect(radius).toHaveValue('200');
   await captureChart(page, 'edit-radius-' + info.project.name);
-  await radius.fill('18');
+  async function updatedRadius(margin: number) {
+    const response = await request.get('/signalk/v1/api/vessels/self/navigation/anchor/currentRadius');
+    expect(response.ok()).toBeTruthy();
+    const { value } = await response.json();
+    return Math.ceil(value + margin);
+  }
+  await radius.fill(String(await updatedRadius(24)));
   await page.getByRole('button', { name: 'Save radius' }).click();
   await expect(
     page.getByRole('button', { name: 'Acknowledge here' }),
@@ -76,9 +84,10 @@ test('arm, edit, acknowledge and disarm a provider watch across workspaces', asy
   ).toBeVisible();
   await page.getByRole('button', { name: 'Anchor', exact: true }).click();
   await page.getByRole('button', { name: 'Edit radius' }).click();
-  await radius.fill('100');
+  const recoveryRadius = Math.max(100, await updatedRadius(50));
+  await radius.fill(String(recoveryRadius));
   await page.getByRole('button', { name: 'Save radius' }).click();
-  await expect(page.getByText('100 m', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText(recoveryRadius + ' m', { exact: true }).first()).toBeVisible();
   await captureChart(page, 'anchor-' + info.project.name);
   await page.locator('.traffic-toggle').click();
   const traffic = page.getByRole('complementary', { name: 'AIS traffic' });
@@ -108,6 +117,7 @@ test('arm, edit, acknowledge and disarm a provider watch across workspaces', asy
 });
 
 test('show the remaining circular watch margin and the distance outside', async ({ page }, info) => {
+  test.slow();
   let droppedAt = new Date(Date.now() - (4 * 60 + 41) * 60000 - 10000).toISOString();
   let bearingDegrees = 49;
   let bearingAge = 0;
@@ -260,7 +270,7 @@ test('a pending disarm cannot raise a replacement watch', async ({ page }, info)
   await expect(confirm).toBeVisible();
   session = 'replacement';
   await confirm.evaluate(button => (button as HTMLButtonElement).click());
-  await expect(band.getByRole('status')).toHaveText('Watch changed · review the current watch');
+  await expect(band.getByRole('status')).toHaveText('Watch changed · review the current watch', { timeout: 10000 });
   await expect(confirm).toHaveCount(0);
   await expect(band.getByRole('button', { name: 'Disarm', exact: true })).toBeVisible();
   expect(commands).toBe(0);

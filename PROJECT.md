@@ -1515,3 +1515,9 @@ All four Chromium layouts checked the selected reading against the rail, returne
 The picked point and reading are drawn above the weather legend. The first phone screenshot showed the legend covering part of the reading when the two occupied the same area. Chart controls remain clickable.
 
 All four Chromium layouts confirmed the reading was the topmost content at its centre under the same interaction. Strict types and the installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-254/)
+
+### Iteration 255 · reliable chart and sensor regression checks
+
+The chart refreshes test counters after the affected layer draws. A continuously updating map can now report a just-cleared layline, route marker, strike, arrival circle or AIS vector without waiting for the entire chart to become idle. The anchor tests use the simulator’s measured radius, and sensor fixtures hold the test clock while checking a one-off sample.
+
+The 72-case review of earlier timeouts passed 71 cases. A desktop layline check still reported a line after the screenshot showed it had cleared. After updating the chart counters, all 20 targeted checks passed across the four layouts, including the original layline case. The separate review of anchor, GPS loss, instruments, traffic, timeline and layout passed 52 checks. Its four extended-horizon cases passed in the corrected run recorded in iteration 251. Strict type checks and the installed-package offline/reconnect rehearsal passed. [Regression archive](test-reviews/review-m6WNWf/helm-review.tar.gz) [Chart follow-up](test-reviews/review-wZsAq3/helm-review.tar.gz) [Screenshots](evidence/iteration-255/)

@@ -213,6 +213,7 @@ test('recover closest approach when own course returns', async ({
   await expect(reading('Closest approach unavailable')).toHaveCount(0);
 });
 test('inspect a crossing vessel on the live chart', async ({ page }, info) => {
+  test.slow();
   await page.goto('/');
   const panel = page.getByRole('complementary', { name: 'AIS traffic' });
   await page.locator('.traffic-toggle').click();

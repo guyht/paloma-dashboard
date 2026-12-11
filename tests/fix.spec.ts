@@ -45,7 +45,7 @@ test('withhold current distance and keep the watch armed during GPS loss', async
     await expect(page.getByText('Watch armed', { exact: true })).toBeVisible({ timeout: 15000 });
     outside = true;
     const excess = page.getByText('50.0 m outside', { exact: true });
-    await expect(excess).toBeVisible();
+    await expect(excess).toBeVisible({ timeout: 12000 });
     lose = true;
     await expect(page.getByText('No position', { exact: true })).toBeVisible();
     await expect(

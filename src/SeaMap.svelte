@@ -428,9 +428,41 @@
       );
       chart.addControl(new NavigationControl({ showZoom: false }), 'top-right');
       chart.addControl(new ScaleControl({ unit: 'nautical' }), 'bottom-left');
+      function rendered(layers: string[]) {
+        return chart.getLayer(layers[0]) ? chart.queryRenderedFeatures({ layers }) : [];
+      }
+      const chartProbes = new globalThis.Map<string, () => void>([
+        ['traffic-vectors', () => {
+          const vectors = rendered(['traffic-vectors', 'traffic-heading-vectors', 'traffic-vector-endpoints']);
+          const countType = (kind: string) => new Set(vectors.filter(feature => feature.properties.kind === kind)
+            .map(feature => feature.properties.target)).size;
+          visibleVectors = countType('course');
+          visibleHeadingVectors = countType('heading');
+          visibleVectorEndpoints = countType('endpoint');
+          visibleOffScaleEndpoints = new Set(vectors.filter(feature => feature.properties.offScale)
+            .map(feature => feature.properties.target)).size;
+        }],
+        ['arrival-zone', () => { arrivalBoundaryVisible = rendered(['arrival-boundary']).length > 0; }],
+        ['lightning', () => { visibleStrikes = new Set(rendered(['lightning']).map(feature => feature.properties.index)).size; }],
+        ['laylines', () => {
+          visibleLaylines = new Set(rendered(['layline-port', 'layline-starboard']).map(feature => feature.properties.tack)).size;
+        }],
+        ['route', () => { visibleRoutePoints = new Set(rendered(['route-points']).map(feature => feature.properties.index)).size; }],
+      ]);
+      // Sample changed GeoJSON after it draws, even while other sources keep loading.
+      const pendingProbes = new Set<() => void>();
       chart.on('sourcedata', (event) => {
         if (event.sourceId === 'satellite' && event.tile?.state === 'loaded')
           satelliteLoaded = true;
+        const probe = event.sourceId && chartProbes.get(event.sourceId);
+        if (probe && event.isSourceLoaded) pendingProbes.add(probe);
+      });
+      chart.on('render', () => {
+        for (const probe of pendingProbes) probe();
+        pendingProbes.clear();
+      });
+      chart.on('idle', () => {
+        for (const probe of chartProbes.values()) probe();
       });
       chart.on('error', (event) => {
         if ('sourceId' in event && event.sourceId === 'satellite')
@@ -561,43 +593,6 @@
           }
         }
         editor.place([event.lngLat.wrap().lng, event.lngLat.lat]);
-      });
-      chart.on('idle', () => {
-        if (chart.getLayer('arrival-boundary'))
-          arrivalBoundaryVisible =
-            chart.queryRenderedFeatures({ layers: ['arrival-boundary'] }).length > 0;
-        if (chart.getLayer('lightning'))
-          visibleStrikes = new Set(
-            chart
-              .queryRenderedFeatures({ layers: ['lightning'] })
-              .map((f) => f.properties.index),
-          ).size;
-        if (chart.getLayer('traffic-vectors')) {
-          const vectors = chart.queryRenderedFeatures({ layers: ['traffic-vectors', 'traffic-heading-vectors', 'traffic-vector-endpoints'] });
-          const countType = (kind: string) => new Set(vectors.filter(feature => feature.properties.kind === kind)
-            .map(feature => feature.properties.target)).size;
-          visibleVectors = countType('course');
-          visibleHeadingVectors = countType('heading');
-          visibleVectorEndpoints = countType('endpoint');
-          visibleOffScaleEndpoints = new Set(vectors.filter(feature => feature.properties.offScale)
-            .map(feature => feature.properties.target)).size;
-        }
-        if (chart.getLayer('layline-port')) {
-          visibleLaylines = new Set(
-            chart
-              .queryRenderedFeatures({
-                layers: ['layline-port', 'layline-starboard'],
-              })
-              .map((feature) => feature.properties.tack),
-          ).size;
-        }
-        if (chart.getLayer('route-points')) {
-          visibleRoutePoints = new Set(
-            chart
-              .queryRenderedFeatures({ layers: ['route-points'] })
-              .map((f) => f.properties.index),
-          ).size;
-        }
       });
       chart.on('dragstart', () => (following = false));
       chart.on('load', async () => {

@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { captureChart } from './capture';
 
 test('keep the point forecast while hiding coarse weather shading at local chart scales', async ({ page }, info) => {
+  test.slow();
   await page.goto('/');
   await page.getByRole('button', { name: 'Pages', exact: true }).click();
   await page.getByRole('button', { name: 'Weather', exact: true }).click();

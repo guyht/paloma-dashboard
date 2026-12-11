@@ -429,6 +429,7 @@
         ? overlay
         : null}
       weather={page === 'Weather'}
+      showObservations={page === 'Chart' || (page === 'Weather' && offset === 0)}
       weatherPoint={page === 'Weather' && offset >= 0 ? picked : undefined}
       onpick={(p) => (picked = p)}
       {course}

@@ -105,7 +105,8 @@ footer b {
   margin-top: 2px;
 }
 .map-caption .swing-legend,
-.map-caption .fix-age {
+.map-caption .fix-age,
+.map-caption .observation-caption {
   margin: 0;
   padding: 4px 8px;
   font-family: ui-monospace, monospace;

@@ -33,7 +33,7 @@
   import type { Watch } from './anchor';
   import { swingFeatures, type SwingHistory } from './anchor-swing';
   import type { GeoJSONSource, PaddingOptions } from 'maplibre-gl';
-  import { discoverCharts, type RasterChart } from './charts';
+  import { discoverCharts, type ObservationTiles, type RasterChart } from './charts';
   import { Anchor, Crosshair, Layers, Navigation2 } from '@lucide/svelte';
   import coastline from 'world-atlas/land-10m.json?url';
   import { feature } from 'topojson-client';
@@ -66,6 +66,7 @@
     cursor,
     overlay,
     weather,
+    showObservations,
     weatherPoint,
     onpick,
     editor,
@@ -105,6 +106,7 @@
     cursor: number;
     overlay: Overlay | null;
     weather: boolean;
+    showObservations: boolean;
     weatherPoint?: Point;
     onpick: (p: Point) => void;
     editor: RouteEditor;
@@ -233,6 +235,37 @@
     return chartTargets.filter(target => !grouped.has(target.id));
   });
   let charts = $state<RasterChart[]>([]);
+  let observations = $state.raw<ObservationTiles[]>([]);
+  let enabledObservations = $state<string[]>([]);
+  let failedObservations = $state<string[]>([]);
+  const visibleObservations = $derived(showObservations
+    ? observations.filter(entry => enabledObservations.includes(entry.id))
+    : []);
+  const observationSource = (id: string) => 'observed-tiles-' + id;
+  $effect(() => {
+    const chart = map;
+    if (!chart || !coastReady) return;
+    const active = visibleObservations;
+    failedObservations = [];
+    for (const tiles of active) {
+      const source = observationSource(tiles.id);
+      chart.addSource(source, {
+        type: 'raster', tiles: [tiles.url], tileSize: 256,
+        bounds: tiles.bounds, minzoom: tiles.minzoom, maxzoom: tiles.maxzoom,
+      });
+      chart.addLayer({
+        id: source, source, type: 'raster',
+        paint: { 'raster-opacity': 0.7, 'raster-fade-duration': 0 },
+      }, ['isobars', 'watch-fill'].find(id => chart.getLayer(id)));
+    }
+    return () => {
+      for (const tiles of active) {
+        const source = observationSource(tiles.id);
+        if (chart.getLayer(source)) chart.removeLayer(source);
+        if (chart.getSource(source)) chart.removeSource(source);
+      }
+    };
+  });
   let selected = $state<RasterChart>();
   let chooser = $state(false);
   let catalogueStatus = $state('Loading local charts');
@@ -375,6 +408,13 @@
           satelliteError = true;
         if ('sourceId' in event && event.sourceId === 'local-chart')
           error = 'Local chart tile unavailable';
+        if ('sourceId' in event && typeof event.sourceId === 'string' &&
+          event.sourceId.startsWith('observed-tiles-')) {
+          const id = event.sourceId.slice('observed-tiles-'.length);
+          untrack(() => {
+            if (!failedObservations.includes(id)) failedObservations = [...failedObservations, id];
+          });
+        }
       });
       chart.getCanvas().addEventListener(
         'keydown',
@@ -552,7 +592,8 @@
           try {
             const available = await discoverCharts(abort.signal);
             if (abort.signal.aborted) return;
-            charts = available;
+            charts = available.charts;
+            observations = available.observations;
             catalogueStatus = charts.length
               ? 'Local raster charts'
               : 'No local raster charts';
@@ -1271,6 +1312,11 @@
       <span class="visually-hidden">Chart sources</span>
     </button>
     {#if showSwing}<small class="swing-legend">Observed swing</small>{/if}
+    {#each visibleObservations as tiles (tiles.id)}
+      <small class="observation-caption" role={failedObservations.includes(tiles.id) ? 'status' : undefined}>
+        {tiles.name} · {failedObservations.includes(tiles.id) ? 'Some tiles unavailable' : 'Observation time unavailable'}
+      </small>
+    {/each}
     {#if !fresh && lastFix}
       <small class="fix-age">Last fix {Math.max(0, Math.floor((now - lastFix.time) / 1000))} s ago</small>
     {/if}
@@ -1280,6 +1326,13 @@
         <label>
           <input type="checkbox" bind:checked={prediction} /> 6-minute course predictor
         </label>
+        {#each observations as tiles (tiles.id)}
+          <label>
+            <input type="checkbox" value={tiles.id} bind:group={enabledObservations} disabled={!showObservations} />
+            {tiles.kind} · {tiles.name}
+          </label>
+        {/each}
+        {#if observations.length && !showObservations}<small>Observation tiles are available on the live chart.</small>{/if}
         {#if sailChart}
           <label>
             <input type="checkbox" bind:checked={showLaylines} /> Upwind laylines

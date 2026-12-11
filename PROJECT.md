@@ -1407,3 +1407,9 @@ Twenty-four Chromium checks passed on desktop, both iPad orientations and phone.
 Weather can save a picked chart position by name and reopen it after a reload. The list uses one set of wind frames for every saved spot and reports the wind range, the number of available frames and stale-run status over the next 24 hours. Opening a spot centres the chart and updates the point inspector.
 
 All 68 forecast and passage checks passed on desktop, both iPad orientations and phone. The saved-spot case covers a missing frame, an excluded frame beyond 24 hours, persistence and reopening the chart marker. The installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-236/)
+
+### Iteration 237 · Signal K observation tiles
+
+Chart sources can enable the configured NWS Caribbean and RainViewer radar feeds and EUMETSAT lightning as raster overlays. The navigation chart stays selected. The overlays disappear while viewing another instant, with the operator’s selection retained for Now. The caption reports missing observation time and tile errors.
+
+Forty chart, weather imagery and tools checks passed across desktop, both iPad orientations and phone. The catalogue fixture served a successful radar tile and an unavailable lightning tile through the same routes the dashboard uses. The installed-package offline/reconnect rehearsal passed. The test used fixture tiles. [Screenshots](evidence/iteration-237/)

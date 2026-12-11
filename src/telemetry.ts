@@ -163,6 +163,7 @@ export function connect(
   let traffic: Record<string, Samples> = {};
   let socket: WebSocket | undefined;
   let retry: ReturnType<typeof setTimeout>;
+  let trafficFlush: ReturnType<typeof setTimeout> | undefined;
   const controller = new AbortController();
   const signal = controller.signal;
   function accept(path: string, value: unknown, timestamp?: string, source?: string) {
@@ -180,6 +181,18 @@ export function connect(
   function timeOfLatest(values: Samples) {
     return Math.max(0, ...Object.values(values).map((v) => v.time));
   }
+  function publishTraffic() {
+    if (trafficFlush !== undefined) return;
+    trafficFlush = setTimeout(() => {
+      trafficFlush = undefined;
+      const now = Date.now();
+      for (const [key, values] of Object.entries(traffic)) {
+        const time = values['navigation.position']?.time ?? timeOfLatest(values);
+        if (now - time >= aisRemoveAfter) delete traffic[key];
+      }
+      onTraffic({ ...traffic });
+    }, 1000);
+  }
   function reconnect() {
     if (signal.aborted) return;
     onStatus('Disconnected');
@@ -196,6 +209,8 @@ export function connect(
         vesselId = self;
         samples = {};
         traffic = {};
+        clearTimeout(trafficFlush);
+        trafficFlush = undefined;
         onChange({}, self);
         onTraffic({});
       }
@@ -212,7 +227,8 @@ export function connect(
             !delta.context.startsWith('vessels.')
           )
             return;
-          const fields = traffic[delta.context] ?? {};
+          let fields = traffic[delta.context] ?? {};
+          let changed = false;
           for (const update of delta.updates) {
             const time = Date.parse(update.timestamp);
             const source = updateSource(update);
@@ -242,18 +258,17 @@ export function connect(
                 time < (fields[field.path]?.time ?? 0)
               )
                 continue;
+              if (!changed) {
+                fields = { ...fields };
+                changed = true;
+              }
               fields[field.path] = { value: field.value, time, source };
             }
           }
-          traffic[delta.context] = fields;
-          for (const [key, values] of Object.entries(traffic))
-            if (
-              Date.now() -
-                (values['navigation.position']?.time ?? timeOfLatest(values)) >=
-              aisRemoveAfter
-            )
-              delete traffic[key];
-          onTraffic({ ...traffic });
+          if (changed) {
+            traffic[delta.context] = fields;
+            publishTraffic();
+          }
           return;
         }
         for (const update of delta.updates) {
@@ -272,6 +287,7 @@ export function connect(
   return () => {
     controller.abort();
     clearTimeout(retry);
+    clearTimeout(trafficFlush);
     socket?.close();
   };
 }

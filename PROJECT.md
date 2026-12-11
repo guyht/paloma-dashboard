@@ -1371,3 +1371,9 @@ The selected contact shows CPA and TCPA together and a north-up plot of the curr
 The final eight checks passed on desktop, both iPad orientations and phone. They exercised the calculation, inspected an actual rendered pixel and verified that a missing speed report clears the plot. Strict types and the installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-230/)
 
 The earlier 716-case Chromium review finished with 711 passed, three failed and two desktop touch-only skips. Each failure passed its focused rerun after the lightning rendering probe, timeline clock and waypoint readiness fixtures were corrected. A full run on the current revision is still needed.
+
+### Iteration 231 · coherent AIS telemetry frames
+
+AIS bursts are coalesced into one published snapshot per second. Position, name and motion reports from the same burst arrive together in the chart and drawer. Per-vessel snapshots are isolated from subsequent deltas, and the assessment samples own motion on the contact frame or chart tick. A vessel or connection change still invalidates the relevant state immediately.
+
+All 12 focused cases passed on desktop, both iPad orientations and phone. A controlled-clock test sent separate position and motion deltas, verified that the old values stayed visible until the next frame, and read the last reported speed after it published. Strict types and the installed-package offline/reconnect rehearsal passed.

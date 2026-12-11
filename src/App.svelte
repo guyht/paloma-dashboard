@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { PanelRightClose, PanelRightOpen } from '@lucide/svelte';
   import { appendTrends, appendSounding, minimumObservedDepth, type Sounding, type Trends } from './instrument-trends';
   import InstrumentRail from './InstrumentRail.svelte';
@@ -193,8 +193,8 @@
     currentNumber('navigation.courseOverGroundTrue'),
   );
   const position = $derived(coordinates(samples[positionPath]?.value));
-  const ownTrafficPosition = $derived(fresh(positionPath) ? position : undefined);
-  const trafficUsesRange = $derived(trafficPreset === 'anchor' || usesAnchoredRange(speed));
+  let trafficFrame = $state.raw<{ contacts: TrafficContact[]; position?: Point; speed?: number }>({ contacts: [] });
+  const trafficUsesRange = $derived(trafficPreset === 'anchor' || usesAnchoredRange(trafficFrame.speed));
   const trafficAlertStability = new TrafficAlertStability();
   const trafficAudio = new BrowserAudio();
   let trafficLog = $state.raw<TrafficLogEntry[]>([]);
@@ -214,11 +214,23 @@
       }
     });
   }
-  let assessedContacts = $state.raw<TrafficContact[]>([]);
   $effect(() => {
-    const contacts = assessTrafficContacts(activeTargets, now, ownTrafficPosition, speed, courseRadians, trafficPreset);
-    assessedContacts = trafficAlertStability.update(contacts, now, vessel, trafficPreset, speed);
+    const contacts = activeTargets;
+    const at = now;
+    const ownVessel = vessel;
+    const preset = trafficPreset;
+    const connected = status === 'Connected';
+    // Sample own motion with the contact frame, not on every instrument delta.
+    const own = untrack(() => ({
+      position: connected && fresh(positionPath) ? position : undefined,
+      speed: connected ? speed : undefined,
+      course: connected ? courseRadians : undefined,
+    }));
+    const assessed = assessTrafficContacts(contacts, at, own.position, own.speed, own.course, preset);
+    trafficFrame = { position: own.position, speed: own.speed,
+      contacts: trafficAlertStability.update(assessed, at, ownVessel, preset, own.speed) };
   });
+  const assessedContacts = $derived(trafficFrame.contacts);
   const trafficContacts = $derived(sortTrafficContacts(assessedContacts, trafficOrder));
   const trafficById = $derived(new Map(trafficContacts.map(contact => [contact.target.id, contact])));
   const trafficCounts = $derived(trafficContacts.reduce((counts, { assessment }) => {
@@ -581,8 +593,8 @@
           }}
           {now}
           {selected}
-          own={ownTrafficPosition}
-          ownSpeed={speed}
+          own={trafficFrame.position}
+          ownSpeed={trafficFrame.speed}
           onselect={selectTarget}
           onlocate={(point) => seaMap.centerOnPoint(point)}
           onclose={() => (showTraffic = false)}

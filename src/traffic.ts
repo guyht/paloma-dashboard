@@ -326,3 +326,5 @@ export function trafficList(
     );
   });
 }
+
+export type TrafficContact = ReturnType<typeof trafficList>[number];

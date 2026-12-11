@@ -1267,3 +1267,9 @@ All 64 AIS checks passed across the four Chromium profiles. The scripted crossin
 ### Iteration 212 · isolated review transport ports
 
 Review slots reserve separate TCP and NMEA 0183 listener ranges so the Signal K test server can run alongside the live preview simulator. The four connected-helm checks passed in a separate desktop review. Both simulator transports listened on the new ports during the review, and the live preview remained available.
+
+### Iteration 213 · AIS chart alerts and toolbar count
+
+The chart, drawer and toolbar share one assessment per contact. Danger uses a solid ring and caution a dashed ring around the corresponding chart marker. The Traffic button counts current danger and caution contacts. Its accessible name includes both counts, and the affected marker identifies its alert level.
+
+All 68 traffic and navigation checks passed across the four Chromium layouts. The review switched presets, checked that the badge and ring agreed with the drawer, and verified that the warning cleared as motion went unavailable. The installed package reopened offline and reconnected. The tested assets matched the live preview. [Screenshots](evidence/iteration-213/)

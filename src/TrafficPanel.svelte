@@ -2,7 +2,6 @@
   import CopyMmsi from './CopyMmsi.svelte';
   import {
     recent,
-    trafficList,
     formatTrafficDistance,
     type TrafficOrder,
     type TrafficPreset,
@@ -11,11 +10,11 @@
     trafficAssessmentLabels,
     targetState,
     type Point,
-    type Target,
+    type TrafficContact,
   } from './traffic';
   import { formatReading } from './telemetry';
   let {
-    targets,
+    contacts,
     vectorMinutes = $bindable(),
     order = $bindable(),
     preset,
@@ -23,13 +22,12 @@
     now,
     own,
     ownSpeed,
-    ownCourse,
     selected,
     onselect,
     onlocate,
     onclose,
   }: {
-    targets: Target[];
+    contacts: TrafficContact[];
     vectorMinutes: number;
     order: TrafficOrder;
     preset: TrafficPreset;
@@ -37,15 +35,11 @@
     now: number;
     own?: Point;
     ownSpeed?: number;
-    ownCourse?: number;
     selected: string;
     onlocate: (position: Point) => void;
     onselect: (id: string) => void;
     onclose: () => void;
   } = $props();
-  const contacts = $derived(
-    trafficList(targets, now, own, ownSpeed, ownCourse, order, preset),
-  );
   const selectedIndex = $derived(
     contacts.findIndex((row) => row.target.id === selected),
   );

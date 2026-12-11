@@ -154,8 +154,10 @@ test('inspect AIS assessments and remember the selected preset', async ({
   const panel = page.getByRole('complementary', { name: 'AIS traffic' });
   const cargo = panel.getByRole('button', { name: /Test cargo/ });
   const preset = panel.getByLabel('Traffic limits');
+  const marker = page.getByRole('button', { name: 'Inspect Test cargo' });
+  const badge = page.locator('.traffic-toggle .traffic-count');
   async function openContact() {
-    await page.getByRole('button', { name: 'Inspect Test cargo' }).click();
+    await marker.click();
     await expect(
       panel.getByRole('heading', { name: 'Test cargo' }),
     ).toBeVisible();
@@ -164,10 +166,25 @@ test('inspect AIS assessments and remember the selected preset', async ({
   await expect(preset).toHaveValue('coastal');
   await expect(cargo.locator('[data-assessment]')).toHaveText('Danger');
   await expect(panel.locator('section [data-assessment]')).toHaveText('Danger');
+  await expect(marker).toHaveAttribute('data-assessment', 'danger');
+  await expect(marker).toHaveAttribute('aria-description', 'Danger');
+  await expect(badge).toHaveText('1');
+  await expect(badge).toHaveAttribute('data-assessment', 'danger');
+  const border = () =>
+    marker.evaluate(
+      (element) => getComputedStyle(element, '::before').borderTopStyle,
+    );
+  await expect.poll(border).toBe('solid');
+  const zoom = page.getByRole('button', { name: 'Zoom in', exact: true });
+  await zoom.click();
+  await zoom.click();
   await preset.scrollIntoViewIfNeeded();
-  await captureChart(page, 'ais-alert-limits-' + info.project.name);
+  await captureChart(page, 'ais-chart-alerts-' + info.project.name);
   await preset.selectOption('inshore');
   await expect(cargo.locator('[data-assessment]')).toHaveText('Caution');
+  await expect(marker).toHaveAttribute('data-assessment', 'caution');
+  await expect(badge).toHaveAttribute('data-assessment', 'caution');
+  await expect.poll(border).toBe('dashed');
   await page.reload();
   await openContact();
   await expect(preset).toHaveValue('inshore');
@@ -179,8 +196,11 @@ test('inspect AIS assessments and remember the selected preset', async ({
   await expect(cargo.locator('[data-assessment]')).toHaveText(
     'Outside alert limits',
   );
+  await expect(badge).toHaveCount(0);
   contactSpeed = null;
   await expect(cargo.locator('[data-assessment]')).toHaveText(
     'Assessment unavailable',
   );
+  await expect(marker).toHaveAttribute('data-assessment', 'unknown');
+  await expect(marker).not.toHaveAttribute('aria-description');
 });

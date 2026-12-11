@@ -25,7 +25,7 @@
   import { leg } from './routes.svelte';
   import type { RouteEditor, RouteSnapMark } from './routes.svelte';
   import circle from '@turf/circle';
-  import { contactMotion, courseVectors, formatTrafficDistance, targetState, type Target } from './traffic';
+  import { courseVectors, formatTrafficDistance, targetState, trafficAssessmentLabels, type Target, type TrafficContact } from './traffic';
   import type { Watch } from './anchor';
   import { swingFeatures, type SwingHistory } from './anchor-swing';
   import type { GeoJSONSource, PaddingOptions } from 'maplibre-gl';
@@ -67,6 +67,7 @@
     editor,
     course,
     targets,
+    trafficById,
     selectedContactId,
     vectorMinutes,
     showRoute,
@@ -78,6 +79,7 @@
     heading,
   }: {
     targets: Target[];
+    trafficById: ReadonlyMap<string, TrafficContact>;
     selectedContactId?: string;
     vectorMinutes: number;
     showRoute: boolean;
@@ -964,10 +966,15 @@
       element.inert = planning || weather || measuring || browseTracks || Boolean(onmarkpick);
       element.setAttribute('aria-label', 'Inspect ' + target.name);
       const motion = targetState(target, now);
+      const assessment = trafficById.get(target.id)?.assessment ?? 'unknown';
       element.setAttribute('aria-pressed', String(target.id === selectedContactId));
       element.dataset.motion = motion;
       element.dataset.aisClass = target.aisClass ?? '';
-      element.title = target.name + ' · ' + motion;
+      element.dataset.assessment = assessment;
+      element.title = [target.name, motion, trafficAssessmentLabels[assessment]].join(' · ');
+      if (assessment === 'danger' || assessment === 'caution')
+        element.setAttribute('aria-description', trafficAssessmentLabels[assessment]);
+      else element.removeAttribute('aria-description');
       element.classList.toggle('stale', motion === 'Stale fix');
       marker
         .setLngLat(target.position)
@@ -990,7 +997,7 @@
     if (targetState(target, now) === 'Stale fix') {
       label.textContent = target.name + ' · Stale fix';
     } else {
-      const approach = contactMotion(target, now, fresh ? position : undefined, speed, courseRadians);
+      const approach = trafficById.get(target.id)?.metrics;
       const details = [];
       if (approach?.cpa !== undefined) details.push('CPA ' + formatTrafficDistance(approach.cpa));
       if (target.speed !== undefined) details.push(formatReading(target.speed, 'kn') + ' kn');

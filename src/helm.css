@@ -551,11 +551,20 @@ footer .quick-pages + button {
   color: #213b34;
   font-size: 0.72rem;
 }
-.traffic-assessment[data-assessment='danger'] {
+.traffic-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.25rem;
+  min-height: 1.25rem;
+  padding: 0 0.22rem;
+  border-radius: 4px;
+  font: 700 0.73rem ui-monospace, monospace;
+}
+:is(.traffic-assessment, .traffic-count)[data-assessment='danger'] {
   background: #762b28;
   color: #fff2ef;
 }
-.traffic-assessment[data-assessment='caution'] {
+:is(.traffic-assessment, .traffic-count)[data-assessment='caution'] {
   background: #f7db9c;
   color: #4a3110;
 }
@@ -709,9 +718,23 @@ footer .quick-pages + button {
   content: '';
   position: absolute;
   inset: 4px 7px;
-  background: #ddf4f0;
+  background: var(--traffic-signal, #ddf4f0);
   clip-path: polygon(50% 0, 100% 100%, 50% 75%, 0 100%);
 }
+.traffic-marker[data-assessment='danger'] {
+  --traffic-signal: #ff7167;
+  box-shadow: 0 0 0 2px #8d1d19;
+}
+.traffic-marker[data-assessment='caution'] { --traffic-signal: #ffd071; }
+.traffic-marker:is([data-assessment='danger'], [data-assessment='caution'])::before {
+  position: absolute;
+  content: '';
+  inset: -6px;
+  border: 2px solid var(--traffic-signal);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.traffic-marker[data-assessment='caution']::before { border-style: dashed; }
 header {
   position: relative;
   z-index: 3;

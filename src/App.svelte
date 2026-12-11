@@ -26,7 +26,7 @@
   import WaypointPanel from './WaypointPanel.svelte';
   import PlanPanel from './PlanPanel.svelte';
   import TrafficPanel from './TrafficPanel.svelte';
-  import { targetsFrom, trafficPresetNames, type Point, type TrafficOrder, type TrafficPreset } from './traffic';
+  import { targetsFrom, trafficList, trafficPresetNames, type Point, type TrafficOrder, type TrafficPreset } from './traffic';
   import SeaMap from './SeaMap.svelte';
   import {
     connect,
@@ -174,6 +174,13 @@
     currentNumber('navigation.courseOverGroundTrue'),
   );
   const position = $derived(coordinates(samples[positionPath]?.value));
+  const ownTrafficPosition = $derived(fresh(positionPath) ? position : undefined);
+  const trafficContacts = $derived(trafficList(targets, now, ownTrafficPosition, speed, courseRadians, trafficOrder, trafficPreset));
+  const trafficById = $derived(new Map(trafficContacts.map(contact => [contact.target.id, contact])));
+  const trafficCounts = $derived(trafficContacts.reduce((counts, { assessment }) => {
+    if (assessment === 'danger' || assessment === 'caution') counts[assessment]++;
+    return counts;
+  }, { danger: 0, caution: 0 }));
   onMount(() => notes.connect());
   onMount(() => {
     try {
@@ -357,6 +364,7 @@
       {vectorMinutes}
       selectedContactId={showTraffic ? selected : undefined}
       targets={page === 'Weather' && !weatherViews[mode].traffic ? [] : targets}
+      {trafficById}
       showRoute={page !== 'Weather' || weatherViews[mode].route}
       showWaypoints={page !== 'Weather' || weatherViews[mode].waypoints}
       {now}
@@ -501,12 +509,11 @@
             try { localStorage.setItem('paloma-traffic-preset', next); } catch {}
           }}
           bind:vectorMinutes
-          {targets}
+          contacts={trafficContacts}
           {now}
           {selected}
-          own={fresh(positionPath) ? position : undefined}
+          own={ownTrafficPosition}
           ownSpeed={speed}
-          ownCourse={courseRadians}
           onselect={selectTarget}
           onlocate={(point) => seaMap.centerOnPoint(point)}
           onclose={() => (showTraffic = false)}
@@ -559,12 +566,19 @@
       <button
         class="traffic-toggle"
         aria-pressed={showTraffic && !expanded}
+        aria-label={trafficCounts.danger || trafficCounts.caution
+          ? `Traffic, ${trafficCounts.danger} danger, ${trafficCounts.caution} caution`
+          : `Traffic, ${targets.length} reported`}
         onclick={() => {
           if (showTraffic && !expanded) openPage('Chart');
           else openTraffic();
         }}
       >
-        <Radar class="quick-icon" size={20} aria-hidden="true" />Traffic · {targets.length}
+        <Radar class="quick-icon" size={20} aria-hidden="true" />Traffic
+        {#if trafficCounts.danger || trafficCounts.caution}
+          <span class="traffic-count" data-assessment={trafficCounts.danger ? 'danger' : 'caution'}
+          >{trafficCounts.danger + trafficCounts.caution}</span>
+        {:else} · {targets.length}{/if}
       </button>
       <button class="quick-link" aria-label="More" aria-expanded={menu} onclick={toggleMore}>
         <Ellipsis size={20} aria-hidden="true" />More

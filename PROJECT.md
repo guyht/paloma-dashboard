@@ -1241,3 +1241,7 @@ The full review at iteration 200 completed with 633 passed, 17 failed and two de
 Anchor mode can calculate scope from rode paid out and the measured vertical distance from the seabed to the bow roller. The estimate adds 10% of the horizontal reach and a user-entered GPS allowance, then rounds up to a metre. The crew can transfer it to the radius field while keeping the existing provider confirmation flow.
 
 All four Chromium profiles passed the calculation and form-transfer checks. The fixture recorded zero arm commands after applying the estimate. Strict types and the installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-207/)
+
+### Iteration 208 · scope and sound compatibility
+
+The scope fixture now covers an existing watch as well as the arm form. Filling the estimate opens the radius editor and sends no provider command. The scope and browser sound checks passed together on desktop, iPad in both orientations, and phone. The tested app assets matched the served preview.

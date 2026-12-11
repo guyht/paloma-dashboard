@@ -26,6 +26,7 @@
     type Field,
     type WeatherDisplay,
     forecastAge,
+    forecastCellDegrees,
     staleForecast,
     type Manifest,
     type Grid,
@@ -264,9 +265,10 @@
   );
   $effect(() => {
     onoverlay(
-      image
+      image && layer
         ? {
             ...image,
+            forecastCellDegrees: field === 'radar' ? undefined : forecastCellDegrees(layer),
             windFlow: display.windFlow && field === 'wind' && grid?.north && layer && !stale && display.fieldOpacity > 0 ? { layer, grid } : undefined,
             field,
             valid: valid!,

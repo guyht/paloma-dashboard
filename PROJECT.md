@@ -1437,3 +1437,9 @@ All eight focused checks passed across desktop, both iPad orientations and phone
 An armed watch can monitor a browser-configured wind threshold using the forecast at the anchor’s position. The watch shows the first threshold crossing in the next 12 hours and the model issue time. Expired or uncovered forecasts clear the advisory. It remains visible in Sail and the setting can be turned off independently of the watch.
 
 All four Chromium layouts passed a fixture with a 26-knot forecast, a 25-knot threshold, a switch to Sail and model expiry. The installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-241/)
+
+### Iteration 242 · area forecasts on close-in charts
+
+When the viewport spans less than 1.5 forecast grid intervals in both directions, Weather shows the model grid size in the legend and hides the filled field and animated trails. The point reading, forecast times and available pressure contours remain. Zooming out restores the shading and trails.
+
+All 12 focused forecast and wind-flow checks passed across desktop, both iPad orientations and phone. The zoom checks verified both transitions and read the point forecast while the shading was hidden. The installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-242/)

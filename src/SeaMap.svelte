@@ -234,6 +234,14 @@
     const grouped = new Set(trafficClusters.flatMap(group => group.members));
     return chartTargets.filter(target => !grouped.has(target.id));
   });
+  const areaForecast = $derived.by(() => {
+    void trafficViewVersion;
+    const cell = overlay?.forecastCellDegrees;
+    if (!map || !coastReady || !cell || !overlay?.opacity) return false;
+    const bounds = map.getBounds();
+    return (bounds.getEast() - bounds.getWest()) < 1.5 * cell[0] &&
+      (bounds.getNorth() - bounds.getSouth()) < 1.5 * cell[1];
+  });
   let charts = $state<RasterChart[]>([]);
   let observations = $state.raw<ObservationTiles[]>([]);
   let enabledObservations = $state<string[]>([]);
@@ -272,7 +280,7 @@
   let satelliteError = $state(false);
   let satelliteLoaded = $state(false);
   $effect(() => {
-    if (map && coastReady && overlay?.windFlow) {
+    if (map && coastReady && overlay?.windFlow && !areaForecast) {
       return drawWindFlow(map, overlay.windFlow.layer, overlay.windFlow.grid);
     }
   });
@@ -818,7 +826,7 @@
   $effect(() => {
     if (!map || !coastReady) return;
     for (const id of ['weather', 'isobars'] as const) {
-      const image = id === 'weather' ? overlay : overlay?.pressure;
+      const image = id === 'weather' ? (areaForecast ? undefined : overlay) : overlay?.pressure;
       if (!image || !overlay) {
         if (map.getLayer(id)) map.removeLayer(id);
         if (map.getSource(id)) map.removeSource(id);
@@ -1379,10 +1387,14 @@
     <div class="field-legend weather-legend" aria-label="Weather field legend">
       <strong>{overlay.field === 'radar' ? 'Observed radar' : fieldNames[overlay.field].toLowerCase()} · {fields[overlay.field]}</strong>
       {#if overlay.archivedSource}<small>{overlay.field === 'radar' ? 'Archived radar' : 'Archived forecast'} · {overlay.archivedSource}</small>{/if}
-      <div class="legend-ramp" style:background={fieldGradient(overlay.field)}></div>
-      <div class="legend-limits">
-        {#each scaleLabels(overlay.field) as label}<span>{label}</span>{/each}
-      </div>
+      {#if areaForecast && overlay.forecastCellDegrees}
+        <small>Area forecast · {overlay.forecastCellDegrees.map(size => Number(size.toPrecision(2))).join(' × ')}° grid</small>
+      {:else}
+        <div class="legend-ramp" style:background={fieldGradient(overlay.field)}></div>
+        <div class="legend-limits">
+          {#each scaleLabels(overlay.field) as label}<span>{label}</span>{/each}
+        </div>
+      {/if}
       <small>
         {overlay.field === 'radar' ? 'Observed' : 'Valid'} · {weatherTime(overlay.valid)}{overlay.cached ? ' · Cached frame' : ''}
       </small>

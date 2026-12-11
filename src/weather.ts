@@ -113,6 +113,7 @@ export interface ChartImage {
 }
 export interface Overlay extends ChartImage {
   windFlow?: { layer: Layer; grid: Grid };
+  forecastCellDegrees?: [number, number];
   archivedSource?: string;
   cached?: boolean;
   run?: string;
@@ -121,6 +122,10 @@ export interface Overlay extends ChartImage {
   valid: string;
   pressure?: ChartImage & { opacity: number };
   opacity: number;
+}
+export function forecastCellDegrees(layer: Layer): [number, number] {
+  const [west, south, east, north] = layer.bounds;
+  return [(east - west) / (layer.width - 1), (north - south) / (layer.height - 1)];
 }
 export async function loadManifest(signal: AbortSignal): Promise<Manifest> {
   const endpoint = new URL('weather/manifest.json', document.baseURI);

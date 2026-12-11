@@ -164,9 +164,11 @@
     if (mode === 'Plan') mode = 'Sail';
     showTraffic = true;
   }
+  let inspectContact: ((id: string) => Promise<void>) | undefined;
   function selectTarget(id: string) {
     openTraffic();
     selected = id;
+    void inspectContact?.(id);
   }
   let soundings = $state.raw<Sounding[]>([]);
   let trends = $state.raw<Trends>({});
@@ -262,7 +264,7 @@
       if (!controller.signal.aborted) timer = setTimeout(pollCourse, 5000);
     }
     pollCourse();
-    const stop = connect(
+    const stream = connect(
       (values, id) => {
         trends = appendTrends(vessel === id ? trends : {}, values, Date.now());
         if (vessel !== id) soundings = [];
@@ -298,11 +300,13 @@
       (values) => (traffic = values),
       sample => (soundings = appendSounding(soundings, sample, Date.now())),
     );
+    inspectContact = stream.inspectContact;
     const clock = setInterval(() => (now = Date.now()), 1000);
     return () => {
       controller.abort();
       clearTimeout(timer);
-      stop();
+      stream.stop();
+      inspectContact = undefined;
       clearInterval(clock);
     };
   });

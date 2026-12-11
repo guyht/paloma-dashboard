@@ -94,6 +94,44 @@ export interface Sample {
   time: number;
 }
 export type Samples = Record<string, Sample>;
+const trafficIdentityPaths = [
+  'name',
+  'mmsi',
+  'design.length',
+  'design.beam',
+  'design.draft',
+  'design.aisShipType',
+  'sensors.ais.class',
+  'communication.callsignVhf',
+] as const;
+const trafficPaths = new Set<string>([
+  ...trafficIdentityPaths,
+  'design.aisShipType.name',
+  'navigation.state',
+  'navigation.rateOfTurn',
+  'navigation.destination.commonName',
+  'navigation.destination.eta',
+  'navigation.headingTrue',
+  'navigation.position',
+  'navigation.speedOverGround',
+  'navigation.courseOverGroundTrue',
+]);
+
+function trafficIdentity(body: unknown): Samples {
+  const fields: Samples = {};
+  for (const path of trafficIdentityPaths) {
+    let node = body;
+    for (const part of path.split('.')) {
+      node = typeof node === 'object' && node && Object.hasOwn(node, part)
+        ? (node as Record<string, unknown>)[part] : undefined;
+    }
+    if (node && typeof node === 'object' && Object.hasOwn(node, 'value'))
+      node = (node as { value: unknown }).value;
+    if (node !== undefined && node !== null) fields[path] = { value: node, time: 0 };
+  }
+  return fields;
+}
+
 function updateSource(update: { $source?: unknown; source?: { label?: unknown } }) {
   return [update.$source, update.source?.label].find(
     (value): value is string => typeof value === 'string' && !!value.trim(),
@@ -161,6 +199,8 @@ export function connect(
   let vesselId: string | undefined;
   let samples: Samples = {};
   let traffic: Record<string, Samples> = {};
+  let identities = new Map<string, Samples>();
+  let attemptedIdentities = new Set<string>();
   let socket: WebSocket | undefined;
   let retry: ReturnType<typeof setTimeout>;
   let trafficFlush: ReturnType<typeof setTimeout> | undefined;
@@ -190,8 +230,31 @@ export function connect(
         const time = values['navigation.position']?.time ?? timeOfLatest(values);
         if (now - time >= aisRemoveAfter) delete traffic[key];
       }
-      onTraffic({ ...traffic });
+      const frame = { ...traffic };
+      for (const id of Object.keys(frame)) {
+        const fields = identities.get(id);
+        if (fields) frame[id] = { ...fields, ...frame[id] };
+      }
+      onTraffic(frame);
     }, 1000);
+  }
+  async function inspectContact(id: string) {
+    if (!id.startsWith('vessels.') || id === vesselId || !Object.hasOwn(traffic, id) || attemptedIdentities.has(id)) return;
+    const cache = identities;
+    attemptedIdentities.add(id);
+    const resource = encodeURIComponent(id.slice('vessels.'.length));
+    try {
+      const response = await fetch('/signalk/v1/api/vessels/' + resource, {
+        signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
+      });
+      if (!response.ok) return;
+      const fields = trafficIdentity(await response.json());
+      if (signal.aborted || cache !== identities || !Object.keys(fields).length) return;
+      cache.set(id, fields);
+      publishTraffic();
+    } catch {
+      // Streamed identity remains available when this optional resource fails.
+    }
   }
   function reconnect() {
     if (signal.aborted) return;
@@ -209,6 +272,8 @@ export function connect(
         vesselId = self;
         samples = {};
         traffic = {};
+        identities = new Map();
+        attemptedIdentities = new Set();
         clearTimeout(trafficFlush);
         trafficFlush = undefined;
         onChange({}, self);
@@ -234,25 +299,7 @@ export function connect(
             const source = updateSource(update);
             for (const field of update.values) {
               if (
-                ![
-                  'name',
-                  'mmsi',
-                  'design.length',
-                  'design.beam',
-                  'sensors.ais.class',
-                  'design.draft',
-                  'design.aisShipType',
-                  'design.aisShipType.name',
-                  'communication.callsignVhf',
-                  'navigation.state',
-                  'navigation.rateOfTurn',
-                  'navigation.destination.commonName',
-                  'navigation.destination.eta',
-                  'navigation.headingTrue',
-                  'navigation.position',
-                  'navigation.speedOverGround',
-                  'navigation.courseOverGroundTrue',
-                ].includes(field.path) ||
+                !trafficPaths.has(field.path) ||
                 !Number.isFinite(time) ||
                 time > Date.now() + 2000 ||
                 time < (fields[field.path]?.time ?? 0)
@@ -284,10 +331,11 @@ export function connect(
     }
   }
   start();
-  return () => {
+  function stop() {
     controller.abort();
     clearTimeout(retry);
     clearTimeout(trafficFlush);
     socket?.close();
-  };
+  }
+  return { inspectContact, stop };
 }

@@ -430,7 +430,7 @@ header nav button[aria-pressed='true'] {
 }
 .watch-gps summary,
 .watch-distance-history summary,
-.watch-sound summary,
+.watch-alerts summary,
 .watch-scope summary {
   cursor: pointer;
   padding: 10px 12px;
@@ -454,6 +454,7 @@ header nav button[aria-pressed='true'] {
 }
 .watch-settings-panel p { margin: 0 0 10px; }
 .watch-settings-panel small { margin-top: 4px; }
+.watch-device-alerts { margin-top: 10px; }
 .watch-scope label {
   display: flex;
   align-items: center;

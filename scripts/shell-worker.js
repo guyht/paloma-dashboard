@@ -52,3 +52,14 @@ self.addEventListener('fetch', (event) => {
     );
   }
 });
+
+self.addEventListener('notificationclick', (event) => {
+  if (!event.notification.tag.startsWith('paloma-anchor-watch:')) return;
+  event.notification.close();
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const helm = windows.find((window) => window.url === root || window.url === index);
+    if (helm) await helm.focus();
+    else await self.clients.openWindow(root);
+  })());
+});

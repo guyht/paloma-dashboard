@@ -73,7 +73,7 @@ test('enable browser watch sound and silence a boundary alarm without clearing t
   await expect(watch.getByRole('alert')).toHaveText('Outside watch radius');
   await expect(body).not.toHaveAttribute('data-tones', /./);
   const bandHeight = (await watch.boundingBox())!.height;
-  await watch.getByText('Browser sound', { exact: true }).click();
+  await watch.getByText('Browser alerts', { exact: true }).click();
   await expect.poll(async () => (await watch.boundingBox())?.height).toBe(bandHeight);
   const settings = watch.locator('.watch-sound');
   await settings.getByRole('button', { name: 'Enable sound' }).click();
@@ -99,8 +99,9 @@ test('unlock native browser audio with an explicit tap', async ({ page }) => {
   await page.route('**/hoekens-anchor-alarm/sessions', route => route.fulfill({ json: { sessions: [] } }));
   await page.goto('/');
   await page.getByRole('button', { name: 'Anchor', exact: true }).click();
-  const settings = page.getByRole('region', { name: 'Anchor watch' }).locator('.watch-sound');
-  await settings.getByText('Browser sound', { exact: true }).click();
+  const watch = page.getByRole('region', { name: 'Anchor watch' });
+  await watch.getByText('Browser alerts', { exact: true }).click();
+  const settings = watch.locator('.watch-sound');
   await expect(settings.getByRole('status')).toHaveText('Sound off');
   await settings.getByRole('button', { name: 'Enable sound' }).click();
   await expect(settings.getByRole('status')).toHaveText('Sound enabled');

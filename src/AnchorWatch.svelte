@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import InstrumentTrend from './InstrumentTrend.svelte';
   import AnchorScope from './AnchorScope.svelte';
   import { observeSwing, type SwingHistory } from './anchor-swing';
   import { playWatchTone, type WatchTone } from './anchor-sound';
+  import { requestAnchorDeviceAlerts, showAnchorDeviceAlert, type AnchorDeviceAlerts } from './anchor-device-alert';
   import { appendWatchFix, observedDrift, type WatchFix } from './anchor-motion';
   import { trendPath } from './instrument-trends';
   import type { Point } from './traffic';
@@ -44,6 +45,25 @@
   let audio = $state.raw<AudioContext>();
   let audioRunning = $state(false);
   let audioUnavailable = $state(false);
+  let deviceAlerts = $state.raw<AnchorDeviceAlerts>();
+  let requestingAlerts = $state(false);
+  let deviceAlertsUnavailable = $state(false);
+
+  async function toggleDeviceAlerts() {
+    if (deviceAlerts) {
+      deviceAlerts = undefined;
+      return;
+    }
+    requestingAlerts = true;
+    try {
+      const channels = await requestAnchorDeviceAlerts();
+      if (controller.signal.aborted) return;
+      deviceAlertsUnavailable = !channels.notifications && !channels.vibration;
+      if (!deviceAlertsUnavailable) deviceAlerts = channels;
+    } finally {
+      requestingAlerts = false;
+    }
+  }
 
   function disableSound() {
     const previous = audio;
@@ -201,6 +221,10 @@
       clearInterval(interval);
       stop();
     };
+  });
+  $effect(() => {
+    if (!deviceAlerts || !incident || (tone !== 'dragging' && tone !== 'blind')) return;
+    return showAnchorDeviceAlert(deviceAlerts, untrack(() => status), tone === 'blind');
   });
   function sameAnchor(a: Watch | null, b: Watch | null) {
     return a?.id === b?.id && a?.droppedAt === b?.droppedAt &&
@@ -394,16 +418,27 @@
         </button>{/if}
     {/if}
     {#if active}
-      <details class="watch-sound" name="anchor-options">
-        <summary>Browser sound</summary>
+      <details class="watch-alerts" name="anchor-options">
+        <summary>Browser alerts</summary>
         <div class="watch-settings-panel">
-          <p>The watch provider runs the boat’s alarm. Browser sound depends on this tab and its audio connection.</p>
-          <button type="button" aria-pressed={!!audio} onclick={toggleSound}>
-            {audio ? 'Disable sound' : 'Enable sound'}
-          </button>
-          <small role="status">{audioRunning
-            ? 'Sound enabled'
-            : audio ? 'Sound paused' : audioUnavailable ? 'Sound unavailable' : 'Sound off'}</small>
+          <p>The watch provider runs the boat’s alarm. Browser alerts depend on this tab and device support.</p>
+          <div class="watch-sound">
+            <button type="button" aria-pressed={!!audio} onclick={toggleSound}>
+              {audio ? 'Disable sound' : 'Enable sound'}
+            </button>
+            <small role="status">{audioRunning
+              ? 'Sound enabled'
+              : audio ? 'Sound paused' : audioUnavailable ? 'Sound unavailable' : 'Sound off'}</small>
+          </div>
+          <div class="watch-device-alerts">
+            <button type="button" aria-pressed={!!deviceAlerts} disabled={requestingAlerts} onclick={toggleDeviceAlerts}>
+              {deviceAlerts ? 'Disable device alerts' : 'Enable device alerts'}
+            </button>
+            <small role="status">{deviceAlerts
+              ? deviceAlerts.notifications && deviceAlerts.vibration ? 'Notifications and vibration enabled'
+                : deviceAlerts.notifications ? 'Notifications enabled' : 'Vibration enabled'
+              : deviceAlertsUnavailable ? 'Device alerts unavailable' : 'Notifications and vibration off'}</small>
+          </div>
         </div>
       </details>
       <AnchorScope onradius={available && connected && (!watch || watch.radius !== undefined)

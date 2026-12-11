@@ -1245,3 +1245,9 @@ All four Chromium profiles passed the calculation and form-transfer checks. The 
 ### Iteration 208 · scope and sound compatibility
 
 The scope fixture now covers an existing watch as well as the arm form. Filling the estimate opens the radius editor and sends no provider command. The scope and browser sound checks passed together on desktop, iPad in both orientations, and phone. The tested app assets matched the served preview.
+
+### Iteration 209 · anchor watch notifications and vibration
+
+Browser alerts can request device notification permission and use vibration where available. Boundary and blind-watch incidents each notify once per incident. Local acknowledgement, watch recovery and switching device alerts off dismiss or cancel the current notification and vibration. Tapping a notification opens the installed helm or focuses its existing window.
+
+Twenty targeted checks passed across the four Chromium layouts. They cover opt-in, permission denial, alert dismissal, audio compatibility and the service-worker window action. Strict types and the installed-package offline/reconnect rehearsal passed. Physical delivery remains to be checked on helm devices. [Screenshots](evidence/iteration-209/)

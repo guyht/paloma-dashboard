@@ -976,6 +976,9 @@
         element.setAttribute('aria-description', trafficAssessmentLabels[assessment]);
       else element.removeAttribute('aria-description');
       element.classList.toggle('stale', motion === 'Stale fix');
+      if (motion === 'Stale fix')
+        element.dataset.fixAge = Math.max(0, Math.floor((now - target.time) / 60_000)) + 'm';
+      else delete element.dataset.fixAge;
       marker
         .setLngLat(target.position)
         .setRotation(

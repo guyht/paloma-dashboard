@@ -1,0 +1,79 @@
+import { expect, test } from '@playwright/test';
+import { aisPositionState } from '../src/ais-lifetime';
+import { captureChart } from './capture';
+
+test('classify the position at each AIS expiry boundary', () => {
+  const fix = 1000;
+  expect(aisPositionState(fix, fix + 179_999)).toBe('fresh');
+  expect(aisPositionState(fix, fix + 180_000)).toBe('stale');
+  expect(aisPositionState(fix, fix + 359_999)).toBe('stale');
+  expect(aisPositionState(fix, fix + 360_000)).toBe('lost');
+  expect(aisPositionState(fix, fix + 719_999)).toBe('lost');
+  expect(aisPositionState(fix, fix + 720_000)).toBe('expired');
+});
+
+test('move aged reports into the lost list and recover when a new fix arrives', async ({
+  page,
+}, info) => {
+  let publish: ((time: number) => void) | undefined;
+  await page.clock.install();
+  await page.routeWebSocket('**/signalk/v1/stream*', (route) => {
+    const upstream = route.connectToServer();
+    upstream.onMessage((message) => route.send(message));
+    publish = (time) =>
+      route.send(
+        JSON.stringify({
+          context: 'vessels.urn:mrn:imo:mmsi:123456788',
+          updates: [
+            {
+              timestamp: new Date(time).toISOString(),
+              values: [
+                { path: 'name', value: 'Harbour pilot' },
+                {
+                  path: 'navigation.position',
+                  value: { longitude: -79.89, latitude: 9.37 },
+                },
+                { path: 'navigation.speedOverGround', value: 1 },
+                { path: 'navigation.courseOverGroundTrue', value: Math.PI },
+              ],
+            },
+          ],
+        }),
+      );
+  });
+  await page.goto('/');
+  await expect.poll(() => Boolean(publish)).toBe(true);
+  const fix = await page.evaluate(() => Date.now() - 240_000);
+  publish!(fix);
+
+  const marker = page.getByRole('button', { name: 'Inspect Harbour pilot' });
+  await expect(marker).toHaveAttribute('data-motion', 'Stale fix');
+  await expect(marker).toHaveAttribute('data-fix-age', '4m');
+  await page.locator('.traffic-toggle').click();
+  const panel = page.getByRole('complementary', { name: 'AIS traffic' });
+  const active = panel.getByRole('group', { name: 'Reported contacts' });
+  const lost = panel.getByRole('list', { name: 'Lost contacts' });
+  const summary = panel.locator('summary').filter({ hasText: 'Lost contacts' });
+  await expect(active.getByText('Harbour pilot')).toBeVisible();
+  await page.clock.setSystemTime(new Date(fix + 420_000));
+  await expect(marker).toHaveCount(0);
+  await expect(active.getByText('Harbour pilot')).toHaveCount(0);
+  await summary.click();
+  await expect(lost).toContainText('Harbour pilot');
+  await expect(lost).toContainText('Last reported 7 min ago');
+  await expect(lost).toContainText('079° 53.400′ W');
+  await lost.scrollIntoViewIfNeeded();
+  await captureChart(page, 'ais-lost-contacts-' + info.project.name);
+  await panel.getByRole('button', { name: 'Clear lost contacts' }).click();
+  await expect(summary).toHaveCount(0);
+
+  const recovered = await page.evaluate(() => Date.now());
+  publish!(recovered);
+  await expect(marker).toHaveAttribute('data-motion', 'Moving');
+  await expect(active.getByText('Harbour pilot')).toBeVisible();
+  await page.clock.setSystemTime(new Date(recovered + 420_000));
+  await expect(marker).toHaveCount(0);
+  await expect(summary).toBeVisible();
+  await page.clock.setSystemTime(new Date(recovered + 720_000));
+  await expect(summary).toHaveCount(0);
+});

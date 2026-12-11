@@ -1297,3 +1297,9 @@ All 80 targeted traffic checks passed across the four Chromium layouts. The dire
 The traffic drawer can show all ranges or limit the list to 3, 6 or 12 nautical miles from own vessel. Moving only and Threats only combine with the range setting. The drawer reports the number shown and the number received, and an already selected contact stays open even if its row is filtered out. Filters persist in the browser.
 
 All 20 targeted checks passed across the four Chromium layouts. They covered combining filters, counting contacts, inspecting a filtered contact and restoring settings after reload. Strict types and the installed-package reconnect rehearsal passed. The reviewed build is live. [Screenshots](evidence/iteration-217/)
+
+### Iteration 218 · aged and lost AIS contacts
+
+A report is stale at three minutes. The chart symbol shows its age and suppresses the course vector and closest approach. At six minutes the contact moves from the live chart and list to Lost contacts, which shows the last position and report age. At twelve minutes the report expires. The drawer can clear its current lost entries, and a new position returns the contact to the chart.
+
+The 36-case review exercised expiry boundaries, chart and list transitions, dismissal, recovery, drawer filters and lightning across four Chromium layouts. Strict types and the installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-218/)

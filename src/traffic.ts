@@ -1,4 +1,5 @@
 import { projectCourse, formatLegDistance } from './navigation';
+import { aisFixIsFresh, aisPositionState } from './ais-lifetime';
 import { coordinates, type Samples } from './telemetry';
 export type Point = [number, number];
 export interface Target {
@@ -24,10 +25,7 @@ export interface Target {
   courseTime?: number;
   heading?: number;
 }
-const limit = 180000;
-export function recent(time: number, now: number) {
-  return now - time >= -2000 && now - time < limit;
-}
+export const recent = aisFixIsFresh;
 export function targetState(target: Target, now: number) {
   if (!recent(target.time, now)) return 'Stale fix';
   if (target.speed === undefined || target.speed < 0) return 'Motion unknown';
@@ -75,7 +73,7 @@ export function targetsFrom(
   for (const [id, fields] of Object.entries(samples)) {
     const fix = fields['navigation.position'];
     const position = coordinates(fix?.value);
-    if (!position || now - fix.time > 30 * 60000) continue;
+    if (!position || aisPositionState(fix.time, now) === 'expired') continue;
     function motion(path: string) {
       const node = fields[path];
       return node &&

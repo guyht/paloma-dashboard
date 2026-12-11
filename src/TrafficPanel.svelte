@@ -1,5 +1,6 @@
 <script lang="ts">
   import CopyMmsi from './CopyMmsi.svelte';
+  import LostTraffic from './LostTraffic.svelte';
   import TrafficFilters from './TrafficFilters.svelte';
   import { filterTraffic, type TrafficFilterSettings } from './traffic-filters';
   import {
@@ -14,10 +15,13 @@
     targetState,
     type Point,
     type TrafficContact,
+    type Target,
   } from './traffic';
   import { formatReading } from './telemetry';
   let {
     contacts,
+    lost,
+    onclearlost,
     filters,
     onfilters,
     vectorMinutes = $bindable(),
@@ -33,6 +37,8 @@
     onclose,
   }: {
     contacts: TrafficContact[];
+    lost: Target[];
+    onclearlost: () => void;
     filters: TrafficFilterSettings;
     onfilters: (filters: TrafficFilterSettings) => void;
     vectorMinutes: number;
@@ -226,6 +232,7 @@
           : 'Awaiting vessel reports'}
       </p>{/each}
   </div>
+  <LostTraffic contacts={lost} {now} onclear={onclearlost} />
   {#if target && current}
     <section class="instrument-group">
       <h2>{target.name}</h2>

@@ -1,3 +1,5 @@
+import { aisRemoveAfter } from './ais-lifetime';
+
 export const depthPath = 'environment.depth.belowKeel';
 export const houseChargePath = 'electrical.batteries.house.capacity.stateOfCharge';
 export const apparentAnglePath = 'environment.wind.angleApparent';
@@ -247,8 +249,8 @@ export function connect(
           for (const [key, values] of Object.entries(traffic))
             if (
               Date.now() -
-                (values['navigation.position']?.time ?? timeOfLatest(values)) >
-              1800000
+                (values['navigation.position']?.time ?? timeOfLatest(values)) >=
+              aisRemoveAfter
             )
               delete traffic[key];
           onTraffic({ ...traffic });

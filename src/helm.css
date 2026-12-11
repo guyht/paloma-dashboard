@@ -1116,6 +1116,20 @@ main.night {
   background: linear-gradient(45deg, transparent 42%, #fff 43% 57%, transparent 58%), linear-gradient(-45deg, transparent 42%, #fff 43% 57%, transparent 58%);
   clip-path: none;
 }
+.traffic-marker[data-fix-age] { border: 2px dashed #ffb020; }
+.traffic-marker[data-fix-age]::before {
+  content: attr(data-fix-age);
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  transform: translateX(-50%);
+  border-radius: 3px;
+  padding: 1px 3px;
+  color: #fff2dc;
+  background: #513508;
+  font: 700 0.65rem ui-monospace, monospace;
+  pointer-events: none;
+}
 
 .tide-station-pin {
   max-width: 11rem;

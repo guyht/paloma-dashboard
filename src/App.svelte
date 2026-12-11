@@ -26,6 +26,7 @@
   import WaypointPanel from './WaypointPanel.svelte';
   import PlanPanel from './PlanPanel.svelte';
   import TrafficPanel from './TrafficPanel.svelte';
+  import { aisLostAfter, aisPositionState } from './ais-lifetime';
   import { defaultTrafficFilters, readTrafficFilters, type TrafficFilterSettings } from './traffic-filters';
   import { assessTrafficContacts, sortTrafficContacts, targetsFrom, TrafficAlertStability, trafficPresetNames, type Point, type TrafficContact, type TrafficOrder, type TrafficPreset } from './traffic';
   import SeaMap from './SeaMap.svelte';
@@ -162,6 +163,11 @@
   let status = $state('Connecting');
   let now = $state(Date.now());
   const targets = $derived(targetsFrom(traffic, now));
+  let lostTrafficClearedAt = $state(0);
+  const activeTargets = $derived(targets.filter(target => aisPositionState(target.time, now) !== 'lost'));
+  const lostTargets = $derived(targets.filter(target =>
+    aisPositionState(target.time, now) === 'lost' && target.time + aisLostAfter > lostTrafficClearedAt,
+  ).sort((a, b) => b.time - a.time));
   let expanded = $state(false);
   const fresh = (path: string) =>
     status === 'Connected' && now - (samples[path]?.time ?? 0) < 10000;
@@ -180,7 +186,7 @@
   const trafficAlertStability = new TrafficAlertStability();
   let assessedContacts = $state.raw<TrafficContact[]>([]);
   $effect(() => {
-    const contacts = assessTrafficContacts(targets, now, ownTrafficPosition, speed, courseRadians, trafficPreset);
+    const contacts = assessTrafficContacts(activeTargets, now, ownTrafficPosition, speed, courseRadians, trafficPreset);
     assessedContacts = trafficAlertStability.update(contacts, now, vessel, trafficPreset, speed);
   });
   const trafficContacts = $derived(sortTrafficContacts(assessedContacts, trafficOrder));
@@ -217,7 +223,10 @@
         trends = appendTrends(vessel === id ? trends : {}, values, Date.now());
         if (vessel !== id) soundings = [];
         const sample = values[positionPath];
-        if (vessel !== id) lastFix = undefined;
+        if (vessel !== id) {
+          lastFix = undefined;
+          lostTrafficClearedAt = 0;
+        }
         if (sample && (vessel !== id || sample !== samples[positionPath])) {
           const point = coordinates(sample.value);
           if (point) lastFix = { position: point, time: sample.time };
@@ -372,7 +381,7 @@
       {editor}
       {vectorMinutes}
       selectedContactId={showTraffic ? selected : undefined}
-      targets={page === 'Weather' && !weatherViews[mode].traffic ? [] : targets}
+      targets={page === 'Weather' && !weatherViews[mode].traffic ? [] : activeTargets}
       {trafficById}
       showRoute={page !== 'Weather' || weatherViews[mode].route}
       showWaypoints={page !== 'Weather' || weatherViews[mode].waypoints}
@@ -519,6 +528,8 @@
           }}
           bind:vectorMinutes
           contacts={trafficContacts}
+          lost={lostTargets}
+          onclearlost={() => (lostTrafficClearedAt = now)}
           filters={trafficFilters}
           onfilters={filters => {
             trafficFilters = filters;
@@ -582,7 +593,7 @@
         aria-pressed={showTraffic && !expanded}
         aria-label={trafficCounts.danger || trafficCounts.caution
           ? `Traffic, ${trafficCounts.danger} danger, ${trafficCounts.caution} caution`
-          : `Traffic, ${targets.length} reported`}
+          : `Traffic, ${activeTargets.length} reported`}
         onclick={() => {
           if (showTraffic && !expanded) openPage('Chart');
           else openTraffic();
@@ -592,7 +603,7 @@
         {#if trafficCounts.danger || trafficCounts.caution}
           <span class="traffic-count" data-assessment={trafficCounts.danger ? 'danger' : 'caution'}
           >{trafficCounts.danger + trafficCounts.caution}</span>
-        {:else}<span class="traffic-reported"> · {targets.length}</span>{/if}
+        {:else}<span class="traffic-reported"> · {activeTargets.length}</span>{/if}
       </button>
       <button class="quick-link" aria-label="More" aria-expanded={menu} onclick={toggleMore}>
         <Ellipsis size={20} aria-hidden="true" />More

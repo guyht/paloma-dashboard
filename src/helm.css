@@ -73,6 +73,7 @@ footer b {
   grid-template-columns: 1fr;
 }
 .chart {
+  container: helm-chart / size;
   position: relative;
   min-height: 0;
   background: #c7dfe6;
@@ -300,7 +301,7 @@ h3 {
 
   .workspace {
     grid-template-columns: 1fr;
-    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-rows: minmax(132px, 1fr) minmax(0, auto);
   }
   .workspace.expanded {
     grid-template-rows: 1fr;
@@ -859,6 +860,17 @@ header {
   min-height: 40px;
   font-size: 0.75rem;
   font-weight: bold;
+}
+@container helm-chart (max-height: 245px) {
+  .measure {
+    right: 62px;
+    bottom: 12px;
+  }
+}
+@container helm-chart (max-height: 155px) {
+  .maplibregl-ctrl-top-right { right: 52px; }
+  .center { right: 138px; bottom: 12px; }
+  .center, .measure { z-index: 2; }
 }
 .measure[aria-pressed='true'],
 .measure-result {

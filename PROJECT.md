@@ -1467,3 +1467,9 @@ All four saved-pack browser cases passed on desktop, both iPad orientations and 
 The helm requests the vessel instrument channels and the AIS fields it uses. Own navigation fields shared with AIS arrive through the vessel wildcard. Solar controller prefixes can vary. Reconnect establishes both subscriptions again.
 
 The four Chromium layouts verified the requests against the simulator. The installed Signal K package read live speed, reopened offline, and recovered the feed.
+
+### Iteration 247 · short-screen chart controls
+
+The portrait layout reserves enough room for the chart when the instrument panel grows. The compass, centre and measure controls reposition at short chart heights to keep their targets accessible.
+
+The 390×660 browser check measured control overlap and operated Measure. The phone also passed the day and night WCAG scans. The installed-package offline/reconnect rehearsal passed. [Screenshots](evidence/iteration-247/)

@@ -16,8 +16,6 @@
   $effect(() => {
     const update = () => {
       untrack(() => revision++);
-      opened = '';
-      preview = '';
     };
     map.on('move', update);
     map.on('resize', update);
@@ -69,7 +67,8 @@
       />
     </svg>
   {/each}
-  {#each clusters as group, i}
+  {#each clusters as group}
+    {@const key = JSON.stringify(group.routes.map((r) => [r.id, r.finish]))}
     {@const first = group.routes[0]}
     {@const multiple = group.routes.length > 1}
     {@const label = multiple
@@ -85,7 +84,7 @@
       onpointerenter={() => (preview = first.id)}
       onpointerleave={() => (preview = '')}
       onclick={() => {
-        if (multiple) opened = opened === String(i) ? '' : String(i);
+        if (multiple) opened = opened === key ? '' : key;
         else choose(first.id);
       }}
     >
@@ -93,7 +92,7 @@
           size={18}
         />{:else}<Play size={16} />{/if}
     </button>
-    {#if opened === String(i)}
+    {#if opened === key}
       <div
         class="choices"
         style:left={'clamp(6px,' + group.x + 'px - 100px,100% - 212px)'}
@@ -116,6 +115,7 @@
 
 <style>
   .pins {
+    z-index: 1;
     position: absolute;
     inset: 0;
     overflow: hidden;

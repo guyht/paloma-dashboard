@@ -226,6 +226,12 @@ export class RouteEditor {
     this.history = [...this.history.slice(-49), $state.snapshot(this.points)];
     this.points = next;
   }
+  removePoint(index = this.selected) {
+    if (this.busy || index < 0 || index >= this.points.length) return;
+    this.replace(this.points.filter((_, i) => i !== index));
+    this.selected = -1;
+    this.operation = 'append';
+  }
   reorderPoint(from: number, to: number) {
     if (
       this.busy ||

@@ -21,6 +21,7 @@ test('plot, edit and reload a route and waypoint via Signal K', async ({
   await plot(0.3, 0.4);
   await plot(0.55, 0.3);
   await plot(0.68, 0.28);
+  await page.getByText(/Point options/).click();
   await page.getByRole('button', { name: 'Move', exact: true }).click();
   await plot(0.6, 0.38);
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
@@ -55,6 +56,7 @@ test('plot, edit and reload a route and waypoint via Signal K', async ({
   await expect(redo).toBeDisabled();
   const lastPoint = page.getByRole('button', { name: /WP 3/ });
   const lastLeg = await lastPoint.locator('span').innerText();
+  await page.getByText('Route options',{exact:true}).click();
   await page.getByRole('button', { name: 'Reverse', exact: true }).click();
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(lastPoint.locator('span')).toHaveText(lastLeg);
@@ -360,13 +362,15 @@ test('select the nearest plotted waypoint before moving it', async ({
   // The first waypoint opens editing controls, resizing the portrait chart.
   const resized = (await chart.boundingBox())!;
   const firstY = Math.round(y + (resized.height - box.height) / 2);
-  await pick(x + (touch ? 14 : 0), firstY + (touch ? 9 : 0));
+  // Hit-test the actual overlay instead of requiring the canvas under it to receive the tap.
+  if(touch) await page.touchscreen.tap(resized.x+x+10, resized.y+firstY+8);
+  else await page.mouse.click(resized.x+x,resized.y+firstY);
   await expect(first).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: /^WP 3/ })).toHaveCount(0);
   const label = page.getByLabel('Selected route point', { exact: true });
   await expect(label).toHaveText('WP 1 · Start');
   const previousLeg = await second.textContent();
-  await page.getByRole('button', { name: 'Move', exact: true }).click();
+  await page.getByRole('button', { name: 'Move point', exact: true }).click();
   await pick(x, y + 45);
   await expect(second).not.toHaveText(previousLeg!);
   await first.scrollIntoViewIfNeeded();

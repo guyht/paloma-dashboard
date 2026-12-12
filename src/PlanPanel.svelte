@@ -24,6 +24,7 @@
     activeRoute,
     editor,
     speed = $bindable(),
+    onexit,
     onfit,
     onreview,
     onsnapmarks,
@@ -32,6 +33,7 @@
     activeRoute?: string;
     editor: RouteEditor;
     speed: number;
+    onexit: () => void;
     onfit: () => void;
     onreview: (id: string) => void;
     onsnapmarks: (marks: RouteSnapMark[]) => void;
@@ -80,6 +82,7 @@
     else if (dialog?.open) dialog.close();
   });
   let creating = $state(false);
+  let pointTools = $state(false);
   let search = $state(''),
     browsing = $state(false);
   const isActive = $derived(
@@ -113,6 +116,7 @@
     try {
       editor.load(id, resource);
       creating = !id;
+      pointTools = false;
       browsing = false;
       search = '';
       requestedGroup = 0;
@@ -173,7 +177,7 @@
   onMount(() => {
     for (const collection of collections) void loadCatalogue(collection);
   });
-  async function save(copy = false) {
+  async function save(copy = false, review = false) {
     try {
       if (editor.id && !copy) {
         editor.busy = true;
@@ -199,6 +203,7 @@
       const saved = await editor.save(copy);
       routes = { ...routes, [editor.id]: saved };
       message = 'Route saved';
+      if (review) onreview(editor.id);
     } catch (e) {
       report(e);
     } finally {
@@ -238,7 +243,12 @@
 </script>
 
 <aside class="plan-panel" aria-label="Route editor">
-  <h1 data-editor-id={editor.id}>Route planner</h1>
+  <div class="plan-actions title">
+    <h1 data-editor-id={editor.id}>Route planner</h1>
+    <button disabled={editor.busy} title="Back to chart · Esc" onclick={onexit}>
+      Done
+    </button>
+  </div>
   {#each collections as collection}
     {#if catalogueErrors[collection]}
       <p role="status">
@@ -268,6 +278,9 @@
       </button>
       <button onclick={() => replaceDraft(() => loadRoute(''))}>
         New route
+      </button>
+      <button disabled={!editor.points.length} onclick={onfit}>
+        Fit route
       </button>
     </div>
     {#if browsing}
@@ -314,18 +327,31 @@
       <button disabled={!editor.history.length} onclick={() => editor.undo()}>
         Undo
       </button>
+      <button disabled={!editor.future.length} onclick={() => editor.redo()}>
+        Redo
+      </button>
       <button
         disabled={isActive || editor.points.length < 2 || !editor.name.trim()}
         onclick={() => save()}
       >
         Save route
       </button>
+      {#if editor.points.length >= 2 && !isActive && (!editor.id || editor.dirty)}
+        <button
+          class="primary"
+          disabled={!editor.name.trim()}
+          onclick={() => save(false, true)}
+        >
+          Save &amp; go
+        </button>
+      {/if}
       {#if editor.id && !editor.dirty}<button
+          class="primary"
           onclick={() => onreview(editor.id)}
         >
           Review passage
         </button>{/if}
-      {#if editor.id}<button
+      {#if editor.id && (editor.dirty || isActive)}<button
           disabled={editor.points.length < 2 || !editor.name.trim()}
           onclick={() => save(true)}
         >
@@ -346,7 +372,9 @@
         ? 'Tap the new position or choose a saved waypoint'
         : editor.operation === 'insert'
           ? 'Tap to insert after the selected point'
-          : 'Tap water to add. Drag a number to move it or + to bend a leg.'}
+          : editor.points.length
+            ? 'Tap to add · Drag to move · Tap a number to delete'
+            : ''}
     </p>
     {#if editor.operation !== 'append'}<button
         onclick={() => (editor.operation = 'append')}
@@ -402,7 +430,10 @@
         <button
           class="target-row"
           aria-pressed={editor.selected === i}
-          onclick={() => (editor.selected = i)}
+          onclick={() => {
+            editor.selected = i;
+            pointTools = true;
+          }}
         >
           {#if i && legs[i - 1].nm > 0}
             <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24">
@@ -427,38 +458,38 @@
           </span>
         </button>
       </div>{/each}
-    {#if editor.selected >= 0}<div class="plan-actions">
-        <button
-          disabled={editor.selected === 0}
-          onclick={() =>
-            editor.reorderPoint(editor.selected, editor.selected - 1)}
-        >
-          Earlier in route
-        </button>
-        <button
-          disabled={editor.selected === editor.points.length - 1}
-          onclick={() =>
-            editor.reorderPoint(editor.selected, editor.selected + 1)}
-        >
-          Later in route
-        </button>
-        <button onclick={() => (editor.operation = 'move')}>Move</button><button
-          onclick={() => (editor.operation = 'insert')}
-        >
-          Insert after
-        </button><button
-          onclick={() => {
-            requestedGroup = activeGroup;
-            editor.replace(
-              editor.points.filter((_, i) => i !== editor.selected),
-            );
-            editor.selected = -1;
-            editor.operation = 'append';
-          }}
-        >
-          Remove point
-        </button>
-      </div>
+    {#if editor.selected >= 0}
+      <details bind:open={pointTools}>
+        <summary>Point options · WP {editor.selected + 1}</summary>
+        <div class="plan-actions">
+          <button
+            disabled={editor.selected === 0}
+            onclick={() =>
+              editor.reorderPoint(editor.selected, editor.selected - 1)}
+          >
+            Earlier in route
+          </button>
+          <button
+            disabled={editor.selected === editor.points.length - 1}
+            onclick={() =>
+              editor.reorderPoint(editor.selected, editor.selected + 1)}
+          >
+            Later in route
+          </button>
+          <button onclick={() => (editor.operation = 'move')}>
+            Move
+          </button><button onclick={() => (editor.operation = 'insert')}>
+            Insert after
+          </button><button
+            onclick={() => {
+              requestedGroup = activeGroup;
+              editor.removePoint();
+            }}
+          >
+            Remove point
+          </button>
+        </div>
+      </details>
       <details>
         <summary>Keep as saved waypoint</summary>
         <label>Waypoint name<input bind:value={waypointName} /></label><button
@@ -493,33 +524,34 @@
             </option>{/each}
         </select>
       </label>{/if}
-    <label>
-      Planning speed (kn)<input
-        type="number"
-        min=".1"
-        step=".1"
-        bind:value={speed}
-      />
-    </label>
+    <details>
+      <summary>Route options</summary>
+      <label>
+        Planning speed (kn)<input
+          type="number"
+          min=".1"
+          step=".1"
+          bind:value={speed}
+        />
+      </label>
+      <div class="plan-actions">
+        <button
+          disabled={editor.points.length < 2}
+          onclick={() => {
+            editor.replace([...editor.points].reverse());
+            if (editor.selected >= 0)
+              editor.selected = editor.points.length - 1 - editor.selected;
+            editor.operation = 'append';
+          }}
+        >
+          Reverse
+        </button>
+        <button disabled={editor.points.length < 2} onclick={downloadRoute}>
+          Export route GPX
+        </button>
+      </div>
+    </details>
     <div class="plan-actions">
-      <button disabled={!editor.points.length} onclick={onfit}>
-        Fit route
-      </button>
-
-      <button disabled={!editor.future.length} onclick={() => editor.redo()}>
-        Redo
-      </button>
-      <button
-        disabled={editor.points.length < 2}
-        onclick={() => {
-          editor.replace([...editor.points].reverse());
-          if (editor.selected >= 0)
-            editor.selected = editor.points.length - 1 - editor.selected;
-          editor.operation = 'append';
-        }}
-      >
-        Reverse
-      </button>
       <button
         disabled={!editor.dirty}
         onclick={() =>
@@ -529,14 +561,58 @@
       >
         Discard edits
       </button>
-      <button disabled={editor.points.length < 2} onclick={downloadRoute}>
-        Export route GPX
-      </button>
     </div>
   </fieldset>
 </aside>
 
 <style>
+  .title {
+    position: sticky;
+    top: -12px;
+    z-index: 1;
+    background: inherit;
+    padding-block: 5px;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+  .title h1 {
+    margin: 0;
+    font-size: 17px;
+  }
+  .plan-actions button {
+    font-size: 13px;
+    min-height: 44px;
+    padding-inline: 10px;
+    flex: 1 0 auto;
+  }
+  .title button {
+    flex: 0 0 auto;
+  }
+  .plan-actions button.primary {
+    background: #12665f;
+    color: white;
+    border-color: #12665f;
+    font-weight: bold;
+  }
+  .plan-actions button:disabled {
+    opacity: 0.5;
+  }
+  .plan-panel p {
+    margin: 8px 0;
+  }
+  .plan-panel p:empty {
+    display: none;
+  }
+  .plan-panel input {
+    min-width: 0;
+    width: 100%;
+  }
+  .plan-panel fieldset > label:first-of-type input {
+    font-size: 16px;
+    font-weight: 600;
+  }
+
   .results {
     max-height: 185px;
     overflow: auto;

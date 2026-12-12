@@ -189,6 +189,47 @@
     timelineOrigin = hours === 0 ? undefined : (timelineOrigin ?? Date.now());
     page = hours < 0 ? 'History' : 'Weather';
   }
+  function leaveRoute() {
+    if (editor.busy) return;
+    editor.operation = 'append';
+    editor.selected = -1;
+    if (!editor.dirty) editor.load();
+    openPage('Chart');
+  }
+  function routeKey(event: KeyboardEvent) {
+    if (
+      page !== 'Routes' ||
+      event.defaultPrevented ||
+      event.isComposing ||
+      editor.busy ||
+      menu ||
+      document.querySelector('dialog[open]')
+    )
+      return;
+    if (event.key === 'Escape') {
+      if (session.measuring || session.routePreview) return;
+      if (editor.operation !== 'append') editor.operation = 'append';
+      else leaveRoute();
+      return;
+    }
+    if (
+      reviewRoute ||
+      session.measuring ||
+      session.routePreview ||
+      (event.target instanceof HTMLElement &&
+        event.target.closest('input,textarea,select,[contenteditable]'))
+    )
+      return;
+    if (event.key === 'Delete' || event.key === 'Backspace') {
+      event.preventDefault();
+      if (!event.repeat) editor.removePoint();
+    }
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
+      event.preventDefault();
+      if (event.shiftKey) editor.redo();
+      else editor.undo();
+    }
+  }
   const editor = new RouteEditor();
   let planPanel = $state<ReturnType<typeof PlanPanel>>();
   async function planRoute(name: string, points: Point[]) {
@@ -390,6 +431,7 @@
   });
 </script>
 
+<svelte:window onkeydown={routeKey}/>
 <main class:night>
   <div>
     <header>
@@ -677,6 +719,7 @@
           }}
         />
       {:else if page === 'Routes'}<PlanPanel
+          onexit={leaveRoute}
           bind:this={planPanel}
           onreview={id => (reviewRoute = id)}
           {session} activeRoute={course?.id}

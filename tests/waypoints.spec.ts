@@ -30,6 +30,7 @@ test('persist waypoint details, export GPX, append and delete the selected mark'
   try {
     await page.goto('/');
     await page.getByRole('button', { name: 'Open Routes', exact: true }).click();
+    await page.getByText('Route options',{exact:true}).click();
     await page.getByLabel('Planning speed (kn)').fill('5');
     await open();
     const panel = page.getByLabel('Waypoint details', { exact: true });

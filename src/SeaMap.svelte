@@ -1614,6 +1614,10 @@
     <ChartHandles {map} route points={session.routePreview ?? editor.points} marks={snapMarks.map(m=>m.position)}
       onpreview={pts=>session.routePreview=pts}
       oncommit={(pts,i)=>{editor.replace(pts);editor.selected=i;editor.operation='append'}}
+      onaction={(action,i)=>{
+        if(action==='delete') editor.removePoint(i);
+        else {editor.selected=i;editor.operation=action}
+      }}
       onselect={i=>{editor.selected=i;editor.operation='append'}}/>
   {/if}
   {#if map && session.measuring && measuringPoints.length === 2}

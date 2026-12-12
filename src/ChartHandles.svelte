@@ -13,6 +13,7 @@
     onpreview,
     oncommit,
     onselect,
+    onaction,
   }: {
     map: Chart;
     points: Point[];
@@ -20,8 +21,39 @@
     route?: boolean;
     onpreview: (points?: Point[]) => void;
     oncommit: (points: Point[], index: number) => void;
+    onaction?: (action: 'move' | 'insert' | 'delete', index: number) => void;
     onselect: (index: number) => void;
   } = $props();
+  let menu = $state<HTMLDialogElement>()!;
+  let pointIndex = $state(0);
+  function selectPoint(i: number) {
+    onselect(i);
+    if (!route || !onaction || !coords[i]) return;
+    pointIndex = i;
+    const box = map.getContainer().getBoundingClientRect();
+    const { x, y } = coords[i];
+    menu.showModal();
+    const width = menu.offsetWidth,
+      height = menu.offsetHeight;
+    const right = box.left + x + width + 30 < window.innerWidth;
+    const below = !right && box.left + x < width + 30;
+    const left = box.left + x + (right ? 25 : below ? -width / 2 : -width - 25);
+    menu.style.left =
+      Math.max(6, Math.min(left, window.innerWidth - width - 6)) + 'px';
+    menu.style.top =
+      Math.max(
+        6,
+        Math.min(
+          box.top + y + (below ? 26 : -height / 2),
+          window.innerHeight - height - 6,
+        ),
+      ) + 'px';
+  }
+  function act(action: 'move' | 'insert' | 'delete') {
+    menu.close();
+    map.getCanvas().focus({ preventScroll: true });
+    onaction?.(action, pointIndex);
+  }
   let version = $state(0);
   $effect(() => {
     const update = () => untrack(() => version++);
@@ -47,6 +79,9 @@
     initial: Point[];
   }>();
   let proposed = $state.raw<Point[]>();
+  // Open menus on click, after touch release. Otherwise the same tap can
+  // activate whichever dialog action appears underneath the finger.
+  let suppressClick = false;
   let frame = 0;
   function begin(
     e: PointerEvent & { currentTarget: HTMLButtonElement },
@@ -54,6 +89,7 @@
     insert = false,
   ) {
     if (!e.isPrimary || e.button !== 0 || drag) return;
+    suppressClick = false;
     e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
     drag = {
@@ -108,9 +144,10 @@
     const { index, insert } = drag;
     const next = proposed;
     cancel();
+    suppressClick = !!next;
     if (next) oncommit(next, index);
     else if (insert) insertMid(index);
-    else onselect(index);
+    else if (!route) onselect(index);
   }
   function insertMid(i: number) {
     const a = coords[i - 1],
@@ -125,9 +162,36 @@
 
 <svelte:window
   onkeydown={(e) => {
-    if (e.key === 'Escape' && drag) cancel();
+    if (e.key === 'Escape' && drag) {
+      e.preventDefault();
+      cancel();
+    }
   }}
 />
+{#if route}
+  <dialog
+    bind:this={menu}
+    aria-label="Route point actions"
+    onpointerdown={(e) => {
+      if (e.target === menu) menu.close();
+    }}
+    onkeydown={(e) => {
+      if (['Delete', 'Backspace'].includes(e.key)) {
+        e.preventDefault();
+        e.stopPropagation();
+        act('delete');
+      }
+    }}
+  >
+    <div>
+      <strong>WP {pointIndex + 1}</strong>
+      <button onclick={() => act('move')}>Move point</button>
+      <button onclick={() => act('insert')}>Insert point after</button>
+      <button class="delete" onclick={() => act('delete')}>Delete point</button>
+      <button onclick={() => menu.close()}>Close</button>
+    </div>
+  </dialog>
+{/if}
 <div class="handles" class:route>
   {#each coords as xy, i}
     <button
@@ -137,12 +201,20 @@
         : 'Measurement ' + (i ? 'B' : 'A')}
       style:left={xy.x + 'px'}
       style:top={xy.y + 'px'}
+      oncontextmenu={(e) => {
+        if (route) {
+          e.preventDefault();
+          suppressClick = true;
+          cancel();
+          selectPoint(i);
+        }
+      }}
       onpointerdown={(e) => begin(e, i)}
       onpointermove={move}
       onpointerup={end}
       onlostpointercapture={cancel}
       onclick={(e) => {
-        if (!e.detail) onselect(i);
+        if (!e.detail || (route && !suppressClick)) selectPoint(i);
       }}
     >
       {route ? i + 1 : i ? 'B' : 'A'}
@@ -180,6 +252,44 @@
 </div>
 
 <style>
+  dialog {
+    margin: 0;
+    padding: 0;
+    position: fixed;
+    inset: auto;
+    border: 1px solid #53656a;
+    border-radius: 12px;
+    background: #0d1c22;
+    color: white;
+    box-shadow: 0 6px 25px #0004;
+  }
+  dialog::backdrop {
+    background: #0c253015;
+  }
+  dialog div {
+    display: grid;
+    width: 202px;
+    padding: 6px;
+  }
+  dialog strong {
+    padding: 7px 12px;
+    color: #8ee4cf;
+  }
+  dialog button {
+    min-height: 44px;
+    text-align: left;
+    padding: 8px 12px;
+    background: transparent;
+    color: white;
+    border: 0;
+    border-top: 1px solid #304147;
+  }
+  dialog button:hover {
+    background: #274049;
+  }
+  dialog .delete {
+    color: #ff9f8c;
+  }
   .handles {
     position: absolute;
     inset: 0;
@@ -190,14 +300,14 @@
   .route {
     --ink: #bf3566;
   }
-  button,
+  .handles button,
   span {
     position: absolute;
     transform: translate(-50%, -50%);
     font: bold 13px var(--font-mono);
     white-space: nowrap;
   }
-  button {
+  .handles button {
     pointer-events: auto;
     touch-action: none;
     cursor: grab;

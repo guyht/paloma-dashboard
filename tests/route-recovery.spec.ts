@@ -33,6 +33,7 @@ test('save a recovered edit independently of its source route', async ({
   await chooseRoute(page,id);
   const copyName = 'Revised ' + id;
   await name.fill(copyName);
+  await page.getByText('Route options',{exact:true}).click();
   await page.getByRole('button', { name: 'Reverse' }).click();
   const stop = page.getByRole('button', { name: /^WP 2/ });
   await stop.click();

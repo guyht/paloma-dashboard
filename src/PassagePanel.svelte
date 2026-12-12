@@ -260,6 +260,27 @@
   {#if id && id === preferredRoute && draftChanged}<p>
       Comparing the saved route. You have unsaved edits.
     </p>{/if}
+  <div class="plan-actions">
+  {#if id}<button
+      disabled={activating || editorBusy || !editablePoints}
+      onclick={() => onedit(id, routes[id])}
+    >
+      Edit route
+    </button>
+    {#if selectedRouteActive}
+      <p>Route active</p>
+      {#if stopRequested}
+        <button disabled={activating} onclick={() => changeCourse(true)}>Confirm stop route</button>
+        <button disabled={activating} onclick={() => (stopRequested = false)}>Keep following</button>
+      {:else}
+        <button disabled={activating} onclick={() => { activation = ''; stopRequested = true; }}>Stop following route</button>
+      {/if}
+    {:else}
+      <button class="start-course" disabled={activating || !points.length} onclick={() => changeCourse()}>Activate route</button>
+    {/if}
+    <div role="status" class="course-status">{activation}</div>
+  {/if}
+  </div>
   <label>
     Boat speed (kn)<input type="number" min=".1" step=".1" bind:value={speed} />
   </label>
@@ -388,28 +409,10 @@
   <span role="status">
     {[error, forecastError].filter(Boolean).join(' · ')}
   </span>
-  {#if id}<button
-      disabled={activating || editorBusy || !editablePoints}
-      onclick={() => onedit(id, routes[id])}
-    >
-      Edit route
-    </button>
-    {#if selectedRouteActive}
-      <p>Route active</p>
-      {#if stopRequested}
-        <button disabled={activating} onclick={() => changeCourse(true)}>Confirm stop route</button>
-        <button disabled={activating} onclick={() => (stopRequested = false)}>Keep following</button>
-      {:else}
-        <button disabled={activating} onclick={() => { activation = ''; stopRequested = true; }}>Stop following route</button>
-      {/if}
-    {:else}
-      <button disabled={activating || !points.length} onclick={() => changeCourse()}>Activate route</button>
-    {/if}
-    <div role="status" class="course-status">{activation}</div>
-  {/if}
 </aside>
 
 <style>
+  .plan-actions button.start-course {background:#12665f;color:white;font-weight:bold;padding:10px 16px}
   .course-status:not(:empty) { margin-top: 0.6rem; }
   .passage-summary {
     display: grid;

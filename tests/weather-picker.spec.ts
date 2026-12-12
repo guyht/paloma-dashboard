@@ -102,3 +102,33 @@ test('missing radar never leaves forecast shading beneath an observation label',
   await expect(point).toBeVisible();
   await expect(legend).toBeVisible();
 });
+
+test('change layer from full chart when the swell forecast runs out', async ({
+  page,
+}, info) => {
+  await page.route('**/weather/manifest.json', async (route) => {
+    const manifest = await (await route.fetch()).json();
+    manifest.layers.swell.frames = manifest.layers.swell.frames.slice(0, 1);
+    await route.fulfill({ json: manifest });
+  });
+  await page.goto('/');
+  await waitForChart(page);
+  const click = (name: string) =>
+    page.getByRole('button', { name, exact: true }).click();
+  await click('Pages');
+  await click('Weather');
+  await click('Full chart');
+  const axis = page.getByLabel('Viewing time', { exact: true });
+  await axis.fill('6');
+  const menu = page.getByLabel('Map layer');
+  await menu.selectOption('swell');
+  await expect(page.getByLabel('Weather field legend')).toHaveCount(0);
+  await expect(page.getByLabel('Weather layer selection')).toContainText(
+    'No forecast for this time',
+  );
+  await captureChart(page, 'layer-gap-' + info.project.name);
+  await menu.selectOption('wind');
+  await expect(page.getByLabel('Weather field legend')).toBeVisible();
+  await expect(menu).toHaveValue('wind');
+  await expect(axis).toHaveValue('6');
+});

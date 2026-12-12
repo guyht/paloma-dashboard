@@ -80,7 +80,7 @@
     cursor,
     overlay,
     weather,
-    availableFields,
+    fieldMenu,
     onfield,
     showObservations,
     oncoast,
@@ -129,7 +129,7 @@
     cursor: number;
     overlay: Overlay | null;
     weather: boolean;
-    availableFields?: Field[];
+    fieldMenu?: { field: Field; options: Field[]; status: string };
     onfield: (field: Field) => void;
     showObservations: boolean;
     oncoast: (coast: WeatherCoast) => void;
@@ -1622,35 +1622,39 @@
       </div>
     </div>
   {/if}
-  {#if overlay}
-    <div class="field-legend weather-legend" aria-label="Weather field legend">
-      {#if availableFields && availableFields.length > 1}
-        <select aria-label="Map layer" value={overlay.field}
+  {#if overlay || fieldMenu}
+    <div class="field-legend weather-legend" aria-label={overlay ? 'Weather field legend' : 'Weather layer selection'}>
+      {#if fieldMenu && fieldMenu.options.length > 1}
+        <select aria-label="Map layer" value={fieldMenu.field}
           onchange={event => onfield(event.currentTarget.value as Field)}>
-          {#each availableFields as key}
+          {#each fieldMenu.options as key}
             <option value={key}>{key === 'radar' ? 'Observed radar' : fieldNames[key]} · {fields[key]}</option>
           {/each}
         </select>
-      {:else}
+      {:else if overlay}
         <strong>{overlay.field === 'radar' ? 'Observed radar' : fieldNames[overlay.field].toLowerCase()} · {fields[overlay.field]}</strong>
       {/if}
-      {#if overlay.archivedSource}<small>{overlay.field === 'radar' ? 'Archived radar' : 'Archived forecast'} · {overlay.archivedSource}</small>{/if}
-      {#if areaForecast && overlay.forecastCellDegrees}
-        <small>Area forecast · {overlay.forecastCellDegrees.map(size => Number(size.toPrecision(2))).join(' × ')}° grid</small>
-      {:else}
-        <div class="legend-ramp" style:background={fieldGradient(overlay.field)}></div>
-        <div class="legend-limits">
-          {#each scaleLabels(overlay.field) as label}<span>{label}</span>{/each}
-        </div>
-      {/if}
-      <small>
-        {overlay.field === 'radar' ? 'Observed' : 'Valid'} · {weatherTime(overlay.valid)}{overlay.cached ? ' · Cached frame' : ''}
-      </small>
-      {#if overlay.field !== 'radar'}
-        {@const issueTime = weatherTime(overlay.run)}
-        <small class:downloadTime={overlay.retrieved && !overlay.stale}>
-          {overlay.retrieved ? 'Fetched · ' + weatherTime(overlay.retrieved) : issueTime ? 'Issued · ' + issueTime : 'Issue time unknown'}{overlay.stale ? ' · Stale run' : ''}
+      {#if overlay}
+        {#if overlay.archivedSource}<small>{overlay.field === 'radar' ? 'Archived radar' : 'Archived forecast'} · {overlay.archivedSource}</small>{/if}
+        {#if areaForecast && overlay.forecastCellDegrees}
+          <small>Area forecast · {overlay.forecastCellDegrees.map(size => Number(size.toPrecision(2))).join(' × ')}° grid</small>
+        {:else}
+          <div class="legend-ramp" style:background={fieldGradient(overlay.field)}></div>
+          <div class="legend-limits">
+            {#each scaleLabels(overlay.field) as label}<span>{label}</span>{/each}
+          </div>
+        {/if}
+        <small>
+          {overlay.field === 'radar' ? 'Observed' : 'Valid'} · {weatherTime(overlay.valid)}{overlay.cached ? ' · Cached frame' : ''}
         </small>
+        {#if overlay.field !== 'radar'}
+          {@const issueTime = weatherTime(overlay.run)}
+          <small class:downloadTime={overlay.retrieved && !overlay.stale}>
+            {overlay.retrieved ? 'Fetched · ' + weatherTime(overlay.retrieved) : issueTime ? 'Issued · ' + issueTime : 'Issue time unknown'}{overlay.stale ? ' · Stale run' : ''}
+          </small>
+        {/if}
+      {:else if fieldMenu}
+        <small role="status">{fieldMenu.status}</small>
       {/if}
     </div>
   {/if}

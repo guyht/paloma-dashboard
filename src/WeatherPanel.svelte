@@ -166,9 +166,6 @@
   export function lightningLayer() {
     return manifest?.lightning;
   }
-  export function availableFields(): Field[] {
-    return savedPack ? [] : fieldGroups.flatMap(group => [...group.options]).filter(key => manifest?.layers[key]);
-  }
   export function activeField() {
     return field;
   }
@@ -189,6 +186,15 @@
           : !coversForecastTime(layer, instant ?? now)),
     ),
     valid = $derived(layer?.frames[index]?.valid);
+  const coverageMessage = $derived(
+    field !== 'radar' ? 'No forecast for this time' :
+      instant === undefined ? 'No recent radar scan' : 'Radar observations are available at Now',
+  );
+  export function fieldMenu() {
+    if (!manifest || savedPack || report) return;
+    const options = fieldGroups.flatMap(group => [...group.options]).filter(key => manifest?.layers[key]);
+    return { field, options, status: beyond ? coverageMessage : error || 'Loading layer…' };
+  }
   const issueTime = $derived(weatherTime(layer?.run));
   const age = $derived(forecastAge(layer?.run, now));
   const stale = $derived(
@@ -466,11 +472,7 @@
     </select>
   </label>
   {#if beyond}<p role="status">
-      {field === 'radar'
-        ? instant === undefined
-          ? 'No recent radar scan'
-          : 'Radar observations are available at Now'
-        : 'No forecast for this time'}
+      {coverageMessage}
     </p>
     {#if field !== 'radar'}<p>
         Forecast window · {weatherTime(layer.frames[0].valid)} – {weatherTime(

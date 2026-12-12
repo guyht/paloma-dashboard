@@ -37,7 +37,7 @@
   import type { Watch } from './anchor';
   import { swingFeatures, type SwingHistory } from './anchor-swing';
   import type { GeoJSONSource, PaddingOptions } from 'maplibre-gl';
-  import { discoverCharts, type ObservationTiles, type RasterChart } from './charts';
+  import { chartPair, discoverCharts, type ObservationTiles, type RasterChart } from './charts';
   import { Anchor, Crosshair, Layers, Navigation2 } from '@lucide/svelte';
   import coastline from 'world-atlas/land-10m.json?url';
   import { feature } from 'topojson-client';
@@ -345,7 +345,12 @@
     if (coastReady && satellite && map?.getLayer('satellite'))
       map.setPaintProperty('satellite', 'raster-opacity', satelliteOpacity);
   });
-  function selectChart(chart?: RasterChart) {
+  const pair = $derived(chartPair(charts));
+  const preferenceKey = 'paloma-chart:' + location.pathname;
+  function selectChart(chart?: RasterChart, remember = true) {
+    if (remember) {
+      try { localStorage.setItem(preferenceKey, chart?.id ?? ''); } catch {}
+    }
     if (!map) return;
     if (map.getLayer('local-chart')) map.removeLayer('local-chart');
     if (map.getSource('local-chart')) map.removeSource('local-chart');
@@ -661,7 +666,13 @@
             catalogueStatus = charts.length
               ? 'Local raster charts'
               : 'No local raster charts';
-            if (charts.length === 1) selectChart(charts[0]);
+            let saved: string | null = null;
+            try { saved = localStorage.getItem(preferenceKey); } catch {}
+            if (saved !== '') {
+              const last = charts.find(c => c.id === saved);
+              selectChart(last ?? pair.sonar ?? (charts.length === 1 ? charts[0] : undefined), false);
+              if (saved && !last) error = 'Saved chart unavailable · choose a chart';
+            }
           } catch {
             if (!abort.signal.aborted)
               catalogueStatus = 'Chart catalogue unavailable';
@@ -1397,6 +1408,12 @@
       </span>
       <span class="visually-hidden">Chart sources</span>
     </button>
+    {#if pair.sonar && pair.satellite}
+      <div class="chart-switch">
+        <button aria-pressed={selected?.id === pair.sonar.id} onclick={() => selectChart(pair.sonar)}>Sonar</button>
+        <button aria-pressed={selected?.id === pair.satellite.id} onclick={() => selectChart(pair.satellite)}>Satellite</button>
+      </div>
+    {/if}
     {#if showSwing}<small class="swing-legend">Observed swing</small>{/if}
     {#if ringCenter}<small class="observation-caption">AIS range rings · {rangeRadii.join(' / ')} nm</small>{/if}
     {#each visibleObservations as tiles (tiles.id)}
@@ -1580,4 +1597,8 @@
     }
     .planning .chart-source {min-width:44px;justify-content:center}
   }
+
+  .chart-switch {display:flex;gap:3px;padding:4px}
+  .chart-switch button {background:transparent;color:inherit;min-height:44px;border:none;border-radius:5px;flex:1;padding:0 10px}
+  .chart-switch button[aria-pressed=true] {color:white;background:#13665f}
 </style>

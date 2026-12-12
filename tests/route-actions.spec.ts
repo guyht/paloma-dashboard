@@ -81,16 +81,21 @@ test('switch routes from a shared flag when recentering on the boat', async ({
   );
   await page.goto('/');
   await waitForChart(page);
-  await page.getByRole('button', { name: 'Open Routes' }).click();
+  const chart = page.getByRole('button', { name: 'Open Chart', exact: true });
+  await expect(chart).toHaveAttribute('aria-current', 'page');
   const name = page.getByLabel('Route name', { exact: true });
   const flag = page
     .getByRole('button', { name: '2 routes here', exact: true })
     .first();
+  await expect(flag).toBeVisible();
+  await captureChart(page, 'saved-routes-' + info.project.name);
   await flag.click();
   await page
     .getByRole('button', { name: 'North channel', exact: true })
     .click();
   await expect(name).toHaveValue('North channel');
+  await expect(chart).toHaveAttribute('aria-current', 'page');
+  await captureChart(page, 'edit-on-chart-' + info.project.name);
   await page.getByRole('button', { name: 'Find route', exact: true }).click();
   await flag.click();
   const canvas = page.locator('.canvas');
@@ -105,4 +110,69 @@ test('switch routes from a shared flag when recentering on the boat', async ({
     .getByRole('button', { name: 'South channel', exact: true })
     .click();
   await expect(name).toHaveValue('South channel');
+});
+
+test('tap a saved leg on Chart and return without starting navigation', async ({
+  page,
+}, info) => {
+  await page.route('**/signalk/v2/api/resources/routes', (route) =>
+    route.fulfill({
+      json: {
+        crossing: {
+          name: 'Across the bay',
+          feature: {
+            type: 'Feature',
+            properties: {},
+            geometry: {
+              type: 'LineString',
+              coordinates: [
+                [-80.08, 9.29],
+                [-79.74, 9.29],
+              ],
+            },
+          },
+        },
+      },
+    }),
+  );
+  const writes: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'PUT') writes.push(request.url());
+  });
+  await page.goto('/');
+  await waitForChart(page);
+  const start = page.getByRole('button', { name: 'Start · Across the bay' });
+  const finish = page.getByRole('button', { name: 'Finish · Across the bay' });
+  await expect(start).toBeVisible();
+  await expect(finish).toBeVisible();
+  const canvas = page.locator('.canvas');
+  const zoom = async () => (await canvas.getAttribute('data-view'))?.split(',')[2];
+  const before = await zoom();
+  const a = (await start.boundingBox())!;
+  const b = (await finish.boundingBox())!;
+  const x = a.x + a.width / 2 + (b.x - a.x) * 0.35;
+  const y = a.y + a.height / 2;
+  if (info.project.use.hasTouch) await page.touchscreen.tap(x, y);
+  else await page.mouse.click(x, y);
+  await expect(page.getByLabel('Route name', { exact: true })).toHaveValue(
+    'Across the bay',
+  );
+  await page.getByRole('button', { name: 'Review passage' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Activate route' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(start).toBeVisible();
+  await expect.poll(zoom).toBe(before);
+  const sources = page.locator('.chart-source');
+  await sources.click();
+  const layer = page.getByRole('checkbox', { name: 'Saved routes' });
+  await layer.uncheck();
+  await sources.click();
+  await expect(start).toHaveCount(0);
+  await sources.click();
+  await layer.check();
+  await sources.click();
+  await expect(start).toBeVisible();
+  expect(writes).toEqual([]);
 });

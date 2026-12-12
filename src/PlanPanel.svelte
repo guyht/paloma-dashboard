@@ -38,7 +38,7 @@
     onreview: (id: string) => void;
     onsnapmarks: (marks: RouteSnapMark[]) => void;
   } = $props();
-  let routes = $state.raw<Record<string, Resource>>({}),
+  let routes = $derived(session.catalogue),
     waypoints = $state.raw<Record<string, Resource>>({});
   let catalogueErrors = $state({ routes: '', waypoints: '' });
   let message = $state(''),
@@ -93,23 +93,19 @@
       (r.name || id).toLowerCase().includes(search.trim().toLowerCase()),
     ),
   );
-  const choices = $derived(
-    matches.flatMap(([id, resource]) => {
-      const points = routeCoordinates(resource);
-      const name = resource.name || id;
-      return points?.length ? [{ id, name, points }] : [];
-    }),
-  );
+  const choices = $derived(session.savedRoutes.filter(route =>
+    route.name.toLowerCase().includes(search.trim().toLowerCase()),
+  ));
   $effect(() => {
-    session.routes =
+    session.routeSearch =
       browsing || (!creating && !editor.points.length && !editor.dirty)
         ? choices
         : [];
     return () => {
-      session.routes = [];
+      session.routeSearch = [];
     };
   });
-  export function choose(id: string) {
+  function choose(id: string) {
     openRoute(id, routes[id]);
   }
   function loadRoute(id: string, resource?: Resource) {
@@ -165,10 +161,8 @@
   async function loadCatalogue(collection: 'routes' | 'waypoints') {
     catalogueErrors[collection] = '';
     try {
-      const loaded = await listResources(collection);
-      // Include local saves confirmed while this request was in flight.
-      if (collection === 'routes') routes = { ...loaded, ...routes };
-      else waypoints = { ...loaded, ...waypoints };
+      if (collection === 'routes') await session.refreshRoutes();
+      else waypoints = { ...await listResources(collection), ...waypoints };
     } catch {
       catalogueErrors[collection] = 'Could not load saved ' + collection + '.';
     }
@@ -201,7 +195,7 @@
           );
       }
       const saved = await editor.save(copy);
-      routes = { ...routes, [editor.id]: saved };
+      session.rememberRoute(editor.id, saved);
       message = 'Route saved';
       if (review) onreview(editor.id);
     } catch (e) {

@@ -8,7 +8,8 @@
     map,
     choices,
     choose,
-  }: { map: Chart; choices: RouteChoice[]; choose: (id: string) => void } =
+    compact = false,
+  }: { compact?: boolean; map: Chart; choices: RouteChoice[]; choose: (id: string) => void } =
     $props();
   let revision = $state(0),
     opened = $state(''),
@@ -29,7 +30,8 @@
     const centre = map.getCenter().lng;
     return choices.map((route) => ({
       ...route,
-      xy: route.points.map(([lon, lat]) =>
+      xy: (route.id === preview ? route.points :
+        [route.points[0], route.points[route.points.length - 1]]).map(([lon, lat]) =>
         map.project([nearLongitude(lon, centre), lat]),
       ),
     }));
@@ -56,7 +58,7 @@
   });
 </script>
 
-<div class="pins">
+<div class="pins" class:compact>
   {#each projected.filter((r) => r.id === preview) as route}
     <svg aria-hidden="true" width="100%" height="100%">
       <polyline
@@ -138,6 +140,15 @@
     background: #136b69;
     color: white;
     box-shadow: 0 2px 5px #15283755;
+  }
+  .compact .flag {
+    transform: translate(-50%, -50%) scale(.72);
+    border-width: 2px;
+  }
+  .compact .flag::after {
+    content: '';
+    position: absolute;
+    inset: -10px;
   }
   .end,
   .flag:hover {

@@ -66,6 +66,18 @@ export function installChartLayers(chart: Map) {
       'line-dasharray': [3, 2],
     },
   });
+  addCollection('saved-routes');
+  chart.addLayer({
+    id: 'saved-routes',
+    type: 'line',
+    source: 'saved-routes',
+    paint: {
+      'line-color': '#a73166',
+      'line-opacity': 0.72,
+      'line-width': 2.5,
+      'line-dasharray': [3, 2],
+    },
+  });
   addCollection('route');
   chart.addLayer({
     id: 'route-line',

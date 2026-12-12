@@ -68,6 +68,7 @@
     swingHistory,
     anchorMode,
     onroutepick,
+    routeLayer,
     planning,
     reviewPoints,
     snapMarks,
@@ -115,6 +116,7 @@
     outsideBy?: number;
     swingHistory?: SwingHistory;
     anchorMode: boolean;
+    routeLayer: boolean;
     onroutepick:(id:string)=>void;
     planning: boolean;
     reviewPoints?: Point[];
@@ -245,6 +247,25 @@
   $effect(() => {
     if (!map || !coastReady) return;
     map.getSource<GeoJSONSource>('traffic-range-rings')?.setData(trafficRangeRings(ringCenter, rangeRadii));
+  });
+  const saved = $derived(routeLayer && session.showSaved && !session.measuring
+    ? session.savedRoutes : []);
+  $effect(() => {
+    if (!map || !coastReady) return;
+    map.getSource<GeoJSONSource>('saved-routes')?.setData({
+      type: 'FeatureCollection',
+      features: saved.flatMap(({ id, points }) => {
+        const legs: GeoJSON.Feature<GeoJSON.LineString>[] = [];
+        for (let i = 1; i < points.length; i++) {
+          const start = points[i - 1], [lon, lat] = points[i];
+          legs.push({
+            type: 'Feature', properties: { id, index: i },
+            geometry: { type: 'LineString', coordinates: [start, [nearLongitude(lon, start[0]), lat]] },
+          });
+        }
+        return legs;
+      }),
+    });
   });
   let inspected = $state<string>();
   const canInspect = $derived(!planning && !weather && !session.measuring && !browseTracks && !onmarkpick && chartTrafficEnabled);
@@ -645,6 +666,31 @@
           onpick([event.lngLat.wrap().lng, event.lngLat.lat]);
           return;
         }
+        if (saved.length && chart.getLayer('saved-routes')) {
+          const { x, y } = event.point;
+          const radius = matchMedia('(pointer: coarse)').matches ? 12 : 6;
+          const hits = chart.queryRenderedFeatures(
+            [[x-radius,y-radius],[x+radius,y+radius]], { layers: ['saved-routes'] },
+          );
+          let nearest: string | undefined;
+          let best = radius;
+          for (const { properties: { id, index } } of hits) {
+            const points = saved.find(route => route.id === id)?.points;
+            const start = points?.[index - 1], end = points?.[index];
+            if (!start || !end) continue;
+            const lon = nearLongitude(start[0], event.lngLat.lng);
+            const distance = distanceToLeg(event.point,
+              chart.project([lon, start[1]]),
+              chart.project([nearLongitude(end[0], lon), end[1]]),
+            );
+            if (distance < best) {
+              best = distance;
+              nearest = id;
+            }
+          }
+          if (nearest) onroutepick(nearest);
+          return;
+        }
         if (!planning || editor.busy) return;
         if (editor.operation === 'append' && chart.getLayer('route-points')) {
           const { x, y } = event.point;
@@ -751,9 +797,9 @@
       error = 'Map renderer unavailable';
     }
   });
-  const reviewing = $derived(reviewPoints !== undefined);
+  const routing = $derived(planning || reviewPoints !== undefined);
   $effect(() => {
-    if (!map || !coastReady || !reviewing) return;
+    if (!map || !coastReady || !routing || secondary) return;
     const chart = map;
     const previous = {
       center: chart.getCenter(),
@@ -1510,6 +1556,9 @@
             <input type="checkbox" checked={chartTrafficEnabled}
               onchange={event => setChartTraffic(event.currentTarget.checked)} /> AIS contacts on chart
           </label>
+          {#if routeLayer}
+            <label><input type="checkbox" bind:checked={session.showSaved} /> Saved routes</label>
+          {/if}
           <label><input type="checkbox" bind:checked={rangeRingsEnabled} /> AIS range rings</label>
         {/if}
         {#each observations as tiles (tiles.id)}
@@ -1611,9 +1660,12 @@
   >
     Measure
   </button>
+  {#if map && saved.length && !inspected && !chooser}
+    <RoutePins {map} choices={saved} choose={onroutepick} compact />
+  {/if}
   {#if map && planning && !session.measuring && !editor.busy}
-    {#if session.routes.length}
-      <RoutePins {map} choices={session.routes} choose={onroutepick}/>
+    {#if session.routeSearch.length}
+      <RoutePins {map} choices={session.routeSearch} choose={onroutepick}/>
     {/if}
     <ChartHandles {map} route points={session.routePreview ?? editor.points} marks={snapMarks.map(m=>m.position)}
       onpreview={pts=>session.routePreview=pts}

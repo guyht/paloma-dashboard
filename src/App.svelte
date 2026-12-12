@@ -64,7 +64,6 @@
     'Boat',
     'Weather',
     'Tides',
-    'Routes',
     'Waypoints',
     'Chart notes',
     'History',
@@ -81,9 +80,10 @@
   const session = new ChartSession();
   const maps = $state<ReturnType<typeof SeaMap>[]>([]);
   const seaMap = $derived(maps[0]);
+  let routing = $state(false);
   let expanded = $state(false);
   let splitRatio = $state(50);
-  const comparison = $derived(session.split && expanded && page === 'Chart');
+  const comparison = $derived(session.split && expanded && page === 'Chart' && !routing);
   let notePanel = $state<ReturnType<typeof NotesPanel>>();
   let waypointPanel = $state<ReturnType<typeof WaypointPanel>>();
   async function actAt(action: ChartAction, point: Point) {
@@ -92,7 +92,7 @@
       if (editor.busy) return;
       editor.operation = 'append';
       editor.place(point);
-      openPage('Routes');
+      openRouting();
     } else if (action === 'Weather here') {
       picked = point;
       openPage('Weather');
@@ -178,7 +178,8 @@
     page = destination;
     menu = false;
     showTraffic = false;
-    expanded = expanded && destination === 'Routes';
+    expanded = false;
+    routing = false;
   }
   function scrub(hours: number) {
     if (hours < 0 && (page === 'Weather' || selectedInstant === undefined)) {
@@ -189,16 +190,35 @@
     timelineOrigin = hours === 0 ? undefined : (timelineOrigin ?? Date.now());
     page = hours < 0 ? 'History' : 'Weather';
   }
+  // Keep the chart usable when Signal K resources are unavailable.
+  // The editor reports catalogue errors and offers a retry.
+  onMount(() => { void session.refreshRoutes().catch(() => {}); });
+  function openRouting() {
+    const full = expanded && page === 'Chart';
+    openPage('Chart');
+    expanded = full;
+    routing = true;
+  }
+  async function pickRoute(id: string) {
+    const resource = session.catalogue[id];
+    if (!resource || editor.busy) return;
+    if (!routing) {
+      openRouting();
+      await tick();
+    }
+    planPanel?.openRoute(id, resource);
+  }
   function leaveRoute() {
     if (editor.busy) return;
     editor.operation = 'append';
     editor.selected = -1;
     if (!editor.dirty) editor.load();
-    openPage('Chart');
+    reviewRoute = undefined;
+    routing = false;
   }
   function routeKey(event: KeyboardEvent) {
     if (
-      page !== 'Routes' ||
+      !routing ||
       event.defaultPrevented ||
       event.isComposing ||
       editor.busy ||
@@ -233,7 +253,7 @@
   const editor = new RouteEditor();
   let planPanel = $state<ReturnType<typeof PlanPanel>>();
   async function planRoute(name: string, points: Point[]) {
-    openPage('Routes');
+    openRouting();
     await tick();
     planPanel?.startRouteDraft(name, points);
   }
@@ -523,18 +543,18 @@
     <BoatDashboard {now} {vessel} />
   </div>
   {:else}
-  <div role="group" class="workspace" class:routing={page === "Routes"} class:timed={page === "Weather" || page === "History"} class:expanded onpointerdown={deckDown} onpointerup={deckUp} onpointercancel={() => (swipe = null)}>
+  <div role="group" class="workspace" class:routing={routing} class:timed={page === "Weather" || page === "History"} class:expanded onpointerdown={deckDown} onpointerup={deckUp} onpointercancel={() => (swipe = null)}>
     <div class="map-deck" class:comparison style:--ratio={splitRatio+'%'}>
     {#each comparison ? [0,1] : [0] as pane (pane)}
     <SeaMap
       bind:this={maps[pane]}
       {session} {comparison} secondary={pane===1}
       onsplit={(enabled)=>{session.split=enabled; expanded=true}}
-      oncontextaction={page === 'Chart' ? actAt : undefined}
+      oncontextaction={page === 'Chart' && !routing ? actAt : undefined}
       onmarkpick={page === 'Waypoints' || page === 'Chart notes'
         ? pickWaypoint
         : undefined}
-      annotations={page === 'Chart' || page === 'Chart notes'
+      annotations={(page === 'Chart' && !routing) || page === 'Chart notes'
         ? notes.entries
         : []}
       noteFocus={page === 'Chart notes' ? noteFocus : undefined}
@@ -546,10 +566,11 @@
       }}
       mark={page === 'Waypoints' ? inspectedMark : undefined}
       markRadius={inspectedRadius}
-      reviewPoints={page === 'Routes' && reviewRoute ? passagePoints : undefined}
+      reviewPoints={routing && reviewRoute ? passagePoints : undefined}
       {snapMarks}
-      onroutepick={id=>planPanel?.choose(id)}
-      planning={page === 'Routes' && !reviewRoute}
+      onroutepick={pickRoute}
+      routeLayer={page === 'Chart' && !routing && !showTraffic && !anchorMode}
+      planning={routing && !reviewRoute}
       browseTracks={page === 'History' && selectedInstant === undefined}
       onrecordpick={(index) => historyPanel?.seek(index)}
       tideSite={page === 'Tides' ? tideSite : undefined}
@@ -587,7 +608,7 @@
       {position}
       fresh={!!position && fresh(positionPath)}
       {speed}
-      sailChart={mode === 'Sail' && page === 'Chart'}
+      sailChart={mode === 'Sail' && page === 'Chart' && !routing}
       windFrom={currentNumber('environment.wind.directionTrue')}
       {courseRadians}
       heading={fresh('navigation.headingTrue')
@@ -599,7 +620,7 @@
       <input type="range" class="divider" aria-label="Chart split" min="30" max="70" bind:value={splitRatio} />
     {/if}
     </div>
-    <div class="panel-slot"  hidden={expanded && page !== "Routes" && page !== "Weather" && page !== "History"}>
+    <div class="panel-slot"  hidden={expanded && !routing && page !== "Weather" && page !== "History"}>
       {#if page === 'Energy' || page === 'Vessel'}{#key page}<SystemsPanel
             energy={page === 'Energy'}
             ondashboard={() => openPage('Boat')}
@@ -696,7 +717,7 @@
           onappend={(p) => {
             editor.operation = 'append';
             editor.place(p);
-            openPage('Routes');
+            openRouting();
           }}
         />
       {:else if page === 'Tides'}<TidePanel
@@ -707,7 +728,7 @@
           {now}
           depth={currentNumber('environment.depth.belowKeel')}
         />
-      {:else if page === 'Routes' && reviewRoute}<PassagePanel activeRouteHref={course?.id} {now} bind:speed={planningSpeed}
+      {:else if routing && reviewRoute}<PassagePanel onexit={leaveRoute} activeRouteHref={course?.id} {now} bind:speed={planningSpeed}
           onroute={(points) => (passagePoints = points)}
           preferredRoute={reviewRoute}
           draftChanged={editor.dirty && editor.id===reviewRoute}
@@ -718,7 +739,7 @@
             planPanel?.openRoute(id, route);
           }}
         />
-      {:else if page === 'Routes'}<PlanPanel
+      {:else if routing}<PlanPanel
           onexit={leaveRoute}
           bind:this={planPanel}
           onreview={id => (reviewRoute = id)}
@@ -798,10 +819,17 @@
     {/if}
     <nav class="quick-pages" aria-label="Quick navigation">
       {#each quickLinks as [destination, Icon]}
+        {#if destination === 'Routes'}
+          <button class="quick-link" aria-label={routing ? 'Close Routes' : 'Open Routes'}
+            aria-pressed={routing} onclick={() => routing ? leaveRoute() : openRouting()}>
+            <Icon size={20} aria-hidden="true" />Routes
+          </button>
+        {:else}
         <button class="quick-link" aria-label={'Open ' + destination} aria-current={page === destination && !showTraffic ? 'page' : undefined}
           onclick={() => openPage(destination)}>
           <Icon size={20} aria-hidden="true" />{destination}
         </button>
+        {/if}
       {/each}
       <button
         class="traffic-toggle"
@@ -830,7 +858,7 @@
     <button class="panel-toggle" aria-expanded={!expanded} onclick={() => {session.split=false; expanded = !expanded}}>
       {#if expanded}<PanelRightOpen size={18} />
         {page === 'Chart'
-          ? showTraffic ? 'AIS traffic' : 'Instruments'
+          ? routing ? 'Dock editor' : showTraffic ? 'AIS traffic' : 'Instruments'
           : page}{:else}<PanelRightClose size={18} /> Full chart{/if}
     </button>
     {/if}

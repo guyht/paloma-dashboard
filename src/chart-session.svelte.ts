@@ -1,11 +1,34 @@
 import type { Map as Chart, CameraOptions } from 'maplibre-gl';
+import {
+  listResources,
+  routeCoordinates,
+  type Resource,
+} from './routes.svelte';
 import type { Point } from './traffic';
 
 export type RouteChoice = { id: string; name: string; points: Point[] };
 
 // Camera and tools belong to the workspace, even when Boat unmounts the maps.
 export class ChartSession {
-  routes = $state.raw<RouteChoice[]>([]);
+  catalogue = $state.raw<Record<string, Resource>>({});
+  savedRoutes = $derived<RouteChoice[]>(
+    Object.entries(this.catalogue).flatMap(([id, route]) => {
+      const points = routeCoordinates(route);
+      return points?.length ? [{ id, name: route.name || id, points }] : [];
+    }),
+  );
+  routeSearch = $state.raw<RouteChoice[]>([]);
+  showSaved = $state(true);
+  private revision = 0;
+  async refreshRoutes() {
+    const request = ++this.revision;
+    const routes = await listResources('routes');
+    if (request === this.revision) this.catalogue = routes;
+  }
+  rememberRoute(id: string, route: Resource) {
+    this.revision++;
+    this.catalogue = { ...this.catalogue, [id]: route };
+  }
   routePreview = $state.raw<Point[]>();
   split = $state(false);
   following = true;

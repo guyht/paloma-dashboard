@@ -23,6 +23,7 @@
     draftChanged,
     editorBusy,
     onedit,
+    onexit,
     onroute,
   }: {
     now: number;
@@ -32,6 +33,7 @@
     draftChanged: boolean;
     editorBusy: boolean;
     onroute: (points: Point[]) => void;
+    onexit: () => void;
     onedit: (id: string, route: Resource) => void;
   } = $props();
   const start = $derived(Math.floor(now / 60000) * 60000);
@@ -251,10 +253,13 @@
 </script>
 
 <aside class="plan-panel" aria-label="Passage planning">
-  <h1>Passage planning</h1>
+  <div class="review-heading">
+    <h1>Passage planning</h1>
+    <button disabled={activating} onclick={onexit}>Done</button>
+  </div>
   <h2 data-review-id={id}>{routes[id]?.name ?? id}</h2>
   {#if !Object.keys(routes).length && !error}<p>
-      Save a route in Routes to compare departures.
+      Save a route on the chart to compare departures.
     </p>{/if}
   {#if id && geometryIssue}<p role="status">{geometryIssue}</p>{/if}
   {#if id && id === preferredRoute && draftChanged}<p>
@@ -412,6 +417,9 @@
 </aside>
 
 <style>
+  .review-heading { display: flex; align-items: center; justify-content: space-between; }
+  .review-heading h1 { margin: 0; }
+  .review-heading button { min-height: 44px; }
   .plan-actions button.start-course {background:#12665f;color:white;font-weight:bold;padding:10px 16px}
   .course-status:not(:empty) { margin-top: 0.6rem; }
   .passage-summary {

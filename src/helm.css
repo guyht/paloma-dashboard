@@ -118,7 +118,7 @@ footer b {
   max-width: calc(100% - 80px);
   max-height: calc(100% - 28px);
   overflow-y: auto;
-  z-index: 1;
+  z-index: 2;
   box-shadow: 0 2px 12px #28434820;
 }
 .map-caption small {
@@ -898,8 +898,9 @@ header {
 @container helm-chart (max-height: 155px) {
   .maplibregl-ctrl-top-right { right: 52px; }
   .center { right: 138px; bottom: 12px; }
-  .center, .measure { z-index: 2; }
+
 }
+.center, .measure { z-index: 2; }
 .measure[aria-pressed='true'],
 .measure-result {
   background: #172b30;

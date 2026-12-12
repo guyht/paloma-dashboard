@@ -192,6 +192,7 @@ test('recover closest approach when own course returns', async ({
   await page
     .getByRole('button', { name: 'Inspect Crossing simulator' })
     .click();
+  await page.getByRole('button',{name:'Open in Traffic'}).click();
   const panel = page.getByRole('complementary', { name: 'AIS traffic' });
   const reading = (label: string) =>
     panel.getByText(label, { exact: true }).locator('..').locator('dd');
@@ -658,6 +659,7 @@ test('copy the selected MMSI and offer manual selection when clipboard access fa
   await page
     .getByRole('button', { name: 'Inspect Crossing simulator' })
     .click();
+  await page.getByRole('button',{name:'Open in Traffic'}).click();
   const panel = page.getByRole('complementary', { name: 'AIS traffic' });
   const copy = panel.getByRole('button', { name: 'Copy MMSI' });
   await copy.click();

@@ -761,6 +761,7 @@ footer .quick-pages + button {
   z-index: 2;
 }
 .traffic-chart-label {
+  min-height:0;
   max-width: 220px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -771,7 +772,8 @@ footer .quick-pages + button {
   background: #f8fbfa;
   color: #152d35;
   font: 600 12px/1.35 var(--font-ui);
-  pointer-events: none;
+  pointer-events: auto;
+  touch-action: manipulation;
 }
 .traffic-chart-label[data-assessment='danger'] { background: #762b28; border-color: #762b28; color: #fff2ef; }
 .traffic-chart-label[data-assessment='caution'] { background: #f7db9c; border-color: #94632a; color: #4a3110; }
@@ -1447,3 +1449,6 @@ footer .quick-link, footer .quick-icon { display: none; }
 
 footer .panel-toggle {width: 9rem; flex-shrink: 0;justify-content: center}
 @media(max-width:540px){footer .panel-toggle {width: 7.5rem}}
+
+.traffic-marker {touch-action:manipulation;cursor:pointer}
+.traffic-marker:not([inert])::before {content:'';position:absolute;inset:-9px}

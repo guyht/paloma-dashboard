@@ -177,6 +177,7 @@ test('inspect AIS assessments and remember the selected preset', async ({
     .filter({ hasText: 'Test cargo' });
   async function openContact() {
     await marker.click();
+    await page.getByRole('button',{name:'Open in Traffic'}).click();
     await expect(
       panel.getByRole('heading', { name: 'Test cargo' }),
     ).toBeVisible();

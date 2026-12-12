@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ContactCard from './ContactCard.svelte';
   import RoutePins from './RoutePins.svelte';
   import ChartHandles from './ChartHandles.svelte';
   import ChartActions, { type ChartAction } from './ChartActions.svelte';
@@ -245,6 +246,20 @@
     if (!map || !coastReady) return;
     map.getSource<GeoJSONSource>('traffic-range-rings')?.setData(trafficRangeRings(ringCenter, rangeRadii));
   });
+  let inspected = $state<string>();
+  const canInspect = $derived(!planning && !weather && !session.measuring && !browseTracks && !onmarkpick && chartTrafficEnabled);
+  const contact = $derived(inspected ? trafficById.get(inspected) : undefined);
+  $effect(() => { if (!canInspect || !contact) inspected = undefined; });
+  function enableInspection(button: HTMLButtonElement, id: string) {
+    // Keep MapLibre's double-tap zoom and drag gestures off the contact.
+    for (const type of ['mousedown','touchstart','dblclick']) {
+      button.addEventListener(type, event => event.stopPropagation());
+    }
+    button.onclick = event => {
+      event.stopPropagation();
+      if (canInspect) inspected = id;
+    };
+  }
   const chartTrafficVisible = $derived(weather || chartTrafficEnabled);
   function setChartTraffic(enabled: boolean) {
     chartTrafficEnabled = enabled;
@@ -580,6 +595,7 @@
       canvas.addEventListener('pointercancel',cancelHold,options);
       abort.signal.addEventListener('abort',cancelHold);
       chart.on('click', (event) => {
+        if (inspected) { inspected = undefined; return; }
         if (document.querySelector('dialog[open]')) return;
         if (onmarkpick) {
           onmarkpick([event.lngLat.wrap().lng, event.lngLat.lat]);
@@ -1186,13 +1202,13 @@
         const button = document.createElement('button');
         button.className = 'traffic-marker';
         button.title = 'Inspect AIS target';
-        button.onclick = () => onselect(target.id);
+        enableInspection(button, target.id);
         marker = new Marker({ element: button, rotationAlignment: 'map' });
         contacts.set(target.id, marker);
       }
       const element = marker.getElement();
       // Keep the target visible while the current tool owns the chart tap.
-      element.inert = planning || weather || session.measuring || browseTracks || Boolean(onmarkpick);
+      element.inert = !canInspect;
       element.setAttribute('aria-label', 'Inspect ' + target.name);
       const motion = targetState(target, now);
       const assessment = trafficById.get(target.id)?.assessment ?? 'unknown';
@@ -1300,7 +1316,7 @@
     const scale = trafficChartScale(chart);
     const bounds = { left: 4, top: 4, right: canvas.width - 4, bottom: canvas.height - 4 };
     const obstacles = [];
-    const controls = chart.getContainer().parentElement?.querySelectorAll('.maplibregl-ctrl, .chart-source, .source-list, .measure, .measure-result');
+    const controls = chart.getContainer().parentElement?.querySelectorAll('.maplibregl-ctrl, .map-caption, .source-list, .measure, .measure-result');
     const clusterElements = Array.from(clusterMarkers.values(), pin => pin.getElement());
     for (const element of [marker?.getElement(), anchorPin?.getElement(), contactLabel?.getElement(), ...clusterElements, ...(controls ?? [])]) {
       if (!element?.isConnected) continue;
@@ -1328,13 +1344,15 @@
       const target = contact.target;
       let caption = trafficLabels.get(target.id);
       if (!caption) {
-        const label = document.createElement('span');
+        const label = document.createElement('button');
         label.className = 'traffic-chart-label';
-        label.setAttribute('aria-hidden', 'true');
+        enableInspection(label, target.id);
         caption = new Marker({ element: label });
         trafficLabels.set(target.id, caption);
       }
       const label = caption.getElement();
+      label.inert = !canInspect;
+      label.setAttribute('aria-label', 'Vessel details for ' + target.name);
       if (label.textContent !== text) label.textContent = text;
       label.dataset.assessment = contact.assessment;
       caption.setOffset(offset).setLngLat(target.position);
@@ -1423,6 +1441,10 @@
     </div>
   </div>
   <div class="canvas" bind:this={host}></div>
+  {#if canInspect && contact}
+    <ContactCard {contact} close={() => inspected=undefined}
+      inspect={() => { if (inspected) onselect(inspected); inspected=undefined; }}/>
+  {/if}
   {#if oncontextaction}
     <ChartActions bind:this={actions} own={fresh ? position : undefined} append={editor.points.length > 0 && !editor.busy}
       onaction={(action, point) => {

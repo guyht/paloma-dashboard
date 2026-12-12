@@ -146,7 +146,9 @@ test('sailing outlook works without Signal K weather and toggles observed radar'
     .getByRole('button', { name: 'Forecast now' })
     .locator('[title]');
   await expect(direction).toHaveAttribute('title', 'Toward 150° true');
-  await expect(panel.getByLabel('Sailing outlook')).toBeInViewport({ ratio: 1 });
+  await expect(panel.getByLabel('Sailing outlook')).toBeInViewport({
+    ratio: 1,
+  });
   await captureChart(page, 'sailing-weather-' + info.project.name);
   await click('Forecast in 6 hours');
   await expect(panel.getByLabel('Viewing time')).toHaveValue('6');
@@ -180,6 +182,7 @@ test('sailing outlook works without Signal K weather and toggles observed radar'
   expect(requests).toBe(2);
   const tile = page.waitForRequest('**/v2/radar/abc/**');
   await click('Radar');
+  await expect(page.getByLabel('Weather field legend')).toHaveCount(0);
   await tile;
   await expect(page.getByLabel('Radar history')).toBeVisible();
   await expect(page.locator('.observation-caption')).toHaveCount(2);
@@ -227,6 +230,10 @@ test('sailing outlook works without Signal K weather and toggles observed radar'
   await expect(page.getByText(/RainViewer · Past scan/)).toHaveCount(0);
   await click('Radar');
   await expect(page.locator('.observation-caption')).toHaveCount(0);
+  await expect(panel.getByLabel('Viewing time')).toHaveValue('6');
+  await expect(
+    panel.getByRole('button', { name: 'Swell', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
   const initial = width;
   await click('Zoom out');
   await page.waitForTimeout(320);

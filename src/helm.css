@@ -1448,3 +1448,23 @@ footer .panel-toggle {width: 9rem; flex-shrink: 0;justify-content: center}
 
 .traffic-marker {touch-action:manipulation;cursor:pointer}
 .traffic-marker:not([inert])::before {content:'';position:absolute;inset:-10px;pointer-events:auto}
+
+.report-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #101e24;
+  color: #e9f7fa;
+  padding: 10px 14px;
+  gap: 12px;
+  font-size: 13px;
+}
+.report-bar button {
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 8px;
+  color: #88e8d9;
+  background: transparent;
+  border: 1px solid #498981;
+  cursor: pointer;
+}

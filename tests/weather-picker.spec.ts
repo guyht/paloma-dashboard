@@ -68,3 +68,36 @@ test('drag a forecast probe, switch layers and clear it in full chart', async ({
   await page.keyboard.press('Escape');
   await expect(target).toHaveCount(0);
 });
+
+test('missing radar never leaves forecast shading beneath an observation label', async ({
+  page,
+}, info) => {
+  await page.route('https://api.rainviewer.com/**', (r) =>
+    r.fulfill({ status: 503 }),
+  );
+  await page.goto('/');
+  await waitForChart(page);
+  const click = (name: string) =>
+    page.getByRole('button', { name, exact: true }).click();
+  await click('Pages');
+  await click('Weather');
+  const legend = page.getByLabel('Weather field legend');
+  await expect(legend).toBeVisible();
+  const axis = page.getByLabel('Viewing time', { exact: true });
+  await axis.fill('6');
+  const chart = page.locator('.canvas');
+  const box = (await chart.boundingBox())!;
+  await chart.click({ position: { x: box.width * 0.5, y: box.height * 0.4 } });
+  const point = page.getByLabel('Move forecast point');
+  await expect(point).toBeVisible();
+  await click('Radar');
+  await expect(page.getByText('No recent radar available')).toBeVisible();
+  await expect(legend).toHaveCount(0);
+  await expect(point).toHaveCount(0);
+  await expect(axis).toHaveCount(0);
+  await captureChart(page, 'missing-radar-' + info.project.name);
+  await click('Forecast');
+  await expect(axis).toHaveValue('6');
+  await expect(point).toBeVisible();
+  await expect(legend).toBeVisible();
+});

@@ -9,21 +9,23 @@
     session,
     point,
     now,
-    instant,
-    onhour,
+    onreport,
     measuredWind,
   }: {
     tab: string;
     session: ChartSession;
     point?: Point;
     now: number;
-    instant?: number;
-    onhour: (h: number) => void;
+    onreport: () => void;
     measuredWind?: number;
   } = $props();
   let error = $state(false),
     lightning = $state<{ url: string; time: number }>(),
     reports = $state('');
+  $effect(() => () => {
+    session.scans = [];
+    session.radarPending = false;
+  });
   const options = [
     ['Radar', Radar],
     ['Lightning', Zap],
@@ -39,10 +41,11 @@
       area = sector;
     void bucket;
     error = false;
-    session.scans = [];
+    session.radarPending = mode === 'Radar';
+    if (mode !== 'Radar') session.scans = [];
     lightning = undefined;
     reports = '';
-    if (!mode || instant !== undefined) return;
+    if (!mode) return;
     const c = new AbortController();
     const signal = AbortSignal.any([c.signal, AbortSignal.timeout(12000)]);
     let url = '';
@@ -65,8 +68,12 @@
         const data = await r.json();
         signal.throwIfAborted();
         const frames = radarScans(data, Date.now());
+        const scan = session.radar;
+        const previous = scan?.historical
+          ? frames.findIndex((f) => f.time === scan.time)
+          : -1;
         session.scans = frames;
-        session.scanIndex = frames.length - 1;
+        session.scanIndex = previous < 0 ? frames.length - 1 : previous;
       } else if (mode === 'Lightning') {
         const bytes = await r.arrayBuffer();
         signal.throwIfAborted();
@@ -81,12 +88,15 @@
         reports = text;
       }
     }
-    void update().catch(() => {
-      if (!c.signal.aborted) error = true;
-    });
+    void update()
+      .catch(() => {
+        if (!c.signal.aborted) error = true;
+      })
+      .finally(() => {
+        if (!c.signal.aborted) session.radarPending = false;
+      });
     return () => {
       c.abort();
-      session.scans = [];
       if (url) URL.revokeObjectURL(url);
     };
   });
@@ -99,7 +109,7 @@
         aria-pressed={tab === name}
         onclick={() => {
           tab = tab === name ? '' : name;
-          if (tab) onhour(0);
+          if (tab) onreport();
         }}
       >
         <Icon size={16} />{name}
@@ -107,10 +117,7 @@
     {/each}
   </div>
   {#if tab}
-    {#if instant !== undefined}<button onclick={() => onhour(0)}>
-        Return to now for observations
-      </button>
-    {:else if tab === 'Stations'}
+    {#if tab === 'Stations'}
       <p>
         Boat · true wind {measuredWind !== undefined
           ? ((measuredWind * 3.6) / 1.852).toFixed(1) + ' kn'
@@ -151,11 +158,13 @@
       </a>
     {:else if tab === 'Radar'}
       <p>
-        {error
-          ? 'No recent radar available'
-          : session.radar
-            ? 'RainViewer · ' + weatherTime(session.radar.time)
-            : 'Loading radar…'}
+        {session.radar && now < session.radar.expires
+          ? 'RainViewer · ' +
+            weatherTime(session.radar.time) +
+            (error ? ' · Refresh failed' : '')
+          : session.radarPending
+            ? 'Loading radar…'
+            : 'No recent radar available'}
       </p>
       <small>
         Shaded areas lack coverage. A blank map cannot rule out rain. <a

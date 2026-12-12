@@ -120,6 +120,8 @@
   let offset = $state(0);
   let timelineOrigin = $state<number>();
   let timelinePlaying = $state(false);
+  // Reports have their own observation clock. Keep the forecast cursor parked.
+  let report = $state('');
   let forecastHours = $state(48);
   const selectedInstant = $derived(
     timelineOrigin === undefined ? undefined : timelineOrigin + offset * 3600000,
@@ -174,6 +176,7 @@
     offset = 0;
     timelineOrigin = undefined;
     timelinePlaying = false;
+    report = '';
     forecastHours = 48;
     reviewRoute = undefined;
     page = destination;
@@ -220,7 +223,8 @@
   function routeKey(event: KeyboardEvent) {
     if (page === 'Weather' && event.key === 'Escape' && !menu && !session.measuring &&
         !document.querySelector('dialog[open]') && !event.defaultPrevented) {
-      picked = undefined;
+      if (report) report = '';
+      else picked = undefined;
       return;
     }
     if (
@@ -583,18 +587,18 @@
       {replay}
       {cursor}
       satelliteOpacity={weatherViews[mode].satelliteOpacity}
-      satellite={page === 'Weather' ? satellite : undefined}
-      strikes={page === 'Weather' || (page === 'History' && selectedInstant !== undefined) ? strikes : []}
-      overlay={(page === 'Weather' && !(session.radar && offset === 0 && now < session.radar.expires)) || (page === 'History' && selectedInstant)
+      satellite={page === 'Weather' && !report ? satellite : undefined}
+      strikes={(page === 'Weather' && !report) || (page === 'History' && selectedInstant !== undefined) ? strikes : []}
+      overlay={(page === 'Weather' && !report) || (page === 'History' && selectedInstant)
         ? overlay
         : null}
       weather={page === 'Weather'}
       availableFields={expanded && page === 'Weather' ? weatherPanel?.availableFields() : undefined}
       onfield={(field) => weatherViews[mode] = { ...weatherViews[mode], field }}
-      showObservations={page === 'Chart' || (page === 'Weather' && offset === 0)}
+      showObservations={page === 'Chart' || (page === 'Weather' && (report === 'Radar' || (!report && offset === 0)))}
       oncoast={coast => (weatherCoast = coast)}
-      weatherPoint={page === 'Weather' && offset >= 0 ? picked : undefined}
-      onpick={(p) => (picked = p)}
+      weatherPoint={page === 'Weather' && !report && offset >= 0 ? picked : undefined}
+      onpick={(p) => { if (!report || report === 'Stations') picked = p; }}
       {course}
       {editor}
       {vectorMinutes}
@@ -641,8 +645,15 @@
             ? 'Recorded tracks'
             : 'Weather forecast'}
         >
-          {#if page==='Weather' && session.radar && now<session.radar.expires}
-            <RadarAxis {session} {now} close={()=>weatherPanel?.closeReport()}/>
+          {#if page === 'Weather' && report}
+            {#if report === 'Radar' && session.radar && now < session.radar.expires}
+              <RadarAxis {session} {now} close={() => report = ''}/>
+            {:else}
+              <section class="time-axis report-bar" aria-label="Observations">
+                <span>{report} · {report === 'Radar' ? (session.radarPending ? 'Loading scans…' : 'No recent scans') : 'Latest observations'}</span>
+                <button aria-label="Forecast" onclick={() => report = ''}>Back to forecast{offset ? ' · +' + offset + ' h' : ''}</button>
+              </section>
+            {/if}
           {:else}
           <TimeAxis {now} {offset} {forecastHours} instant={selectedInstant} bind:playing={timelinePlaying} onchange={scrub} />
           {/if}
@@ -685,7 +696,7 @@
               }}
             />
           {:else}<WeatherPanel
-              bind:this={weatherPanel}
+              bind:this={weatherPanel} bind:report onreport={() => timelinePlaying = false}
               {session} onhour={h=>{timelinePlaying=false;scrub(h)}} measuredWind={currentNumber('environment.wind.speedTrue')}
               coast={weatherCoast}
               onsatellite={(image) => (satellite = image)}

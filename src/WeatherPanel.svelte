@@ -61,6 +61,8 @@
     instant,
     timelineReference,
     onhorizon,
+    report = $bindable(),
+    onreport,
     onhour,
     session,
     measuredWind,
@@ -73,6 +75,8 @@
     onchange: (patch: Partial<WeatherDisplay>) => void;
     instant?: number;
     timelineReference: number;
+    report: string;
+    onreport: () => void;
     onhour: (h:number)=>void;
     session: import('./chart-session.svelte').ChartSession;
     measuredWind?: number;
@@ -227,8 +231,7 @@
     if (manifest || feedUnavailable) onhorizon(windForecastHours(layer, layer?.retrieved ? 'wind' : field, timelineReference));
   });
 
-  let report = $state('');
-  export function closeReport(){report=''}
+
   function selectField(field:Field) {
     report='';
     onchange({field});
@@ -415,7 +418,7 @@
     </div>
   {/if}
 {/if}
-<WeatherReports bind:tab={report} {session} {now} {instant} {point} {measuredWind} {onhour}/>
+<WeatherReports bind:tab={report} {session} {now} {point} {measuredWind} {onreport}/>
 {#if manifest && layer && !report}
   {#if layer.retrieved}
     <div class="stamp"><span>{onresetpoint?'Picked point':'Boat'} · {fieldNames[field]} <b>{pickedReading || '—'}{bearing!==null?' '+(field==='wind'?'from':'toward')+' '+bearing+'°':''}</b>
@@ -584,6 +587,7 @@
     </div>
   </details>
 {/if}
+{#if !report}
 <ForecastSpots
   point={onresetpoint ? point : undefined}
   wind={spotWind}
@@ -656,6 +660,7 @@
   {/if}
 {/if}
 
+{/if}
 <style>
   .providers,.shortcuts,.stamp{display:flex;gap:5px;margin-bottom:8px;align-items:center}
   .stamp{font-size:12px;justify-content:space-between}

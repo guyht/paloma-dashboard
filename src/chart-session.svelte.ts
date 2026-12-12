@@ -22,6 +22,7 @@ export class ChartSession {
   localWeatherSource = $state('');
   publicWeather = $state(false);
   scans = $state.raw<ReturnType<typeof import('./marine-reports').radarScans>>([]);
+  radarPending = $state(false);
   scanIndex = $state(0);
   radar = $derived(this.scans[this.scanIndex]);
   showSaved = $state(true);

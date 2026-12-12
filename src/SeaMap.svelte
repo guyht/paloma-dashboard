@@ -276,7 +276,7 @@
     // Keep both symbols in clear water, outside the inspector and tool stack.
     const padding = {
       top: Math.min(92, box.height * 0.42),
-      bottom: Math.min(44, box.height * 0.25),
+      bottom: Math.min(58, box.height * 0.25),
       left: Math.min(44, box.width * 0.23),
       right: Math.min(100, box.width * 0.4),
     };

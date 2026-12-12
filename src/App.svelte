@@ -84,6 +84,7 @@
   let routing = $state(false);
   let expanded = $state(false);
   let splitRatio = $state(50);
+  let workspaceHeight = $state(0);
   const comparison = $derived(session.split && expanded && page === 'Chart' && !routing);
   let notePanel = $state<ReturnType<typeof NotesPanel>>();
   let waypointPanel = $state<ReturnType<typeof WaypointPanel>>();
@@ -559,7 +560,8 @@
     <BoatDashboard {now} {vessel} />
   </div>
   {:else}
-  <div role="group" class="workspace" class:measuring={session.measuring} class:routing={routing} class:timed={page === "Weather" || page === "History"} class:expanded onpointerdown={deckDown} onpointerup={deckUp} onpointercancel={() => (swipe = null)}>
+  <div role="group" class="workspace" bind:clientHeight={workspaceHeight}
+    style:--workspace-height={workspaceHeight + 'px'} class:measuring={session.measuring} class:routing={routing} class:timed={page === "Weather" || page === "History"} class:expanded onpointerdown={deckDown} onpointerup={deckUp} onpointercancel={() => (swipe = null)}>
     <div class="map-deck" class:comparison style:--ratio={splitRatio+'%'}>
     {#each comparison ? [0,1] : [0] as pane (pane)}
     <SeaMap

@@ -264,10 +264,21 @@
       bottom: auto;
       left: 0;
       width: 100%;
-      max-height: min(34dvh, 255px);
-      border-radius: 0 0 12px 12px;
+      /* Use the whole instrument slot without moving the chart on open. */
+      height: calc(var(--workspace-height) - 100%);
+      max-height: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-evenly;
+      border-radius: 0;
       border-top: 2px solid #6ecbbb;
       padding: 8px 14px;
+    }
+    .contact > div {
+      flex-shrink: 0;
+    }
+    :global(.workspace:not(.expanded):has(.contact) aside:has(.readings)) {
+      visibility: hidden;
     }
   }
 </style>

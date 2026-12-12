@@ -19,11 +19,13 @@ test('tap the AIS marker or its label without leaving or zooming the chart', asy
     'aria-pressed',
     'false',
   );
-  if (info.project.name === 'phone') {
+  if (['phone', 'ipad-portrait'].includes(info.project.name)) {
     const mapBox = (await canvas.boundingBox())!;
-    expect((await card.boundingBox())!.y).toBeGreaterThanOrEqual(
-      mapBox.y + mapBox.height - 1,
-    );
+    const dock = (await card.boundingBox())!;
+    const workspace = (await page.locator('.workspace').boundingBox())!;
+    expect(dock.y).toBeGreaterThanOrEqual(mapBox.y + mapBox.height - 1);
+    expect(Math.abs(dock.y + dock.height - workspace.y - workspace.height)).toBeLessThan(2);
+    await expect(page.locator('.readings')).toBeHidden();
   }
   await captureChart(page, 'contact-' + info.project.name);
   await page.keyboard.press('Escape');

@@ -2,6 +2,7 @@
   import { panamaMidnight, type EnergyRow } from './house-energy';
 
   let {
+    cursor = $bindable(),
     rows,
     end,
     hours,
@@ -9,6 +10,7 @@
     series,
     dual = false,
   }: {
+    cursor?: number;
     rows: EnergyRow[];
     end: number;
     hours: number;
@@ -29,6 +31,22 @@
     minute: '2-digit',
   });
   const colours = ['var(--bd-accent)', 'var(--bd-warn)', 'var(--bd-dim)'];
+  function inspect(event:PointerEvent & {currentTarget:HTMLDivElement}) {
+    const rect = event.currentTarget.getBoundingClientRect();
+    cursor = Math.max(0,Math.min(1,(event.clientX-rect.left)/rect.width));
+    if(event.type==='pointerdown') event.currentTarget.setPointerCapture(event.pointerId);
+  }
+  const instant=$derived(start+(cursor??0)*width);
+  const sample=$derived.by(()=>{
+    if(cursor===undefined)return;
+    let nearest:EnergyRow|undefined;
+    let distance=interval/2+1;
+    for(const row of rows){
+      const delta=Math.abs(row.time-instant);
+      if(row.time>=start && row.time<=end && delta<distance){distance=delta;nearest=row}
+    }
+    return nearest;
+  });
   const nights = $derived.by(() => {
     const spans = [];
     for (let t = panamaMidnight(start) - hour; t < end; t += 24 * hour) {
@@ -91,7 +109,18 @@
     </span>{/each}
 </div>
 {#if lines.some(Boolean)}
-  <div class="plot" class:dual>
+  <div class="plot" class:dual onpointermove={inspect} onpointerdown={inspect}
+    onpointerleave={e=>{if(e.pointerType==='mouse') cursor=undefined}}>
+    {#if cursor!==undefined}
+      <div class="plot-line" style:left={cursor*100+'%'}></div>
+      <div class="plot-value" class:flip={cursor>.5}>
+        {clock.format(sample?.time??instant)}
+        {#each series as item}
+          {@const v = sample?.readings[item.path]}
+          <div>{item.label} <b>{v===undefined?'—':(item.convert?.(v)??v).toFixed(2)}</b></div>
+        {/each}
+      </div>
+    {/if}
     <svg
       viewBox="0 0 100 100"
       preserveAspectRatio="none"
@@ -148,7 +177,11 @@
     justify-content: space-around;
     margin: 1px 0;
   }
-  .plot {
+  .plot-line,.plot-value {position:absolute;top:0;pointer-events:none;z-index:2}
+  .plot-line {height:100%;width:2px;background:var(--bd-accent)}
+  .plot-value {left:0;padding:5px;border-radius:5px;background:#091720ef;color:white;font:11px var(--font-mono)}
+  .plot-value:not(.flip){left:auto;right:0}
+  .plot {touch-action:pan-y;cursor:crosshair;
     position: relative;
     flex: 1;
     min-height: 30px;

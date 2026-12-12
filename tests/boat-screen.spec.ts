@@ -170,6 +170,11 @@ test('show Panama energy history with measured loads and unclipped instruments',
   await expect(page.locator('.bd-hero.large')).toContainText('45.0%');
   await expect(page.locator('.bd-day')).toHaveCount(7);
   await expect(page.locator('.bd-tile svg')).toHaveCount(4);
+  await page.locator('.plot').first().hover();
+  await expect(page.locator('.plot-value')).toHaveCount(4);
+  await page.getByRole('button',{name:/House bank · SOC/}).click();
+  await expect(page.locator('.enlarged')).toBeVisible();
+  await page.keyboard.press('Escape');
   await page.evaluate(() => document.fonts.ready);
   await info.attach('Energy', {
     body: await page.screenshot({ fullPage: true }),

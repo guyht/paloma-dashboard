@@ -21,6 +21,22 @@
 
   let { now: clockTime, vessel }: { now: number; vessel: string } = $props();
 
+  let cursor = $state<number>();
+  let enlarged = $state<HTMLElement>();
+  function enlarge(node: HTMLElement) {
+    const title = node.querySelector('h2');
+    if(!title)return;
+    const button=document.createElement('button');
+    button.textContent=title.textContent;
+    button.title='Expand or restore graph';
+    button.setAttribute('aria-pressed','false');
+    button.onclick=()=>{
+      enlarged= enlarged===node ? undefined : node;
+      node.classList.toggle('enlarged',!!enlarged);
+      button.setAttribute('aria-pressed',String(!!enlarged));
+    };
+    title.replaceChildren(button);
+  }
   let sensors = $state.raw<Sensor[]>([]);
   let received = $state<number | null>(null);
   const now = $derived(Math.max(clockTime, received ?? 0));
@@ -272,6 +288,8 @@
   const kwh = (value?: number) =>
     value === undefined ? '—' : value.toFixed(1);
 </script>
+<svelte:window onpointerdown={e=>{if(!(e.target as Element).closest('.plot')) cursor=undefined}}
+ onkeydown={e=>{if(e.key==='Escape'){cursor=undefined;enlarged?.querySelector('button')?.click()}}}/>
 
 <section class="boat-screen" aria-label="Boat information">
   <div class="bd-head">
@@ -474,7 +492,7 @@
     </article>
 
     <!-- Row 3 · charts -->
-    <article class="bd-tile wide">
+    <article use:enlarge class="bd-tile wide">
       <div class="bd-cap">
         <h2>Production vs consumption · kWh / day</h2>
         <span class="bd-legend">
@@ -491,6 +509,7 @@
           </div>
           {#each daily.days as day}
             <div class="bd-day">
+              <output>{day.label} · Production {kwh(day.production)} / Consumption {kwh(day.consumption)} kWh</output>
               <div class="bd-day-bars">
                 <span
                   style="height:{((day.production ?? 0) / daily.peak) * 100}%"
@@ -514,9 +533,9 @@
       {/if}
     </article>
 
-    <article class="bd-tile wide">
+    <article use:enlarge class="bd-tile wide">
       <h2>House bank · SOC / voltage</h2>
-      <EnergyPlot
+      <EnergyPlot bind:cursor
         rows={plotRows}
         end={plotEnd}
         hours={range}
@@ -532,9 +551,9 @@
         ]}
       />
     </article>
-    <article class="bd-tile">
+    <article use:enlarge class="bd-tile">
       <h2>Solar / house consumption · W</h2>
-      <EnergyPlot
+      <EnergyPlot bind:cursor
         rows={plotRows}
         end={plotEnd}
         hours={range}
@@ -545,9 +564,9 @@
         ]}
       />
     </article>
-    <article class="bd-tile">
+    <article use:enlarge class="bd-tile">
       <h2>Inside / outside / water · °C</h2>
-      <EnergyPlot
+      <EnergyPlot bind:cursor
         rows={plotRows}
         end={plotEnd}
         hours={range}
@@ -576,9 +595,9 @@
           .join(' / ')} °C
       </p>
     </article>
-    <article class="bd-tile">
+    <article use:enlarge class="bd-tile">
       <h2>Inside / outside humidity · %</h2>
-      <EnergyPlot
+      <EnergyPlot bind:cursor
         rows={plotRows}
         end={plotEnd}
         hours={range}
@@ -711,6 +730,12 @@
       ) minmax(130px, 32fr);
     gap: 8px;
   }
+  .bd-tile h2 :global(button){background:transparent;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit;text-align:left;border:0;padding:0;cursor:zoom-in}
+  .bd-tile:global(.enlarged){position:fixed;inset:8%;z-index:20;box-shadow:0 0 0 100vmax #00131bc9}
+  .bd-tile:global(.enlarged) h2 :global(button){cursor:zoom-out}
+  .bd-bars {position:relative}
+  .bd-day output {display:none;position:absolute;inset:0 0 auto;z-index:2;pointer-events:none;padding:6px;font-size:12px;color:white;background:#091720ef}
+  .bd-day:hover output,.bd-day:active output {display:block}
   .bd-tile {
     position: relative;
     display: flex;
@@ -978,7 +1003,13 @@
     .bd-grid {
       grid-template-rows: 150px 200px 1fr 1fr;
     }
-    .bd-tile {
+    .bd-tile h2 :global(button){background:transparent;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit;text-align:left;border:0;padding:0;cursor:zoom-in}
+  .bd-tile:global(.enlarged){position:fixed;inset:8%;z-index:20;box-shadow:0 0 0 100vmax #00131bc9}
+  .bd-tile:global(.enlarged) h2 :global(button){cursor:zoom-out}
+  .bd-bars {position:relative}
+  .bd-day output {display:none;position:absolute;inset:0 0 auto;z-index:2;pointer-events:none;padding:6px;font-size:12px;color:white;background:#091720ef}
+  .bd-day:hover output,.bd-day:active output {display:block}
+  .bd-tile {
       padding: 8px;
     }
     .bd-pair {
@@ -1004,7 +1035,13 @@
     .bd-tile:nth-child(n + 7) {
       min-height: 210px;
     }
-    .bd-tile {
+    .bd-tile h2 :global(button){background:transparent;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit;text-align:left;border:0;padding:0;cursor:zoom-in}
+  .bd-tile:global(.enlarged){position:fixed;inset:8%;z-index:20;box-shadow:0 0 0 100vmax #00131bc9}
+  .bd-tile:global(.enlarged) h2 :global(button){cursor:zoom-out}
+  .bd-bars {position:relative}
+  .bd-day output {display:none;position:absolute;inset:0 0 auto;z-index:2;pointer-events:none;padding:6px;font-size:12px;color:white;background:#091720ef}
+  .bd-day:hover output,.bd-day:active output {display:block}
+  .bd-tile {
       overflow: visible;
     }
     .bd-day small {

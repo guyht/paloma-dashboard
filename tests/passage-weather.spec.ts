@@ -1,3 +1,4 @@
+import {chooseRoute,reviewRoute} from './route-picker';
 import { expect, test } from '@playwright/test';
 import { arrivalDaylight } from '../src/arrival-daylight';
 import { captureChart, waitForChart } from './capture';
@@ -76,8 +77,7 @@ test('show passage conditions independently at each leg arrival', async ({
     }),
   );
   await page.goto('/');
-  await page.getByRole('button', { name: 'Pages' }).click();
-  await page.getByRole('button', { name: 'Passage', exact: true }).click();
+  await reviewRoute(page);
   const panel = page.getByRole('complementary', { name: 'Passage planning' });
   const leg = panel.locator('article').first();
   await expect(leg).toContainText(
@@ -193,8 +193,7 @@ test('show passage conditions independently at each leg arrival', async ({
     route.fulfill({ status: 503 }),
   );
   await page.reload();
-  await page.getByRole('button', { name: 'Pages' }).click();
-  await page.getByRole('button', { name: 'Passage', exact: true }).click();
+  await reviewRoute(page);
   await expect(leg).toContainText(
     /Wind \d+\.\d kn · Gust — kn · Waves \d+\.\d m/,
   );
@@ -248,17 +247,14 @@ test('keep a delayed activation reply attached to the requested route', async ({
     await route.fulfill({ json: { state: 'COMPLETED' } });
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Pages' }).click();
-  await page.getByRole('button', { name: 'Passage', exact: true }).click();
-  const selector = page.getByRole('combobox', { name: 'Passage route' });
-  await selector.selectOption('first');
+  await reviewRoute(page,'first');
   const activate = page.getByRole('button', { name: 'Activate route' });
   const sent = page.waitForRequest(command);
   await activate.click();
   expect((await sent).postDataJSON()).toEqual({
     href: '/resources/routes/first',
   });
-  await selector.selectOption('second');
+  await reviewRoute(page,'second');
   release();
   await expect(activate).toBeEnabled();
   await expect(page.getByText('Route active', { exact: true })).toHaveCount(0);
@@ -327,8 +323,7 @@ test('advance the departure clock and load the next forecast only when an arriva
   await page.goto('/');
   await waitForChart(page);
   await page.clock.pauseAt(new Date(start.getTime() + 45000));
-  await page.getByRole('button', { name: 'Pages' }).click();
-  await page.getByRole('button', { name: 'Passage', exact: true }).click();
+  await reviewRoute(page);
   const panel = page.getByRole('complementary', { name: 'Passage planning' });
   const row = panel.getByRole('row', { name: /^Now / });
   await expect(row).toContainText('0.0 kn');
@@ -382,8 +377,7 @@ test('compare daylight without a forecast and recalculate when planned speed cha
     route.fulfill({ status: 503 }),
   );
   await page.goto('/');
-  await page.getByRole('button', { name: 'Pages' }).click();
-  await page.getByRole('button', { name: 'Passage', exact: true }).click();
+  await reviewRoute(page);
   const table = page.getByRole('table', { name: 'Departure comparison' });
   const now = table.getByRole('row', { name: /^Now/ });
   await expect(now).toContainText(/1 h \d+ min/);
@@ -427,8 +421,7 @@ test('show fair and foul current for reciprocal legs and require a direction', a
   });
   const open = async () => {
     await page.goto('/');
-    await page.getByRole('button', { name: 'Pages' }).click();
-    await page.getByRole('button', { name: 'Passage', exact: true }).click();
+    await reviewRoute(page);
   };
   await open();
   const legs = page
@@ -473,12 +466,11 @@ test('edit a passage route while preserving unsaved work', async ({
     }),
   );
   const openPassage = async () => {
-    await page.getByRole('button', { name: 'Pages' }).click();
-    await page.getByRole('button', { name: 'Passage', exact: true }).click();
+    await reviewRoute(page);
     await page.getByRole('button', { name: 'Edit route', exact: true }).click();
   };
   await page.goto('/');
-  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  await page.getByRole('button', { name: 'Open Routes', exact: true }).click();
   const name = page.getByLabel('Route name', { exact: true });
   await name.fill('Unsaved draft');
   await openPassage();
@@ -488,17 +480,16 @@ test('edit a passage route while preserving unsaved work', async ({
   await openPassage();
   await dialog.getByRole('button', { name: 'Discard changes' }).click();
   await expect(name).toHaveValue('Harbour approach');
-  await expect(page.getByLabel('Saved routes')).toHaveValue('harbour');
+  await expect(page.locator('[data-editor-id]')).toHaveAttribute('data-editor-id','harbour');
   await expect(page.getByRole('button', { name: /^WP 2/ })).toBeVisible();
   await captureChart(page, 'passage-edit-' + info.project.name);
   await name.fill('Revised approach');
   await expect(
     page.getByRole('button', { name: 'Review passage' }),
   ).toHaveCount(0);
-  await page.getByRole('button', { name: 'Pages' }).click();
-  await page.getByRole('button', { name: 'Passage', exact: true }).click();
+  await reviewRoute(page);
   await expect(
-    page.getByText('Comparing the saved route. Plan has unsaved edits.'),
+    page.getByText('Comparing the saved route. You have unsaved edits.'),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Edit route', exact: true }).click();
   await expect(dialog).toHaveCount(0);
@@ -528,15 +519,15 @@ test('require a new selection when the route under review was removed', async ({
     }),
   );
   await page.goto('/');
-  await page.getByRole('button', { name: 'Plan', exact: true }).click();
-  await page.getByLabel('Saved routes').selectOption('second');
+  await page.getByRole('button', { name: 'Open Routes', exact: true }).click();
+  await chooseRoute(page,'second');
   removed = true;
   await page.getByRole('button', { name: 'Review passage' }).click();
-  const selector = page.getByLabel('Passage route');
+  const selector = page.locator('[data-review-id]');
   await expect(
     page.getByText('The selected route is no longer in the catalogue.'),
   ).toBeVisible();
-  await expect(selector).toHaveValue('');
+  await expect(selector).toHaveAttribute('data-review-id','');
   await expect(
     page.getByRole('button', { name: 'Activate route' }),
   ).toHaveCount(0);
@@ -544,7 +535,7 @@ test('require a new selection when the route under review was removed', async ({
     'data-visible-route-points',
     '0',
   );
-  await selector.selectOption('first');
+  await reviewRoute(page,'first');
   await expect(
     page.getByRole('button', { name: 'Activate route' }),
   ).toBeEnabled();
@@ -583,18 +574,17 @@ test('fit the selected passage geometry independently of the active course', asy
   await page.goto('/');
   const chart = page.locator('.chart');
   await waitForChart(page);
-  await page.getByRole('button', { name: 'Pages' }).click();
-  await page.getByRole('button', { name: 'Passage', exact: true }).click();
+  await reviewRoute(page);
   await expect(chart).toHaveAttribute('data-visible-route-points', '2');
-  await page.getByLabel('Passage route').selectOption('distant');
+  await reviewRoute(page,'distant');
   await expect(chart).toHaveAttribute('data-visible-route-points', '4');
   await page.getByLabel('Boat speed (kn)').fill('');
   await expect(chart).toHaveAttribute('data-visible-route-points', '4');
   await page.getByLabel('Boat speed (kn)').fill('6');
-  await page.getByLabel('Passage route').selectOption('harbour');
+  await reviewRoute(page,'harbour');
   await expect(chart).toHaveAttribute('data-visible-route-points', '2');
   await captureChart(page, 'review-chart-' + info.project.name);
-  await page.getByLabel('Passage route').selectOption('distant');
+  await reviewRoute(page,'distant');
   await expect(chart).toHaveAttribute('data-visible-route-points', '4');
   const boat = page.getByLabel('Vessel position', { exact: true });
   await expect(boat).not.toBeInViewport();
@@ -633,13 +623,12 @@ test('disable activation of malformed routes and allow repairing short routes', 
     }),
   );
   await page.goto('/');
-  await page.getByRole('button', { name: 'Pages' }).click();
-  await page.getByRole('button', { name: 'Passage', exact: true }).click();
-  const selector = page.getByLabel('Passage route');
+  await reviewRoute(page);
+  const selector = page.locator('[data-review-id]');
   const activate = page.getByRole('button', { name: 'Activate route' });
   const edit = page.getByRole('button', { name: 'Edit route' });
   for (const id of ['polygon', 'invalid', 'short']) {
-    await selector.selectOption(id);
+    await reviewRoute(page,id);
     await expect(activate).toBeDisabled();
     await expect(page.locator('.chart')).toHaveAttribute(
       'data-visible-route-points',
@@ -652,11 +641,11 @@ test('disable activation of malformed routes and allow repairing short routes', 
   ).toBeVisible();
   await expect(edit).toBeEnabled();
   await captureChart(page, 'short-passage-' + info.project.name);
-  await selector.selectOption('valid');
+  await reviewRoute(page,'valid');
   await expect(activate).toBeEnabled();
-  await selector.selectOption('short');
+  await reviewRoute(page,'short');
   await edit.click();
-  await expect(page.getByLabel('Saved routes')).toHaveValue('short');
+  await expect(page.locator('[data-editor-id]')).toHaveAttribute('data-editor-id','short');
   await expect(page.getByRole('button', { name: /^WP 1/ })).toBeVisible();
 });
 
@@ -695,8 +684,7 @@ test('stop a confirmed active route when its saved geometry is unusable', async 
     },
   );
   await page.goto('/');
-  await page.getByRole('button', { name: 'Pages' }).click();
-  await page.getByRole('button', { name: 'Passage', exact: true }).click();
+  await reviewRoute(page);
   const panel = page.getByRole('complementary', { name: 'Passage planning' });
   await expect(
     panel.getByText(/A passage needs two route points/),

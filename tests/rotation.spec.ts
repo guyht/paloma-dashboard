@@ -6,7 +6,7 @@ test('keep a plotted route visible through touch-device rotation', async ({
 }, info) => {
   test.skip(!info.project.use.hasTouch, 'Requires a touchscreen profile');
   await page.goto('/');
-  await page.getByRole('button', { name: 'Plan', exact: true }).tap();
+  await page.getByRole('button', { name: 'Open Routes', exact: true }).tap();
   await waitForChart(page);
   const name = page.getByLabel('Route name', { exact: true });
   await name.fill('Coastal approach');

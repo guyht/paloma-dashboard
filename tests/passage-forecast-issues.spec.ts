@@ -1,3 +1,4 @@
+import {reviewRoute} from './route-picker';
 import { expect, test } from '@playwright/test';
 import { captureChart } from './capture';
 
@@ -15,8 +16,7 @@ test('identify shared, separate and undated forecast runs in passage planning', 
     await route.fulfill({ json: manifest });
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Pages' }).click();
-  await page.getByRole('button', { name: 'Passage', exact: true }).click();
+  await reviewRoute(page);
   const panel = page.getByRole('complementary', { name: 'Passage planning' });
   await expect(
     panel.getByText('Simulated coastal forecast', { exact: true }),

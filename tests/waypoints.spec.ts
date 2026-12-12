@@ -29,7 +29,7 @@ test('persist waypoint details, export GPX, append and delete the selected mark'
   }
   try {
     await page.goto('/');
-    await page.getByRole('button', { name: 'Plan', exact: true }).click();
+    await page.getByRole('button', { name: 'Open Routes', exact: true }).click();
     await page.getByLabel('Planning speed (kn)').fill('5');
     await open();
     const panel = page.getByLabel('Waypoint details', { exact: true });
@@ -181,7 +181,7 @@ test('place and move a new waypoint on the chart', async ({
   }
 });
 
-for (const entry of ['Plan', 'Waypoints']) {
+for (const entry of ['Open Routes', 'Waypoints']) {
   test(
     entry + ' retries a lost save confirmation on the same waypoint',
     async ({ page, request }, info) => {
@@ -199,10 +199,10 @@ for (const entry of ['Plan', 'Waypoints']) {
       await chart.click({
         position: { x: box.width * 0.3, y: box.height * 0.4 },
       });
-      if(entry === 'Plan') await page.getByText('Keep as saved waypoint').click();
+      if(entry === 'Open Routes') await page.getByText('Keep as saved waypoint').click();
       const name = 'West approach ' + info.project.name + ' ' + entry;
       await page
-        .getByLabel(entry === 'Plan' ? 'Waypoint name' : 'Name', {
+        .getByLabel(entry === 'Open Routes' ? 'Waypoint name' : 'Name', {
           exact: true,
         })
         .fill(name);
@@ -225,7 +225,7 @@ for (const entry of ['Plan', 'Waypoints']) {
       ).toBeVisible();
       await save.click();
       const success = page.getByText(
-        entry === 'Plan' ? 'Waypoint saved' : 'Waypoint created',
+        entry === 'Open Routes' ? 'Waypoint saved' : 'Waypoint created',
         { exact: true },
       );
       await expect(success).toBeVisible();
@@ -367,7 +367,7 @@ test('plot a course from the current fix to a saved waypoint', async ({ page, re
   let routeUrl: string | undefined;
   try {
     await page.goto('/');
-    await page.getByRole('button', { name: 'Plan', exact: true }).click();
+    await page.getByRole('button', { name: 'Open Routes', exact: true }).click();
     const editor = page.getByRole('complementary', { name: 'Route editor' });
     await editor.getByLabel('Route name').fill('Existing draft');
     async function plot() {
@@ -387,7 +387,7 @@ test('plot a course from the current fix to a saved waypoint', async ({ page, re
     await captureChart(page, 'waypoint-course-' + info.project.name);
     await editor.getByRole('button', { name: 'Save route', exact: true }).click();
     await expect(editor.getByText('Route saved', { exact: true })).toBeVisible();
-    routeUrl = '/signalk/v2/api/resources/routes/' + await editor.getByLabel('Saved routes').inputValue();
+    routeUrl = '/signalk/v2/api/resources/routes/' + await editor.locator('[data-editor-id]').getAttribute('data-editor-id') as string;
     const saved = await (await request.get(routeUrl)).json();
     const [origin, end] = saved.feature.geometry.coordinates;
     const fix = await (await request.get('/signalk/v1/api/vessels/self/navigation/position')).json();

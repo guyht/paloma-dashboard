@@ -77,7 +77,7 @@
     !editablePoints
       ? 'This saved route has invalid geometry. Select another route.'
       : editablePoints.length < 2
-        ? 'A passage needs two route points. Add points in Plan and save the route.'
+        ? 'A passage needs two route points. Add points in Routes and save the route.'
         : '',
   );
   $effect(() => {
@@ -252,27 +252,13 @@
 
 <aside class="plan-panel" aria-label="Passage planning">
   <h1>Passage planning</h1>
-  <label>
-    Passage route<select
-      bind:value={id}
-      onchange={() => {
-        stopRequested = false;
-        activation = '';
-        error = '';
-      }}
-    >
-      {#if !id}<option value="" disabled>Select a saved route</option>{/if}
-      {#each Object.entries(routes) as [key, r]}<option value={key}>
-          {r?.name || key}
-        </option>{/each}
-    </select>
-  </label>
+  <h2 data-review-id={id}>{routes[id]?.name ?? id}</h2>
   {#if !Object.keys(routes).length && !error}<p>
-      Save a route in Plan to compare departures.
+      Save a route in Routes to compare departures.
     </p>{/if}
   {#if id && geometryIssue}<p role="status">{geometryIssue}</p>{/if}
   {#if id && id === preferredRoute && draftChanged}<p>
-      Comparing the saved route. Plan has unsaved edits.
+      Comparing the saved route. You have unsaved edits.
     </p>{/if}
   <label>
     Boat speed (kn)<input type="number" min=".1" step=".1" bind:value={speed} />

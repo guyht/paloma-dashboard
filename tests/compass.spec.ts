@@ -32,7 +32,7 @@ test('fit a draft route after zooming away from its endpoints', async ({
   page,
 }, info) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  await page.getByRole('button', { name: 'Open Routes', exact: true }).click();
   const chart = page.locator('.chart');
   await waitForChart(page);
   const fit = page.getByRole('button', { name: 'Fit route', exact: true });

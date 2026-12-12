@@ -93,29 +93,6 @@ footer b {
   overflow: hidden;
   display: grid;
 }
-/* Screen pager: one dot per swapped screen, in the footer beside the fix data. */
-.screen-pager {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.screen-pager button {
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  background: transparent;
-  color: #cfe3e0;
-  font: 600 10px/1 var(--font-mono);
-}
-.screen-pager button[aria-pressed='true'] {
-  background: #43d6c5;
-  border-color: transparent;
-  color: #062225;
-}
 .chart {
   container: helm-chart / size;
   position: relative;
@@ -1407,7 +1384,7 @@ footer .quick-link, footer .quick-icon { display: none; }
 @media (max-width:1000px) {
   footer:has(.underway) {flex-wrap:wrap;row-gap:6px}
 }
-@media (min-width:1001px) {
+@media (min-width:541px), (orientation:landscape) {
   footer .quick-pages {display:flex;margin-left:auto;gap:6px}
   footer .quick-link:not([aria-label="More"]) {display:flex;margin:0;background:transparent;border-color:transparent}
   footer .quick-pages button[aria-current="page"] {background:#203b3b;color:#88e2d2}
@@ -1455,3 +1432,15 @@ footer .quick-link, footer .quick-icon { display: none; }
   .comparison .chart+.chart {border:0;border-top:3px solid #10262c}
   .divider {writing-mode:vertical-lr;left:8px;top:30%;height:40%;width:32px}
 }
+
+@media (min-width:541px) and (max-width:1100px), (orientation:landscape) and (max-width:1100px) {
+  footer .coords,footer .traffic-reported {display:none}
+  footer .quick-pages button {padding:0 5px;gap:3px}
+}
+@media (min-width:541px) and (max-width:850px), (orientation:landscape) and (max-width:850px) {
+  footer .quick-pages button {flex-direction:column;font-size:10px;justify-content:center}
+  footer .quick-pages {gap:2px}
+}
+.routing {position:relative}
+.routing.expanded .panel-slot {display:grid;position:absolute;bottom:10px;left:10px;max-width:calc(100% - 84px);width:325px;grid-template-rows:minmax(0,1fr);max-height:40%;border-radius:12px;box-shadow:0 4px 24px #08151c44;overflow:hidden;z-index:3}
+.routing.expanded .panel-slot aside {max-height:100%;overflow:auto}

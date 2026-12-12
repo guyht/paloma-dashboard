@@ -94,7 +94,7 @@ export async function goToWaypoint(id: string, arrivalCircle?: number) {
     arrivalCircle,
   );
 }
-async function currentCourseState() {
+export async function currentCourseState() {
   const response = await fetch(coursePath, {
     cache: 'no-store',
     signal: AbortSignal.timeout(6000),

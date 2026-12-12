@@ -368,7 +368,7 @@ test('plan a route from a continuous recorded segment and protect existing edits
   await name.fill(routeName);
   await editor.getByRole('button', { name: 'Save route', exact: true }).click();
   await expect(editor.getByText('Route saved', { exact: true })).toBeVisible();
-  const id = await editor.getByLabel('Saved routes').inputValue();
+  const id = await editor.locator('[data-editor-id]').getAttribute('data-editor-id') as string;
   const saved = await (await request.get('/signalk/v2/api/resources/routes/' + id)).json();
   expect(saved.name).toBe(routeName);
   expect(saved.feature.geometry.coordinates).toEqual([[-79.91, 9.36], [-79.91 + 0.008, 9.36 + 0.007]]);

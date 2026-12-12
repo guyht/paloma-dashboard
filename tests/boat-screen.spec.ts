@@ -6,7 +6,7 @@ test('the boat screen carries the old helm type and fits its screen', async ({
   page,
 }, info) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Boat screen' }).click();
+  await page.getByRole('button', { name: 'Open Boat' }).click();
 
   const screen = page.locator('.boat-screen');
   await expect(screen).toBeVisible();
@@ -70,8 +70,8 @@ test('a horizontal swipe swaps chart and boat screens', async ({
 
   await expect(page.locator('.boat-screen')).toBeVisible();
   await expect(
-    page.getByRole('button', { name: 'Boat screen' }),
-  ).toHaveAttribute('aria-pressed', 'true');
+    page.getByRole('button', { name: 'Open Boat' }),
+  ).toHaveAttribute('aria-current', 'page');
 
   // And back, swiping right anywhere on the dashboard.
   const boat = (await page.locator('.boat-screen').boundingBox())!;

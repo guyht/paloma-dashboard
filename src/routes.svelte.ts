@@ -276,14 +276,14 @@ export class RouteEditor {
     this.selected = -1;
     this.operation = 'append';
   }
-  async save() {
+  async save(copy = false) {
     this.busy = true;
     try {
-      if (!this.id && !this.pendingRouteId) this.pendingRouteId = resourceId();
-      const id = this.id || this.pendingRouteId;
+      if ((copy || !this.id) && !this.pendingRouteId) this.pendingRouteId = resourceId();
+      const id = copy ? this.pendingRouteId : this.id || this.pendingRouteId;
       const data: Resource = {
         ...this.original,
-        name: this.name.trim(),
+        name: this.name.trim() + (copy ? ' copy' : ''),
         feature: {
           ...this.original?.feature,
           type: 'Feature',

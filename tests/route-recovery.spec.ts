@@ -1,3 +1,4 @@
+import {chooseRoute} from './route-picker';
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { captureChart, waitForChart } from './capture';
@@ -25,11 +26,11 @@ test('save a recovered edit independently of its source route', async ({
   const seed = await request.put(catalogue + '/' + id, { data: source });
   expect(seed.ok()).toBeTruthy();
   await page.goto('/');
-  const plan = page.getByRole('button', { name: 'Plan', exact: true });
+  const plan = page.getByRole('button', { name: 'Open Routes', exact: true });
   const name = page.getByLabel('Route name', { exact: true });
-  const selector = page.getByLabel('Saved routes');
+  const selector = page.locator('[data-editor-id]');
   await plan.click();
-  await selector.selectOption(id);
+  await chooseRoute(page,id);
   const copyName = 'Revised ' + id;
   await name.fill(copyName);
   await page.getByRole('button', { name: 'Reverse' }).click();
@@ -39,7 +40,7 @@ test('save a recovered edit independently of its source route', async ({
   await page.reload();
   await plan.click();
   await expect(name).toHaveValue(copyName);
-  await expect(selector).toHaveValue('');
+  await expect(selector).toHaveAttribute('data-editor-id','');
   await expect(stop).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: 'Cancel placement' })).toHaveCount(0);
   await stop.scrollIntoViewIfNeeded();
@@ -49,7 +50,7 @@ test('save a recovered edit independently of its source route', async ({
   const stored = await (await request.get(catalogue)).json();
   expect(stored[id].name).toBe(source.name);
   expect(stored[id].feature.geometry).toEqual(source.feature.geometry);
-  const copyId = await selector.inputValue();
+  const copyId = await selector.getAttribute('data-editor-id') as string;
   expect(copyId).not.toBe(id);
   expect(stored[copyId].feature.geometry.coordinates).toEqual(
     [...source.feature.geometry.coordinates].reverse(),
@@ -67,7 +68,7 @@ test('ignore invalid stored draft geometry', async ({ page }) => {
     );
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  await page.getByRole('button', { name: 'Open Routes', exact: true }).click();
   await expect(page.getByLabel('Route name', { exact: true })).toHaveValue(
     'New route',
   );
@@ -85,7 +86,7 @@ test('recover draft points when the selected stop is unavailable', async ({ page
       }));
     }, selected);
     await page.reload();
-    await page.getByRole('button', { name: 'Plan', exact: true }).click();
+    await page.getByRole('button', { name: 'Open Routes', exact: true }).click();
     await expect(page.getByLabel('Route name', { exact: true })).toHaveValue('Coastal approach');
     const points = page.getByRole('button', { name: /^WP \d/ });
     await expect(points).toHaveCount(2);
@@ -98,7 +99,7 @@ for (const recovery of ['in the open editor', 'after reload']) {
   test('retry a new route after a truncated reply ' + recovery, async ({ page, request }, info) => {
     const name = 'Bay approach ' + randomUUID();
     await page.goto('/');
-    await page.getByRole('button', { name: 'Plan', exact: true }).click();
+    await page.getByRole('button', { name: 'Open Routes', exact: true }).click();
     await page.getByLabel('Route name', { exact: true }).fill(name);
     const chart = page.locator('.canvas');
     await waitForChart(page);
@@ -117,10 +118,10 @@ for (const recovery of ['in the open editor', 'after reload']) {
     await save.click();
     const notice = page.getByText('Save unconfirmed. Check the connection and retry.');
     await expect(notice).toBeVisible();
-    await expect(page.getByLabel('Saved routes')).toHaveValue('');
+    await expect(page.locator('[data-editor-id]')).toHaveAttribute('data-editor-id','');
     if (recovery === 'after reload') {
       await page.reload();
-      await page.getByRole('button', { name: 'Plan', exact: true }).click();
+      await page.getByRole('button', { name: 'Open Routes', exact: true }).click();
       const recovered = page.getByText(/Draft recovered after an unconfirmed save/);
       await expect(recovered).toBeVisible();
       await recovered.scrollIntoViewIfNeeded();
@@ -135,7 +136,7 @@ for (const recovery of ['in the open editor', 'after reload']) {
     expect(writes[1]).toBe(writes[0]);
     const routes = await (await request.get('/signalk/v2/api/resources/routes')).json();
     expect(Object.keys(routes).filter(id => routes[id].name === name)).toEqual([
-      await page.getByLabel('Saved routes').inputValue(),
+      await page.locator('[data-editor-id]').getAttribute('data-editor-id') as string,
     ]);
   });
 }

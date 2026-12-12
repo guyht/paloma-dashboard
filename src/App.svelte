@@ -18,7 +18,7 @@
   import PassagePanel from './PassagePanel.svelte';
   import { weatherDisplay, type Field, type Overlay } from './weather';
   import type { WeatherCoast } from './weather-coast';
-  import { Anchor, Cloud, Ellipsis, Gauge, Map as MapIcon, Menu, Radar, Route } from '@lucide/svelte';
+  import { Cloud, Ellipsis, Gauge, Map as MapIcon, Menu, Radar, Route } from '@lucide/svelte';
   import SystemsPanel from './SystemsPanel.svelte';
   import BoatDashboard from './BoatDashboard.svelte';
   import HistoryPanel from './HistoryPanel.svelte';
@@ -64,7 +64,7 @@
     'Boat',
     'Weather',
     'Tides',
-    'Passage',
+    'Routes',
     'Waypoints',
     'Chart notes',
     'History',
@@ -92,8 +92,7 @@
       if (editor.busy) return;
       editor.operation = 'append';
       editor.place(point);
-      mode = 'Plan';
-      openPage('Chart');
+      openPage('Routes');
     } else if (action === 'Weather here') {
       picked = point;
       openPage('Weather');
@@ -175,6 +174,7 @@
     timelineOrigin = undefined;
     timelinePlaying = false;
     forecastHours = 48;
+    reviewRoute = undefined;
     page = destination;
     menu = false;
     showTraffic = false;
@@ -192,8 +192,7 @@
   const editor = new RouteEditor();
   let planPanel = $state<ReturnType<typeof PlanPanel>>();
   async function planRoute(name: string, points: Point[]) {
-    openPage('Chart');
-    mode = 'Plan';
+    openPage('Routes');
     await tick();
     planPanel?.startRouteDraft(name, points);
   }
@@ -202,9 +201,9 @@
     'paloma-route-draft-v1:' + location.pathname.replace(/\/$/, '');
   editor.restoreDraft(draftKey);
   $effect(() => editor.persistDraft(draftKey));
-  let mode = $state<'Plan' | 'Sail' | 'Anchor'>('Sail');
+  let reviewRoute = $state<string>();
+  let mode = $state<'Sail' | 'Anchor'>('Sail');
   let weatherViews = $state({
-    Plan: weatherDisplay('wind'),
     Sail: weatherDisplay('wind'),
     Anchor: weatherDisplay('swell'),
   });
@@ -212,7 +211,7 @@
   const quickLinks = $derived([
     ['Chart', MapIcon],
     ['Boat', Gauge],
-    anchorMode ? ['Anchor', Anchor] as const : ['Passage', Route] as const,
+    ['Routes', Route],
     ['Weather', Cloud],
   ] as const);
   let watch = $state<Watch | null>(null);
@@ -233,7 +232,6 @@
   }
   function openTraffic() {
     openPage('Chart');
-    if (mode === 'Plan') mode = 'Sail';
     showTraffic = true;
   }
   let inspectContact: ((id: string) => Promise<void>) | undefined;
@@ -397,7 +395,7 @@
     <header>
       <strong>PALOMA <i>//</i> HELM</strong>
       <nav aria-label="Workspace">
-        {#each ['Plan', 'Sail', 'Anchor'] as const as tab}
+        {#each ['Sail', 'Anchor'] as const as tab}
           <button
             aria-pressed={mode === tab}
             onclick={() => {
@@ -405,7 +403,7 @@
               menu = false;
               mode = tab;
               showTraffic = false;
-              if (tab === 'Plan') expanded = false;
+              if (tab === 'Anchor') anchorPanel?.focusWatch();
             }}
           >
             {tab}
@@ -486,7 +484,7 @@
     <BoatDashboard {now} {vessel} />
   </div>
   {:else}
-  <div role="group" class="workspace" class:timed={page === "Weather" || page === "History"} class:expanded onpointerdown={deckDown} onpointerup={deckUp} onpointercancel={() => (swipe = null)}>
+  <div role="group" class="workspace" class:routing={page === "Routes"} class:timed={page === "Weather" || page === "History"} class:expanded onpointerdown={deckDown} onpointerup={deckUp} onpointercancel={() => (swipe = null)}>
     <div class="map-deck" class:comparison style:--ratio={splitRatio+'%'}>
     {#each comparison ? [0,1] : [0] as pane (pane)}
     <SeaMap
@@ -509,9 +507,10 @@
       }}
       mark={page === 'Waypoints' ? inspectedMark : undefined}
       markRadius={inspectedRadius}
-      reviewPoints={page === 'Passage' ? passagePoints : undefined}
+      reviewPoints={page === 'Routes' && reviewRoute ? passagePoints : undefined}
       {snapMarks}
-      planning={page === 'Chart' && mode === 'Plan'}
+      onroutepick={id=>planPanel?.choose(id)}
+      planning={page === 'Routes' && !reviewRoute}
       browseTracks={page === 'History' && selectedInstant === undefined}
       onrecordpick={(index) => historyPanel?.seek(index)}
       tideSite={page === 'Tides' ? tideSite : undefined}
@@ -561,7 +560,7 @@
       <input type="range" class="divider" aria-label="Chart split" min="30" max="70" bind:value={splitRatio} />
     {/if}
     </div>
-    <div class="panel-slot"  hidden={expanded && page !== "Weather" && page !== "History"}>
+    <div class="panel-slot"  hidden={expanded && page !== "Routes" && page !== "Weather" && page !== "History"}>
       {#if page === 'Energy' || page === 'Vessel'}{#key page}<SystemsPanel
             energy={page === 'Energy'}
             ondashboard={() => openPage('Boat')}
@@ -658,8 +657,7 @@
           onappend={(p) => {
             editor.operation = 'append';
             editor.place(p);
-            mode = 'Plan';
-            page = 'Chart';
+            openPage('Routes');
           }}
         />
       {:else if page === 'Tides'}<TidePanel
@@ -670,21 +668,21 @@
           {now}
           depth={currentNumber('environment.depth.belowKeel')}
         />
-      {:else if page === 'Passage'}<PassagePanel activeRouteHref={course?.id} {now} bind:speed={planningSpeed}
+      {:else if page === 'Routes' && reviewRoute}<PassagePanel activeRouteHref={course?.id} {now} bind:speed={planningSpeed}
           onroute={(points) => (passagePoints = points)}
-          preferredRoute={mode === 'Plan' ? editor.id : ''}
-          draftChanged={editor.dirty}
+          preferredRoute={reviewRoute}
+          draftChanged={editor.dirty && editor.id===reviewRoute}
           editorBusy={editor.busy}
           onedit={async (id, route) => {
-            page = 'Chart';
-            mode = 'Plan';
+            reviewRoute = undefined;
             await tick();
             planPanel?.openRoute(id, route);
           }}
         />
-      {:else if mode === 'Plan'}<PlanPanel
+      {:else if page === 'Routes'}<PlanPanel
           bind:this={planPanel}
-          onreview={() => (page = 'Passage')}
+          onreview={id => (reviewRoute = id)}
+          {session} activeRoute={course?.id}
           {editor}
           onsnapmarks={(marks) => snapMarks = marks}
           onfit={() => seaMap.fitRoute()}
@@ -733,15 +731,6 @@
   </div>
   {/if}
   <footer onpointerdown={deckDown} onpointerup={deckUp} onpointercancel={() => (swipe = null)}>
-    <div class="screen-pager" role="group" aria-label="Screens">
-      {#each deck as destination, index}
-        <button
-          aria-pressed={page === destination}
-          aria-label={`${index + 1} · ${destination} screen`}
-          onclick={() => openPage(destination)}
-        ><span>{index + 1}</span></button>
-      {/each}
-    </div>
     <div>
       <small>GPS FIX</small><b>
         {position && fresh(positionPath)
@@ -751,7 +740,7 @@
             : 'Waiting'}
       </b>
     </div>
-    {#if expanded && page === 'Chart' && mode !== 'Plan'}
+    {#if expanded && page === 'Chart'}
       <UnderwayStrip {speed} course={courseRadians} depth={currentNumber(depthPath)}
         wind={currentNumber('environment.wind.speedTrue')} direction={currentNumber('environment.wind.directionTrue')} />
     {:else}
@@ -770,12 +759,7 @@
     <nav class="quick-pages" aria-label="Quick navigation">
       {#each quickLinks as [destination, Icon]}
         <button class="quick-link" aria-label={'Open ' + destination} aria-current={page === destination && !showTraffic ? 'page' : undefined}
-          onclick={() => {
-            if (destination === 'Anchor') {
-              openPage('Chart');
-              anchorPanel?.focusWatch();
-            } else openPage(destination);
-          }}>
+          onclick={() => openPage(destination)}>
           <Icon size={20} aria-hidden="true" />{destination}
         </button>
       {/each}
@@ -804,9 +788,7 @@
     <button aria-expanded={!expanded} onclick={() => {session.split=false; expanded = !expanded}}>
       {#if expanded}<PanelRightOpen size={18} />
         {page === 'Chart'
-          ? showTraffic ? 'AIS traffic' : mode === 'Plan'
-            ? 'Route editor'
-            : 'Instruments'
+          ? showTraffic ? 'AIS traffic' : 'Instruments'
           : page}{:else}<PanelRightClose size={18} /> Full chart{/if}
     </button>
     {/if}

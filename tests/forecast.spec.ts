@@ -1,3 +1,4 @@
+import {reviewRoute} from './route-picker';
 import { test, expect } from '@playwright/test';
 import { captureChart, waitForChart } from './capture';
 test('inspect a forecast field, scrub time and return to now', async ({
@@ -115,10 +116,8 @@ test('compare passage departures using a saved Signal K route', async ({
     },
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Pages' }).click();
-  await page.getByRole('button', { name: 'Passage', exact: true }).click();
+  await reviewRoute(page,id);
   const panel = page.getByRole('complementary', { name: 'Passage planning' });
-  await panel.getByLabel('Passage route').selectOption(id);
   await expect(panel).toContainText(/Wind \d+\.\d kn/);
   const original = await panel.locator('article p').first().textContent();
   await panel
@@ -149,9 +148,7 @@ test('activate a saved route on the simulator course service', async ({
     },
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Pages' }).click();
-  await page.getByRole('button', { name: 'Passage', exact: true }).click();
-  await page.getByLabel('Passage route').selectOption(id);
+  await reviewRoute(page,id);
   await page.getByRole('button', { name: 'Activate route' }).click();
   await expect(page.getByText('Route active', { exact: true })).toBeVisible({
     timeout: 12000,

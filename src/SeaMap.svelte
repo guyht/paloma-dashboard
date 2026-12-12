@@ -1,4 +1,5 @@
 <script lang="ts">
+  import RoutePins from './RoutePins.svelte';
   import ChartHandles from './ChartHandles.svelte';
   import ChartActions, { type ChartAction } from './ChartActions.svelte';
   import { installChartLayers } from './chart-layers';
@@ -65,6 +66,7 @@
     outsideBy,
     swingHistory,
     anchorMode,
+    onroutepick,
     planning,
     reviewPoints,
     snapMarks,
@@ -112,6 +114,7 @@
     outsideBy?: number;
     swingHistory?: SwingHistory;
     anchorMode: boolean;
+    onroutepick:(id:string)=>void;
     planning: boolean;
     reviewPoints?: Point[];
     snapMarks: RouteSnapMark[];
@@ -745,7 +748,7 @@
   $effect(() => {
     if (!map || !coastReady) return;
     if (!planning || !editor.loadedPoints.length) return;
-    frameTrack(map, editor.loadedPoints);
+    frameTrack(map, editor.loadedPoints, labelPadding(map));
   });
   export function locateTideStation() {
     if (!map || !tideSite) return;
@@ -774,7 +777,7 @@
     frameTrack(map, ring.geometry.coordinates[0].map(([lon, lat]): Point => [lon, lat]), labelPadding(map));
   }
   export function fitRoute() {
-    if (map && editor.points.length) frameTrack(map, editor.points);
+    if (map && editor.points.length) frameTrack(map, editor.points, labelPadding(map));
   }
   function labelPadding(chart: Map): PaddingOptions {
     const canvas = chart.getCanvas();
@@ -888,15 +891,15 @@
     map.setLayoutProperty(
       'route-line',
       'visibility',
-      showRoute ? 'visible' : 'none',
+      planning || showRoute ? 'visible' : 'none',
     );
     map.setLayoutProperty(
       'route-points',
       'visibility',
-      showWaypoints ? 'visible' : 'none',
+      planning || showWaypoints ? 'visible' : 'none',
     );
     const points = reviewPoints ?? (planning
-      ? editor.points
+      ? session.routePreview ?? editor.points
       : course?.points.length
         ? course.points
         : course?.next && position
@@ -1570,6 +1573,15 @@
   >
     Measure
   </button>
+  {#if map && planning && !session.measuring && !editor.busy}
+    {#if session.routes.length}
+      <RoutePins {map} choices={session.routes} choose={onroutepick}/>
+    {/if}
+    <ChartHandles {map} route points={session.routePreview ?? editor.points} marks={snapMarks.map(m=>m.position)}
+      onpreview={pts=>session.routePreview=pts}
+      oncommit={(pts,i)=>{editor.replace(pts);editor.selected=i;editor.operation='append'}}
+      onselect={i=>{editor.selected=i;editor.operation='append'}}/>
+  {/if}
   {#if map && session.measuring && measuringPoints.length === 2}
     <ChartHandles {map} points={measuringPoints} marks={[...snapMarks.map(m=>m.position),...(course?.points??[])]}
       onpreview={pts=>session.preview=pts}

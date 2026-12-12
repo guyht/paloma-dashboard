@@ -109,7 +109,7 @@
     </span>{/each}
 </div>
 {#if lines.some(Boolean)}
-  <div class="plot" class:dual onpointermove={inspect} onpointerdown={inspect}
+  <div role="group" aria-label="Inspect readings" class="plot" class:dual onpointermove={inspect} onpointerdown={inspect}
     onpointerleave={e=>{if(e.pointerType==='mouse') cursor=undefined}}>
     {#if cursor!==undefined}
       <div class="plot-line" style:left={cursor*100+'%'}></div>

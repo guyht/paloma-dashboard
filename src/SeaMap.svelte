@@ -1389,9 +1389,12 @@
     const bounds = { left: 4, top: 4, right: canvas.width - 4, bottom: canvas.height - 4 };
     const obstacles = [];
     // Re-evaluate the exclusion zones as a route point moves.
-    if (planning) void session.routePreview;
+    if (planning) {
+      void editor.selected;
+      void session.routePreview;
+    }
     const controls = chart.getContainer().parentElement?.querySelectorAll(
-      '.maplibregl-ctrl, .map-caption, .source-list, .measure, .measure-result, .contact, .handles .chosen, .handles .affected'
+      '.maplibregl-ctrl, .map-caption, .source-list, .measure, .measure-result, .contact, .active-waypoint-flag, .handles .chosen, .handles .affected'
     );
     const clusterElements = Array.from(clusterMarkers.values(), pin => pin.getElement());
     for (const element of [marker?.getElement(), anchorPin?.getElement(), contactLabel?.getElement(), ...clusterElements, ...(controls ?? [])]) {

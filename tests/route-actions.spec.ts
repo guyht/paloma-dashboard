@@ -26,6 +26,16 @@ test('point menu, shortcuts, exit and resume a route draft', async ({
   else await point.click({ button: 'right' });
   const dialog = page.getByRole('dialog', { name: 'Route point actions' });
   await expect(dialog).toContainText('WP 2');
+  const flag = page.getByLabel('Selected route point', { exact: true });
+  await expect(flag).toBeVisible();
+  const wp = (await flag.boundingBox())!;
+  for (const distance of await page.locator('.handles.route span').all()) {
+    const leg = (await distance.boundingBox())!;
+    expect(
+      leg.x >= wp.x + wp.width || leg.x + leg.width <= wp.x ||
+      leg.y >= wp.y + wp.height || leg.y + leg.height <= wp.y,
+    ).toBe(true);
+  }
   await captureChart(page, 'point-menu-' + info.project.name);
   await dialog.getByRole('button', { name: 'Delete point' }).click();
   await expect(pins).toHaveCount(2);

@@ -123,6 +123,12 @@
   }>();
   let proposed = $state.raw<Point[]>();
   const moving = $derived(proposed && drag ? drag.index : -1);
+  function legLabelY(x: number, y: number) {
+    // Leave space above the selected pin for its name and bearing.
+    const pin = moving < 0 ? coords[selected] : undefined;
+    const nearFlag = pin && Math.abs(pin.x - x) < 150 && Math.abs(pin.y - y) < 34;
+    return y + (nearFlag ? 32 : -32);
+  }
   const original = $derived.by(() => {
     void version;
     if (!route || !drag || !proposed) return [];
@@ -311,7 +317,7 @@
         <span
           class:affected={moving >= 0 && (i === moving || i === moving + 1)}
           style:left={(xy.x + a.x) / 2 + 'px'}
-          style:top={(xy.y + a.y) / 2 - 32 + 'px'}
+          style:top={legLabelY((xy.x + a.x) / 2, (xy.y + a.y) / 2) + 'px'}
         >
           {leg(points[i - 1], points[i]).nm.toFixed(2)} nm
         </span>

@@ -15,3 +15,15 @@ test('remember the selected raster resource',async({page})=>{
   await page.reload();
   await expect(page.locator('.chart-source')).toContainText('Satellite non-cached');
 });
+test('linked split charts', async({page},info)=>{
+  await catalogue(page);
+  await page.getByRole('button',{name:'Split',exact:true}).click();
+  const panes=page.locator('.canvas');
+  await expect(page.locator('.chart-source').last()).toContainText('Satellite non-cached');
+  await page.getByRole('button',{name:'Zoom in',exact:true}).last().click();
+  await expect.poll(async()=>panes.evaluateAll(els=>!!els[0].getAttribute('data-view') && els[0].getAttribute('data-view')===els[1].getAttribute('data-view'))).toBe(true);
+  await page.getByLabel('Chart split').fill('55');
+  await expect(page.locator('.chart[data-ready=true]')).toHaveCount(2);
+  await page.getByRole('button',{name:'Single chart'}).first().click();
+  await expect(panes).toHaveCount(1);
+});

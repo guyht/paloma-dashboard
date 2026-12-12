@@ -77,7 +77,13 @@
     strikes = $state.raw<Point[]>([]),
     overlay = $state.raw<Overlay | null>(null),
     picked = $state<Point>();
-  let seaMap = $state<ReturnType<typeof SeaMap>>()!;
+  import { ChartSession } from './chart-session.svelte';
+  const session = new ChartSession();
+  const maps = $state<ReturnType<typeof SeaMap>[]>([]);
+  const seaMap = $derived(maps[0]);
+  let expanded = $state(false);
+  let splitRatio = $state(50);
+  const comparison = $derived(session.split && expanded && page === 'Chart');
   let notePanel = $state<ReturnType<typeof NotesPanel>>();
   let waypointPanel = $state<ReturnType<typeof WaypointPanel>>();
   async function actAt(action: ChartAction, point: Point) {
@@ -139,7 +145,7 @@
     if (!target || event.button !== 0) return;
     if (
       target.closest(
-        '.maplibregl-canvas, canvas, input, select, textarea, .bd-plot, .bd-bar, .quick-pages, .time-axis',
+        '.maplibregl-canvas, canvas, input, select, textarea, .plot, .bd-bars, .bd-bar, .quick-pages, .time-axis',
       )
     ) {
       swipe = null;
@@ -244,7 +250,7 @@
   const lostTargets = $derived(targets.filter(target =>
     aisPositionState(target.time, now) === 'lost',
   ).sort((a, b) => b.time - a.time));
-  let expanded = $state(false);
+
   const fresh = (path: string) =>
     status === 'Connected' && now - (samples[path]?.time ?? 0) < 10000;
   function currentNumber(path: string) {
@@ -478,8 +484,12 @@
   </div>
   {:else}
   <div role="group" class="workspace" class:timed={page === "Weather" || page === "History"} class:expanded onpointerdown={deckDown} onpointerup={deckUp} onpointercancel={() => (swipe = null)}>
+    <div class="map-deck" class:comparison style:--ratio={splitRatio+'%'}>
+    {#each comparison ? [0,1] : [0] as pane (pane)}
     <SeaMap
-      bind:this={seaMap}
+      bind:this={maps[pane]}
+      {session} {comparison} secondary={pane===1}
+      onsplit={(enabled)=>{session.split=enabled; expanded=true}}
       oncontextaction={page === 'Chart' ? actAt : undefined}
       onmarkpick={page === 'Waypoints' || page === 'Chart notes'
         ? pickWaypoint
@@ -543,7 +553,12 @@
         ? (Number(samples['navigation.headingTrue'].value) * 180) / Math.PI
         : undefined}
     />
-    <div class="panel-slot" hidden={expanded && page !== "Weather" && page !== "History"}>
+    {/each}
+    {#if comparison}
+      <input type="range" class="divider" aria-label="Chart split" min="30" max="70" bind:value={splitRatio} />
+    {/if}
+    </div>
+    <div class="panel-slot"  hidden={expanded && page !== "Weather" && page !== "History"}>
       {#if page === 'Energy' || page === 'Vessel'}{#key page}<SystemsPanel
             energy={page === 'Energy'}
             ondashboard={() => openPage('Boat')}
@@ -783,7 +798,7 @@
       </button>
     </nav>
     {#if page !== 'Boat'}
-    <button aria-expanded={!expanded} onclick={() => (expanded = !expanded)}>
+    <button aria-expanded={!expanded} onclick={() => {session.split=false; expanded = !expanded}}>
       {#if expanded}<PanelRightOpen size={18} />
         {page === 'Chart'
           ? showTraffic ? 'AIS traffic' : mode === 'Plan'

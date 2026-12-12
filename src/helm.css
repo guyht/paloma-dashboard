@@ -1444,3 +1444,14 @@ footer .quick-link, footer .quick-icon { display: none; }
 .alarm-muted {background:#402e16;color:#ffe1a3}
 .alarm-muted button,.alarm-options :is(select,button) {background:transparent;color:inherit;border:1px solid #87969c;border-radius:8px;min-height:44px;padding:4px 11px}
 .alarm-options select option {color:#163237;background:white}
+
+.map-deck {display:grid;min-height:0;min-width:0;position:relative;grid-template-columns:minmax(0,1fr)}
+.map-deck.comparison {grid-template-columns:var(--ratio) minmax(0,1fr);gap:0;background:#10262c}
+.comparison .chart+.chart {border-left:3px solid #10262c}
+.comparison-cursor {width:18px;height:18px;border-radius:50%;border:2px solid white;box-shadow:0 0 0 2px #172b30;pointer-events:none}
+.divider {position:absolute;bottom:10px;left:30%;width:40%;margin:0;height:36px;accent-color:#008779;z-index:3}
+@media (orientation:portrait) {
+  .map-deck.comparison {grid-template-columns:100%;grid-template-rows:var(--ratio) minmax(0,1fr)}
+  .comparison .chart+.chart {border:0;border-top:3px solid #10262c}
+  .divider {writing-mode:vertical-lr;left:8px;top:30%;height:40%;width:32px}
+}

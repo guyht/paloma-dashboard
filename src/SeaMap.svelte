@@ -41,7 +41,9 @@
   import { Anchor, Crosshair, Layers, Navigation2 } from '@lucide/svelte';
   import coastline from 'world-atlas/land-10m.json?url';
   import { feature } from 'topojson-client';
+  import type { ChartSession } from './chart-session.svelte';
   let {
+    session, secondary, comparison, onsplit,
     mark,
     markRadius,
     tideSite,
@@ -92,6 +94,10 @@
     courseRadians,
     heading,
   }: {
+    session: ChartSession;
+    secondary: boolean;
+    comparison: boolean;
+    onsplit: (enabled:boolean)=>void;
     targets: Target[];
     trafficById: ReadonlyMap<string, TrafficContact>;
     trafficUsesRange: boolean;
@@ -149,7 +155,7 @@
   let anchorSymbol: HTMLDivElement;
   let anchorPin: Marker;
   let contactLabel: Marker;
-  let following = true;
+
   let error = $state('');
   let showLaylines = $state(false),
     tackAngle = $state<number | undefined>(45);
@@ -191,22 +197,20 @@
       ?.setData({ type: 'FeatureCollection', features });
   });
   let prediction = $state(true);
-  let measuring = $state(false),
-    measurement = $state<Point[]>([]),
-    movingEndpoint = $state<'start' | 'end'>();
+
   function resetMeasure() {
-    measurement = [];
-    movingEndpoint = undefined;
+    session.measurement = [];
+    session.movingEndpoint = undefined;
   }
   function placeEndpoint(point: Point) {
-    if (movingEndpoint === 'start') measurement = [point, measurement[1]];
-    else if (movingEndpoint === 'end' || measurement.length === 1)
-      measurement = [measurement[0], point];
-    else measurement = [point];
-    movingEndpoint = undefined;
+    if (session.movingEndpoint === 'start') session.measurement = [point, session.measurement[1]];
+    else if (session.movingEndpoint === 'end' || session.measurement.length === 1)
+      session.measurement = [session.measurement[0], point];
+    else session.measurement = [point];
+    session.movingEndpoint = undefined;
   }
   const measured = $derived(
-    measurement.length === 2 ? leg(measurement[0], measurement[1]) : null,
+    session.measurement.length === 2 ? leg(session.measurement[0], session.measurement[1]) : null,
   );
   let coastReady = $state(false);
   let arrivalBoundaryVisible = $state(false);
@@ -349,6 +353,7 @@
   const preferenceKey = 'paloma-chart:' + location.pathname;
   function selectChart(chart?: RasterChart, remember = true) {
     if (remember) {
+      if(comparison) onsplit(false);
       try { localStorage.setItem(preferenceKey, chart?.id ?? ''); } catch {}
     }
     if (!map) return;
@@ -378,6 +383,17 @@
       );
     }
   }
+  $effect(() => {
+    const source = secondary ? pair.satellite : pair.sonar;
+    if (comparison && source && map) untrack(()=>selectChart(source,false));
+  });
+  $effect(()=>{
+    if(!comparison || !map || !session.cursor) return;
+    const el=document.createElement('div');
+    el.className='comparison-cursor';
+    const marker=new Marker({element:el}).setLngLat(session.cursor).addTo(map);
+    return ()=>marker.remove();
+  });
   function distanceToLeg(
     tap: { x: number; y: number },
     start: { x: number; y: number },
@@ -394,12 +410,12 @@
   const centerLabel = $derived(!fresh && markerPosition ? 'Center on last known position' : 'Center on vessel');
   export function centerOnPoint(point: Point) {
     if (!map) return;
-    following = false;
+    session.following = false;
     map.jumpTo({ center: point });
   }
   export function recenter() {
     if (!markerPosition || !map) return;
-    following = true;
+    session.following = true;
     map.jumpTo({ center: markerPosition });
   }
   onMount(() => {
@@ -425,9 +441,15 @@
           ],
         },
       });
+      const detach = session.attach(chart);
       map = chart;
+      chart.on('mousemove',e=>{if(comparison) session.cursor=[e.lngLat.lng,e.lngLat.lat]});
+      chart.on('mouseout',()=>session.cursor=undefined);
       // A camera update can synchronously fire moveend from another effect.
-      const updateTrafficView = () => untrack(() => trafficViewVersion++);
+      const updateTrafficView = () => untrack(() => {
+        trafficViewVersion++;
+        host.dataset.view = [chart.getCenter().lng,chart.getCenter().lat,chart.getZoom(),chart.getBearing()].map(v=>v.toFixed(6)).join(',');
+      });
       chart.on('moveend', updateTrafficView);
       chart.on('resize', updateTrafficView);
       const label = document.createElement('span');
@@ -493,9 +515,9 @@
       chart.getCanvas().addEventListener(
         'keydown',
         (event) => {
-          if (!measuring || onmarkpick) return;
+          if (!session.measuring || onmarkpick) return;
           if (event.key === 'Escape') {
-            measuring = false;
+            session.measuring = false;
             resetMeasure();
           } else if (event.key === 'Enter' || event.key === ' ') {
             const center = chart.getCenter().wrap();
@@ -540,7 +562,7 @@
           onmarkpick([event.lngLat.wrap().lng, event.lngLat.lat]);
           return;
         }
-        if (measuring) {
+        if (session.measuring) {
           const p: Point = [event.lngLat.wrap().lng, event.lngLat.lat];
           placeEndpoint(p);
           return;
@@ -637,7 +659,7 @@
         }
         editor.place([event.lngLat.wrap().lng, event.lngLat.lat]);
       });
-      chart.on('dragstart', () => (following = false));
+      chart.on('dragstart', () => (session.following = false));
       chart.on('load', async () => {
         try {
           const topology = await (
@@ -683,6 +705,7 @@
       });
       return () => {
         abort.abort();
+        detach();
         chart.remove();
       };
     } catch {
@@ -699,9 +722,9 @@
       bearing: chart.getBearing(),
       pitch: chart.getPitch(),
     };
-    const followedBoat = following;
+    const followedBoat = session.following;
     return () => {
-      following = followedBoat;
+      session.following = followedBoat;
       chart.jumpTo(previous);
     };
   });
@@ -765,7 +788,7 @@
       bounds.extend([wrapped, lat]);
       previous = wrapped;
     }
-    following = false;
+    session.following = false;
     chart.fitBounds(bounds, {
       padding,
       duration: 0,
@@ -843,10 +866,10 @@
     }
     framedTrip = start;
   });
-  // Route editing and measuring both use consecutive taps to place points.
+  // Route editing and session.measuring both use consecutive taps to place points.
   $effect(() => {
     if (!map) return;
-    if (planning || measuring) map.doubleClickZoom.disable();
+    if (planning || session.measuring) map.doubleClickZoom.disable();
     else map.doubleClickZoom.enable();
   });
   $effect(() => {
@@ -958,7 +981,7 @@
   });
   $effect(() => {
     if (!coastReady || !map) return;
-    const pts = measuring ? measurement : [];
+    const pts = session.measuring ? session.measurement : [];
     const features: GeoJSON.Feature[] = pts.map((p) => ({
       type: 'Feature',
       properties: {},
@@ -1087,7 +1110,7 @@
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'chart-note-pin';
-      button.inert = measuring && !onmarkpick;
+      button.inert = session.measuring && !onmarkpick;
       button.textContent = n.title;
       button.setAttribute('aria-label', 'Chart note: ' + n.title);
       button.onclick = (event) => {
@@ -1146,7 +1169,7 @@
       }
       const element = marker.getElement();
       // Keep the target visible while the current tool owns the chart tap.
-      element.inert = planning || weather || measuring || browseTracks || Boolean(onmarkpick);
+      element.inert = planning || weather || session.measuring || browseTracks || Boolean(onmarkpick);
       element.setAttribute('aria-label', 'Inspect ' + target.name);
       const motion = targetState(target, now);
       const assessment = trafficById.get(target.id)?.assessment ?? 'unknown';
@@ -1207,11 +1230,11 @@
       button.setAttribute('aria-label', label);
       button.title = label;
       button.firstElementChild!.textContent = String(members.length);
-      button.inert = planning || weather || measuring || browseTracks || Boolean(onmarkpick);
+      button.inert = planning || weather || session.measuring || browseTracks || Boolean(onmarkpick);
       const position = chart.unproject([center.x, center.y]);
       button.onclick = (event) => {
         event.stopPropagation();
-        following = false;
+        session.following = false;
         const restoreFocus = event.detail === 0;
         chart.jumpTo({ center: position, zoom: Math.max(chart.getZoom() + 2, 13) });
         if (restoreFocus) void tick().then(() => contacts.get(id)?.getElement().focus({ preventScroll: true }));
@@ -1318,7 +1341,7 @@
           geometry: { type: 'Polygon', coordinates: [ring] } }
       : { type: 'FeatureCollection', features: [] });
     if (watch && anchorMode && ring && focusedId !== watch.id) {
-      following = false;
+      session.following = false;
       const bounds = new LngLatBounds(watch.position, watch.position);
       for (const [lon, lat] of ring) {
         const offset = ((lon - watch.position[0] + 540) % 360) - 180;
@@ -1339,8 +1362,8 @@
       .setLngLat(markerPosition)
       .setRotation(fresh ? heading ?? 0 : 0)
       .addTo(map);
-    // Keep the view steady between measurement taps and during camera animations.
-    if (following && fresh && position && !planning && !measuring && !map.isMoving())
+    // Keep the view steady between session.measurement taps and during camera animations.
+    if (session.following && fresh && position && !planning && !session.measuring && !map.isMoving())
       map.setCenter(position);
   });
 </script>
@@ -1381,8 +1404,8 @@
     <ChartActions bind:this={actions} own={fresh ? position : undefined} append={editor.points.length > 0 && !editor.busy}
       onaction={(action, point) => {
         resetMeasure();
-        measuring = action === 'Measure from here';
-        if (measuring) placeEndpoint(point);
+        session.measuring = action === 'Measure from here';
+        if (session.measuring) placeEndpoint(point);
         else oncontextaction?.(action, point);
       }}/>
   {/if}
@@ -1395,8 +1418,8 @@
   >
     {#if fresh}<Navigation2 size={32} fill="currentColor" />{:else}<Crosshair size={28} />{/if}
   </div>
-  <div class="map-caption" class:planning>
-    <button
+  <div class="map-caption" class:planning class:comparison>
+    <button disabled={comparison}
       class="chart-source"
       aria-expanded={chooser}
       onclick={() => (chooser = !chooser)}
@@ -1408,10 +1431,13 @@
       </span>
       <span class="visually-hidden">Chart sources</span>
     </button>
-    {#if pair.sonar && pair.satellite}
+    {#if comparison}
+      <button class="exit-compare" onclick={()=>onsplit(false)}>Single chart</button>
+    {:else if pair.sonar && pair.satellite}
       <div class="chart-switch">
         <button aria-pressed={selected?.id === pair.sonar.id} onclick={() => selectChart(pair.sonar)}>Sonar</button>
         <button aria-pressed={selected?.id === pair.satellite.id} onclick={() => selectChart(pair.satellite)}>Satellite</button>
+        <button onclick={()=>{ selectChart(pair.sonar); onsplit(true); }}>Split</button>
       </div>
     {/if}
     {#if showSwing}<small class="swing-legend">Observed swing</small>{/if}
@@ -1524,37 +1550,37 @@
   {#if error}<p class="map-error" role="alert">{error}</p>{/if}
   <button
     class="measure"
-    aria-pressed={measuring}
+    aria-pressed={session.measuring}
     aria-label="Measure distance and bearing"
     onclick={() => {
-      measuring = !measuring;
+      session.measuring = !session.measuring;
       resetMeasure();
     }}
   >
     Measure
   </button>
-  {#if measuring}<div class="measure-result">
+  {#if session.measuring}<div class="measure-result">
       <div role="status">
-        {movingEndpoint
-          ? 'Tap new ' + movingEndpoint + ' point'
+        {session.movingEndpoint
+          ? 'Tap new ' + session.movingEndpoint + ' point'
           : measured
             ? formatLeg(measured)
-            : measurement.length
+            : session.measurement.length
               ? 'Tap end point'
               : 'Tap start point'}
       </div>
-      {#if measurement.length}
+      {#if session.measurement.length}
         <div class="measure-actions">
           {#if measured}
             <button
-              aria-pressed={movingEndpoint === 'start'}
-              onclick={() => (movingEndpoint = 'start')}
+              aria-pressed={session.movingEndpoint === 'start'}
+              onclick={() => (session.movingEndpoint = 'start')}
             >
               Move start
             </button>
             <button
-              aria-pressed={movingEndpoint === 'end'}
-              onclick={() => (movingEndpoint = 'end')}
+              aria-pressed={session.movingEndpoint === 'end'}
+              onclick={() => (session.movingEndpoint = 'end')}
             >
               Move end
             </button>
@@ -1598,6 +1624,11 @@
     .planning .chart-source {min-width:44px;justify-content:center}
   }
 
+  .comparison {display:flex;align-items:center}
+  .comparison .chart-source {min-width:0;pointer-events:none}
+  .comparison .source-description {max-width:18vw;overflow:hidden;white-space:nowrap}
+  .comparison .source-description small {display:none}
+  .exit-compare {min-height:44px;color:inherit;background:transparent;border:0}
   .chart-switch {display:flex;gap:3px;padding:4px}
   .chart-switch button {background:transparent;color:inherit;min-height:44px;border:none;border-radius:5px;flex:1;padding:0 10px}
   .chart-switch button[aria-pressed=true] {color:white;background:#13665f}

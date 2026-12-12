@@ -37,6 +37,7 @@
     confirming = false;
     message = '';
   }
+  export function createAt(point: Point) { edit(); position = point; picking = false; }
   $effect(() => {
     onpickrequest(
       editing && picking

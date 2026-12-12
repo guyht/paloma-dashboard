@@ -1,0 +1,31 @@
+import { expect, test } from '@playwright/test';
+
+test('inspect the chart, dismiss and create a draft at the chosen location', async ({ page }, info) => {
+  await page.goto('/');
+  const map = page.locator('.maplibregl-canvas');
+  const menu = page.getByRole('dialog', {name:'Chart location'});
+  await expect(map).toBeVisible();
+  const box = (await map.boundingBox())!;
+  const position = {x:box.width*.51, y:box.height*.48};
+  await map.click({button:'right',position});
+  await expect(menu).toBeVisible();
+  await info.attach('Chart actions',{body:await page.screenshot(),contentType:'image/png'});
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  const touch = {pointerType:'touch', isPrimary:true, clientX:box.x+position.x, clientY:box.y+position.y};
+  await map.dispatchEvent('pointerdown',touch);
+  await expect(menu).toBeVisible();
+  await map.dispatchEvent('pointerup',touch);
+  await menu.getByText('Add note').click();
+  await expect(page.getByLabel('Title',{exact:true})).toBeVisible();
+  await expect(page.getByText(/° latitude/)).toBeVisible();
+  await page.reload();
+  await map.click({button:'right',position});
+  await menu.getByText('Add waypoint').click();
+  await expect(page.getByLabel('Latitude')).not.toHaveValue('');
+  await expect(page.getByLabel('Longitude')).not.toHaveValue('');
+  await page.reload();
+  await map.click({button:'right',position});
+  await menu.getByText('Start route').click();
+  await expect(page.getByRole('complementary',{name:'Route editor'})).toContainText('1 points');
+});

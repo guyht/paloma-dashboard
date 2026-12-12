@@ -24,6 +24,7 @@
   import { writeRecord, type RecordPoint } from './records';
   import { readCourse, type Course } from './course';
   import { ChartNotes } from './chart-notes.svelte';
+  import type { ChartAction } from './ChartActions.svelte';
   import NotesPanel from './NotesPanel.svelte';
   import WaypointPanel from './WaypointPanel.svelte';
   import PlanPanel from './PlanPanel.svelte';
@@ -75,7 +76,27 @@
     strikes = $state.raw<Point[]>([]),
     overlay = $state.raw<Overlay | null>(null),
     picked = $state<Point>();
-  let seaMap: ReturnType<typeof SeaMap>;
+  let seaMap = $state<ReturnType<typeof SeaMap>>()!;
+  let notePanel = $state<ReturnType<typeof NotesPanel>>();
+  let waypointPanel = $state<ReturnType<typeof WaypointPanel>>();
+  async function actAt(action: ChartAction, point: Point) {
+    if (action === 'Start route') return planRoute('New route', [point]);
+    if (action === 'Append to route') {
+      if (editor.busy) return;
+      editor.operation = 'append';
+      editor.place(point);
+      mode = 'Plan';
+      openPage('Chart');
+    } else if (action === 'Weather here') {
+      picked = point;
+      openPage('Weather');
+    } else {
+      openPage(action === 'Add note' ? 'Chart notes' : 'Waypoints');
+      await tick();
+      if (action === 'Add note') notePanel?.createAt(point);
+      else waypointPanel?.createAt(point);
+    }
+  }
   let weatherPanel = $state<ReturnType<typeof WeatherPanel>>();
   let historyLightning = $state.raw<ObservationLayer>();
   let historyField = $state<Field>();
@@ -438,13 +459,14 @@
     <WatchedTrafficAlarm watched={watchedContacts} {targets} {vessel} {now} {anchorCritical} />
   </div>
   {#if page === 'Boat'}
-  <div class="screen-boat" onpointerdown={deckDown} onpointerup={deckUp} onpointercancel={() => (swipe = null)}>
+  <div role="group" class="screen-boat" onpointerdown={deckDown} onpointerup={deckUp} onpointercancel={() => (swipe = null)}>
     <BoatDashboard {now} {vessel} />
   </div>
   {:else}
-  <div class="workspace" class:expanded onpointerdown={deckDown} onpointerup={deckUp} onpointercancel={() => (swipe = null)}>
+  <div role="group" class="workspace" class:expanded onpointerdown={deckDown} onpointerup={deckUp} onpointercancel={() => (swipe = null)}>
     <SeaMap
       bind:this={seaMap}
+      oncontextaction={page === 'Chart' ? actAt : undefined}
       onmarkpick={page === 'Waypoints' || page === 'Chart notes'
         ? pickWaypoint
         : undefined}
@@ -580,14 +602,14 @@
             />
           {/if}
         </aside>
-      {:else if page === 'Chart notes'}<NotesPanel
+      {:else if page === 'Chart notes'}<NotesPanel bind:this={notePanel}
           {notes}
           bind:selected={selectedNote}
           bind:editing={noteEditorOpen}
           onpickrequest={(handler) => (pickWaypoint = handler)}
           onfocus={(p) => (noteFocus = p)}
         />
-      {:else if page === 'Waypoints'}<WaypointPanel
+      {:else if page === 'Waypoints'}<WaypointPanel bind:this={waypointPanel}
           {course}
           {planningSpeed}
           {now}

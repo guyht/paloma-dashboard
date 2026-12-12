@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ChartActions, { type ChartAction } from './ChartActions.svelte';
   import { installChartLayers } from './chart-layers';
   import { nearLongitude, formatPosition, formatLeg, projectCourse, upwindLaylines } from './navigation';
   import { drawWindFlow } from './wind-flow';
@@ -52,6 +53,7 @@
     onnoteselect,
     sailChart,
     windFrom,
+    oncontextaction,
     onmarkpick,
     position,
     lastFix,
@@ -127,6 +129,7 @@
     tideSite?: TideStation;
     sailChart: boolean;
     windFrom?: number;
+    oncontextaction?: (action: ChartAction, point: Point) => void;
     onmarkpick?: (p: Point) => void;
     position?: [number, number];
     lastFix?: { position: Point; time: number };
@@ -135,6 +138,7 @@
     courseRadians?: number;
     heading?: number;
   } = $props();
+  let actions = $state<ReturnType<typeof ChartActions>>();
   let host: HTMLDivElement, symbol: HTMLDivElement;
   let map = $state.raw<Map>();
   let marker: Marker;
@@ -492,7 +496,37 @@
         },
         { signal: abort.signal },
       );
+      const canvas = chart.getCanvas();
+      const options = { signal: abort.signal };
+      let timer: ReturnType<typeof setTimeout>;
+      let touch: PointerEvent | undefined;
+      function cancelHold() { clearTimeout(timer); touch = undefined; }
+      function inspect(x: number, y: number) {
+        cancelHold();
+        if (!actions) return;
+        const box = canvas.getBoundingClientRect();
+        const p = chart.unproject([x-box.left,y-box.top]).wrap();
+        void actions.show([p.lng,p.lat],x,y);
+      }
+      canvas.addEventListener('contextmenu', event => {
+        if (!actions) return;
+        event.preventDefault();
+        inspect(event.clientX,event.clientY);
+      }, options);
+      canvas.addEventListener('pointerdown', event => {
+        cancelHold();
+        if (!actions || event.pointerType !== 'touch' || !event.isPrimary) return;
+        touch = event;
+        timer = setTimeout(() => inspect(event.clientX,event.clientY), 550);
+      }, options);
+      canvas.addEventListener('pointermove', event => {
+        if (touch && Math.hypot(event.clientX-touch.clientX,event.clientY-touch.clientY) > 8) cancelHold();
+      }, options);
+      canvas.addEventListener('pointerup',cancelHold,options);
+      canvas.addEventListener('pointercancel',cancelHold,options);
+      abort.signal.addEventListener('abort',cancelHold);
       chart.on('click', (event) => {
+        if (document.querySelector('dialog[open]')) return;
         if (onmarkpick) {
           onmarkpick([event.lngLat.wrap().lng, event.lngLat.lat]);
           return;
@@ -1328,6 +1362,15 @@
     </div>
   </div>
   <div class="canvas" bind:this={host}></div>
+  {#if oncontextaction}
+    <ChartActions bind:this={actions} own={fresh ? position : undefined} append={editor.points.length > 0 && !editor.busy}
+      onaction={(action, point) => {
+        resetMeasure();
+        measuring = action === 'Measure from here';
+        if (measuring) placeEndpoint(point);
+        else oncontextaction?.(action, point);
+      }}/>
+  {/if}
   <div
     class="ownship"
     class:stale={!fresh}

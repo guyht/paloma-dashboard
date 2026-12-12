@@ -56,6 +56,7 @@
     [longitude, latitude] = p;
     picking = false;
   }
+  export function createAt(point: Point) { newMark(); pickPosition(point); }
   $effect(() => {
     onpickrequest(editing && picking ? pickPosition : undefined);
     return () => onpickrequest(undefined);

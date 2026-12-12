@@ -198,7 +198,7 @@ test('inspect AIS assessments and remember the selected preset', async ({
   await expect(badge).toHaveAttribute('data-assessment', 'danger');
   if (info.project.name.startsWith('phone')) {
     const trafficButton = page.getByRole('button', {
-      name: 'Traffic, 1 danger, 0 caution',
+      name: 'Traffic 1 · 1 danger, 0 caution',
     });
     const navigationIcon = trafficButton.locator('svg');
     await expect(navigationIcon).toBeVisible();

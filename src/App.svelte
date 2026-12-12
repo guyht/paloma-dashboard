@@ -706,7 +706,7 @@
       {#each deck as destination, index}
         <button
           aria-pressed={page === destination}
-          aria-label={destination + ' screen'}
+          aria-label={`${index + 1} · ${destination} screen`}
           onclick={() => openPage(destination)}
         ><span>{index + 1}</span></button>
       {/each}
@@ -752,14 +752,14 @@
         class="traffic-toggle"
         aria-pressed={showTraffic && !expanded}
         aria-label={trafficCounts.danger || trafficCounts.caution
-          ? `Traffic, ${trafficCounts.danger} danger, ${trafficCounts.caution} caution`
-          : `Traffic, ${activeTargets.length} reported`}
+          ? `Traffic ${trafficCounts.danger + trafficCounts.caution} · ${trafficCounts.danger} danger, ${trafficCounts.caution} caution`
+          : `Traffic · ${activeTargets.length} reported`}
         onclick={() => {
           if (showTraffic && !expanded) openPage('Chart');
           else openTraffic();
         }}
       >
-        <Radar class="quick-icon" size={20} aria-hidden="true" />Traffic
+        <Radar class="quick-icon" size={20} aria-hidden="true" />Traffic{' '}
         {#if trafficCounts.danger || trafficCounts.caution}
           <span class="traffic-count" data-assessment={trafficCounts.danger ? 'danger' : 'caution'}
           >{trafficCounts.danger + trafficCounts.caution}</span>

@@ -9,6 +9,7 @@
     formatReading,
     type Samples,
   } from './telemetry';
+  import WindRose from './WindRose.svelte';
   import InstrumentTrend from './InstrumentTrend.svelte';
   import { trendPath, type Trends } from './instrument-trends';
   import { formatLegDistance, formatTrueBearing, waypointTravelSeconds } from './navigation';
@@ -36,6 +37,8 @@
     now: number;
     fresh: (path: string) => boolean;
   } = $props();
+  const windSpeed = 'environment.wind.speedTrue';
+  const trueSpeed = $derived(fresh(windSpeed) ? formatReading(samples[windSpeed]?.value,'kn') : '—');
   let sensorsOpen = $state(false);
   const destination = $derived(course?.next);
   const nextLeg = $derived(
@@ -129,7 +132,7 @@
   </div>
   <div class="readings" class:sensors-open={sensorsOpen}>
     {#each visibleInstrumentGroups(samples) as group}
-      <section class="instrument-group">
+      <section class="instrument-group" class:wind={group.title === "Wind"}>
         <h2>{group.title}</h2>
         <div class="group-values">
           {#each group.channels as [name, path, unit]}
@@ -144,17 +147,12 @@
             {@const age = Math.max(0, Math.floor((now - (samples[path]?.time ?? now)) / 1000))}
             {@const status = reading !== '—' ? 'Signal K · ' + age + ' s ago'
               : !samples[path] ? 'Awaiting source' : fresh(path) ? 'Unavailable' : 'Stale'}
-            <article data-path={path} class:secondary-reading={group.title === 'Climate' ||
+            <article class:direction={path === windDirectionPath} data-path={path} class:secondary-reading={group.title === 'Climate' ||
               path === windDirectionPath || path === apparentAnglePath || path.startsWith('electrical.solar.') || path === houseChargePath || path === 'navigation.headingTrue' || path === 'environment.water.waves.significantHeight'}>
               <h3>{name}</h3>
               <div class="reading"><b>{reading}</b><small>{path === apparentAnglePath ? '' : unit}</small></div>
               {#if path === windDirectionPath && reading !== '—'}
-                <svg class="wind-compass" viewBox="0 0 48 48" role="img" aria-label={'Wind from ' + reading + ' degrees true'}>
-                  <circle cx="24" cy="24" r="22" fill="none" stroke="currentColor" opacity=".4" />
-                  <text x="24" y="10" text-anchor="middle" fill="currentColor" font-size="8">N</text>
-                  <path d="M24 13 L28 28 L24 25 L20 28 Z" fill="currentColor" transform={'rotate(' + reading + ' 24 24)'} />
-                  <circle cx="24" cy="24" r="1.7" fill="currentColor" />
-                </svg>
+                <div class="rose"><WindRose direction={reading} speed={trueSpeed}/></div>
               {/if}
               {#if reportSource}
                 <details class="reading-source">
@@ -181,17 +179,27 @@
 <style>
   .reading-source summary { display: list-item; cursor: pointer; }
   .source-name { overflow-wrap: anywhere; font-size: .75rem; }
-  .wind-compass {
-    display: block;
-    width: 42px;
-    height: 42px;
-    color: #347d78;
+  .rose {width:min(100%, 105px)}
+  @media (min-width:851px), (orientation:landscape) {
+    aside {padding:8px}
+    .rail-title, .instrument-group h2 {display:none}
+    .instrument-group {padding:10px}
+    .group-values {display:grid; grid-template-columns:repeat(3,minmax(0,1fr));margin:0;gap:6px}
+    .group-values:has(article:nth-child(2):last-child) {grid-template-columns:1fr 1fr}
+    .wind {position:relative}
+    .wind .group-values {grid-template-columns:1fr 1fr; padding-left:41%; gap:10px 4px}
+    .rose {position:absolute; left:1%; top:50%; transform:translateY(-50%);width:39%;max-width:148px}
+    .reading {margin:4px 0 2px;gap:2px}
+    .reading b {font-size:clamp(16px,1.6vw,24px);letter-spacing:-.06em}
+    .reading small {font-size:11px}
+    h3 {font-size:11px;line-height:1.15;min-height:2.3em}
+    .source, .depth-minimum {font-size:10px}
+    .reading-source:not([open]) summary {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+    .readings {gap:6px}
   }
-  @media (max-width: 850px) and (orientation: portrait) {
-    .wind-compass {
-      width: 30px;
-      height: 30px;
-      color: #72cec0;
-    }
+  @media (max-width:850px) and (orientation:portrait) {
+    .rose {color:#c3f9ef}
+    .direction:has(.rose) h3,.direction:has(.rose) .source {display:none}
+    .direction:has(.rose) .reading {margin:0;justify-content:center}
   }
 </style>

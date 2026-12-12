@@ -130,6 +130,7 @@ test('show signed apparent wind angle relative to the bow', async ({ page, reque
       context: vessel,
       updates: [{ timestamp: new Date().toISOString(), values: [
         { path: 'environment.wind.angleApparent', value },
+        { path: 'environment.wind.speedTrue', value: 9.26 },
         { path: 'environment.wind.directionTrue', value: direction },
       ] }],
     }));
@@ -146,6 +147,7 @@ test('show signed apparent wind angle relative to the bow', async ({ page, reque
   }
   const windFrom = page.locator('[data-path="environment.wind.directionTrue"]');
   await expect(windFrom.getByRole('img', { name: /degrees true$/ })).toHaveAccessibleName('Wind from 90 degrees true');
+  await expect(windFrom.locator('svg .speed')).toHaveText('18.0');
   send(-Math.PI / 4, null);
   await expect(windFrom.locator('b')).toHaveText('—');
   await expect(windFrom.getByRole('img', { name: /degrees true$/ })).toHaveCount(0);

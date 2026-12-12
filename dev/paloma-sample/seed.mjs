@@ -100,6 +100,8 @@ const seeded = await page.evaluate(
 );
 console.log('seeded', seeded);
 
+/* Force daylight for the first shot; the preference persists across runs. */
+await page.evaluate(() => localStorage.setItem('paloma-night', '0'));
 await page.reload({ waitUntil: 'load' });
 await page.waitForTimeout(5000);
 await page.getByRole('button', { name: 'Boat screen' }).click();
@@ -119,11 +121,13 @@ const readout = await page.evaluate(() => ({
 }));
 console.log(JSON.stringify(readout, null, 1));
 
-const nightAlready = await page.evaluate(() => localStorage.getItem('paloma-night') === '1');
-await page.getByRole('button', { name: 'Pages' }).click();
-await page.getByRole('button', { name: nightAlready ? 'Day display' : 'Night display' }).click();
-await page.waitForTimeout(3000);
-await page.getByRole('button', { name: 'Boat screen' }).click().catch(() => {});
-await page.waitForTimeout(2500);
+/* Night is a persisted preference; set it directly so the shot is deterministic. */
+await page.evaluate(() => localStorage.setItem('paloma-night', '1'));
+await page.reload({ waitUntil: 'load' });
+await page.waitForTimeout(5000);
+await page.getByRole('button', { name: 'Boat screen' }).click();
+await page.waitForTimeout(4000);
 await page.screenshot({ path: `${out}/paloma-energy-night.png` });
+await page.evaluate(() => localStorage.setItem('paloma-night', '0'));
+
 await ctx.close();

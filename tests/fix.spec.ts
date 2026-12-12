@@ -63,7 +63,7 @@ test('withhold current distance and keep the watch armed during GPS loss', async
     await expect(diagnostics).toContainText('Signal K · Connected');
     await expect(diagnostics).toContainText(/Last valid position · .*′ N · .*′ W/);
     await expect(diagnostics).toContainText(/Fix age · [0-9]+ s/);
-    await expect(diagnostics).toContainText('Satellites ·');
+    await expect(diagnostics).not.toContainText('Satellites ·');
     await captureChart(page, 'watch-gps-' + info.project.name);
     await gps.click();
     const chart = (await page.locator('.canvas').boundingBox())!;

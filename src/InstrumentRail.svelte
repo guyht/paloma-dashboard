@@ -9,6 +9,7 @@
     formatReading,
     type Samples,
   } from './telemetry';
+  import DepthDetails from './DepthDetails.svelte';
   import WindRose from './WindRose.svelte';
   import InstrumentTrend from './InstrumentTrend.svelte';
   import { trendPath, type Trends } from './instrument-trends';
@@ -17,7 +18,7 @@
   import type { Course } from './course';
   import type { Point } from './traffic';
   let {
-    speed,
+    vessel,speed,
     courseRadians,
     course,
     position,
@@ -27,7 +28,7 @@
     depthMinimum,
     now,
   }: {
-    speed?: number;
+    vessel:string;speed?: number;
     courseRadians?: number;
     course: Course | null;
     position?: Point;
@@ -149,7 +150,7 @@
             {@const status = reading !== '—' ? age + ' s ago'
               : !samples[path] ? 'Awaiting source' : fresh(path) ? 'Unavailable' : 'Stale'}
             <article class:direction={path === windDirectionPath} data-path={path} class:secondary-reading={group.title === 'Climate' ||
-              path === windDirectionPath || path === apparentAnglePath || path.startsWith('electrical.solar.') || path === houseChargePath || path === 'navigation.headingTrue' || path === 'environment.water.waves.significantHeight'}>
+              path === windDirectionPath || path === apparentAnglePath || path.startsWith('electrical.solar.') || path === houseChargePath || path === 'navigation.headingTrue'}>
               {#if path === windSpeed && trueDirection !== '—'}
                 <div class="mobile-rose"><WindRose direction={trueDirection} speed={trueSpeed}/></div>
               {/if}
@@ -161,6 +162,7 @@
               {#if path === houseChargePath && reading !== '—'}
                 <meter min="0" max="100" value={Number(reading)} aria-label="House battery charge"></meter>
               {/if}
+              {#if path===depthPath && reading!=='—'}<DepthDetails {samples} {vessel}/>{/if}
               {#if reportSource}
                 <details class="reading-source">
                   <summary class="source">{status}</summary>
@@ -201,6 +203,7 @@
     .group-values:has(article:nth-child(2):last-child) {grid-template-columns:1fr 1fr}
     .wind {position:relative}
     article {min-width:0}
+    .group-values article:only-child {grid-column:1/-1}
     .wind .group-values {grid-template-columns:repeat(2,minmax(0,1fr)); padding-left:41%; gap:10px 4px}
     .rose {position:absolute; left:1%; top:50%; transform:translateY(-50%);width:39%;max-width:148px}
     .reading {margin:4px 0 2px;gap:2px}

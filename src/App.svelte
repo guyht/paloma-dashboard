@@ -459,7 +459,6 @@
       {vessel}
       depth={currentNumber(depthPath)}
       trueWind={samples['environment.wind.speedTrue']}
-      satellites={currentNumber('navigation.gnss.satellites')}
       connected={status === 'Connected'}
       {now}
       onwatch={(value, excess, history, critical) => {
@@ -716,7 +715,7 @@
           onselect={selectTarget}
           onlocate={(point) => seaMap.centerOnPoint(point)}
           onclose={() => (showTraffic = false)}
-        />{:else}<InstrumentRail
+        />{:else}<InstrumentRail {vessel}
           {speed}
           {courseRadians}
           course={mode === 'Sail' ? course : null}

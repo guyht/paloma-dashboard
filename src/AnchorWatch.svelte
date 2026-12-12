@@ -20,7 +20,6 @@
     fix,
     lastFix,
     vessel,
-    satellites,
     depth,
     trueWind,
     connected,
@@ -31,7 +30,6 @@
     fix: boolean;
     lastFix?: { position: Point; time: number };
     vessel: string;
-    satellites?: number;
     depth?: number;
     trueWind?: Sample;
     connected: boolean;
@@ -399,7 +397,6 @@
           <p>Signal K · {connected ? 'Connected' : 'Disconnected'}</p>
           <p>Last valid position · {lastFix ? formatPosition(lastFix.position) : 'Unavailable'}</p>
           {#if lastFix}<p>Fix age · {Math.max(0, Math.floor((now - lastFix.time) / 1000))} s</p>{/if}
-          <p>Satellites · {satellites ?? 'Unavailable'}</p>
         </details>
       {/if}
       {#if incident}<button

@@ -41,7 +41,6 @@ export const instrumentGroups = [
     title: 'Water',
     channels: [
       ['Depth below keel', depthPath, 'm'],
-      ['Wave height', 'environment.water.waves.significantHeight', 'm'],
     ],
   },
   {
@@ -53,10 +52,6 @@ export const instrumentGroups = [
     ],
   },
   climateGroup('environment.outside.relativeHumidity'),
-  {
-    title: 'Position fix',
-    channels: [['Satellites', 'navigation.gnss.satellites', '']],
-  },
 ] as const;
 export function visibleInstrumentGroups(readings: Record<string, unknown>) {
   const groups: readonly InstrumentGroup[] = previousHumidityPath in readings && !('environment.outside.relativeHumidity' in readings)
@@ -81,6 +76,8 @@ export const crossTrackPaths = [
   ['Rhumb line', 'navigation.courseRhumbline.crossTrackError'],
 ] as const;
 const paths = [
+  'design.draft',
+  'design.bowAnchorRollerHeight',
   previousHumidityPath,
   ...crossTrackPaths.map(([, path]) => path),
   positionPath,

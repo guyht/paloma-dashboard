@@ -113,6 +113,8 @@ test('show house charge and each reporting solar controller', async ({ page, req
   const deck = page.locator('[data-path="electrical.solar.deck.power"]');
   const charge = page.locator('[data-path="electrical.batteries.house.capacity.stateOfCharge"] b');
   await expect(charge).toHaveText('89');
+  const meter = page.getByRole('meter', {name:'House battery charge'});
+  await expect(meter).toHaveAttribute('value', '89');
   await expect(deck.locator('.reading')).toHaveText('108.0W');
   await expect(page.locator('[data-path="electrical.solar.arch.power"] b')).toHaveText('0.0');
   await expect(page.locator('[data-path="electrical.solar.deck.panelPower"]')).toContainText('Panel · deck');
@@ -121,6 +123,7 @@ test('show house charge and each reporting solar controller', async ({ page, req
   await captureChart(page, 'solar-' + info.project.name);
   send!(1.1, 0);
   await expect(charge).toHaveText('—');
+  await expect(meter).toHaveCount(0);
   await expect(deck.locator('b')).toHaveText('0.0');
 });
 

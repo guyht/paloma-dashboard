@@ -141,12 +141,12 @@
               ? formatReading(samples[path]?.value, unit)
               : '—'}
             {@const line =
-              trends[path] && reading !== '—'
+              trends[path]?.length && now - trends[path][0].time >= 10000 && reading !== '—'
                 ? trendPath(path, trends[path], now)
                 : ''}
             {@const reportSource = samples[path]?.source}
             {@const age = Math.max(0, Math.floor((now - (samples[path]?.time ?? now)) / 1000))}
-            {@const status = reading !== '—' ? 'Signal K · ' + age + ' s ago'
+            {@const status = reading !== '—' ? age + ' s ago'
               : !samples[path] ? 'Awaiting source' : fresh(path) ? 'Unavailable' : 'Stale'}
             <article class:direction={path === windDirectionPath} data-path={path} class:secondary-reading={group.title === 'Climate' ||
               path === windDirectionPath || path === apparentAnglePath || path.startsWith('electrical.solar.') || path === houseChargePath || path === 'navigation.headingTrue' || path === 'environment.water.waves.significantHeight'}>
@@ -158,13 +158,16 @@
               {#if path === windDirectionPath && reading !== '—'}
                 <div class="rose"><WindRose direction={reading} speed={trueSpeed}/></div>
               {/if}
+              {#if path === houseChargePath && reading !== '—'}
+                <meter min="0" max="100" value={Number(reading)} aria-label="House battery charge"></meter>
+              {/if}
               {#if reportSource}
                 <details class="reading-source">
-                  <summary class="source">{status}{line ? ' · 1 min' : ''}</summary>
+                  <summary class="source">{status}</summary>
                   <span class="source-name">{reportSource}</span>
                 </details>
               {:else}
-                <span class="source">{status}{line ? ' · 1 min' : ''}</span>
+                <span class="source">{status}</span>
               {/if}
               {#if path === depthPath && depthMinimum !== undefined}
                 <div class="depth-minimum" title="Shallowest sounding received in the last 30 minutes">Min {depthMinimum.toFixed(1)} m · 30 min</div>
@@ -181,7 +184,12 @@
 </aside>
 
 <style>
-  .reading-source summary { display: list-item; cursor: pointer; }
+  meter {display:block;width:100%;height:12px}
+  meter::-webkit-meter-bar {background:#8698a233;border:0}
+  meter::-webkit-meter-optimum-value {background:#249e8e}
+  .reading-source summary { display:list-item; cursor:pointer; padding:5px 0; }
+  .reading-source summary:hover {text-decoration:underline}
+  .reading-source summary::marker {color:#369b8e}
   .source-name { overflow-wrap: anywhere; font-size: .75rem; }
   .mobile-rose {display:none}
   .rose {width:min(100%, 105px)}
@@ -205,7 +213,7 @@
   }
   @media (max-width:850px) and (orientation:portrait) {
     .mobile-rose {display:block;width:min(100%,86px);margin:auto;color:#c3f9ef}
-    article:has(.mobile-rose) :is(.reading,.source,h3,.reading-source), article:has(.mobile-rose) :global(.instrument-trend) {display:none}
+    article:has(.mobile-rose) :is(.reading,.source,h3,.reading-source) {display:none}
     .rose {color:#c3f9ef}
     .direction:has(.rose) h3,.direction:has(.rose) .source {display:none}
     .direction:has(.rose) .reading {margin:0;justify-content:center}

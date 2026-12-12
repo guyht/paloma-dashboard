@@ -182,7 +182,7 @@ test('sailing outlook works without Signal K weather and toggles observed radar'
       .poll(() => strip.evaluate((el) => el.scrollLeft))
       .toBeGreaterThan(30);
     await expect(axis).toHaveValue('0');
-    await strip.evaluate((el) => (el.scrollLeft = 0));
+    // Change time while the swipe is still coasting.
   } else {
     await departure(3).focus();
     await page.keyboard.press('ArrowRight');

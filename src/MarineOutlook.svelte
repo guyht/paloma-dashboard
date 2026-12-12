@@ -172,7 +172,7 @@
     const hour = selected;
     const end = horizon;
     if (!strip || hour < 0 || hour > end) return;
-    const frame = requestAnimationFrame(() => {
+    const align = () => {
       const active = strip.querySelector('[aria-pressed="true"]');
       if (!active) return;
       const box = strip.getBoundingClientRect();
@@ -180,8 +180,24 @@
       if (cell.left < box.left - 1 || cell.right > box.right + 1) {
         strip.scrollLeft += cell.left - box.left - (box.width - cell.width) / 2;
       }
-    });
-    return () => cancelAnimationFrame(frame);
+    };
+    // A touch fling can continue after the timeline changes. Recheck at rest,
+    // but give a fresh swipe, keyboard focus or wheel gesture priority.
+    const events = new AbortController();
+    const observer = new ResizeObserver(align);
+    const stop = () => {
+      events.abort();
+      observer.disconnect();
+    };
+    observer.observe(strip);
+    strip.addEventListener('scrollend', align, { signal: events.signal });
+    for (const type of ['pointerdown', 'wheel', 'keydown']) {
+      strip.addEventListener(type, stop, {
+        signal: events.signal,
+        passive: true,
+      });
+    }
+    return stop;
   });
 </script>
 
@@ -304,7 +320,7 @@
   }
   @media (max-width: 850px) and (orientation: portrait) {
     .outlook {
-      margin: 4px 0 10px;
+      margin: 4px 0 20px;
       --row: 18px;
     }
   }

@@ -781,8 +781,10 @@
         <Ellipsis size={20} aria-hidden="true" />More
       </button>
     </nav>
-    {#if page !== 'Boat'}
-    <button aria-expanded={!expanded} onclick={() => {session.split=false; expanded = !expanded}}>
+    {#if page === 'Boat'}
+    <button class="panel-toggle" onclick={() => {openPage('Chart'); expanded=true}}><PanelRightClose size={18}/> Full chart</button>
+    {:else}
+    <button class="panel-toggle" aria-expanded={!expanded} onclick={() => {session.split=false; expanded = !expanded}}>
       {#if expanded}<PanelRightOpen size={18} />
         {page === 'Chart'
           ? showTraffic ? 'AIS traffic' : 'Instruments'

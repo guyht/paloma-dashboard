@@ -73,3 +73,47 @@ test('linked split charts', async ({ page }, info) => {
     'Satellite non-cached',
   );
 });
+
+test('online Esri chart and stable Boat navigation', async ({ page }, info) => {
+  await page.route('**/signalk/v2/api/resources/charts', (r) =>
+    r.fulfill({
+      json: {
+        sonar: {
+          name: 'Navionics SonarChart',
+          url: '/signalk/chart-tiles/colon/{z}/{x}/{y}',
+          format: 'png',
+        },
+        online: {
+          name: 'Satellite online',
+          url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+          format: 'jpg',
+        },
+      },
+    }),
+  );
+  let requests = 0;
+  await page.route('https://server.arcgisonline.com/**', async (r) => {
+    requests++;
+    await r.fulfill({
+      contentType: 'image/png',
+      body: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+        'base64',
+      ),
+    });
+  });
+  await page.goto('/');
+  await waitForChart(page);
+  const boat = page.getByRole('button', { name: 'Open Boat', exact: true });
+  const box = await boat.boundingBox();
+  await boat.click();
+  await expect(boat).toHaveAttribute('aria-current', 'page');
+  expect(await boat.boundingBox()).toEqual(box);
+  await page.getByRole('button', { name: 'Open Chart', exact: true }).click();
+  await waitForChart(page);
+  await captureScreen(page, 'switch-' + info.project.name);
+  expect(requests).toBe(0);
+  await page.getByRole('button', { name: 'Satellite', exact: true }).click();
+  await expect(page.locator('.chart-source')).toContainText('Satellite online');
+  await expect.poll(() => requests).toBeGreaterThan(0);
+});

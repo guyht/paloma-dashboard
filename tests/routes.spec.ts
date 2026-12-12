@@ -24,6 +24,7 @@ test('plot, edit and reload a route and waypoint via Signal K', async ({
   await plot(0.6, 0.38);
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await page.getByRole('button', { name: /WP 2/ }).click();
+  await page.getByText('Keep as saved waypoint').click();
   await page.getByLabel('Waypoint name').fill('Approach ' + info.project.name);
   await page
     .getByRole('button', { name: 'Save waypoint', exact: true })
@@ -443,6 +444,7 @@ test('confirmed saves stay available when catalogue reads fail', async ({
       position: { x: bounds.width * fraction, y: bounds.height * fraction },
     });
   const resources = '/signalk/v2/api/resources/';
+  await page.getByText('Keep as saved waypoint').click();
   await page.getByLabel('Waypoint name').fill(name);
   await page.getByRole('button', { name: 'Save waypoint', exact: true }).click();
   await expect(page.getByText('Waypoint saved', { exact: true })).toBeVisible();

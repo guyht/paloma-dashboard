@@ -1380,14 +1380,14 @@
   >
     {#if fresh}<Navigation2 size={32} fill="currentColor" />{:else}<Crosshair size={28} />{/if}
   </div>
-  <div class="map-caption">
+  <div class="map-caption" class:planning>
     <button
       class="chart-source"
       aria-expanded={chooser}
       onclick={() => (chooser = !chooser)}
     >
       <Layers size={20} />
-      <span>
+      <span class="source-description">
         <b>{selected?.name ?? 'Position plot'}</b>
         <small>{selected ? 'Signal K · Local raster chart' : 'Natural Earth · General coastline'}</small>
       </span>
@@ -1554,5 +1554,17 @@
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+
+
+  @media(max-width:540px) {
+    .planning .chart-source .source-description {
+      position:absolute;
+      width:1px;
+      height:1px;
+      overflow:hidden;
+      clip-path:inset(50%);
+    }
+    .planning .chart-source {min-width:44px;justify-content:center}
   }
 </style>

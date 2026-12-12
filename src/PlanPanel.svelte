@@ -212,6 +212,18 @@
     </label>
     <label>Route name<input bind:value={editor.name} /></label>
     <p>
+      <b>{length.toFixed(2)} nm</b> · {editor.points.length} points
+      {#if legs.length && hasPlanningSpeed}
+        · {Math.round((length / speed) * 60)} min{/if}
+    </p>
+    {#if length > 0}
+      <div class="leg-strip" role="img" aria-label="Route legs by distance">
+        {#each legs as leg,i}
+          <i style:flex-grow={leg.nm} class:selected={editor.selected === i+1}></i>
+        {/each}
+      </div>
+    {/if}
+    <p>
       {editor.operation === 'move'
         ? 'Tap the new position or choose a saved waypoint'
         : editor.operation === 'insert'
@@ -258,6 +270,12 @@
           aria-pressed={editor.selected === i}
           onclick={() => (editor.selected = i)}
         >
+          {#if i && legs[i-1].nm > 0}
+            <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="11" stroke="currentColor" opacity=".25" fill="none"/>
+              <path d="M12 3L17 19L12 16L7 19Z" fill="currentColor" transform={'rotate('+legs[i-1].bearing+' 12 12)'}/>
+            </svg>
+          {/if}
           <b>WP {i + 1}{mark ? ' · ' + mark.name : ''}</b><span>
             {i ? formatLeg(legs[i - 1]) : 'Start'}{#if i && hasPlanningSpeed} · {Math.round((legs[i - 1].nm / speed) * 60)} min{/if}
           </span>
@@ -293,12 +311,14 @@
           Remove point
         </button>
       </div>
+      <details>
+        <summary>Keep as saved waypoint</summary>
       <label>Waypoint name<input bind:value={waypointName} /></label><button
         disabled={!waypointName.trim()}
         onclick={saveMark}
       >
         Save waypoint
-      </button>{/if}
+      </button></details>{/if}
     {#if Object.keys(waypoints).length}<label>
         {editor.operation === 'move'
           ? 'Move to saved waypoint'
@@ -330,11 +350,6 @@
         bind:value={speed}
       />
     </label>
-    <p>
-      <b>{length.toFixed(2)} nm</b> · {editor.points.length} points
-      {#if legs.length && hasPlanningSpeed}
-        · {Math.round((length / speed) * 60)} min{/if}
-    </p>
     <div class="plan-actions">
       <button disabled={!editor.points.length} onclick={onfit}>
         Fit route
@@ -379,6 +394,16 @@
 </aside>
 
 <style>
+  summary {padding:12px 0;cursor:pointer}
+  .leg-strip {display:flex;gap:2px;border-radius:4px;overflow:hidden}
+  .leg-strip i {background:#458e87;height:7px}
+  .leg-strip i:nth-child(even) {background:#80c5bb}
+  .leg-strip i.selected {background:#d94e79}
+  .target-row {display:grid;grid-template-columns:minmax(0,1fr) 26px;text-align:left;gap:3px;padding:8px 12px}
+  .target-row svg {grid-column:2;grid-row:1/3}
+  .target-row span {grid-column:1;font:400 12px 'Chivo Mono',monospace}
+  .target-row[aria-pressed=true] {box-shadow:inset 3px 0 #d94e79}
+
   .route-row { display: flex; align-items: stretch; gap: 4px; margin: 8px 0; }
   .route-row .target-row { margin: 0; }
   .route-row.drop-target { outline: 2px dashed #358b80; outline-offset: 1px; }

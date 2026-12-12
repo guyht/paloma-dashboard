@@ -199,6 +199,7 @@ for (const entry of ['Plan', 'Waypoints']) {
       await chart.click({
         position: { x: box.width * 0.3, y: box.height * 0.4 },
       });
+      if(entry === 'Plan') await page.getByText('Keep as saved waypoint').click();
       const name = 'West approach ' + info.project.name + ' ' + entry;
       await page
         .getByLabel(entry === 'Plan' ? 'Waypoint name' : 'Name', {

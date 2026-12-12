@@ -229,6 +229,14 @@ test('step through recorded and forecast hours within the timeline limits', asyn
   const slider = axis.getByLabel('Viewing time');
   const jump = (name: string) =>
     axis.getByRole('button', { name, exact: true });
+  const jumpPosition = () => jump('+6 h').evaluate(el => {
+    const { x, y } = el.getBoundingClientRect();
+    return { x, y };
+  });
+  const initialPosition = await jumpPosition();
+  await jump('+6 h').click();
+  await expect(slider).toHaveValue('6');
+  expect(await jumpPosition()).toEqual(initialPosition);
   await slider.fill('-22');
   await jump('−6 h').click();
   await expect(slider).toHaveValue('-24');

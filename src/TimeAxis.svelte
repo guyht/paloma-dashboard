@@ -187,15 +187,6 @@
     {#if playing}<Pause size={18} fill="currentColor"/>{:else}<Play size={18} fill="currentColor"/>{/if}
   </button>
   <div class="plan-actions">
-    {#if offset !== 0}<button class="now" aria-label="Back to now"
-        onclick={() => {
-          selectHour(0);
-          slider.focus();
-        }}
-      >
-        <RotateCcw size={15}/> <span>Back to now</span>
-      </button>{/if}
-
     <select aria-label="Timeline playback pace" value={playbackDelay} onchange={event => {
       playbackDelay = Number(event.currentTarget.value);
       try { localStorage.setItem(playbackKey, String(playbackDelay)); } catch {}
@@ -212,13 +203,21 @@
         {jump > 0 ? '+' : '−'}{Math.abs(jump)} h
       </button>
     {/each}
-    <button disabled={offset === 48} onclick={() => selectHour(48)}>48 h</button>
+    <button disabled={offset === 48} onclick={() => selectHour(48)} title="Jump to 48 hours from now">48 h</button>
+    {#if offset !== 0}<button class="now" aria-label="Back to now"
+        onclick={() => {
+          selectHour(0);
+          slider.focus();
+        }}
+      >
+        <RotateCcw size={15}/> <span><span class="back">Back to&nbsp;</span>now</span>
+      </button>{/if}
   </div>
 </section>
 
 <style>
   .time-axis {
-    display:grid;grid-template-columns:44px minmax(0,1fr) minmax(270px,32%);
+    display:grid;grid-template-columns:44px minmax(0,1fr) minmax(424px,32%);
     align-items:center;gap:16px;padding:10px 16px;background:#101e24;color:#d6e4e5;
     border-block:1px solid #35454b;
   }
@@ -235,21 +234,38 @@
   .axis-scale,.axis-days {margin-bottom:2px;font-size:11px}
   .axis-scale span:nth-child(2) {color:#71e0ca}
   .axis-hours {color:#adc0c7;height:17px;font-size:10px}
-  .plan-actions {gap:5px;justify-content:flex-end}
-  .time-axis .plan-actions :is(select,button) {border:1px solid #42555d;border-radius:8px;background:#1a2c33;color:inherit;min-height:44px;padding:0 10px;font-size:12px;white-space:nowrap}
-  .time-axis .plan-actions .now {color:#72e2cc;border-color:#3b9787;display:flex;align-items:center;gap:6px}
+  .plan-actions {
+    display:grid;
+    grid-template-columns:minmax(94px, 1.9fr) repeat(4,minmax(46px,1fr)) 116px;
+    gap:5px;
+  }
+  .time-axis .plan-actions :is(select,button) {border:1px solid #42555d;border-radius:8px;background:#1a2c33;color:inherit;min-height:44px;min-width:0;padding:0 4px;font-size:12px;white-space:nowrap}
+  .time-axis .plan-actions .now {color:#72e2cc;border-color:#3b9787;display:flex;align-items:center;justify-content:center;gap:5px}
   .time-axis button:disabled {opacity:.45}
-  @media(max-width:520px) {
-    .now span{display:none}
-    .time-axis .plan-actions :is(select,button){padding:0 6px}
-    .time-axis .plan-actions select{width:85px}
+  @media(min-width:851px) and (max-width:1199px) {
+    .time-axis {grid-template-columns:44px minmax(0,1fr) 252px}
+    .plan-actions {grid-template-columns:repeat(4,1fr)}
+    .plan-actions select {grid-area:1 / 1 / 2 / 3}
+    .plan-actions button {grid-row:2}
+    .plan-actions .now {grid-area:1 / 3 / 2 / 5}
   }
   @media(max-width:850px) {
     .time-axis {grid-template-columns:44px minmax(0,1fr);padding:6px 10px;gap:5px 12px}
-    .plan-actions {grid-column:1/-1;flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;scrollbar-width:thin}
-    .time-axis .plan-actions :is(select,button) {flex:none}
+    .plan-actions {grid-column:1/-1}
+    .axis-days {margin-bottom:0}
     .cursor {gap:4px;font-size:11px}
     .cursor time {font-size:10px}
     .axis-hours {display:none}
+  }
+  @media(max-width:460px) {
+    .plan-actions {grid-template-columns:84px repeat(4,1fr) 62px;gap:3px}
+    .back {display:none}
+    .now span {text-transform:capitalize}
+    .time-axis .plan-actions :is(select,button){padding:0 2px}
+  }
+  @media(max-width:360px) {
+    .plan-actions {grid-template-columns:80px repeat(4,1fr) 42px}
+    .now span {display:none}
+    .time-axis .plan-actions button {font-size:11px}
   }
 </style>

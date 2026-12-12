@@ -1,7 +1,7 @@
 import { loadEnergy, type EnergyRow } from './house-energy';
 import { readRecordingWindow } from './records';
 
-export function energyReadings(vessel: () => string,daysBack=7) {
+export function energyReadings(vessel: () => string, daysBack = 7) {
   let rows = $state.raw<EnergyRow[]>([]);
   let remote = $state(false);
   $effect(() => {
@@ -18,16 +18,19 @@ export function energyReadings(vessel: () => string,daysBack=7) {
         history = await loadEnergy(
           id,
           end,
-          AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),daysBack,
+          AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
+          daysBack,
         );
       } catch {
         if (controller.signal.aborted) return;
       }
       const server = history.length > 0;
       if (!server)
-        history = await readRecordingWindow(id, end - Math.max(1,daysBack) * 86400000, end).catch(
-          () => [],
-        );
+        history = await readRecordingWindow(
+          id,
+          end - Math.max(1, daysBack) * 86400000,
+          end,
+        ).catch(() => []);
       if (controller.signal.aborted) return;
       rows = history;
       remote = server;

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EnergyPlot from "./EnergyPlot.svelte";
   import {
     houseReading,
     numericReading,
@@ -132,14 +133,14 @@
       s => /^tanks\.fuel\.[^.]+\.estimate$/.test(s.path) && s.value && typeof s.value === 'object',
     );
     if (estimate) {
-      const value = estimate.value as { remaining?: number; capacity?: number };
-      if (typeof value.remaining === 'number') {
+      const value = estimate.value as { remaining?: number; capacity?: number; available?: boolean; warning?: string };
+      if (value.available !== false && typeof value.remaining === 'number' && value.remaining >= 0 && value.capacity && value.remaining <= value.capacity) {
         const capacity = typeof value.capacity === 'number' ? value.capacity : undefined;
         return {
           litres: value.remaining,
           capacity,
           ratio: capacity ? value.remaining / capacity : undefined,
-          age: now - estimate.time,
+          age: now - estimate.time, warning: value.warning,
         };
       }
     }
@@ -149,14 +150,13 @@
     const capacity = sensors.find(s => s.path === `${tank}.capacity`);
     const raw = typeof level.value === 'number' ? level.value : undefined;
     if (raw === undefined) return undefined;
-    const ratio = /currentVolume$/.test(level.path) ? undefined : raw;
-    const litres =
-      /currentVolume$/.test(level.path)
-        ? raw * 1000
-        : typeof capacity?.value === 'number'
-          ? capacity.value * raw
-          : undefined;
-    return { litres, capacity: capacity?.value as number | undefined, ratio, age: now - level.time };
+    const capacityL = typeof capacity?.value === 'number' && capacity.value > 0
+      ? capacity.value * (capacity.unit === 'L' ? 1 : 1000) : undefined;
+    const volume = /currentVolume$/.test(level.path);
+    const litres = volume ? raw * (level.unit === 'L' ? 1 : 1000) : capacityL && capacityL * raw;
+    const ratio = volume ? capacityL && litres !== undefined ? litres / capacityL : undefined : raw;
+    if (raw < 0 || (ratio !== undefined && ratio > 1)) return;
+    return { litres, capacity: capacityL, ratio, age: now - level.time, warning: undefined };
   });
 
   const liveLoad = $derived(houseLoad(reading(dcPath, 'W'), reading(inverterPath, 'W')));
@@ -166,121 +166,23 @@
   const age = (ms: number | undefined) =>
     ms === undefined ? '' : ms < 90000 ? `${Math.round(ms / 1000)} s` : `${Math.round(ms / 60000)} min`;
 
-  /* ---------- recorded series ---------------------------------------------- */
-  const window = $derived({
-    start: now - range * 3600000,
-    end: now,
-  });
-  const recorded = $derived.by(() => {
-    if (rows.length < 2) return null;
-    return { first: rows[0].time, last: rows[rows.length - 1].time };
-  });
-
-  type Line = { points: string; colour: string; label: string; unit: string; min: number; max: number; last?: string };
-  function scale(value: number, min: number, max: number) {
-    if (!Number.isFinite(value)) return null;
-    const span = max - min || 1;
-    return 100 - ((value - min) / span) * 100;
-  }
-  function lines(
-    spec: { path: string; colour: string; label: string; convert?: (v: number) => number }[],
-    unit: string,
-  ): { lines: Line[]; empty: boolean } {
-    /* Anchor the axis to what has actually been recorded, up to the selected
-       window: a fresh helm has minutes of samples, and drawing them against a
-       full day would put the whole line on the right edge. */
-    const start = Math.max(window.start, recorded?.first ?? window.start);
-    const end = Math.max(start + 60000, Math.min(window.end, recorded?.last ?? window.end));
-    const span = end - start || 1;
-    const built: { label: string; colour: string; unit: string; values: [number, number][] }[] = [];
-    for (const item of spec) {
-      const values: [number, number][] = [];
-      for (const row of rows) {
-        if (row.time < start || row.time > end) continue;
-        const raw = item.path === 'houseLoad' ? houseLoad(row.readings[dcPath], row.readings[inverterPath]) : row.readings[item.path];
-        if (typeof raw !== 'number' || !Number.isFinite(raw)) continue;
-        const value = item.convert ? item.convert(raw) : raw;
-        const x = Math.min(100, Math.max(0, ((row.time - start) / span) * 100));
-        values.push([x, value]);
-      }
-      if (values.length >= 2) built.push({ label: item.label, colour: item.colour, unit, values });
+  const interval = $derived(remote ? 300000 : recordingInterval);
+  const plotRows = $derived(rows.map(row => {
+    const readings = {...row.readings};
+    const load = houseLoad(readings[dcPath], readings[inverterPath]);
+    if (load !== undefined) readings.houseLoad = load;
+    for (const area of ['inside','outside']) {
+      const prefix = 'environment.' + area;
+      readings[prefix+'.relativeHumidity'] ??= readings[prefix+'.humidity'];
     }
-    if (!built.length) return { lines: [], empty: true };
-    /* Per-line scaling. Two units on one axis (SOC in % beside volts) collapses
-       both into flat lines; each line keeps its own range, and the range is
-       printed beside its legend entry so the reader still knows the span. */
-    return {
-      empty: false,
-      lines: built.map(b => {
-        const values = b.values.map(v => v[1]);
-        const min = Math.min(...values);
-        const max = Math.max(...values);
-        const flat = min === max;
-        const padded = {
-          min: min === max ? min - 1 : min,
-          max: min === max ? max + 1 : max,
-        };
-        return {
-          label: b.label,
-          colour: b.colour,
-          unit: b.unit,
-          min,
-          max,
-          points: b.values
-            .map(([x, y]) => {
-              const at = flat ? 50 : (scale(y, padded.min, padded.max) ?? 50);
-              return `${x.toFixed(2)},${at.toFixed(2)}`;
-            })
-            .join(' '),
-        };
-      }),
-    };
-  }
-
-  const socSeries = $derived(
-    lines(
-      [
-        { path: 'electrical.batteries.house.capacity.stateOfCharge', colour: 'var(--bd-accent)', label: 'SOC', convert: v => v * 100 },
-        { path: 'electrical.batteries.house.voltage', colour: 'var(--bd-warn)', label: 'Voltage' },
-      ],
-      '',
-    ),
-  );
-  const powerSeries = $derived(
-    lines(
-      [
-        { path: solarPath, colour: 'var(--bd-solar)', label: 'Solar' },
-        { path: 'houseLoad', colour: 'var(--bd-warn)', label: 'House' },
-      ],
-      'W',
-    ),
-  );
-  const temperatureSeries = $derived(
-    lines(
-      [
-        { path: 'environment.inside.temperature', colour: 'var(--bd-accent)', label: 'Inside', convert: v => v - 273.15 },
-        { path: 'environment.outside.temperature', colour: 'var(--bd-warn)', label: 'Outside', convert: v => v - 273.15 },
-        { path: 'environment.water.temperature', colour: 'var(--bd-solar)', label: 'Water', convert: v => v - 273.15 },
-      ],
-      '°C',
-    ),
-  );
-  const humiditySeries = $derived(
-    lines(
-      [
-        { path: 'environment.inside.relativeHumidity', colour: 'var(--bd-accent)', label: 'Inside', convert: v => v * 100 },
-        { path: 'environment.outside.relativeHumidity', colour: 'var(--bd-warn)', label: 'Outside', convert: v => v * 100 },
-      ],
-      '%',
-    ),
-  );
-
+    return { time: row.time, readings };
+  }));
+  const percent = (v:number) => v * 100;
+  const celsius = (v:number) => v - 273.15;
+  const signed = (v:number, digits:number) => (v > 0 ? '+' : '') + v.toFixed(digits);
+  const plotEnd = $derived(Math.floor(now / 60000) * 60000);
   const daily = $derived(analyseEnergy(rows, rows.length ? Math.floor(now / 60000) * 60000 : now, remote ? 300000 : recordingInterval));
   const kwh = (value?: number) => value === undefined ? '—' : value.toFixed(1);
-  const span = (line: Line) => {
-    const digit = line.unit === '%' || line.unit === '°C' ? 0 : 1;
-    return `${line.min.toFixed(digit)}–${line.max.toFixed(digit)}`;
-  };
 </script>
 
 <section class="boat-screen" aria-label="Boat information">
@@ -299,7 +201,7 @@
   <div class="bd-grid">
     <!-- Row 1 · equipment -->
     <article class="bd-tile">
-      <div class="bd-cap"><h2>Watermaker tracking</h2></div>
+      <div class="bd-cap"><h2>Watermaker tracking</h2>{#if watermaker.state}<span class="bd-chip">{watermaker.state.value}</span>{/if}</div>
       {#if watermaker.hours}
         <p class="bd-pair">
           <span><b>{prettyValue(watermaker.hours.value, 'h')}</b><small>hours</small></span>
@@ -316,7 +218,7 @@
     <article class="bd-tile">
       <div class="bd-cap">
         <h2>Generator</h2>
-        {#if generator.state}<span class="bd-chip" data-on={prettyValue(generator.state.value, '') === 'On'}>{generator.state.value}</span>{/if}
+        {#if generator.state}<span class="bd-chip" data-on={/^(on|running|true)$/i.test(String(generator.state.value))}>{generator.state.value}</span>{/if}
       </div>
       {#if generator.hours}
         <p class="bd-pair">
@@ -330,15 +232,15 @@
     </article>
 
     <article class="bd-tile">
-      <div class="bd-cap"><h2>Fuel</h2></div>
+      <div class="bd-cap"><h2>Fuel {fuel?.capacity ? '· ' + Math.round(fuel.capacity) + ' L' : ''}</h2></div>
       {#if fuel}
         <p class="bd-hero">
           <b>{fuel.litres !== undefined ? fuel.litres.toFixed(1) : '—'}</b><small>L</small>
-          <em>{fuel.ratio !== undefined ? Math.round(fuel.ratio * 100) + '%' : ''}</em>
+          <em>{fuel.ratio !== undefined ? (fuel.ratio * 100).toFixed(1) + '%' : ''}</em>
         </p>
         <div class="bd-bar"><span style="width:{Math.round((fuel.ratio ?? 0) * 100)}%"></span></div>
         <p class="bd-note neutral">
-          {fuel.capacity !== undefined ? `of ${Math.round(fuel.capacity)} L capacity` : 'Tank level · Signal K'}
+          {fuel.age >= 30000 ? 'Stale · ' : ''}{fuel.warning || 'Tank level · Signal K'}
         </p>
       {:else}
         <p class="bd-empty">No tank level on this server</p>
@@ -347,24 +249,20 @@
 
     <!-- Row 2 · the bank -->
     <article class="bd-tile">
-      <div class="bd-cap"><h2>House · bank</h2>{#if volts}<span class="bd-chip">{Math.round(volts)} V</span>{/if}</div>
-      <p class="bd-hero large">
-        {#if soc !== undefined}<b>{(soc * 100).toFixed(1)}</b><small>%</small>{:else}<b class="dash">—</b><small>no charge reading</small>{/if}
-      </p>
-      <p class="bd-note">
-        {#if amps !== undefined}
-          {Math.abs(amps).toFixed(1)} A {amps > 0 ? 'charging' : amps < 0 ? 'discharging' : 'idle'}
-          {#if watts !== undefined}· {Math.round(watts)} W{/if}
-        {:else}
-          Signed power · awaiting shunt
-        {/if}
-      </p>
+      <div class="bd-cap"><h2>House · bank</h2>{#if volts !== undefined}<span class="bd-chip">{volts.toFixed(2)} V</span>{/if}</div>
+      <div class="bd-hero large">
+        <i class="battery"><i style:height={(soc ?? 0)*100 + '%'}></i></i>
+        <b>{soc === undefined ? '—' : (soc * 100).toFixed(1)}<small style="font-size:inherit">%</small></b>
+        <div class="bank-values">{amps === undefined ? '—' : signed(amps,1)} A<br/>{watts === undefined ? '—' : signed(watts,0)} W</div>
+      </div>
+      <p class="bd-note">Signed net battery power · + charging / − draw</p>
     </article>
 
     <article class="bd-tile">
       <div class="bd-cap"><h2>Estimated EOD balance</h2><b class="balance">{kwh(daily.balance)} kWh</b></div>
       {#if daily.balance !== undefined}
-        <meter min="-1" max="1" value={daily.balance / Math.max(1,daily.average.consumption ?? 0)} aria-label="Balance relative to typical use"></meter>
+        <div class="balance-bar"><i style:left={Math.max(0,Math.min(100,50+50*daily.balance/Math.max(1,daily.average.consumption ?? 0)))+'%'}></i></div>
+        <div class="scale"><span>Behind</span><span>Meets typical use</span><span>Ahead</span></div>
         <p class="bd-note">Solar forecast {kwh(daily.predicted)} / typical use {kwh(daily.average.consumption)} kWh</p>
       {:else}
         <p class="bd-empty">Awaiting sufficient solar and load history</p>
@@ -408,83 +306,34 @@
     </article>
 
     <article class="bd-tile wide">
-      <div class="bd-cap">
-        <h2>House bank · SOC / voltage</h2>
-        <span class="bd-legend">
-          {#each socSeries.lines as line}<i style="background:{line.colour}"></i>{line.label} {span(line)} {:else}—{/each}
-        </span>
-      </div>
-      {#if socSeries.lines.length}
-        <div class="bd-plot">
-          <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-            {#each socSeries.lines as line}<polyline points={line.points} fill="none" stroke={line.colour} stroke-width="1.4" vector-effect="non-scaling-stroke" />{/each}
-          </svg>
-
-        </div>
-      {:else}
-        <p class="bd-empty bd-chart-empty">Collecting — the line needs recorded fixes</p>
-      {/if}
+      <h2>House bank · SOC / voltage</h2>
+      <EnergyPlot rows={plotRows} end={plotEnd} hours={range} {interval} dual series={[
+        {label:'SOC (%)',path:'electrical.batteries.house.capacity.stateOfCharge', convert:percent},
+        {label:'Voltage (V)',path:'electrical.batteries.house.voltage'}
+      ]}/>
     </article>
-
     <article class="bd-tile">
-      <div class="bd-cap">
-        <h2>Solar / house · W</h2>
-        <span class="bd-legend"><i style="background:var(--bd-solar)"></i>Solar <i style="background:var(--bd-warn)"></i>House</span>
-      </div>
-      {#if powerSeries.lines.length}
-        <div class="bd-plot short">
-          <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-            {#each powerSeries.lines as line}<polyline points={line.points} fill="none" stroke={line.colour} stroke-width="1.4" vector-effect="non-scaling-stroke" />{/each}
-          </svg>
-        </div>
-      {:else}
-        <p class="bd-empty">Collecting recorded samples</p>
-      {/if}
-      <p class="bd-note">
-        {#if solarWatts !== undefined}solar now <b>{Math.round(solarWatts)} W</b>{:else}solar —{/if}
-        {#if watts !== undefined}· house <b>{Math.round(watts)} W</b>{/if}
-      </p>
+      <h2>Solar / house consumption · W</h2>
+      <EnergyPlot rows={plotRows} end={plotEnd} hours={range} {interval} series={[
+        {label:'Solar (W)',path:solarPath}, {label:'House consumption (W)',path:'houseLoad'}
+      ]}/>
     </article>
-
     <article class="bd-tile">
-      <div class="bd-cap">
-        <h2>Inside / outside / water · °C</h2>
-        <span class="bd-legend"><i style="background:var(--bd-accent)"></i>In <i style="background:var(--bd-warn)"></i>Out <i style="background:var(--bd-solar)"></i>Sea</span>
-      </div>
-      {#if temperatureSeries.lines.length}
-        <div class="bd-plot short">
-          <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-            {#each temperatureSeries.lines as line}<polyline points={line.points} fill="none" stroke={line.colour} stroke-width="1.4" vector-effect="non-scaling-stroke" />{/each}
-          </svg>
-        </div>
-      {:else}
-        <p class="bd-empty">Collecting recorded samples</p>
-      {/if}
-      <p class="bd-note">
-        {inside !== undefined ? (inside - 273.15).toFixed(1) : '—'} /
-        {outside !== undefined ? (outside - 273.15).toFixed(1) : '—'} /
-        {water !== undefined ? (water - 273.15).toFixed(1) : '—'} °C
-      </p>
+      <h2>Inside / outside / water · °C</h2>
+      <EnergyPlot rows={plotRows} end={plotEnd} hours={range} {interval} series={[
+        {label:'Inside (°C)',path:'environment.inside.temperature',convert:celsius},
+        {label:'Outside (°C)',path:'environment.outside.temperature',convert:celsius},
+        {label:'Water (°C)',path:'environment.water.temperature',convert:celsius}
+      ]}/>
+      <p class="bd-note">{[inside,outside,water].map(v => v === undefined ? '—' : celsius(v).toFixed(1)).join(' / ')} °C</p>
     </article>
-
     <article class="bd-tile">
-      <div class="bd-cap">
-        <h2>Inside / outside humidity · %</h2>
-        <span class="bd-legend"><i style="background:var(--bd-accent)"></i>In <i style="background:var(--bd-warn)"></i>Out</span>
-      </div>
-      {#if humiditySeries.lines.length}
-        <div class="bd-plot short">
-          <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-            {#each humiditySeries.lines as line}<polyline points={line.points} fill="none" stroke={line.colour} stroke-width="1.4" vector-effect="non-scaling-stroke" />{/each}
-          </svg>
-        </div>
-      {:else}
-        <p class="bd-empty">Collecting recorded samples</p>
-      {/if}
-      <p class="bd-note">
-        {insideHumidity !== undefined ? Math.round(insideHumidity * 100) : '—'}% /
-        {outsideHumidity !== undefined ? Math.round(outsideHumidity * 100) : '—'}%
-      </p>
+      <h2>Inside / outside humidity · %</h2>
+      <EnergyPlot rows={plotRows} end={plotEnd} hours={range} {interval} series={[
+        {label:'Inside (%)',path:'environment.inside.relativeHumidity',convert:percent},
+        {label:'Outside (%)',path:'environment.outside.relativeHumidity',convert:percent}
+      ]}/>
+      <p class="bd-note">{[insideHumidity,outsideHumidity].map(v => v === undefined ? '—' : percent(v).toFixed(1)).join(' / ')} %</p>
     </article>
   </div>
 </section>
@@ -495,7 +344,7 @@
   th:first-child { text-align:left }
   td:last-child,.balance { color:var(--bd-warn); font-weight:700 }
   .balance { font:700 clamp(16px,2vw,28px) var(--font-mono) }
-  meter { width:100% }
+
 
   .boat-screen {
     display: flex;
@@ -519,11 +368,11 @@
     --bd-bg: #060a11;
     --bd-panel: #0c121c;
     --bd-ink: #e6ebf4;
-    --bd-dim: #76829a;
+    --bd-dim: #94a0b5;
     --bd-rule: #1a2334;
     --bd-accent: #38e2d4;
     --bd-warn: #ffb02e;
-    --bd-solar: #59c98a;
+    --bd-solar: var(--bd-accent);
   }
   .bd-head {
     display: flex;
@@ -533,7 +382,7 @@
   }
   .bd-head h1 {
     margin: 0;
-    font: 400 12px/1.1 var(--font-label);
+    font: 400 10px/1.1 var(--font-label);
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--bd-dim);
@@ -575,7 +424,7 @@
     min-height: 0;
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));
-    grid-template-rows: repeat(4, minmax(0, 1fr));
+    grid-template-rows: minmax(110px, 15fr) minmax(145px, 21fr) minmax(130px, 32fr) minmax(130px, 32fr);
     gap: 8px;
   }
   .bd-tile {
@@ -601,7 +450,7 @@
   }
   .bd-tile h2 {
     margin: 0;
-    font: 400 12px/1.1 var(--font-label);
+    font: 400 10px/1.1 var(--font-label);
     letter-spacing: 0.8px;
     text-transform: uppercase;
     color: var(--bd-dim);
@@ -629,16 +478,13 @@
     line-height: 1.05;
   }
   .bd-hero b {
-    font: 600 40px/1.05 var(--font-num);
+    font: 600 24px/1.05 var(--font-num);
     padding-bottom: 1px;
   }
   .bd-hero.large b {
-    font-size: clamp(38px, min(8vh, 6vw), 72px);
+    color:var(--bd-accent); font-size:clamp(26px,3.5vw,54px);
   }
-  .bd-hero b.dash {
-    font-size: 26px;
-    color: var(--bd-dim);
-  }
+
   .bd-hero small {
     font: 400 12px/1 var(--font-mono);
     color: var(--bd-dim);
@@ -660,7 +506,7 @@
     gap: 2px;
   }
   .bd-pair b {
-    font: 500 22px/1 var(--font-num);
+    font: 500 13px/1 var(--font-num);
   }
   .bd-pair small {
     font: 400 10px/1.2 var(--font-mono);
@@ -721,21 +567,6 @@
   .bd-legend i:not(:first-child) {
     margin-left: 8px;
   }
-  .bd-plot {
-    position: relative;
-    flex: 1;
-    min-height: 60px;
-    border-bottom: 1px solid var(--bd-rule);
-    border-left: 1px solid var(--bd-rule);
-  }
-  .bd-plot.short {
-    min-height: 34px;
-  }
-  .bd-plot svg {
-    width: 100%;
-    height: 100%;
-    display: block;
-  }
   .bd-bars {
     display: flex;
     align-items: flex-end;
@@ -773,7 +604,33 @@
     font: 400 9px/1 var(--font-mono);
     color: var(--bd-dim);
   }
+  .bd-tile:has([data-on=true]) { border-color:var(--bd-accent); box-shadow: inset 3px 0 var(--bd-accent); background: color-mix(in srgb,var(--bd-accent) 7%,var(--bd-panel)) }
+  .large {align-items:center;margin:auto 0}
+  .bank-values {margin-left:auto;text-align:right;font: 12px/1.6 var(--font-num)}
+  .battery {display:flex;align-items:end;border:1px solid var(--bd-dim);width:18px;height:44px;border-radius:3px;overflow:hidden}
+  .battery i {width:100%;background:repeating-linear-gradient(to top,var(--bd-accent) 0 6px,transparent 6px 8px)}
+  .balance {margin-left:auto;white-space:nowrap}
+  .balance-bar {height:10px;position:relative;background:linear-gradient(90deg,var(--bd-warn),var(--bd-rule) 50%,var(--bd-accent));border-radius:8px;margin:6px 0 1px}
+  .balance-bar i,.balance-bar:before {position:absolute;content:'';left:50%;background:var(--bd-ink);width:1px;top:-3px;bottom:-3px}
+  .balance-bar i {width:5px;border-radius:5px}
+  .scale {display:flex;justify-content:space-between;font-size:10px;color:var(--bd-dim)}
+  .bd-cap {flex-wrap:wrap}
+  .bd-day {min-width:0}
+  .bd-day small {text-align:center}
+  @media (min-width: 701px) and (max-width: 900px) {
+    .bd-grid {grid-template-rows: 150px 200px 1fr 1fr}
+    .bd-tile {padding:8px}
+    .bd-pair {gap:5px}
+    .bank-values {font-size:10px}
+  }
   @media (max-width: 700px) {
+    .bd-head {flex-wrap:wrap;gap:4px}
+    .bd-updated {display:none}
+    .bd-grid {grid-template-rows:none;grid-auto-rows:minmax(128px,auto);flex:none}
+    .bd-tile:nth-child(n+7) {min-height:210px}
+    .bd-tile {overflow:visible}
+    .bd-day small {font-size:8px}
+
     .bd-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       height: auto;

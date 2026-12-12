@@ -31,7 +31,7 @@ test('move aged reports into the lost list and recover when a new fix arrives', 
                 { path: 'name', value: 'Harbour pilot' },
                 {
                   path: 'navigation.position',
-                  value: { longitude: -79.89, latitude: 9.37 },
+                  value: { longitude: -80.03, latitude: 9.34 },
                 },
                 { path: 'navigation.speedOverGround', value: 1 },
                 { path: 'navigation.courseOverGroundTrue', value: Math.PI },
@@ -72,7 +72,7 @@ test('move aged reports into the lost list and recover when a new fix arrives', 
   await summary.click();
   await expect(lost).toContainText('Harbour pilot');
   await expect(lost).toContainText('Last reported 7 min ago');
-  await expect(lost).toContainText('079° 53.400′ W');
+  await expect(lost).toContainText('080° 01.800′ W');
   await expect(advisory).toContainText('Watched contact lost Harbour pilot');
   await expect(advisory).toContainText('Last reported 7 min ago');
   await lost.scrollIntoViewIfNeeded();

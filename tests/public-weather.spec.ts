@@ -1,3 +1,4 @@
+import { waveVectors } from '../src/weather-arrows';
 import { test, expect } from '@playwright/test';
 import { captureChart, waitForChart } from './capture';
 import {
@@ -5,6 +6,18 @@ import {
   lightningTime,
   nearbyReports,
 } from '../src/marine-reports';
+
+test('swell from west travels east and missing or calm seas have no arrows', () => {
+  const vectors = waveVectors(
+    { values: [1, 0, 2, 1] },
+    { values: [270, 90, null, 0] },
+  );
+  expect(vectors?.values[0]).toBeCloseTo(1);
+  expect(vectors?.north?.[0]).toBeCloseTo(0);
+  expect(vectors?.values.slice(1, 3)).toEqual([null, null]);
+  expect(vectors?.north?.[3]).toBe(-1);
+  expect(waveVectors({ values: [1] })).toBeUndefined();
+});
 
 test('observations reject expired scans and distant reports', () => {
   const now = Date.UTC(2026, 11, 12, 18, 30);
@@ -71,6 +84,7 @@ test('sailing outlook works without Signal K weather and toggles observed radar'
                     ocean_current_direction: 90,
                     wave_height: 1.4,
                     swell_wave_period: 8,
+                    swell_wave_direction: 270,
                   })[k] ?? 1,
               ),
             ]),
@@ -153,6 +167,15 @@ test('sailing outlook works without Signal K weather and toggles observed radar'
   await expect(flow).toHaveCount(0);
   await expect(panel.getByLabel('Sailing outlook')).toContainText('Period s');
   await expect(panel).toContainText(/Swell period · 8(.0)? s/);
+  await expect(direction).toHaveAttribute('title', 'Toward 90° true');
+  const arrows = page.locator('canvas.weather-arrows');
+  await expect(arrows).toBeVisible();
+  await captureChart(page, 'swell-' + info.project.name);
+  await panel.getByLabel('Direction arrows').uncheck();
+  await expect(arrows).toHaveCount(0);
+  await panel.getByLabel('Direction arrows').check();
+  await expect(arrows).toBeVisible();
+  await panel.evaluate((element) => (element.scrollTop = 0));
   expect(requests).toBe(2);
   const tile = page.waitForRequest('**/v2/radar/abc/**');
   await click('Radar');

@@ -1,5 +1,21 @@
 import type { Map } from 'maplibre-gl';
-import { cellAt, type Overlay } from './weather';
+import { cellAt, type Grid, type Overlay } from './weather';
+
+// Open-Meteo gives the origin of a wave train. Keep scalar heights intact
+// and build a separate unit vector pointing in the direction of travel.
+export function waveVectors(height: Grid, direction?: Grid): Grid | undefined {
+  if (!direction || direction.values.length !== height.values.length) return;
+  const angles = direction.values.map((degrees, i) =>
+    degrees != null && Number.isFinite(degrees) && (height.values[i] ?? 0) > 0
+      ? (degrees * Math.PI) / 180
+      : null,
+  );
+  if (angles.every((a) => a == null)) return;
+  return {
+    values: angles.map((a) => (a == null ? null : -Math.sin(a))),
+    north: angles.map((a) => (a == null ? null : -Math.cos(a))),
+  };
+}
 
 // Sample the field in screen space. A close zoom must not magnify a single arrow.
 export function drawWeatherArrows(

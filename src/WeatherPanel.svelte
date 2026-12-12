@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { waveVectors } from './weather-arrows';
   import { publicForecast, forecastArea } from './public-weather';
   import MarineOutlook from './MarineOutlook.svelte';
   import WeatherReports from './WeatherReports.svelte';
@@ -365,6 +366,13 @@
       });
     return () => controller.abort();
   });
+  const arrowGrid = $derived.by(() => {
+    if (grid?.north) return grid;
+    if (!grid || !layer?.retrieved || (field !== 'wave' && field !== 'swell')) return;
+    const direction = manifest?.layers[field === 'wave' ? 'waveDirection' : 'swellDirection'];
+    const frame = direction?.frames[index];
+    return frame?.valid === valid ? waveVectors(grid, frame?.grid) : undefined;
+  });
   const image = $derived(
     layer && grid ? fieldImage(layer, grid, field, display.arrows && !layer.retrieved, field === 'radar' ? undefined : coast) : null,
   );
@@ -376,8 +384,8 @@
             pointReading: onresetpoint && pickedReading
               ? pickedReading + (stale ? ' · Stale' : '') : undefined,
             forecastCellDegrees: field === 'radar' ? undefined : forecastCellDegrees(layer),
-            vectors: layer.retrieved && display.arrows && grid?.north && display.fieldOpacity > 0
-              ? {layer,grid,isLand:coast?.mask(layer.bounds).contains} : undefined,
+            vectors: layer.retrieved && display.arrows && arrowGrid && display.fieldOpacity > 0
+              ? {layer,grid:arrowGrid,isLand:coast?.mask(layer.bounds).contains} : undefined,
             windFlow: display.windFlow && (field === 'wind' || field === 'current') && grid?.north && !stale && display.fieldOpacity > 0
               ? { layer, grid, isLand: coast?.mask(layer.bounds).contains } : undefined,
             field,
@@ -533,7 +541,7 @@
   {#if (field === 'wind' || field === 'current') && grid?.north}<label>
       <input type="checkbox" checked={display.windFlow} disabled={stale} onchange={e => onchange({windFlow:e.currentTarget.checked})} /> Animated {field} trails
     </label>{/if}
-  {#if grid?.north}<label>
+  {#if arrowGrid}<label>
       <input
         type="checkbox"
         checked={display.arrows}

@@ -7,20 +7,41 @@
     equipmentSession,
     type Sensor,
   } from './systems';
-  import { sunriseCharge } from './sunrise-charge';
-  import { readRecordingWindow, type RecordPoint } from './records';
-  import type { Point } from './traffic';
+  import { analyseEnergy, houseLoad, dcPath, inverterPath, solarPath, loadEnergy, type EnergyRow } from './house-energy';
+  import { readRecordingWindow, recordingInterval } from './records';
 
-  let {
-    now,
-    vessel,
-    position,
-  }: { now: number; vessel: string; position?: Point } = $props();
+  let { now, vessel }: { now: number; vessel: string } = $props();
 
   let sensors = $state.raw<Sensor[]>([]);
   let received = $state<number | null>(null);
   let error = $state('');
-  let rows = $state.raw<RecordPoint[]>([]);
+  let rows = $state.raw<EnergyRow[]>([]);
+  let remote = $state(false);
+  $effect(() => {
+    const id = vessel;
+    rows = [];
+    remote = false;
+    if (!id) return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    async function refresh() {
+      const end = Date.now();
+      let history: EnergyRow[] = [];
+      try {
+        history = await loadEnergy(id, end, AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]));
+      } catch {
+        if (controller.signal.aborted) return;
+      }
+      const server = history.length > 0;
+      if (!server) history = await readRecordingWindow(id, end - 7 * 86400000, end).catch(() => []);
+      if (controller.signal.aborted) return;
+      rows = history;
+      remote = server;
+      timer = setTimeout(refresh, server ? 300000 : 60000);
+    }
+    void refresh();
+    return () => { controller.abort(); clearTimeout(timer); };
+  });
   let range = $state<24 | 72 | 168>(24);
 
   $effect(() => {
@@ -38,14 +59,6 @@
         sensors = sensorList(data);
         received = Date.now();
         error = '';
-        if (vessel) {
-          try {
-            const end = Date.now();
-            rows = await readRecordingWindow(vessel, end - range * 3600000, end);
-          } catch {
-            rows = [];
-          }
-        }
       } catch {
         if (!controller.signal.aborted) error = 'Readings unavailable';
       }
@@ -75,12 +88,6 @@
       .filter(s => /^electrical\.solar\.[^.]+\.(panelPower|power)$/.test(s.path))
       .filter(s => s.unit === 'W' && now - s.time < 10000 && typeof s.value === 'number')
       .map(s => ({ id: s.path.split('.')[2], watts: s.value as number })),
-  );
-  const solarPath = $derived(
-    sensors.some(s => s.path === 'electrical.venus.totalPanelPower')
-      ? 'electrical.venus.totalPanelPower'
-      : (sensors.find(s => /^electrical\.solar\.[^.]+\.(panelPower|power)$/.test(s.path))?.path ??
-        'electrical.venus.totalPanelPower'),
   );
   const solarWatts = $derived(
     numericReading(sensors, now, 'electrical.venus.totalPanelPower', 'W') ??
@@ -152,16 +159,7 @@
     return { litres, capacity: capacity?.value as number | undefined, ratio, age: now - level.time };
   });
 
-  const overnight = $derived(sunriseCharge(sensors, position, now));
-  const sunrise = $derived.by(() => {
-    const value = overnight;
-    if (!value || !('percent' in value) || typeof value.percent !== 'number')
-      return { message: value?.message ?? 'Needs charge, current and capacity' };
-    return {
-      percent: value.percent,
-      delta: soc !== undefined ? value.percent - soc * 100 : undefined,
-    };
-  });
+  const liveLoad = $derived(houseLoad(reading(dcPath, 'W'), reading(inverterPath, 'W')));
   const sessionText = (entry?: { sensor: Sensor }) =>
     entry ? equipmentSession(entry.sensor) : undefined;
 
@@ -198,7 +196,8 @@
     for (const item of spec) {
       const values: [number, number][] = [];
       for (const row of rows) {
-        const raw = row.readings?.[item.path];
+        if (row.time < start || row.time > end) continue;
+        const raw = item.path === 'houseLoad' ? houseLoad(row.readings[dcPath], row.readings[inverterPath]) : row.readings[item.path];
         if (typeof raw !== 'number' || !Number.isFinite(raw)) continue;
         const value = item.convert ? item.convert(raw) : raw;
         const x = Math.min(100, Math.max(0, ((row.time - start) / span) * 100));
@@ -251,7 +250,7 @@
     lines(
       [
         { path: solarPath, colour: 'var(--bd-solar)', label: 'Solar' },
-        { path: 'electrical.batteries.house.power', colour: 'var(--bd-warn)', label: 'House' },
+        { path: 'houseLoad', colour: 'var(--bd-warn)', label: 'House' },
       ],
       'W',
     ),
@@ -276,55 +275,17 @@
     ),
   );
 
-  /* Daily production vs consumption, from the local recording. The energy is
-     integrated over the real gap between recorded rows: a shunt publishes on
-     change, not on a clock, so multiplying every sample by a fixed interval
-     silently undercounts. A gap longer than a minute is not bridged. */
-  const daily = $derived.by(() => {
-    const days = new Map<string, { produced: number; consumed: number; covered: number }>();
-    const dayOf = (time: number) => new Date(time).toISOString().slice(0, 10);
-    for (let i = 1; i < rows.length; i += 1) {
-      const previous = rows[i - 1];
-      const gap = Math.min(60, (rows[i].time - previous.time) / 1000);
-      if (!(gap > 0)) continue;
-      const key = dayOf(rows[i].time);
-      const entry = days.get(key) ?? { produced: 0, consumed: 0, covered: 0 };
-      const solar = previous.readings?.[solarPath];
-      const bank = previous.readings?.['electrical.batteries.house.power'];
-      if (typeof solar === 'number' && Number.isFinite(solar))
-        entry.produced += (Math.max(0, solar) * gap) / 3600000;
-      if (typeof bank === 'number' && Number.isFinite(bank))
-        entry.consumed += (Math.max(0, -bank) * gap) / 3600000;
-      entry.covered += gap;
-      days.set(key, entry);
-    }
-    const list = [...days.entries()]
-      .filter(([, e]) => e.covered > 60)
-      .map(([day, e]) => ({
-        day,
-        label: day.slice(8),
-        production: e.produced,
-        consumption: e.consumed,
-        partial: e.covered < 0.8 * 86400,
-      }));
-    const peak = Math.max(1, ...list.map(d => Math.max(d.production, d.consumption)));
-    return { days: list, peak, empty: list.length === 0 };
-  });
-
+  const daily = $derived(analyseEnergy(rows, rows.length ? Math.floor(now / 60000) * 60000 : now, remote ? 300000 : recordingInterval));
+  const kwh = (value?: number) => value === undefined ? '—' : value.toFixed(1);
   const span = (line: Line) => {
     const digit = line.unit === '%' || line.unit === '°C' ? 0 : 1;
     return `${line.min.toFixed(digit)}–${line.max.toFixed(digit)}`;
   };
-  const average = $derived.by(() => {
-    const complete = daily.days.filter(d => !d.partial);
-    if (!complete.length) return undefined;
-    return complete.reduce((sum, d) => sum + d.consumption, 0) / complete.length;
-  });
 </script>
 
 <section class="boat-screen" aria-label="Boat information">
   <div class="bd-head">
-    <h1>Boat <span>· energy &amp; systems</span></h1>
+    <h1>Boat <span>· House energy · Panama time · {remote ? "Signal K" : "Local"}</span></h1>
     <div class="bd-range" role="group" aria-label="History window">
       {#each ranges as [hours, label]}
         <button aria-pressed={range === hours} onclick={() => (range = hours)}>{label}</button>
@@ -401,32 +362,26 @@
     </article>
 
     <article class="bd-tile">
-      <div class="bd-cap"><h2>Estimated at sunrise</h2></div>
-      {#if 'percent' in sunrise}
-        <p class="bd-hero">
-          <b>{Math.round(sunrise.percent ?? 0)}</b><small>%</small>
-          {#if sunrise.delta !== undefined}<em data-down={sunrise.delta < 0}>
-            {sunrise.delta > 0 ? '+' : ''}{Math.round(sunrise.delta)} pt
-          </em>{/if}
-        </p>
-        <div class="bd-bar"><span style="width:{Math.max(0, Math.min(100, sunrise.percent ?? 0))}%"></span></div>
-        <p class="bd-note neutral">Measured charge, net current and bank capacity</p>
+      <div class="bd-cap"><h2>Estimated EOD balance</h2><b class="balance">{kwh(daily.balance)} kWh</b></div>
+      {#if daily.balance !== undefined}
+        <meter min="-1" max="1" value={daily.balance / Math.max(1,daily.average.consumption ?? 0)} aria-label="Balance relative to typical use"></meter>
+        <p class="bd-note">Solar forecast {kwh(daily.predicted)} / typical use {kwh(daily.average.consumption)} kWh</p>
       {:else}
-        <p class="bd-empty">{sunrise.message}</p>
+        <p class="bd-empty">Awaiting sufficient solar and load history</p>
       {/if}
+      <p class="bd-note">Solar now <b>{solarWatts === undefined ? '—' : Math.round(solarWatts)} W</b> · Consumption <b>{liveLoad === undefined ? '—' : Math.round(liveLoad)} W</b></p>
     </article>
-
     <article class="bd-tile">
       <div class="bd-cap"><h2>Average consumption · kWh / day</h2></div>
-      {#if average !== undefined}
-        <p class="bd-hero"><b>{average.toFixed(1)}</b><small>kWh/day</small></p>
-        <dl class="bd-table">
-          <dt>Days recorded</dt><dd>{daily.days.length}</dd>
-          <dt>Window</dt><dd>{range === 24 ? '24 h' : range === 72 ? '3 days' : '7 days'}</dd>
-        </dl>
-      {:else}
-        <p class="bd-empty">Collecting — no complete day recorded yet</p>
-      {/if}
+      <table>
+        <thead><tr><th>Period</th><th>Day</th><th>Night</th><th>Total</th></tr></thead>
+        <tbody>
+          {#each [daily.yesterday, daily.average] as period, i}
+            <tr><th>{i ? 'Previous 7 days' : 'Previous day'}</th><td>{kwh(period.daytime)}</td><td>{kwh(period.night)}</td><td>{kwh(period.consumption)}</td></tr>
+          {/each}
+        </tbody>
+      </table>
+      <p class="bd-note">Night 23:00–07:00 · {Math.round(daily.yesterday.coverage * 100)}% yesterday · {daily.count} eligible days</p>
     </article>
 
     <!-- Row 3 · charts -->
@@ -435,15 +390,15 @@
         <h2>Production vs consumption · kWh / day</h2>
         <span class="bd-legend"><i style="background:var(--bd-solar)"></i>Production <i style="background:var(--bd-warn)"></i>Consumption</span>
       </div>
-      {#if !daily.empty}
+      {#if daily.days.some(d => d.production !== undefined || d.consumption !== undefined)}
         <div class="bd-bars">
           {#each daily.days as day}
             <div class="bd-day">
               <div class="bd-day-bars">
-                <span style="height:{(day.production / daily.peak) * 100}%" title="production"></span>
-                <span style="height:{(day.consumption / daily.peak) * 100}%" title="consumption"></span>
+                <span style="height:{((day.production ?? 0) / daily.peak) * 100}%" title="production"></span>
+                <span style="height:{((day.consumption ?? 0) / daily.peak) * 100}%" title="consumption"></span>
               </div>
-              <small>{day.label}</small>
+              <small>{day.label}<br />{day.partial ? 'partial' : 'recorded'}</small>
             </div>
           {/each}
         </div>
@@ -535,6 +490,13 @@
 </section>
 
 <style>
+  table { width:100%; font: 12px var(--font-mono); text-align:right }
+  th { font: 12px var(--font-ui); color:var(--bd-dim) }
+  th:first-child { text-align:left }
+  td:last-child,.balance { color:var(--bd-warn); font-weight:700 }
+  .balance { font:700 clamp(16px,2vw,28px) var(--font-mono) }
+  meter { width:100% }
+
   .boat-screen {
     display: flex;
     flex-direction: column;
@@ -687,9 +649,6 @@
     font-style: normal;
     color: var(--bd-accent);
   }
-  .bd-hero em[data-down='true'] {
-    color: var(--bd-warn);
-  }
   .bd-pair {
     display: flex;
     gap: 18px;
@@ -743,22 +702,6 @@
     border-radius: 3px;
     background: var(--bd-accent);
   }
-  .bd-table {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 3px 10px;
-    margin: 0;
-    font: 400 11px/1.4 var(--font-mono);
-    color: var(--bd-dim);
-  }
-  .bd-table dt,
-  .bd-table dd {
-    margin: 0;
-  }
-  .bd-table dd {
-    text-align: right;
-    color: var(--bd-ink);
-  }
   .bd-legend {
     margin-left: auto;
     display: flex;
@@ -792,18 +735,6 @@
     width: 100%;
     height: 100%;
     display: block;
-  }
-  .bd-scale {
-    position: absolute;
-    right: 2px;
-    font: 400 9px/1 var(--font-mono);
-    color: var(--bd-dim);
-  }
-  .bd-scale.top {
-    top: 2px;
-  }
-  .bd-scale.bottom {
-    bottom: 2px;
   }
   .bd-bars {
     display: flex;

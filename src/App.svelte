@@ -439,7 +439,7 @@
   </div>
   {#if page === 'Boat'}
   <div class="screen-boat" onpointerdown={deckDown} onpointerup={deckUp} onpointercancel={() => (swipe = null)}>
-    <BoatDashboard {now} {vessel} position={fresh(positionPath) ? position : undefined} />
+    <BoatDashboard {now} {vessel} />
   </div>
   {:else}
   <div class="workspace" class:expanded onpointerdown={deckDown} onpointerup={deckUp} onpointercancel={() => (swipe = null)}>

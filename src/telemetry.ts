@@ -1,3 +1,4 @@
+import { energyPaths } from './house-energy';
 import { aisRemoveAfter } from './ais-lifetime';
 
 export const depthPath = 'environment.depth.belowKeel';
@@ -84,6 +85,7 @@ const paths = [
   ...crossTrackPaths.map(([, path]) => path),
   positionPath,
   'electrical.batteries.house.power',
+  ...energyPaths,
   ...instrumentGroups.flatMap((group) =>
     group.channels.map(([, path]) => path),
   ),
@@ -117,7 +119,7 @@ const trafficPaths = new Set<string>([
   'navigation.courseOverGroundTrue',
 ]);
 const ownPaths = [
-  ...paths.filter(path => !trafficPaths.has(path)),
+  ...new Set(paths.filter(path => !trafficPaths.has(path))),
   'electrical.solar.*.power',
   'electrical.solar.*.panelPower',
 ];

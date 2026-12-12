@@ -318,6 +318,8 @@ test('inspect the next twelve hours at a weather point', async ({
   ]);
   await panel.getByRole('table').scrollIntoViewIfNeeded();
   await captureChart(page, 'point-outlook-' + info.project.name);
+  await panel.getByRole('button',{name:'24 h',exact:true}).click();
+  await expect(values).toHaveText(['13.0','Unavailable','19.0','22.0','25.0']);
   await panel.getByLabel('Viewing time').fill('15');
   await expect(panel).toContainText('No later frames in this forecast window');
 });

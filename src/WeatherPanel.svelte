@@ -1,4 +1,5 @@
 <script lang="ts">
+  import WindRose from './WindRose.svelte';
   import { formatPosition } from './navigation';
   import { recentFrame } from './observations';
   import type { SatelliteImage } from './satellite';
@@ -366,6 +367,54 @@
         valid,
       )}
     </p>{/if}
+  <section class="conditions">
+  {#if field === 'wind' && bearing !== null && picked !== null}
+    <div class="rose"><WindRose direction={String(bearing)} speed={weatherNumber(picked,'kn')} /></div>
+  {/if}
+  <h2>{onresetpoint ? 'Picked point' : 'Vessel position'}</h2>
+  <p>
+    {point ? formatPosition(point) : 'No current GPS fix. Tap the chart to inspect a point.'}
+  </p>
+  {#if onresetpoint}<button onclick={onresetpoint}>Use vessel position</button>{/if}
+  <strong>
+    {pickedReading || (beyond
+        ? '—'
+        : !point
+          ? '—'
+          : grid
+            ? 'No coverage'
+            : error
+              ? 'Unavailable'
+              : 'Loading…')}
+  </strong>
+  {#if picked !== null && stale}
+    <p class="forecast-age-note">Stale run · issued {issueTime}</p>
+  {/if}
+  {#if bearing !== null}
+    <p>{field === 'wind' ? 'Wind from' : 'Current toward'} {bearing}° true</p>
+  {/if}
+  {#if field !== 'radar' && !beyond && point}
+    {#if valid && (field === 'wind' || field === 'wave' || field === 'swell')}
+      {#each companions[field] as [key, label] (key)}
+        {@const source = manifest.layers[key]}
+        {#if source}
+          <PointReading
+            layer={source}
+            {valid}
+            run={layer.run}
+            stale={staleForecast(source, manifest.maxAgeMinutes, now)}
+            {label}
+            unit={fields[key]}
+            {point}
+          />
+        {/if}
+      {/each}
+    {/if}
+  {/if}
+  </section>
+  {#if field !== 'radar' && !beyond && point}
+    <PointForecast {layer} {index} {point} {stale} unit={fields[field]} load={readGrid} />
+  {/if}
   <label>
     Overlay opacity · {Math.round(display.fieldOpacity * 100)}%<input
       type="range"
@@ -409,47 +458,6 @@
       </label>
     {/each}
   </details>
-  <h2>{onresetpoint ? 'Picked point' : 'Vessel position'}</h2>
-  <p>
-    {point ? formatPosition(point) : 'No current GPS fix. Tap the chart to inspect a point.'}
-  </p>
-  {#if onresetpoint}<button onclick={onresetpoint}>Use vessel position</button>{/if}
-  <strong>
-    {pickedReading || (beyond
-        ? '—'
-        : !point
-          ? '—'
-          : grid
-            ? 'No coverage'
-            : error
-              ? 'Unavailable'
-              : 'Loading…')}
-  </strong>
-  {#if picked !== null && stale}
-    <p class="forecast-age-note">Stale run · issued {issueTime}</p>
-  {/if}
-  {#if bearing !== null}
-    <p>{field === 'wind' ? 'Wind from' : 'Current toward'} {bearing}° true</p>
-  {/if}
-  {#if field !== 'radar' && !beyond && point}
-    {#if valid && (field === 'wind' || field === 'wave' || field === 'swell')}
-      {#each companions[field] as [key, label] (key)}
-        {@const source = manifest.layers[key]}
-        {#if source}
-          <PointReading
-            layer={source}
-            {valid}
-            run={layer.run}
-            stale={staleForecast(source, manifest.maxAgeMinutes, now)}
-            {label}
-            unit={fields[key]}
-            {point}
-          />
-        {/if}
-      {/each}
-    {/if}
-    <PointForecast {layer} {index} {point} {stale} unit={fields[field]} load={readGrid} />
-  {/if}
 {/if}
 <ForecastSpots
   point={onresetpoint ? point : undefined}
@@ -522,3 +530,10 @@
     <button onclick={() => frameAttempt++}>Retry frame</button>
   {/if}
 {/if}
+
+<style>
+  .conditions {display:flow-root; padding:12px; border:1px solid #82969845; background:#49aa9e0b; border-radius:12px; margin-block:10px}
+  .conditions strong {font:700 1.45rem 'Chivo Mono', monospace}
+  .conditions p {font-size:.82rem; margin:.4em 0}
+  .rose {float:right;width:42%;max-width:150px}
+</style>

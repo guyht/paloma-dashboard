@@ -17,6 +17,7 @@
     stale,
     load = loadFrame,
   }: { layer: Layer; index: number; point: Point; stale: boolean; unit: string; load?: typeof loadFrame } = $props();
+  let hours = $state(12);
   let open = $state(false);
   let readings =
     $state.raw<{ time: string; value: number | null; cached: boolean }[]>();
@@ -28,6 +29,7 @@
   $effect(() => {
     const source = layer,
       start = index,
+      limit = hours,
       location = cell;
     readings = undefined;
     if (!open || location === null) return;
@@ -40,7 +42,7 @@
       for (let i = start + 1; i < source.frames.length; i++) {
         const time = source.frames[i].valid;
         const hours = (Date.parse(time) - origin) / 3600000;
-        if (hours > 12 || signal.aborted) break;
+        if (hours > limit || signal.aborted) break;
         // Show one real frame per hour at most, including shorter final windows.
         const hour = Math.ceil(hours);
         if (hour === lastHour || hours <= 0) continue;
@@ -65,12 +67,17 @@
 </script>
 
 <details bind:open>
-  <summary>Next 12 hours{#if stale} <span class="forecast-age-note">· Stale run</span>{/if}</summary>
+  <summary>Next {hours} hours{#if stale} <span class="forecast-age-note">· Stale run</span>{/if}</summary>
+  <div class="window" role="group" aria-label="Point forecast duration">
+    {#each [12,24] as duration}
+      <button aria-pressed={hours === duration} onclick={() => hours = duration}>{duration} h</button>
+    {/each}
+  </div>
   {#if cell === null}<p>No coverage at this point</p>
   {:else if !readings}<p role="status">Loading forecast…</p>
   {:else if !readings.length}<p>No later frames in this forecast window</p>
   {:else}
-    <table aria-label="Point forecast for the next 12 hours">
+    <table aria-label="Point forecast for the next {hours} hours">
       <thead>
         <tr>
           <th>Valid time</th>{#if showBars}<td></td>{/if}<th>{unit}</th>
@@ -100,6 +107,10 @@
 </details>
 
 <style>
+  .window {display:flex;gap:6px;margin-block:8px}
+  .window button {min-height:44px;flex:1}
+  .window button[aria-pressed=true] {background:#185f59;color:white}
+
   table {
     width: 100%;
     border-collapse: collapse;

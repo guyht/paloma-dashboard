@@ -2,6 +2,7 @@
   import { onMount, tick, untrack } from 'svelte';
   import { PanelRightClose, PanelRightOpen } from '@lucide/svelte';
   import { appendTrends, appendSounding, minimumObservedDepth, type Sounding, type Trends } from './instrument-trends';
+  import UnderwayStrip from './UnderwayStrip.svelte';
   import InstrumentRail from './InstrumentRail.svelte';
   import AnchorWatch from './AnchorWatch.svelte';
   import type { Watch } from './anchor';
@@ -715,6 +716,10 @@
             : 'Waiting'}
       </b>
     </div>
+    {#if expanded && page === 'Chart' && mode !== 'Plan'}
+      <UnderwayStrip {speed} course={courseRadians} depth={currentNumber(depthPath)}
+        wind={currentNumber('environment.wind.speedTrue')} direction={currentNumber('environment.wind.directionTrue')} />
+    {:else}
     <div class="coords">
       <small>POSITION</small><b>
         {position
@@ -726,6 +731,7 @@
           : '—'}
       </b>
     </div>
+    {/if}
     <nav class="quick-pages" aria-label="Quick navigation">
       {#each quickLinks as [destination, Icon]}
         <button class="quick-link" aria-label={'Open ' + destination} aria-current={page === destination && !showTraffic ? 'page' : undefined}
@@ -763,7 +769,7 @@
     <button aria-expanded={!expanded} onclick={() => (expanded = !expanded)}>
       {#if expanded}<PanelRightOpen size={18} />
         {page === 'Chart'
-          ? mode === 'Plan'
+          ? showTraffic ? 'AIS traffic' : mode === 'Plan'
             ? 'Route editor'
             : 'Instruments'
           : page}{:else}<PanelRightClose size={18} /> Full chart{/if}

@@ -579,7 +579,7 @@
       satelliteOpacity={weatherViews[mode].satelliteOpacity}
       satellite={page === 'Weather' ? satellite : undefined}
       strikes={page === 'Weather' || (page === 'History' && selectedInstant !== undefined) ? strikes : []}
-      overlay={page === 'Weather' || (page === 'History' && selectedInstant)
+      overlay={(page === 'Weather' && !(session.radar && offset === 0 && now-session.radar.time < 1800000)) || (page === 'History' && selectedInstant)
         ? overlay
         : null}
       weather={page === 'Weather'}
@@ -676,6 +676,7 @@
             />
           {:else}<WeatherPanel
               bind:this={weatherPanel}
+              {session} onhour={scrub} measuredWind={currentNumber('environment.wind.speedTrue')}
               coast={weatherCoast}
               onsatellite={(image) => (satellite = image)}
               onpoints={(points) => (strikes = points)}
@@ -728,7 +729,7 @@
           {now}
           depth={currentNumber('environment.depth.belowKeel')}
         />
-      {:else if routing && reviewRoute}<PassagePanel onexit={leaveRoute} activeRouteHref={course?.id} {now} bind:speed={planningSpeed}
+      {:else if routing && reviewRoute}<PassagePanel {session} onexit={leaveRoute} activeRouteHref={course?.id} {now} bind:speed={planningSpeed}
           onroute={(points) => (passagePoints = points)}
           preferredRoute={reviewRoute}
           draftChanged={editor.dirty && editor.id===reviewRoute}

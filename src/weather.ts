@@ -88,15 +88,19 @@ export function weatherDisplay(field: Field): WeatherDisplay {
   };
 }
 export interface Layer {
+  retrieved?: number;
   origin?: { manifest: string; source: string; field: Field };
   bounds: [number, number, number, number];
   width: number;
   height: number;
   run?: string;
   maxAgeMinutes?: number;
-  frames: { valid: string; url: string }[];
+  frames: { valid: string; url: string; grid?: Grid }[];
 }
 export interface Manifest {
+  retrieved?: number;
+  partial?: boolean;
+  centre?: Point;
   satellite?: SatelliteLayer;
   lightning?: ObservationLayer;
   source: string;
@@ -114,6 +118,7 @@ export interface ChartImage {
   corners: [Point, Point, Point, Point];
 }
 export interface Overlay extends ChartImage {
+  retrieved?: number;
   windFlow?: { layer: Layer; grid: Grid; isLand?: (point: Point) => boolean };
   pointReading?: string;
   forecastCellDegrees?: [number, number];
@@ -197,7 +202,9 @@ export async function loadFrame(
   index: number,
   signal: AbortSignal,
 ): Promise<Grid> {
-  const { url, valid: validTime } = layer.frames[index];
+  signal.throwIfAborted();
+  const { url, valid: validTime, grid: embedded } = layer.frames[index];
+  if (embedded) return embedded;
   const { response, cached, save } = await forecastResponse(
     url,
     signal,
@@ -440,6 +447,7 @@ export function radarFrameIndex(layer: Layer, now: number) {
 }
 
 export function staleForecast(layer: Layer | undefined, defaultMinutes: number | undefined, now: number) {
+  if (layer?.retrieved) return now - layer.retrieved > 6 * 3600000;
   if (!layer?.run) return false;
   const limit = typeof layer.maxAgeMinutes === 'number' && layer.maxAgeMinutes > 0
     && Number.isFinite(layer.maxAgeMinutes) ? layer.maxAgeMinutes : defaultMinutes;

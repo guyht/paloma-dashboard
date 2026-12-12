@@ -328,9 +328,16 @@
   let observations = $state.raw<ObservationTiles[]>([]);
   let enabledObservations = $state<string[]>([]);
   let failedObservations = $state<string[]>([]);
-  const visibleObservations = $derived(showObservations
-    ? observations.filter(entry => enabledObservations.includes(entry.id))
-    : []);
+  const recentRadar = $derived(weather && session.radar && now - session.radar.time < 1800000 ? session.radar : undefined);
+  const visibleObservations = $derived.by(() => {
+    if (!showObservations) return [];
+    const active = observations.filter(entry => enabledObservations.includes(entry.id));
+    if (recentRadar) active.push(
+      {id:'public-coverage',kind:'Radar',name:'Dark shading = no coverage',url:'https://tilecache.rainviewer.com/v2/coverage/0/256/{z}/{x}/{y}/0/0_0.png',maxzoom:7},
+      {id:'public-radar',kind:'Radar',name:'RainViewer',url:recentRadar.url,maxzoom:7}
+    );
+    return active;
+  });
   const observationSource = (id: string) => 'observed-tiles-' + id;
   $effect(() => {
     const chart = map;
@@ -345,7 +352,7 @@
       });
       chart.addLayer({
         id: source, source, type: 'raster',
-        paint: { 'raster-opacity': 0.7, 'raster-fade-duration': 0 },
+        paint: { 'raster-opacity': tiles.id === 'public-coverage' ? 0.36 : 0.78, 'raster-fade-duration': 0 },
       }, ['isobars', 'watch-fill'].find(id => chart.getLayer(id)));
     }
     return () => {
@@ -1539,7 +1546,7 @@
     {#if ringCenter}<small class="observation-caption">AIS range rings · {rangeRadii.join(' / ')} nm</small>{/if}
     {#each visibleObservations as tiles (tiles.id)}
       <small class="observation-caption" role={failedObservations.includes(tiles.id) ? 'status' : undefined}>
-        {tiles.name} · {failedObservations.includes(tiles.id) ? 'Some tiles unavailable' : 'Observation time unavailable'}
+        {tiles.name}{failedObservations.includes(tiles.id) ? ' · Some tiles unavailable' : tiles.id==='public-coverage' ? '' : ' · ' + (tiles.id==='public-radar' && recentRadar ? weatherTime(recentRadar.time) : 'Observation time unavailable')}
       </small>
     {/each}
     {#if !fresh && lastFix}
@@ -1637,7 +1644,7 @@
       {#if overlay.field !== 'radar'}
         {@const issueTime = weatherTime(overlay.run)}
         <small>
-          {issueTime ? 'Issued · ' + issueTime : 'Issue time unknown'}{overlay.stale ? ' · Stale run' : ''}
+          {overlay.retrieved ? 'Fetched · ' + weatherTime(overlay.retrieved) : issueTime ? 'Issued · ' + issueTime : 'Issue time unknown'}{overlay.stale ? ' · Stale run' : ''}
         </small>
       {/if}
     </div>

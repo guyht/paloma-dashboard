@@ -1,0 +1,138 @@
+import { test, expect } from '@playwright/test';
+import { captureChart, waitForChart } from './capture';
+import {
+  latestRadar,
+  lightningTime,
+  nearbyReports,
+} from '../src/marine-reports';
+
+test('observations reject expired scans and distant reports', () => {
+  const now = Date.UTC(2026, 11, 12, 18, 30);
+  const radar = {
+    host: 'https://tilecache.rainviewer.com',
+    radar: { past: [{ path: '/v2/radar/abc', time: now / 1000 - 1800 }] },
+  };
+  expect(() => latestRadar(radar, now)).toThrow();
+  expect(
+    lightningTime(new TextEncoder().encode('GLM:20263461830').buffer),
+  ).toBe(now);
+  const row = '42058 14.114 -75.949 2026 12 12 17 50 90 12 14 2.5 8';
+  expect(nearbyReports(row, [-80, 9.5], now)[0]).toMatchObject({
+    wind: 23,
+    gust: 27,
+    waves: 2.5,
+    period: 8,
+  });
+  expect(nearbyReports(row, [-80, 9.5], now + 7200000)).toEqual([]);
+  expect(nearbyReports(row, [0, 0], now)).toEqual([]);
+});
+
+test('sailing outlook works without Signal K weather and toggles observed radar', async ({
+  page,
+}, info) => {
+  const headers = { 'access-control-allow-origin': '*' };
+  let requests = 0;
+  await page.route('**/weather/manifest.json', (r) =>
+    r.fulfill({ status: 404 }),
+  );
+  await page.route('https://*.open-meteo.com/**', (r) => {
+    requests++;
+    const q = new URL(r.request().url()).searchParams;
+    const time = Array.from(
+      { length: 73 },
+      (_, i) => (Math.floor(Date.now() / 3600000) + i) * 3600,
+    );
+    const sample = {
+      hourly_units: {
+        wind_speed_10m: 'kn',
+        wind_gusts_10m: 'kn',
+        ocean_current_velocity: 'km/h',
+      },
+      hourly: {
+        time,
+        ...Object.fromEntries(
+          q
+            .get('hourly')!
+            .split(',')
+            .map((k) => [
+              k,
+              time.map(
+                () =>
+                  ({
+                    wind_speed_10m: 15,
+                    wind_direction_10m: 330,
+                    wind_gusts_10m: 19,
+                    ocean_current_velocity: 1.852,
+                    ocean_current_direction: 90,
+                    wave_height: 1.4,
+                    swell_wave_period: 8,
+                  })[k] ?? 1,
+              ),
+            ]),
+        ),
+      },
+    };
+    return r.fulfill({
+      headers,
+      json: q
+        .get('latitude')!
+        .split(',')
+        .map(() => sample),
+    });
+  });
+  await page.route('https://api.rainviewer.com/**', (r) =>
+    r.fulfill({
+      headers,
+      json: {
+        host: 'https://tilecache.rainviewer.com',
+        radar: {
+          past: [
+            {
+              path: '/v2/radar/abc',
+              time: Math.floor(Date.now() / 1000) - 600,
+            },
+          ],
+        },
+      },
+    }),
+  );
+  await page.route('https://tilecache.rainviewer.com/**', (r) =>
+    r.fulfill({
+      headers,
+      contentType: 'image/png',
+      body: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+        'base64',
+      ),
+    }),
+  );
+  await page.goto('/');
+  await waitForChart(page);
+  const click = (name: string) =>
+    page.getByRole('button', { name, exact: true }).click();
+  await click('Pages');
+  await click('Weather');
+  await click('Open-Meteo');
+  const panel = page.getByRole('complementary', { name: 'Weather forecast' });
+  await expect(
+    panel.getByRole('button', { name: 'Forecast now' }),
+  ).toContainText('15 19 1.4');
+  await expect(panel).toContainText('Wind from 330° true');
+  await expect(page.getByLabel('Weather field legend')).toBeVisible();
+  await captureChart(page, 'sailing-weather-' + info.project.name);
+  await click('Forecast in 6 hours');
+  await expect(panel.getByLabel('Viewing time')).toHaveValue('6');
+  await click('Current');
+  await expect(panel).toContainText('Current toward 90° true');
+  await expect(panel).toContainText('1.0 kn');
+  await click('Swell');
+  await expect(panel).toContainText(/Swell period · 8(.0)? s/);
+  expect(requests).toBe(2);
+  const tile = page.waitForRequest('**/v2/radar/abc/**');
+  await click('Radar');
+  await tile;
+  await expect(panel.getByLabel('Viewing time')).toHaveValue('0');
+  await expect(page.locator('.observation-caption')).toHaveCount(2);
+  await click('Radar');
+  await expect(page.locator('.observation-caption')).toHaveCount(0);
+});

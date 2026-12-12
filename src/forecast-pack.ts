@@ -82,7 +82,7 @@ export async function saveForecastPack(
   signal.throwIfAborted();
   const pack = {
     id: resourceId(), field, source: manifest.source, maxAgeMinutes: manifest.maxAgeMinutes,
-    layer: { ...layer, frames: indexes.map(index => layer.frames[index]) }, bytes,
+    layer: { ...layer, frames: indexes.map(index => {const {valid,url}=layer.frames[index];return {valid,url}}) }, bytes,
   };
   const tx = db.transaction(['catalogue', 'frames'], 'readwrite');
   const frames = tx.objectStore('frames');

@@ -2,6 +2,30 @@
 
 A standalone Svelte 5 and TypeScript client for Signal K. It plots the current vessel, discovers local raster charts from the v2 catalogue and groups instrument readings by function. A bundled general coastline remains available if the catalogue is offline.
 
+## Sailing weather
+
+Choose **Weather → Open-Meteo** with a GPS fix or tap the chart to select an area. The first choice stays with the current session, including passage review. **Boat feed** keeps using the existing manifest. Public forecasts send a rounded grid, without the vessel identifier or track. Chart tiles reveal the area viewed to their provider. Use the free services for personal, non-commercial sailing within their terms.
+
+| Question | Source and use | Limits |
+| --- | --- | --- |
+| What wind and gusts will I meet? | [Open-Meteo forecast](https://open-meteo.com/en/docs), NOAA GFS 10 m wind, gust, hourly precipitation and sea-level pressure. Tap a forecast column to change the time. | Wind points **from** true north bearings. Hourly precipitation is the preceding hour’s total, shown as its hourly rate. Download time and forecast validity are separate. |
+| How rough will it be? | [Open-Meteo Marine](https://open-meteo.com/en/docs/marine-weather-api), including Copernicus Marine, DWD and ECMWF. Compare significant wave height with the separate swell height, direction and period. Check current **toward** and sea temperature. | Model values can be missing near land. Significant height is not a maximum. Use local tide and pilotage information in channels. |
+| Is rain approaching? | [RainViewer](https://www.rainviewer.com/api/weather-maps-api.html) composite reflectivity and coverage mask. | Maximum native zoom 7. Shading indicates missing coverage. Coverage can vary by station and a clear tile is inconclusive. |
+| Is convection active? | [NOAA GOES-19 GLM](https://www.star.nesdis.noaa.gov/GOES/sector_band.php?sat=G19&sector=cam&band=EXTENT3&length=12) Central America or Caribbean. Tap the image to enlarge. | Regional flash density up to an hour old, unsuitable for strike proximity alerts. Keep the boat’s dedicated strike feed if available. |
+| What’s actually being measured? | **Stations** shows fresh Signal K true wind and the closest three [NOAA NDBC](https://www.ndbc.noaa.gov/data/latest_obs/) reports within 500 nm from the past two hours. | Compare distance and UTC time first. Near Colón the closest reporting buoy in the sample was over 300 nm away. Conditions there can differ substantially. |
+
+Each forecast download samples 7 × 7 locations at 0.25° spacing over 1.5° × 1.5°, with up to 72 hours at hourly intervals. Select **Extended forecast** for times beyond 48 hours. Scrubbing costs no additional requests. Use **Load here** after picking a point beyond the grid. Passage review centres a grid on the route. Legs outside it have no estimate. Forecasts cannot resolve local shelter or squalls.
+
+The last area is cached in IndexedDB. Refresh is due after three hours, or 15 minutes for incomplete data. After a failed download the same area can be reused for up to 24 hours, dimmed after six hours. Avoid repeated manual refreshes. Each batch counts multiple locations against the [free API limits](https://open-meteo.com/en/terms). [Data attribution and CC BY 4.0](https://open-meteo.com/en/licence). The app converts units and directions, samples the grid and renders its own overlays.
+
+### Optional buoy observations
+
+NDBC does not allow direct cross-origin browser reads on the text feed tested. Run the following on the host every 15 minutes, substituting the actual directory that serves the webapp’s weather files. The script replaces only ndbc.txt after validating the response. Alternatively serve the same file through a same-origin proxy. The other sources work without this step.
+
+```sh
+sh scripts/sync-buoys.sh /path/to/paloma-dashboard/public/weather
+```
+
 ## Run and verify
 
 Use Node 24. From this directory run the following.

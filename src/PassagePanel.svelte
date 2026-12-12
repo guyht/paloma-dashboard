@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { arrivalClock, formatLeg, formatTrueBearing } from './navigation';
+  import { publicForecast } from './public-weather';
+  import { arrivalClock, formatLeg, formatTrueBearing, nearLongitude } from './navigation';
   import { arrivalDaylight } from './arrival-daylight';
   import type { Point } from './traffic';
   import PassageWind from './PassageWind.svelte';
@@ -24,6 +25,7 @@
     editorBusy,
     onedit,
     onexit,
+    session,
     onroute,
   }: {
     now: number;
@@ -33,6 +35,7 @@
     draftChanged: boolean;
     editorBusy: boolean;
     onroute: (points: Point[]) => void;
+    session: import('./chart-session.svelte').ChartSession;
     onexit: () => void;
     onedit: (id: string, route: Resource) => void;
   } = $props();
@@ -184,13 +187,18 @@
     }
     return peak;
   }
+  function routeCentre(route: Point[]): Point {
+    const xs = route.map(([lon]) => nearLongitude(lon, route[0][0]));
+    const ys = route.map(([,lat]) => lat);
+    return [nearLongitude((Math.min(...xs)+Math.max(...xs))/2, 0),
+      (Math.min(...ys)+Math.max(...ys))/2];
+  }
   const peakFields = [
     { field: 'wind', label: 'Sustained wind', unit: 'kn' },
     { field: 'gust', label: 'Gust', unit: 'kn' },
     { field: 'wave', label: 'Waves', unit: 'm' },
   ] as const;
   onMount(() => {
-    let current: AbortController;
     listResources('waypoints')
       .then((values) => (marks = waypointLocations(values)))
       .catch(() => {
@@ -206,12 +214,21 @@
         }
       })
       .catch(() => (error = 'Routes unavailable'));
+  });
+  $effect(() => {
+    const route = session.publicWeather ? points : undefined;
+    manifest = undefined;
+    forecastError = '';
+    if (route && !route.length) return;
+    let current: AbortController | undefined;
     async function refreshManifest() {
       current?.abort();
       const request = new AbortController();
       current = request;
       try {
-        const next = await loadManifest(request.signal);
+        const next = route
+          ? await publicForecast(routeCentre(route), request.signal)
+          : await loadManifest(AbortSignal.any([request.signal,AbortSignal.timeout(8000)]));
         if (request.signal.aborted) return;
         previousSamples.clear();
         manifest = next;
@@ -227,7 +244,7 @@
     const timer = setInterval(refreshManifest, 15 * 60000);
     return () => {
       clearInterval(timer);
-      current.abort();
+      current?.abort();
     };
   });
   $effect(() => {
@@ -307,7 +324,7 @@
     </dl>
   {/if}
   {#if manifest}
-    <p>{manifest.source}{manifest.cached ? ' · Cached run' : ''}</p>
+    <p>{manifest.source}{manifest.retrieved ? " · Fetched "+weatherTime(manifest.retrieved) : ""}{manifest.cached ? ' · Cached run' : ''}</p>
     {#if runs.size}<details>
       <summary>Forecast issue times</summary>
       {#each runs as [run, labels]}

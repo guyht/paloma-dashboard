@@ -14,10 +14,10 @@
     dcPath,
     inverterPath,
     solarPath,
-    loadEnergy,
-    type EnergyRow,
+    solarPower,solarYield,
   } from './house-energy';
-  import { readRecordingWindow, recordingInterval } from './records';
+  import {energyReadings} from './energy-readings.svelte';
+  import { recordingInterval } from './records';
 
   let { now: clockTime, vessel }: { now: number; vessel: string } = $props();
 
@@ -41,43 +41,9 @@
   let received = $state<number | null>(null);
   const now = $derived(Math.max(clockTime, received ?? 0));
   let error = $state('');
-  let rows = $state.raw<EnergyRow[]>([]);
-  let remote = $state(false);
-  $effect(() => {
-    const id = vessel;
-    rows = [];
-    remote = false;
-    if (!id) return;
-    const controller = new AbortController();
-    let timer: ReturnType<typeof setTimeout>;
-    async function refresh() {
-      const end = Date.now();
-      let history: EnergyRow[] = [];
-      try {
-        history = await loadEnergy(
-          id,
-          end,
-          AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
-        );
-      } catch {
-        if (controller.signal.aborted) return;
-      }
-      const server = history.length > 0;
-      if (!server)
-        history = await readRecordingWindow(id, end - 7 * 86400000, end).catch(
-          () => [],
-        );
-      if (controller.signal.aborted) return;
-      rows = history;
-      remote = server;
-      timer = setTimeout(refresh, server ? 300000 : 60000);
-    }
-    void refresh();
-    return () => {
-      controller.abort();
-      clearTimeout(timer);
-    };
-  });
+  const history=energyReadings(()=>vessel);
+  const rows=$derived(history.rows);
+  const remote=$derived(history.remote);
   let range = $state<24 | 72 | 168>(24);
 
   $effect(() => {
@@ -124,23 +90,7 @@
   const amps = $derived(houseReading(sensors, now, 'current', 'A'));
   const watts = $derived(houseReading(sensors, now, 'power', 'W'));
 
-  const controllerWatts = $derived(
-    sensors
-      .filter((s) =>
-        /^electrical\.solar\.[^.]+\.(panelPower|power)$/.test(s.path),
-      )
-      .filter(
-        (s) =>
-          s.unit === 'W' && now - s.time < 10000 && typeof s.value === 'number',
-      )
-      .map((s) => ({ id: s.path.split('.')[2], watts: s.value as number })),
-  );
-  const solarWatts = $derived(
-    numericReading(sensors, now, 'electrical.venus.totalPanelPower', 'W') ??
-      (controllerWatts.length
-        ? controllerWatts.reduce((sum, c) => sum + c.watts, 0)
-        : undefined),
-  );
+  const solarWatts=$derived(solarPower(sensors.filter(s=>s.unit==='W'),now));
 
   const reading = (path: string, unit: string) =>
     numericReading(sensors, now, path, unit);
@@ -285,6 +235,7 @@
       remote ? 300000 : recordingInterval,
     ),
   );
+  const solarToday=$derived(solarYield(sensors,now)??daily.days[6].production);
   const kwh = (value?: number) =>
     value === undefined ? '—' : value.toFixed(1);
 </script>
@@ -464,7 +415,7 @@
         </b>
         · Consumption
         <b>{liveLoad === undefined ? '—' : Math.round(liveLoad)} W</b>
-        · {kwh(daily.days[6].production)} kWh solar today
+        · {kwh(solarToday)} kWh solar today
       </p>
     </article>
     <article class="bd-tile">

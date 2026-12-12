@@ -9,6 +9,9 @@
     formatReading,
     type Samples,
   } from './telemetry';
+  import {energyReadings} from './energy-readings.svelte';
+  import {analyseEnergy,solarPower,solarYield} from './house-energy';
+  import {recordingInterval} from './records';
   import DepthDetails from './DepthDetails.svelte';
   import WindRose from './WindRose.svelte';
   import InstrumentTrend from './InstrumentTrend.svelte';
@@ -38,6 +41,13 @@
     now: number;
     fresh: (path: string) => boolean;
   } = $props();
+  const history=energyReadings(()=>vessel,0);
+  const minute=$derived(Math.floor(now/60000)*60000);
+  const today=$derived(analyseEnergy(history.rows,minute,history.remote?300000:recordingInterval).days[6]);
+  const solar=$derived(Object.entries(samples).filter(([path])=>path.startsWith('electrical.') && (fresh(path)||path.endsWith('.yieldToday'))).map(([path,node])=>({path,...node})));
+  const watts=$derived(solarPower(solar,now));
+  const yieldToday=$derived(solarYield(solar,now));
+  const production=$derived(yieldToday??today.production);
   const windSpeed = 'environment.wind.speedTrue';
   const trueDirection = $derived(fresh(windDirectionPath) ? formatReading(samples[windDirectionPath]?.value,'°T') : '—');
   const trueSpeed = $derived(fresh(windSpeed) ? formatReading(samples[windSpeed]?.value,'kn') : '—');
@@ -133,7 +143,7 @@
     <button aria-pressed={sensorsOpen} onclick={() => (sensorsOpen = true)}>Sensors</button>
   </div>
   <div class="readings" class:sensors-open={sensorsOpen}>
-    {#each visibleInstrumentGroups(samples) as group}
+    {#each visibleInstrumentGroups(samples,false) as group}
       <section class="instrument-group" class:wind={group.title === "Wind"}>
         <h2>{group.title}</h2>
         <div class="group-values">
@@ -150,7 +160,7 @@
             {@const status = reading !== '—' ? age + ' s ago'
               : !samples[path] ? 'Awaiting source' : fresh(path) ? 'Unavailable' : 'Stale'}
             <article class:direction={path === windDirectionPath} data-path={path} class:secondary-reading={group.title === 'Climate' ||
-              path === windDirectionPath || path === apparentAnglePath || path.startsWith('electrical.solar.') || path === houseChargePath || path === 'navigation.headingTrue'}>
+              path === windDirectionPath || path === apparentAnglePath || path === houseChargePath || path === 'navigation.headingTrue'}>
               {#if path === windSpeed && trueDirection !== '—'}
                 <div class="mobile-rose"><WindRose direction={trueDirection} speed={trueSpeed}/></div>
               {/if}
@@ -179,6 +189,13 @@
               {/if}
             </article>
           {/each}
+          {#if group.title==='House power'}
+            <article class="solar">
+              <h3>Solar</h3>
+              <div class="reading"><b>{watts?.toFixed(0)??'—'}</b><small>W</small></div>
+              <span class="source">{production?.toFixed(2)??'—'} kWh today{yieldToday===undefined&&production!==undefined?' · recorded':''}</span>
+            </article>
+          {/if}
         </div>
       </section>
     {/each}
@@ -201,6 +218,7 @@
     .instrument-group {padding:10px}
     .group-values {display:grid; grid-template-columns:repeat(3,minmax(0,1fr));margin:0;gap:6px}
     .group-values:has(article:nth-child(2):last-child) {grid-template-columns:1fr 1fr}
+    .instrument-group:has(.solar) .group-values {grid-template-columns:repeat(2,minmax(0,1fr))}
     .wind {position:relative}
     article {min-width:0}
     .group-values article:only-child {grid-column:1/-1}

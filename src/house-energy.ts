@@ -39,8 +39,9 @@ export async function loadEnergy(
   vessel: string,
   now: number,
   signal: AbortSignal,
+  daysBack=7,
 ) {
-  const start = panamaMidnight(now) - 7 * day;
+  const start = panamaMidnight(now) - daysBack * day;
   const query = new URLSearchParams({
     context: vessel,
     resolution: '300',
@@ -184,4 +185,46 @@ export function analyseEnergy(
       ...days.flatMap((d) => [d.production ?? 0, d.consumption ?? 0]),
     ),
   };
+}
+
+type Reading = { path: string; time: number; value: unknown };
+export function solarPower(readings: Reading[], now: number) {
+  const controllers = new Map<string, number>();
+  for (const { path, value, time } of readings) {
+    if (
+      time > now + 2000 ||
+      now - time >= 10000 ||
+      typeof value !== 'number' ||
+      !Number.isFinite(value) ||
+      value < 0
+    )
+      continue;
+    if (path === solarPath) return value;
+    const match = /^electrical\.solar\.([^.]+)\.(power|panelPower)$/.exec(path);
+    if (match && (match[2] === 'power' || !controllers.has(match[1])))
+      controllers.set(match[1], value);
+  }
+  if (controllers.size)
+    return [...controllers.values()].reduce((a, b) => a + b, 0);
+}
+
+export function solarYield(readings: Reading[], now: number) {
+  const yields = readings.filter((r) =>
+    /^electrical\.solar\.[^.]+\.yieldToday$/.test(r.path),
+  );
+  if (!yields.length) return;
+  let total = 0;
+  for (const { value, time } of yields) {
+    if (
+      time < panamaMidnight(now) ||
+      time > now + 2000 ||
+      now - time > 300000 ||
+      typeof value !== 'number' ||
+      !Number.isFinite(value) ||
+      value < 0
+    )
+      return;
+    total += value;
+  }
+  return total / 3600000;
 }

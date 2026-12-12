@@ -86,7 +86,7 @@ test('read climate sensors in Celsius and percent', async ({ page, request }, in
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test('show house charge and each reporting solar controller', async ({ page, request }, info) => {
+test('show house charge and combined solar without counting duplicate panel readings', async ({ page, request }, info) => {
   const vessel = await (await request.get('/signalk/v1/api/self')).json();
   let fixtureTime = Date.now();
   let send: (charge: number, watts: number) => void;
@@ -97,6 +97,8 @@ test('show house charge and each reporting solar controller', async ({ page, req
       context: vessel,
       updates: [{ timestamp: new Date(fixtureTime).toISOString(), values: [
         { path: 'electrical.batteries.house.capacity.stateOfCharge', value: charge },
+        { path: 'electrical.solar.deck.yieldToday', value: 7200000 },
+        { path: 'electrical.solar.arch.yieldToday', value: 1800000 },
         { path: 'electrical.solar.deck.power', value: watts },
         { path: 'electrical.solar.arch.power', value: 0 },
         { path: 'electrical.solar.deck.panelPower', value: 120 },
@@ -110,21 +112,21 @@ test('show house charge and each reporting solar controller', async ({ page, req
   fixtureTime = Date.now();
   await page.clock.setFixedTime(fixtureTime);
   send!(0.89, 108);
-  const deck = page.locator('[data-path="electrical.solar.deck.power"]');
+  const deck=page.locator('.readings .solar');
   const charge = page.locator('[data-path="electrical.batteries.house.capacity.stateOfCharge"] b');
   await expect(charge).toHaveText('89');
   const meter = page.getByRole('meter', {name:'House battery charge'});
   await expect(meter).toHaveAttribute('value', '89');
-  await expect(deck.locator('.reading')).toHaveText('108.0W');
-  await expect(page.locator('[data-path="electrical.solar.arch.power"] b')).toHaveText('0.0');
-  await expect(page.locator('[data-path="electrical.solar.deck.panelPower"]')).toContainText('Panel · deck');
-  await expect(page.locator('[data-path="electrical.solar.deck.panelPower"] b')).toHaveText('120.0');
+  if(await sensors.isVisible())await page.getByRole('button',{name:'Navigation',exact:true}).tap();
+  await expect(deck.locator('.reading')).toHaveText('108W');
+  await expect(deck).toContainText('2.50 kWh today');
   await deck.scrollIntoViewIfNeeded();
   await captureChart(page, 'solar-' + info.project.name);
+  if(await sensors.isVisible())await sensors.tap();
   send!(1.1, 0);
   await expect(charge).toHaveText('—');
   await expect(meter).toHaveCount(0);
-  await expect(deck.locator('b')).toHaveText('0.0');
+  await expect(deck.locator('b')).toHaveText('0');
 });
 
 test('show signed apparent wind angle relative to the bow', async ({ page, request }, info) => {

@@ -53,11 +53,11 @@ export const instrumentGroups = [
   },
   climateGroup('environment.outside.relativeHumidity'),
 ] as const;
-export function visibleInstrumentGroups(readings: Record<string, unknown>) {
+export function visibleInstrumentGroups(readings: Record<string, unknown>, includeControllers = true) {
   const groups: readonly InstrumentGroup[] = previousHumidityPath in readings && !('environment.outside.relativeHumidity' in readings)
     ? instrumentGroups.map(group => group.title === 'Climate' ? climateGroup(previousHumidityPath) : group)
     : instrumentGroups;
-  const solar = Object.keys(readings).sort().flatMap(path => {
+  const solar = !includeControllers ? [] : Object.keys(readings).sort().flatMap(path => {
     const match = solarOutput.exec(path);
     return match ? [[`${match[2] === 'panelPower' ? 'Panel' : 'Solar'} · ${match[1]}`, path, 'W'] as const] : [];
   });
@@ -117,6 +117,7 @@ const trafficPaths = new Set<string>([
 ]);
 const ownPaths = [
   ...new Set(paths.filter(path => !trafficPaths.has(path))),
+  'electrical.solar.*.yieldToday',
   'electrical.solar.*.power',
   'electrical.solar.*.panelPower',
 ];
@@ -220,7 +221,7 @@ export function connect(
   function accept(path: string, value: unknown, timestamp?: string, source?: string) {
     const time = Date.parse(timestamp ?? '');
     if (
-      (paths.includes(path) || solarOutput.test(path)) &&
+      (paths.includes(path) || solarOutput.test(path) || /^electrical\.solar\.[^.]+\.yieldToday$/.test(path)) &&
       Number.isFinite(time) &&
       time <= Date.now() + 2000 &&
       time >= (samples[path]?.time ?? 0)

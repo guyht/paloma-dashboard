@@ -70,6 +70,34 @@
     void version;
     return points.map(project);
   });
+  // Leave a crossing clear for the chart's nearest-leg hit test. Index
+  // handles by touch-sized cells so long routes stay cheap to pan.
+  const crowded = $derived.by(() => {
+    const hidden = new Set<number>();
+    const cells = new Map<string, { x: number; y: number; index: number }[]>();
+    if (!route) return hidden;
+    for (let i = 1; i < coords.length; i++) {
+      const a = coords[i - 1], b = coords[i];
+      if (Math.hypot(a.x - b.x, a.y - b.y) <= 72) continue;
+      const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
+      const col = Math.floor(x / 44), row = Math.floor(y / 44);
+      for (let u = col - 1; u <= col + 1; u++) {
+        for (let v = row - 1; v <= row + 1; v++) {
+          for (const other of cells.get(u + ',' + v) ?? []) {
+            if (Math.abs(x - other.x) < 44 && Math.abs(y - other.y) < 44) {
+              hidden.add(i);
+              hidden.add(other.index);
+            }
+          }
+        }
+      }
+      const key = col + ',' + row;
+      const cell = cells.get(key) ?? [];
+      cell.push({ x, y, index: i });
+      cells.set(key, cell);
+    }
+    return hidden;
+  });
   let drag = $state.raw<{
     pointer: number;
     index: number;
@@ -222,7 +250,7 @@
     {#if route && i}
       {@const a = coords[i - 1]}
       {@const span = Math.hypot(a.x - xy.x, a.y - xy.y)}
-      {#if span > 84 || (drag?.insert && drag.index === i)}
+      {#if (span > 84 && !crowded.has(i)) || (drag?.insert && drag.index === i)}
         <button
           class="mid"
           aria-label={'Insert on leg ' + i}
@@ -239,7 +267,7 @@
           +
         </button>
       {/if}
-      {#if span > 72}
+      {#if span > 72 && !crowded.has(i)}
         <span
           style:left={(xy.x + a.x) / 2 + 'px'}
           style:top={(xy.y + a.y) / 2 - 32 + 'px'}

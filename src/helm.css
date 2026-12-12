@@ -327,6 +327,10 @@ h3 {
     grid-template-columns: 1fr;
     grid-template-rows: minmax(132px, 1fr) minmax(0, auto);
   }
+  /* Keep taps aligned with the chart as the waypoint list grows. */
+  .workspace.routing:not(.expanded) {
+    grid-template-rows: minmax(132px, 1fr) minmax(0, 40dvh);
+  }
   .workspace.expanded {
     grid-template-rows: 1fr;
   }
@@ -898,7 +902,6 @@ header {
 @container helm-chart (max-height: 155px) {
   .maplibregl-ctrl-top-right { right: 52px; }
   .center { right: 138px; bottom: 12px; }
-
 }
 .center, .measure { z-index: 2; }
 .measure[aria-pressed='true'],

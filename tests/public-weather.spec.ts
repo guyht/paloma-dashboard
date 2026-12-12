@@ -75,11 +75,11 @@ test('sailing outlook works without Signal K weather and toggles observed radar'
             .map((k) => [
               k,
               time.map(
-                () =>
+                (_, i) =>
                   ({
-                    wind_speed_10m: 15,
+                    wind_speed_10m: i >= 40 ? 25 : 15,
                     wind_direction_10m: 330,
-                    wind_gusts_10m: 19,
+                    wind_gusts_10m: i >= 40 ? 31 : 19,
                     ocean_current_velocity: 1.852,
                     ocean_current_direction: 90,
                     wave_height: 1.4,
@@ -150,6 +150,61 @@ test('sailing outlook works without Signal K weather and toggles observed radar'
     ratio: 1,
   });
   await captureChart(page, 'sailing-weather-' + info.project.name);
+  async function swipe(start: number, end: number, y: number) {
+    const client = await page.context().newCDPSession(page);
+    await client.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x: start, y }],
+    });
+    for (let step = 1; step <= 10; step++) {
+      await client.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{ x: start + ((end - start) * step) / 10, y }],
+      });
+    }
+    await client.send('Input.dispatchTouchEvent', {
+      type: 'touchEnd',
+      touchPoints: [],
+    });
+    await client.detach();
+  }
+  const axis = panel.getByLabel('Viewing time');
+  const departure = (h: number) =>
+    panel.getByRole('button', {
+      name: 'Forecast in ' + h + ' hours',
+      exact: true,
+    });
+  if (hasTouch && browserName === 'chromium') {
+    const strip = panel.locator('.outlook .hours');
+    const box = (await strip.boundingBox())!;
+    await swipe(box.x + box.width - 15, box.x + 15, box.y + box.height / 2);
+    await expect
+      .poll(() => strip.evaluate((el) => el.scrollLeft))
+      .toBeGreaterThan(30);
+    await expect(axis).toHaveValue('0');
+    await strip.evaluate((el) => (el.scrollLeft = 0));
+  } else {
+    await departure(3).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(axis).toHaveValue('6');
+    await expect(departure(6)).toBeFocused();
+  }
+  await axis.fill('48');
+  await expect(departure(48)).toBeInViewport({ ratio: 0.99 });
+  await expect(departure(48)).toHaveAttribute('aria-pressed', 'true');
+  await expect(departure(48).locator('strong')).toHaveText(['25', '31', '1.4']);
+  await expect(departure(48)).toHaveAccessibleDescription(/UTC.*Toward 150°/);
+  await captureChart(page, 'departure-' + info.project.name);
+  await axis.fill('49');
+  await expect(departure(49)).toHaveAttribute('aria-pressed', 'true');
+  await click('Waves');
+  await expect(departure(49)).toBeInViewport({ ratio: 0.99 });
+  await expect(departure(49).locator('strong').first()).toHaveText('1.4');
+  await departure(51).click();
+  await expect(axis).toHaveValue('51');
+  await click('Wind');
+  await axis.fill('0');
+  await expect(departure(6)).toBeInViewport({ ratio: 0.99 });
   await click('Forecast in 6 hours');
   await expect(panel.getByLabel('Viewing time')).toHaveValue('6');
   await click('Current');
@@ -194,24 +249,7 @@ test('sailing outlook works without Signal K weather and toggles observed radar'
       right = box.x + box.width - 6,
       y = box.y + box.height / 2;
     if (hasTouch && browserName === 'chromium') {
-      const client = await page.context().newCDPSession(page);
-      const start = reverse ? right : left;
-      const end = reverse ? left : right;
-      await client.send('Input.dispatchTouchEvent', {
-        type: 'touchStart',
-        touchPoints: [{ x: start, y }],
-      });
-      for (let step = 1; step <= 10; step++) {
-        await client.send('Input.dispatchTouchEvent', {
-          type: 'touchMove',
-          touchPoints: [{ x: start + ((end - start) * step) / 10, y }],
-        });
-      }
-      await client.send('Input.dispatchTouchEvent', {
-        type: 'touchEnd',
-        touchPoints: [],
-      });
-      await client.detach();
+      await swipe(reverse ? right : left, reverse ? left : right, y);
       return;
     }
     await page.mouse.move(reverse ? right : left, y);

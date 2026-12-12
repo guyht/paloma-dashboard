@@ -3,6 +3,7 @@
   import {
     cellAt,
     intensity,
+    fieldColor,
     nearestFrame,
     pointDirection,
     coversForecastTime,
@@ -84,109 +85,227 @@
     };
   }
   const display = $derived(displayFor(field));
-  const outlook = $derived(
-    [0, 3, 6, 12, 24].map((h) => {
-      const time = timelineReference + h * 3600000;
-      const vector = reading(display.direction, time);
-      const bearing =
-        display.direction === 'wind' || display.direction === 'current'
-          ? vector?.bearing
-          : vector?.speed;
-      return {
-        h,
-        // Meteorological wind and wave bearings are origins, current is a destination.
-        angle:
-          bearing == null
-            ? null
-            : (bearing + (display.direction === 'current' ? 0 : 180)) % 360,
-        values: display.rows.map(
-          ([key, , precision]) =>
-            reading(key, time)?.speed?.toFixed(precision) ?? '—',
-        ),
-      };
-    }),
+  const id = $props.id();
+  const hourMs = 3600000;
+  const dayFormat = new Intl.DateTimeFormat('en-GB', {
+    weekday: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
+  const selected = $derived(
+    Math.round(((instant ?? timelineReference) - timelineReference) / hourMs),
   );
+  const layer = $derived(source.layers[field]);
+  const horizon = $derived(
+    layer
+      ? Math.min(
+          168,
+          Math.floor(
+            (Date.parse(layer.frames.at(-1)!.valid) - timelineReference) /
+              hourMs,
+          ),
+        )
+      : -1,
+  );
+
+  // Keep a regular comparison grid, plus the exact hour chosen on the timeline.
+  const hours = $derived.by(() => {
+    const result = [];
+    for (let h = 0; h <= horizon; h++) {
+      if (h % 3 === 0 || h === selected || h === horizon) result.push(h);
+    }
+    return result;
+  });
+
+  function column(h: number) {
+    const time = timelineReference + h * hourMs;
+    const frame =
+      layer && coversForecastTime(layer, time)
+        ? layer.frames[nearestFrame(layer, time)]
+        : undefined;
+    const valid = frame ? new Date(frame.valid) : new Date(time);
+    const vector = reading(display.direction, time);
+    const bearing =
+      display.direction === 'wind' || display.direction === 'current'
+        ? vector?.bearing
+        : vector?.speed;
+    return {
+      h,
+      day: h ? dayFormat.format(valid) : 'Now',
+      clock: valid.toISOString().slice(11, 16),
+      // Wind and waves report their origin. Arrows always show travel.
+      angle:
+        bearing == null
+          ? null
+          : (bearing + (display.direction === 'current' ? 0 : 180)) % 360,
+      values: display.rows.map(([key, , precision]) => {
+        const value = reading(key, time)?.speed;
+        return {
+          text: value?.toFixed(precision) ?? '—',
+          color: value == null ? undefined : fieldColor(key, value),
+        };
+      }),
+    };
+  }
+  const outlook = $derived(hours.map(column));
+  let viewport = $state<HTMLDivElement>();
+
+  function step(event: KeyboardEvent) {
+    if (!(event.currentTarget instanceof HTMLButtonElement)) return;
+    const button = event.currentTarget;
+    const next =
+      event.key === 'ArrowRight'
+        ? button.nextElementSibling
+        : event.key === 'ArrowLeft'
+          ? button.previousElementSibling
+          : null;
+    if (next instanceof HTMLButtonElement) {
+      event.preventDefault();
+      next.focus({ preventScroll: true });
+      next.click();
+    }
+  }
+
+  // Follow scrubbing without moving the surrounding inspector or resetting a manual swipe.
+  $effect(() => {
+    const strip = viewport;
+    const hour = selected;
+    const end = horizon;
+    if (!strip || hour < 0 || hour > end) return;
+    const frame = requestAnimationFrame(() => {
+      const active = strip.querySelector('[aria-pressed="true"]');
+      if (!active) return;
+      const box = strip.getBoundingClientRect();
+      const cell = active.getBoundingClientRect();
+      if (cell.left < box.left - 1 || cell.right > box.right + 1) {
+        strip.scrollLeft += cell.left - box.left - (box.width - cell.width) / 2;
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  });
 </script>
 
-<div class="outlook" role="group" aria-label="Sailing outlook">
-  <div>
-    <b>Forecast</b><span> Toward </span>
-    {#each display.rows as [, name]}<span>{name}</span>{/each}
-  </div>
-  {#each outlook as row}
-    <button
-      aria-label={row.h ? 'Forecast in ' + row.h + ' hours' : 'Forecast now'}
-      aria-pressed={row.h ===
-        Math.round(
-          ((instant ?? timelineReference) - timelineReference) / 3600000,
-        )}
-      onclick={() => onhour(row.h)}
-    >
-      <b>{row.h ? '+' + row.h + 'h' : 'Now'}</b>
-      <span
-        title={row.angle != null ? 'Toward ' + row.angle + '° true' : undefined}
-      >
-        {#if row.angle != null}<ArrowUp
-            size={17}
-            style={'transform:rotate(' + row.angle + 'deg)'}
-          />{:else}—{/if}
-      </span>
-      {#each row.values as value, i}
-        <strong class:gust={display.rows[i][0] === 'gust'}>{value}</strong>
+{#if outlook.length}
+  <div class="outlook" role="group" aria-label="Sailing outlook">
+    <div class="labels">
+      <b>UTC</b><span>Toward</span>
+      {#each display.rows as [, name]}<span>{name}</span>{/each}
+    </div>
+    <div class="hours" bind:this={viewport}>
+      {#each outlook as row (row.h)}
+        <button
+          aria-label={row.h
+            ? 'Forecast in ' + row.h + (row.h === 1 ? ' hour' : ' hours')
+            : 'Forecast now'}
+          aria-describedby={id + '-' + row.h}
+          aria-pressed={row.h === selected}
+          onkeydown={step}
+          onclick={() => onhour(row.h)}
+        >
+          <span hidden id={id + '-' + row.h}>
+            {[
+              row.day + ' ' + row.clock + ' UTC',
+              row.angle == null
+                ? 'No direction'
+                : 'Toward ' + row.angle + '° true',
+              ...row.values.map((v, i) => display.rows[i][1] + ' ' + v.text),
+            ].join(', ')}
+          </span>
+          <b><small>{row.day}</small>{row.clock}</b>
+          <span
+            title={row.angle != null
+              ? 'Toward ' + row.angle + '° true'
+              : undefined}
+          >
+            {#if row.angle != null}<ArrowUp
+                size={17}
+                style={'transform:rotate(' + row.angle + 'deg)'}
+              />{:else}—{/if}
+          </span>
+          {#each row.values as value}
+            <strong style:--shade={value.color}>{value.text}</strong>
+          {/each}
+        </button>
       {/each}
-    </button>
-  {/each}
-</div>
+    </div>
+  </div>
+{/if}
 
 <style>
   .outlook {
     display: grid;
-    grid-template-columns: 1.55fr repeat(5, 1fr);
-    gap: 3px;
+    grid-template-columns: 60px minmax(0, 1fr);
     margin: 8px 0;
-  }
-  .outlook > * {
-    display: grid;
-    grid-template-rows: repeat(5, 23px);
-    align-items: center;
     font-size: 12px;
+    --row: 23px;
   }
-  @media (max-width: 850px) and (orientation: portrait) {
-    .outlook { margin: 4px 0 12px }
-    .outlook > * { grid-template-rows: repeat(5, 20px) }
+  .hours {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 20%;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #718f91a8 transparent;
+  }
+  .labels,
+  button {
+    display: grid;
+    grid-template-rows: 32px repeat(4, var(--row));
+    align-items: center;
   }
   button {
-    border-radius: 7px;
-    border: 1px solid transparent;
+    border: 0;
+    padding: 0;
     background: #629b9914;
     color: inherit;
-    padding: 4px 0;
-    text-align: center;
-    cursor: pointer;
     font: inherit;
+    cursor: pointer;
     font-variant-numeric: tabular-nums;
+    border-radius: 5px;
+    overflow: hidden;
+    margin-right: 1px;
+    scroll-snap-align: start;
   }
-  .outlook > div {
-    padding: 5px 0;
+  button:is(:hover, :focus-visible, [aria-pressed='true']) {
+    outline: 2px solid #237873;
+    outline-offset: -2px;
   }
-  button[aria-pressed='true'],
-  button:hover {
-    border-color: #369e97;
-    background: #53b9ae25;
+  :global(.night) button:is(:hover, :focus-visible, [aria-pressed='true']) {
+    outline-color: #68dcd0;
   }
-  button span {
+  button b,
+  button span:not([hidden]),
+  strong {
     display: grid;
     place-items: center;
+    height: 100%;
+  }
+  button b {
+    line-height: 1;
+    padding: 3px 0;
+    box-sizing: border-box;
+  }
+  small {
+    font-size: 10px;
+    font-weight: 500;
+  }
+  button[aria-pressed='true'] b {
+    background: #105e5d;
+    color: white;
   }
   strong {
+    background: color-mix(in srgb, var(--shade, transparent) 34%, transparent);
     font:
-      600 15px 'Chivo Mono',
+      600 14px 'Chivo Mono',
       monospace;
+    border-top: 1px solid #819d9c22;
   }
-  .gust {
-    color: #a4510a;
-  }
-  :global(.night) .gust {
-    color: #ffb969;
+  @media (max-width: 850px) and (orientation: portrait) {
+    .outlook {
+      margin: 4px 0 10px;
+      --row: 18px;
+    }
   }
 </style>

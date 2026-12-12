@@ -6,6 +6,10 @@ A standalone Svelte 5 and TypeScript client for Signal K. It plots the current v
 
 Open **Weather** and tap a chart position. Without a configured local forecast, Helm uses Open-Meteo automatically. The optional local source is a separate weather/manifest.json service hosted with Helm. It can supply custom, offline or high-resolution products. Signal K instrument readings remain available independently. To switch from a configured local forecast to public data, open **Forecast source**. The choice lasts for this session, including passage review. Public forecasts send a rounded grid without the vessel identifier or track. Chart tiles reveal the viewed area to their provider. Use the free services for personal, non-commercial sailing within their terms.
 
+Drag the forecast marker to sample nearby water. Arrow keys move the marker in small steps. Hold Shift for larger steps. Close the readout or press Escape to return to the boat.
+
+Swipe the Open-Meteo comparison strip to browse three-hour intervals. Tap a column or use the left and right arrow keys to change the chart time. The strip follows the timeline, including the hour you choose between columns. Times are UTC and show the nearest available model hour. Arrows point in the direction of travel. The wind reading gives the direction the wind comes from. A dash means the reading is unavailable.
+
 | Question | Source and use | Limits |
 | --- | --- | --- |
 | What wind and gusts will I meet? | [Open-Meteo forecast](https://open-meteo.com/en/docs), NOAA GFS 10 m wind, gust, hourly precipitation and sea-level pressure. Tap a forecast column to change the time. | Wind points **from** true north bearings. Hourly precipitation is the preceding hour’s total, shown as its hourly rate. Download time and forecast validity are separate. |
@@ -16,7 +20,7 @@ Open **Weather** and tap a chart position. Without a configured local forecast, 
 
 The grid follows the chart after a pan or zoom settles. Each download samples 7 × 7 locations with spacing from 0.25° to 28° and up to 72 hours of hourly forecasts. The grid label shows sampling distance, not the model's native resolution. Scrubbing uses downloaded frames. The last six regions stay in memory. To respect public provider limits the client allows five regional downloads per minute and automatically retries on the next refresh. Passage review sizes its grid around the route. A wide area will have less detail. Forecasts cannot resolve local shelter or squalls.
 
-Select **Radar** to replace the timeline with observed scans. Drag in either direction, use the step buttons, play the loop, or tap **Latest**. **Forecast** restores the forecast timeline. The small-screen map omits repeated timestamps to keep the vessel visible.
+Select **Radar** to replace the timeline with observed scans. Drag in either direction, use the step buttons, play the loop, or tap **Latest**. **Forecast** restores your previous forecast hour, layer and point. Opening radar, lightning or stations pauses playback. If radar scans are unavailable, the chart clears the forecast overlay until you return. The small-screen map omits repeated timestamps to keep the vessel visible.
 
 The last area is cached in IndexedDB. Refresh is due after three hours, or 15 minutes for incomplete data. After a failed download the same area can be reused for up to 24 hours, dimmed after six hours. Avoid repeated manual refreshes. Each batch counts multiple locations against the [free API limits](https://open-meteo.com/en/terms). [Data attribution and CC BY 4.0](https://open-meteo.com/en/licence). The app converts units and directions, samples the grid and renders its own overlays.
 

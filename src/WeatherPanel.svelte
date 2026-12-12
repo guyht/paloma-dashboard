@@ -421,7 +421,7 @@
 <WeatherReports bind:tab={report} {session} {now} {point} {measuredWind} {onreport}/>
 {#if manifest && layer && !report}
   {#if layer.retrieved}
-    <div class="stamp"><span>{onresetpoint?'Picked point':'Boat'} · {fieldNames[field]} <b>{pickedReading || '—'}{bearing!==null?' '+(field==='wind'?'from':'toward')+' '+bearing+'°':''}</b>
+    <div class="stamp"><span>{onresetpoint?'Picked point':point?'Boat':'Pick a point'} · {fieldNames[field]} <b>{pickedReading || '—'}{bearing!==null?' '+(field==='wind'?'from':'toward')+' '+bearing+'°':''}</b>
     {#if stale || manifest.cached} · {stale?'Stale':'Cached'}{/if}</span>
       <small>{refreshingFeed?'Updating…':(liveManifest?.spacing??.25)+'° grid'}</small>
     </div>

@@ -153,3 +153,24 @@ test('compare destinations without clearing the origin or losing the boat lock',
   await page.keyboard.press('Escape');
   await expect(bar).toHaveCount(0);
 });
+
+test('inspect AIS in either split pane without duplicating the card', async ({
+  page,
+}, info) => {
+  await catalogue(page);
+  await page.getByRole('button', { name: 'Split', exact: true }).click();
+  const panes = page.locator('.chart[data-ready=true]');
+  await expect(panes).toHaveCount(2);
+  const card = page.getByRole('dialog', { name: 'AIS vessel' });
+  for (const pane of [panes.first(), panes.last()]) {
+    const pin = pane.getByRole('button', { name: 'Inspect Crossing simulator' });
+    if (info.project.use.hasTouch) await pin.tap();
+    else await pin.click();
+    await expect(card).toHaveCount(1);
+    await expect(pane.getByRole('dialog', { name: 'AIS vessel' })).toBeVisible();
+    await expect(page.locator('.traffic-marker[aria-pressed=true]')).toHaveCount(2);
+  }
+  await panes.first().getByRole('button', { name: 'Single chart' }).click();
+  await expect(panes).toHaveCount(1);
+  await expect(card).toHaveCount(0);
+});

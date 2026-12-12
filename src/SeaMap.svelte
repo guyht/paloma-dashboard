@@ -1,5 +1,6 @@
 <script lang="ts">
   import WeatherPicker from './WeatherPicker.svelte';
+  import type { WatchedContact } from './watched-traffic';
   import ContactCard from './ContactCard.svelte';
   import RoutePins from './RoutePins.svelte';
   import MeasureBar from './MeasureBar.svelte';
@@ -92,7 +93,9 @@
     targets,
     trafficById,
     trafficUsesRange,
-    selectedContactId,
+    selectedContactId: trafficSelection,
+    watched,
+    ontogglewatch,
     vectorMinutes,
     showRoute,
     showWaypoints,
@@ -110,6 +113,8 @@
     trafficById: ReadonlyMap<string, TrafficContact>;
     trafficUsesRange: boolean;
     selectedContactId?: string;
+    watched: WatchedContact[];
+    ontogglewatch: (contact: WatchedContact) => void;
     vectorMinutes: number;
     showRoute: boolean;
     showWaypoints: boolean;
@@ -253,10 +258,35 @@
       }),
     });
   });
-  let inspected = $state<string>();
+  const inspected = $derived(session.inspection?.id);
+  const selectedContactId = $derived(inspected ?? trafficSelection);
+  function closeContact() {
+    session.inspection = undefined;
+  }
   const canInspect = $derived(!planning && !weather && !session.measuring && !browseTracks && !onmarkpick && chartTrafficEnabled);
   const contact = $derived(inspected ? trafficById.get(inspected) : undefined);
-  $effect(() => { if (!canInspect || !contact) inspected = undefined; });
+  $effect(() => {
+    if (!session.inspection) return;
+    if (!contact || (!comparison && session.inspection.secondary) ||
+        (session.inspection.secondary === secondary && !canInspect)) closeContact();
+  });
+  function fitContact(card: DOMRect) {
+    if (!map || !fresh || !position || !contact?.metrics) return;
+    const box = map.getCanvas().getBoundingClientRect();
+    // Keep both symbols in clear water, outside the inspector and tool stack.
+    const padding = {
+      top: Math.min(92, box.height * 0.42),
+      bottom: Math.min(44, box.height * 0.25),
+      left: Math.min(44, box.width * 0.23),
+      right: Math.min(100, box.width * 0.4),
+    };
+    if (card.top < box.bottom - 1) {
+      if (box.right - card.right > 300) padding.left = card.right - box.left + 42;
+      else if (card.top - box.top > 235) padding.bottom = box.bottom - card.top + 42;
+      else closeContact();
+    }
+    frameTrack(map, [position, contact.target.position], padding);
+  }
   function enableInspection(button: HTMLButtonElement, id: string) {
     // Keep MapLibre's double-tap zoom and drag gestures off the contact.
     for (const type of ['mousedown','touchstart','dblclick']) {
@@ -264,7 +294,7 @@
     }
     button.onclick = event => {
       event.stopPropagation();
-      if (canInspect) inspected = id;
+      if (canInspect) session.inspection = { id, secondary };
     };
   }
   const chartTrafficVisible = $derived(weather || chartTrafficEnabled);
@@ -628,7 +658,7 @@
       canvas.addEventListener('pointercancel',cancelHold,options);
       abort.signal.addEventListener('abort',cancelHold);
       chart.on('click', (event) => {
-        if (inspected) { inspected = undefined; return; }
+        if (inspected) { closeContact(); return; }
         if (document.querySelector('dialog[open]')) return;
         if (onmarkpick) {
           onmarkpick([event.lngLat.wrap().lng, event.lngLat.lat]);
@@ -1327,7 +1357,9 @@
   $effect(() => {
     if (!map) return;
     const target = chartTargets.find(contact => contact.id === selectedContactId);
-    if (!target) {
+    // The inspector already names the highlighted vessel. Avoid a second
+    // caption over nearby traffic or the chart switcher on small screens.
+    if (!target || inspected) {
       contactLabel.remove();
       return;
     }
@@ -1356,7 +1388,11 @@
     const scale = trafficChartScale(chart);
     const bounds = { left: 4, top: 4, right: canvas.width - 4, bottom: canvas.height - 4 };
     const obstacles = [];
-    const controls = chart.getContainer().parentElement?.querySelectorAll('.maplibregl-ctrl, .map-caption, .source-list, .measure, .measure-result');
+    // Re-evaluate the exclusion zones as a route point moves.
+    if (planning) void session.routePreview;
+    const controls = chart.getContainer().parentElement?.querySelectorAll(
+      '.maplibregl-ctrl, .map-caption, .source-list, .measure, .measure-result, .contact, .handles .chosen, .handles .affected'
+    );
     const clusterElements = Array.from(clusterMarkers.values(), pin => pin.getElement());
     for (const element of [marker?.getElement(), anchorPin?.getElement(), contactLabel?.getElement(), ...clusterElements, ...(controls ?? [])]) {
       if (!element?.isConnected) continue;
@@ -1484,9 +1520,12 @@
   {#if map && weatherPoint && !session.measuring}
     <WeatherPicker {map} point={weatherPoint} {overlay} {onpick}/>
   {/if}
-  {#if canInspect && contact}
-    <ContactCard {contact} close={() => inspected=undefined}
-      inspect={() => { if (inspected) onselect(inspected); inspected=undefined; }}/>
+  {#if canInspect && contact && session.inspection?.secondary === secondary}
+    <ContactCard {contact} close={closeContact}
+      watching={watched.some(entry => entry.id === inspected)}
+      toggleWatch={() => { if (contact) ontogglewatch(contact.target); }}
+      fit={fitContact}
+      inspect={() => { if (inspected) onselect(inspected); closeContact(); }}/>
   {/if}
   {#if oncontextaction}
     <ChartActions bind:this={actions} own={fresh ? position : undefined} append={editor.points.length > 0 && !editor.busy}

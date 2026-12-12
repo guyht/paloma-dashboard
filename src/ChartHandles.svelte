@@ -396,7 +396,7 @@
       var(--ink) 45%,
       var(--ink) 50%,
       transparent 52%
-    );
+    ) no-repeat;
     font-size: 19px;
   }
   span {

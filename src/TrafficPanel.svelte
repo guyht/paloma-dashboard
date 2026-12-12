@@ -14,6 +14,8 @@
   import {
     recent,
     formatTrafficDistance,
+    minutesToApproach,
+    rangeTrend,
     nearbyTrackCrossing,
     type TrafficOrder,
     type TrafficPreset,
@@ -96,20 +98,6 @@
         ? 'Contact position expired'
         : metrics?.reason,
   );
-  const minutesToApproach = (seconds: number | undefined) =>
-    seconds === undefined
-      ? '—'
-      : seconds === 0
-        ? 'now'
-        : seconds < 60
-          ? '<1 min'
-          : Math.round(seconds / 60) + ' min';
-  function rangeTrend(rate: number | undefined) {
-    if (rate === undefined) return '—';
-    const knots = formatReading(Math.abs(rate), 'kn');
-    if (knots === '0.0') return 'Steady · 0.0 kn';
-    return (rate < 0 ? 'Closing' : 'Opening') + ' · ' + knots + ' kn';
-  }
   function motionReading(
     value: number | undefined,
     unit: string,

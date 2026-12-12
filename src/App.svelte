@@ -171,6 +171,7 @@
 
   function openPage(destination: (typeof pages)[number]) {
     session.resetMeasure();
+    session.inspection = undefined;
     offset = 0;
     timelineOrigin = undefined;
     timelinePlaying = false;
@@ -303,7 +304,7 @@
   let trafficFilters = $state<TrafficFilterSettings>({ ...defaultTrafficFilters });
   let watchedContacts = $state.raw<WatchedContact[]>([]);
   function toggleTrafficWatch(contact: WatchedContact) {
-    watchedContacts = toggleWatchedContact(watchedContacts, contact);
+    watchedContacts = toggleWatchedContact(watchedContacts, { id: contact.id, name: contact.name });
     try { localStorage.setItem('paloma-watched-contacts', JSON.stringify(watchedContacts)); } catch {}
   }
   function openTraffic() {
@@ -610,6 +611,8 @@
       selectedContactId={showTraffic ? selected : undefined}
       targets={page === 'Weather' && !weatherViews[mode].traffic ? [] : activeTargets}
       {trafficById}
+      watched={watchedContacts}
+      ontogglewatch={toggleTrafficWatch}
       {trafficUsesRange}
       showRoute={page !== 'Weather' || weatherViews[mode].route}
       showWaypoints={page !== 'Weather' || weatherViews[mode].waypoints}

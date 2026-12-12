@@ -1,6 +1,6 @@
 import { projectCourse, formatLegDistance } from './navigation';
 import { aisFixIsFresh, aisPositionState } from './ais-lifetime';
-import { coordinates, type Samples } from './telemetry';
+import { coordinates, formatReading, type Samples } from './telemetry';
 export type Point = [number, number];
 export interface Target {
   id: string;
@@ -352,6 +352,21 @@ export function assessTraffic(
       return crossesCloseAhead ? 'danger' : level;
   }
   return crossesCloseAhead ? 'caution' : 'clear';
+}
+
+export const minutesToApproach = (seconds: number | undefined) =>
+  seconds === undefined
+    ? '—'
+    : seconds === 0
+      ? 'now'
+      : seconds < 60
+        ? '<1 min'
+        : Math.round(seconds / 60) + ' min';
+export function rangeTrend(rate: number | undefined) {
+  if (rate === undefined) return '—';
+  const knots = formatReading(Math.abs(rate), 'kn');
+  if (knots === '0.0') return 'Steady · 0.0 kn';
+  return (rate < 0 ? 'Closing' : 'Opening') + ' · ' + knots + ' kn';
 }
 
 export function formatTrafficDistance(metres: number | undefined) {

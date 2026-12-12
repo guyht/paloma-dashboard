@@ -38,6 +38,7 @@ export class ChartSession {
   }
   routePreview = $state.raw<Point[]>();
   split = $state(false);
+  inspection = $state<{ id: string; secondary: boolean }>();
   following = true;
   measuring = $state(false);
   measurement = $state<Point[]>([]);

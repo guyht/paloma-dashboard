@@ -135,12 +135,27 @@ test('sailing outlook works without Signal K weather and toggles observed radar'
   const tile = page.waitForRequest('**/v2/radar/abc/**');
   await click('Radar');
   await tile;
-  await expect(panel.getByLabel('Viewing time')).toHaveValue('0');
+  await expect(page.getByLabel('Radar history')).toBeVisible();
   await expect(page.locator('.observation-caption')).toHaveCount(2);
-  const pastTile = page.waitForRequest('**/v2/radar/old/**');
-  await panel.getByLabel('Radar scan').fill('0');
-  await pastTile;
+
+  const slider = page.getByLabel('Radar scan');
+  const box = (await slider.boundingBox())!;
+  const drag = async (reverse: boolean) => {
+    const left = box.x + 6,
+      right = box.x + box.width - 6,
+      y = box.y + box.height / 2;
+    await page.mouse.move(reverse ? right : left, y);
+    await page.mouse.down();
+    await page.mouse.move(reverse ? left : right, y, { steps: 12 });
+    await page.mouse.up();
+  };
+  await drag(true);
+
   await expect(page.getByText(/RainViewer · Past scan/)).toBeVisible();
+  await drag(false);
+  await expect(slider).toHaveValue('1');
+  await click('Play radar');
+  await expect(slider).toHaveValue('0');
   await click('Latest');
   await expect(page.getByText(/RainViewer · Past scan/)).toHaveCount(0);
   await click('Radar');

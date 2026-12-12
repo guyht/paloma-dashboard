@@ -329,20 +329,22 @@
   let enabledObservations = $state<string[]>([]);
   let failedObservations = $state<string[]>([]);
   const recentRadar = $derived(weather && session.radar && now < session.radar.expires ? session.radar : undefined);
-  const visibleObservations = $derived.by(() => {
+  const radarActive = $derived(!!recentRadar);
+  const tileLayers = $derived.by(() => {
     if (!showObservations) return [];
     const active = observations.filter(entry => enabledObservations.includes(entry.id));
-    if (recentRadar) active.push(
+    if (radarActive) active.push(
       {id:'public-coverage',kind:'Radar',name:'Dark shading = no coverage',url:'https://tilecache.rainviewer.com/v2/coverage/0/256/{z}/{x}/{y}/0/0_0.png',maxzoom:7},
-      {id:'public-radar',kind:'Radar',name:recentRadar.historical ? 'RainViewer · Past scan' : 'RainViewer',url:recentRadar.url,maxzoom:7}
+      ...session.scans.map((frame,i)=>({id:'scan-'+i,kind:'Radar' as const,name:'RainViewer',url:frame.url,maxzoom:7}))
     );
     return active;
   });
+  const visibleObservations = $derived(tileLayers.filter(t=>!t.id.startsWith('scan-') || t.id==='scan-'+session.scanIndex));
   const observationSource = (id: string) => 'observed-tiles-' + id;
   $effect(() => {
     const chart = map;
     if (!chart || !coastReady) return;
-    const active = visibleObservations;
+    const active = tileLayers;
     failedObservations = [];
     for (const tiles of active) {
       const source = observationSource(tiles.id);
@@ -352,7 +354,8 @@
       });
       chart.addLayer({
         id: source, source, type: 'raster',
-        paint: { 'raster-opacity': tiles.id === 'public-coverage' ? 0.36 : 0.78, 'raster-fade-duration': 0 },
+        paint: { 'raster-opacity': tiles.id === 'public-coverage' ? 0.36 : tiles.id.startsWith('scan-') ? 0 : 0.78,
+          'raster-opacity-transition': {duration:0}, 'raster-fade-duration': 0 },
       }, ['isobars', 'watch-fill'].find(id => chart.getLayer(id)));
     }
     return () => {
@@ -362,6 +365,15 @@
         if (chart.getSource(source)) chart.removeSource(source);
       }
     };
+  });
+  // Retain tile sources across scrubs. MapLibre can reuse each scan on reverse and replay.
+  $effect(()=>{
+    if (!map || !coastReady) return;
+    for (const tile of tileLayers) {
+      if (!tile.id.startsWith('scan-')) continue;
+      const id=observationSource(tile.id);
+      if (map.getLayer(id)) map.setPaintProperty(id,'raster-opacity',tile.id==='scan-'+session.scanIndex?0.78:0);
+    }
   });
   let selected = $state<RasterChart>();
   let chooser = $state(false);
@@ -1546,7 +1558,7 @@
     {#if ringCenter}<small class="observation-caption">AIS range rings · {rangeRadii.join(' / ')} nm</small>{/if}
     {#each visibleObservations as tiles (tiles.id)}
       <small class="observation-caption" role={failedObservations.includes(tiles.id) ? 'status' : undefined}>
-        {tiles.name}{failedObservations.includes(tiles.id) ? ' · Some tiles unavailable' : tiles.id==='public-coverage' ? '' : ' · ' + (tiles.id==='public-radar' && recentRadar ? weatherTime(recentRadar.time) : 'Observation time unavailable')}
+        {tiles.name}{failedObservations.includes(tiles.id) ? ' · Some tiles unavailable' : tiles.id==='public-coverage' ? '' : ' · ' + (tiles.id.startsWith('scan-') && recentRadar ? (recentRadar.historical?'Past scan · ':'')+weatherTime(recentRadar.time) : 'Observation time unavailable')}
       </small>
     {/each}
     {#if !fresh && lastFix}

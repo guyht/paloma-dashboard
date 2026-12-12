@@ -12,6 +12,7 @@
   import type { SatelliteImage } from './satellite';
   import LightningOverlay from './LightningOverlay.svelte';
   import type { ObservationLayer } from './observations';
+  import RadarAxis from './RadarAxis.svelte';
   import WeatherPanel from './WeatherPanel.svelte';
   import type { TideStation } from './tides';
   import TidePanel from './TidePanel.svelte';
@@ -635,7 +636,11 @@
             ? 'Recorded tracks'
             : 'Weather forecast'}
         >
+          {#if page==='Weather' && session.radar && now<session.radar.expires}
+            <RadarAxis {session} {now} close={()=>weatherPanel?.closeReport()}/>
+          {:else}
           <TimeAxis {now} {offset} {forecastHours} instant={selectedInstant} bind:playing={timelinePlaying} onchange={scrub} />
+          {/if}
           <div class="time-inspector plan-panel" hidden={expanded}>
           <div class="panel-heading">
             <h1>{page === 'History' ? 'Recorded tracks' : 'Weather'}</h1>
@@ -676,7 +681,7 @@
             />
           {:else}<WeatherPanel
               bind:this={weatherPanel}
-              {session} onhour={scrub} measuredWind={currentNumber('environment.wind.speedTrue')}
+              {session} onhour={h=>{timelinePlaying=false;scrub(h)}} measuredWind={currentNumber('environment.wind.speedTrue')}
               coast={weatherCoast}
               onsatellite={(image) => (satellite = image)}
               onpoints={(points) => (strikes = points)}

@@ -227,6 +227,7 @@
   });
 
   let report = $state('');
+  export function closeReport(){report=''}
   function selectField(field:Field) {
     report='';
     onchange({field});

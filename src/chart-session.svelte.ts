@@ -19,7 +19,9 @@ export class ChartSession {
   );
   routeSearch = $state.raw<RouteChoice[]>([]);
   publicWeather = $state(false);
-  radar = $state.raw<ReturnType<typeof import('./marine-reports').radarScans>[number]>();
+  scans = $state.raw<ReturnType<typeof import('./marine-reports').radarScans>>([]);
+  scanIndex = $state(0);
+  radar = $derived(this.scans[this.scanIndex]);
   showSaved = $state(true);
   private revision = 0;
   async refreshRoutes() {

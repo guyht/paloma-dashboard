@@ -29,7 +29,7 @@
     ['Lightning', Zap],
     ['Stations', RadioTower],
   ] as const;
-  let scans = $state.raw<ReturnType<typeof radarScans>>([]);
+
   let sector = $state('cam');
   const bucket = $derived(Math.floor(now / 300000));
   const minute = $derived(Math.floor(now / 60000) * 60000);
@@ -39,8 +39,7 @@
       area = sector;
     void bucket;
     error = false;
-    session.radar = undefined;
-    scans = [];
+    session.scans = [];
     lightning = undefined;
     reports = '';
     if (!mode || instant !== undefined) return;
@@ -66,8 +65,8 @@
         const data = await r.json();
         signal.throwIfAborted();
         const frames = radarScans(data, Date.now());
-        scans = frames;
-        session.radar = frames.at(-1);
+        session.scans = frames;
+        session.scanIndex = frames.length - 1;
       } else if (mode === 'Lightning') {
         const bytes = await r.arrayBuffer();
         signal.throwIfAborted();
@@ -87,7 +86,7 @@
     });
     return () => {
       c.abort();
-      session.radar = undefined;
+      session.scans = [];
       if (url) URL.revokeObjectURL(url);
     };
   });
@@ -158,25 +157,6 @@
             ? 'RainViewer · ' + weatherTime(session.radar.time)
             : 'Loading radar…'}
       </p>
-      {#if session.radar && scans.length > 1}
-        <div class="scans">
-          <input
-            type="range"
-            aria-label="Radar scan"
-            min="0"
-            max={scans.length - 1}
-            value={scans.indexOf(session.radar)}
-            oninput={(event) =>
-              (session.radar = scans[event.currentTarget.valueAsNumber])}
-          />
-          <button
-            disabled={!session.radar.historical}
-            onclick={() => (session.radar = scans.at(-1))}
-          >
-            Latest
-          </button>
-        </div>
-      {/if}
       <small>
         Shaded areas lack coverage. A blank map cannot rule out rain. <a
           href="https://www.rainviewer.com/"
@@ -219,24 +199,6 @@
 </div>
 
 <style>
-  .scans {
-    display: flex;
-    gap: 10px;
-    align-items: center;
-    margin-block: 6px;
-  }
-  .scans input {
-    flex: 1;
-    min-width: 0;
-    height: 40px;
-    accent-color: #267d77;
-  }
-  .scans button {
-    flex: 0 0 74px;
-  }
-  .scans button:disabled {
-    opacity: 0.6;
-  }
   .reports {
     padding-block: 7px;
     border-block: 1px solid #80969745;

@@ -51,6 +51,7 @@ test('drag route points and legs directly and reopen by flag', async ({
   await page.getByRole('button', { name: 'Save route' }).click();
   await expect(page.getByText('Route saved', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'New route', exact: true }).click();
+  await page.getByRole('button', { name: 'Find route' }).click();
   await page
     .getByRole('button', { name: 'Start · ' + info.project.name })
     .click();

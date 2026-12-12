@@ -79,6 +79,7 @@
     if (pending) dialog.showModal();
     else if (dialog?.open) dialog.close();
   });
+  let creating = $state(false);
   let search = $state(''),
     browsing = $state(false);
   const isActive = $derived(
@@ -98,7 +99,9 @@
   );
   $effect(() => {
     session.routes =
-      browsing || (!editor.points.length && !editor.dirty) ? choices : [];
+      browsing || (!creating && !editor.points.length && !editor.dirty)
+        ? choices
+        : [];
     return () => {
       session.routes = [];
     };
@@ -109,6 +112,7 @@
   function loadRoute(id: string, resource?: Resource) {
     try {
       editor.load(id, resource);
+      creating = !id;
       browsing = false;
       search = '';
       requestedGroup = 0;
@@ -293,7 +297,9 @@
       </div>
     {/if}
     {#if !editor.points.length}<p>
-        Pick a start or finish flag, or tap water to start a route.
+        {creating
+          ? 'Tap water to place the first waypoint.'
+          : 'Pick a start or finish flag, or tap water to start a route.'}
       </p>{/if}
     <label>Route name<input bind:value={editor.name} /></label>
     <p>

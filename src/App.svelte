@@ -178,7 +178,7 @@
     page = destination;
     menu = false;
     showTraffic = false;
-    expanded = false;
+    expanded = expanded && destination === 'Routes';
   }
   function scrub(hours: number) {
     if (hours < 0 && (page === 'Weather' || selectedInstant === undefined)) {
@@ -399,10 +399,8 @@
           <button
             aria-pressed={mode === tab}
             onclick={() => {
-              page = 'Chart';
-              menu = false;
+              openPage('Chart');
               mode = tab;
-              showTraffic = false;
               if (tab === 'Anchor') anchorPanel?.focusWatch();
             }}
           >

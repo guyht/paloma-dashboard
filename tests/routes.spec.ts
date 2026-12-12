@@ -121,6 +121,7 @@ test('tap a plotted leg to insert a point and clear redo after a different edit'
 }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Open Routes', exact: true }).click();
+  await page.getByRole('button',{name:'New route',exact:true}).click();
   await waitForChart(page);
   const chart = page.locator('.canvas'),
     bounds = (await chart.boundingBox())!;

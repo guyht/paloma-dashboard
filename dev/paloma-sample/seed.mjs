@@ -104,7 +104,7 @@ console.log('seeded', seeded);
 await page.evaluate(() => localStorage.setItem('paloma-night', '0'));
 await page.reload({ waitUntil: 'load' });
 await page.waitForTimeout(5000);
-await page.getByRole('button', { name: 'Boat screen' }).click();
+await page.getByRole('button', { name: 'Open Boat' }).click();
 await page.waitForTimeout(6000);
 await page.screenshot({ path: `${out}/paloma-energy-day.png` });
 
@@ -125,7 +125,7 @@ console.log(JSON.stringify(readout, null, 1));
 await page.evaluate(() => localStorage.setItem('paloma-night', '1'));
 await page.reload({ waitUntil: 'load' });
 await page.waitForTimeout(5000);
-await page.getByRole('button', { name: 'Boat screen' }).click();
+await page.getByRole('button', { name: 'Open Boat' }).click();
 await page.waitForTimeout(4000);
 await page.screenshot({ path: `${out}/paloma-energy-night.png` });
 await page.evaluate(() => localStorage.setItem('paloma-night', '0'));

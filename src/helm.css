@@ -1389,7 +1389,7 @@ footer .quick-link, footer .quick-icon { display: none; }
   footer .quick-link:not([aria-label="More"]) {display:flex;margin:0;background:transparent;border-color:transparent}
   footer .quick-pages button[aria-current="page"] {background:#203b3b;color:#88e2d2}
   footer .quick-pages button {font-size:13px;padding:0 9px}
-  footer:has(.underway) .quick-link {display:none}
+  footer:has(.underway) .quick-link:not([aria-label="Open Routes"]) {display:none}
 }
 @media (max-width:540px) and (orientation:portrait) {
   footer .quick-pages button {font-size:clamp(9px,2.6vw,11px)}

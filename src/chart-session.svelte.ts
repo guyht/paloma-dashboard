@@ -19,6 +19,7 @@ export class ChartSession {
   );
   routeSearch = $state.raw<RouteChoice[]>([]);
   viewport = $state.raw<import('./weather').Layer['bounds']>();
+  localWeatherSource = $state('');
   publicWeather = $state(false);
   scans = $state.raw<ReturnType<typeof import('./marine-reports').radarScans>>([]);
   scanIndex = $state(0);

@@ -5,6 +5,7 @@
   import ChartActions, { type ChartAction } from './ChartActions.svelte';
   import { installChartLayers } from './chart-layers';
   import { nearLongitude, formatPosition, formatLeg, projectCourse, upwindLaylines } from './navigation';
+  import { drawWeatherArrows } from './weather-arrows';
   import { drawWindFlow } from './wind-flow';
   import { WeatherCoast, type CoastGeometry } from './weather-coast';
   import { onMount, tick, untrack } from 'svelte';
@@ -360,7 +361,8 @@
       });
       chart.addLayer({
         id: source, source, type: 'raster',
-        paint: { 'raster-opacity': tiles.id === 'public-coverage' ? 0.36 : tiles.id.startsWith('scan-') ? 0 : 0.78,
+        layout:{visibility:tiles.id.startsWith('scan-')?'none':'visible'},
+        paint: { 'raster-opacity': tiles.id === 'public-coverage' ? 0.36 : 0.78,
           'raster-opacity-transition': {duration:0}, 'raster-fade-duration': 0 },
       }, ['isobars', 'watch-fill'].find(id => chart.getLayer(id)));
     }
@@ -378,7 +380,7 @@
     for (const tile of tileLayers) {
       if (!tile.id.startsWith('scan-')) continue;
       const id=observationSource(tile.id);
-      if (map.getLayer(id)) map.setPaintProperty(id,'raster-opacity',tile.id==='scan-'+session.scanIndex?0.78:0);
+      if (map.getLayer(id)) map.setLayoutProperty(id,'visibility',tile.id==='scan-'+session.scanIndex?'visible':'none');
     }
   });
   let selected = $state<RasterChart>();
@@ -386,6 +388,9 @@
   let catalogueStatus = $state('Loading local charts');
   let satelliteError = $state(false);
   let satelliteLoaded = $state(false);
+  $effect(()=>{
+    if(map && coastReady && overlay?.vectors) return drawWeatherArrows(map,overlay.vectors);
+  });
   $effect(() => {
     if (map && coastReady && overlay?.windFlow && !areaForecast) {
       return drawWindFlow(map, overlay.windFlow.layer, overlay.windFlow.grid, overlay.windFlow.isLand);
@@ -1538,7 +1543,7 @@
   >
     {#if fresh}<Navigation2 size={32} fill="currentColor" />{:else}<Crosshair size={28} />{/if}
   </div>
-  <div class="map-caption" class:planning class:comparison class:switchable={!!oncontextaction && !comparison && !chooser}>
+  <div class="map-caption" class:weather class:planning class:comparison class:switchable={!!oncontextaction && !comparison && !chooser}>
     <button disabled={comparison}
       class="chart-source"
       aria-expanded={chooser}
@@ -1563,7 +1568,7 @@
     {#if showSwing}<small class="swing-legend">Observed swing</small>{/if}
     {#if ringCenter}<small class="observation-caption">AIS range rings · {rangeRadii.join(' / ')} nm</small>{/if}
     {#each visibleObservations as tiles (tiles.id)}
-      <small class="observation-caption" role={failedObservations.includes(tiles.id) ? 'status' : undefined}>
+      <small class="observation-caption" class:duplicate={tiles.id.startsWith('scan-') && !failedObservations.includes(tiles.id)} role={failedObservations.includes(tiles.id) ? 'status' : undefined}>
         {tiles.name}{failedObservations.includes(tiles.id) ? ' · Some tiles unavailable' : tiles.id==='public-coverage' ? '' : ' · ' + (tiles.id.startsWith('scan-') && recentRadar ? (recentRadar.historical?'Past scan · ':'')+weatherTime(recentRadar.time) : 'Observation time unavailable')}
       </small>
     {/each}
@@ -1767,14 +1772,15 @@
 
 
   @media(max-width:540px) {
-    .planning .chart-source .source-description {
+    .weather .duplicate {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+    :is(.planning,.weather) .chart-source .source-description {
       position:absolute;
       width:1px;
       height:1px;
       overflow:hidden;
       clip-path:inset(50%);
     }
-    .planning .chart-source {min-width:44px;justify-content:center}
+    :is(.planning,.weather) .chart-source {min-width:44px;justify-content:center}
   }
 
   .comparison {display:flex;align-items:center}

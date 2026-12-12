@@ -120,6 +120,7 @@ export interface ChartImage {
 }
 export interface Overlay extends ChartImage {
   retrieved?: number;
+  vectors?: Overlay['windFlow'];
   windFlow?: { layer: Layer; grid: Grid; isLand?: (point: Point) => boolean };
   pointReading?: string;
   forecastCellDegrees?: [number, number];

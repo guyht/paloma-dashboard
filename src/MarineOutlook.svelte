@@ -11,12 +11,14 @@
   } from './weather';
   import type { Point } from './traffic';
   let {
+    field,
     source,
     point,
     timelineReference,
     instant,
     onhour,
   }: {
+    field: Field;
     source: Manifest;
     point: Point;
     timelineReference: number;
@@ -34,14 +36,69 @@
       from: pointDirection(l, grid, point, field),
     };
   }
+  type Metric = [Field, string, number];
+  function displayFor(field: Field): { direction: Field; rows: Metric[] } {
+    if (field.startsWith('swell'))
+      return {
+        direction: 'swellDirection',
+        rows: [
+          ['swell', 'Swell m', 1],
+          ['swellPeriod', 'Period s', 1],
+          ['wave', 'Sea m', 1],
+        ],
+      };
+    if (field.startsWith('wave'))
+      return {
+        direction: 'waveDirection',
+        rows: [
+          ['wave', 'Sea m', 1],
+          ['wavePeriod', 'Period s', 1],
+          ['swell', 'Swell m', 1],
+        ],
+      };
+    if (field === 'current' || field === 'sst')
+      return {
+        direction: 'current',
+        rows: [
+          ['current', 'Flow kn', 1],
+          ['sst', 'Sea °C', 1],
+          ['wave', 'Sea m', 1],
+        ],
+      };
+    if (field === 'precip' || field === 'pressure')
+      return {
+        direction: 'wind',
+        rows: [
+          ['precip', 'mm/h', 1],
+          ['gust', 'Gust kn', 0],
+          ['pressure', 'hPa', 0],
+        ],
+      };
+    return {
+      direction: 'wind',
+      rows: [
+        ['wind', 'Wind kn', 0],
+        ['gust', 'Gust kn', 0],
+        ['wave', 'Sea m', 1],
+      ],
+    };
+  }
+  const display = $derived(displayFor(field));
   const outlook = $derived(
     [0, 3, 6, 12, 24].map((h) => {
-      const t = timelineReference + h * 3600000;
+      const time = timelineReference + h * 3600000;
+      const vector = reading(display.direction, time);
+      const angle =
+        display.direction === 'wind' || display.direction === 'current'
+          ? vector?.from
+          : vector?.speed;
       return {
         h,
-        wind: reading('wind', t),
-        gust: reading('gust', t)?.speed,
-        wave: reading('wave', t)?.speed,
+        angle,
+        values: display.rows.map(
+          ([key, , precision]) =>
+            reading(key, time)?.speed?.toFixed(precision) ?? '—',
+        ),
       };
     }),
   );
@@ -49,9 +106,10 @@
 
 <div class="outlook" role="group" aria-label="Sailing outlook">
   <div>
-    <b>Forecast</b><span>From</span><span>Wind kn</span><span>
-      Gust kn
-    </span><span>Sea m</span>
+    <b>Forecast</b><span>
+      {display.direction === 'current' ? 'Toward' : 'From'}
+    </span>
+    {#each display.rows as [, name]}<span>{name}</span>{/each}
   </div>
   {#each outlook as row}
     <button
@@ -63,17 +121,15 @@
       onclick={() => onhour(row.h)}
     >
       <b>{row.h ? '+' + row.h + 'h' : 'Now'}</b>
-      <span
-        title={row.wind?.from != null ? row.wind.from + '° true' : undefined}
-      >
-        {#if row.wind?.from != null}<ArrowUp
+      <span title={row.angle != null ? row.angle + '° true' : undefined}>
+        {#if row.angle != null}<ArrowUp
             size={17}
-            style={'transform:rotate(' + row.wind.from + 'deg)'}
+            style={'transform:rotate(' + row.angle + 'deg)'}
           />{:else}—{/if}
       </span>
-      <strong>{row.wind?.speed?.toFixed(0) ?? '—'}</strong>
-      <strong class="gust">{row.gust?.toFixed(0) ?? '—'}</strong>
-      <span>{row.wave?.toFixed(1) ?? '—'}</span>
+      {#each row.values as value, i}
+        <strong class:gust={display.rows[i][0] === 'gust'}>{value}</strong>
+      {/each}
     </button>
   {/each}
 </div>

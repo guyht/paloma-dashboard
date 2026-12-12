@@ -29,6 +29,8 @@ test('observations reject expired scans and distant reports', () => {
 
 test('sailing outlook works without Signal K weather and toggles observed radar', async ({
   page,
+  hasTouch,
+  browserName,
 }, info) => {
   const headers = { 'access-control-allow-origin': '*' };
   let requests = 0;
@@ -122,8 +124,8 @@ test('sailing outlook works without Signal K weather and toggles observed radar'
   await expect(page.getByText('Boat feed')).toHaveCount(0);
   const panel = page.getByRole('complementary', { name: 'Weather forecast' });
   await expect(
-    panel.getByRole('button', { name: 'Forecast now' }),
-  ).toContainText('15 19 1.4');
+    panel.getByRole('button', { name: 'Forecast now' }).locator('strong'),
+  ).toHaveText(['15', '19', '1.4']);
   await expect(panel).toContainText('Wind from 330° true');
   await expect(page.getByLabel('Weather field legend')).toBeVisible();
   await captureChart(page, 'sailing-weather-' + info.project.name);
@@ -131,8 +133,11 @@ test('sailing outlook works without Signal K weather and toggles observed radar'
   await expect(panel.getByLabel('Viewing time')).toHaveValue('6');
   await click('Current');
   await expect(panel).toContainText('Current toward 90° true');
+  await expect(panel.getByLabel('Sailing outlook')).toContainText('Flow kn');
+  await expect(page.locator('canvas.weather-arrows')).toBeVisible();
   await expect(panel).toContainText('1.0 kn');
   await click('Swell');
+  await expect(panel.getByLabel('Sailing outlook')).toContainText('Period s');
   await expect(panel).toContainText(/Swell period · 8(.0)? s/);
   expect(requests).toBe(2);
   const tile = page.waitForRequest('**/v2/radar/abc/**');
@@ -147,6 +152,27 @@ test('sailing outlook works without Signal K weather and toggles observed radar'
     const left = box.x + 6,
       right = box.x + box.width - 6,
       y = box.y + box.height / 2;
+    if (hasTouch && browserName === 'chromium') {
+      const client = await page.context().newCDPSession(page);
+      const start = reverse ? right : left;
+      const end = reverse ? left : right;
+      await client.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{ x: start, y }],
+      });
+      for (let step = 1; step <= 10; step++) {
+        await client.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [{ x: start + ((end - start) * step) / 10, y }],
+        });
+      }
+      await client.send('Input.dispatchTouchEvent', {
+        type: 'touchEnd',
+        touchPoints: [],
+      });
+      await client.detach();
+      return;
+    }
     await page.mouse.move(reverse ? right : left, y);
     await page.mouse.down();
     await page.mouse.move(reverse ? left : right, y, { steps: 12 });

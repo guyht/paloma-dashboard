@@ -236,7 +236,7 @@
   let notice = $state('');
   const area = $derived(session.viewport && forecastArea(session.viewport));
   const areaId = $derived(area && [area.step,...area.centre].join('/'));
-  let localSource = $state('');
+  const localSource = $derived(session.localWeatherSource);
   let requested = '';
   async function refreshFeed(force=false) {
     if (savedPack || refreshingFeed || (online && !area)) return;
@@ -250,7 +250,7 @@
         next=await publicForecast(area,signal,force);
       } else {
         next=await loadManifest(AbortSignal.any([signal,AbortSignal.timeout(5000)]));
-        if (!signal.aborted) localSource=next.source;
+        if (!signal.aborted) session.localWeatherSource=next.source;
       }
       if (signal.aborted) return;
       feedUnavailable = false;
@@ -366,7 +366,7 @@
     return () => controller.abort();
   });
   const image = $derived(
-    layer && grid ? fieldImage(layer, grid, field, display.arrows, field === 'radar' ? undefined : coast) : null,
+    layer && grid ? fieldImage(layer, grid, field, display.arrows && !layer.retrieved, field === 'radar' ? undefined : coast) : null,
   );
   $effect(() => {
     onoverlay(
@@ -376,6 +376,8 @@
             pointReading: onresetpoint && pickedReading
               ? pickedReading + (stale ? ' · Stale' : '') : undefined,
             forecastCellDegrees: field === 'radar' ? undefined : forecastCellDegrees(layer),
+            vectors: layer.retrieved && display.arrows && grid?.north && display.fieldOpacity > 0
+              ? {layer,grid,isLand:coast?.mask(layer.bounds).contains} : undefined,
             windFlow: display.windFlow && field === 'wind' && grid?.north && !stale && display.fieldOpacity > 0
               ? { layer, grid, isLand: coast?.mask(layer.bounds).contains } : undefined,
             field,
@@ -428,7 +430,7 @@
     </p>{/if}
 {/if}
   {#if layer.retrieved && !report && point && !savedPack && liveManifest && cellAt(layer,point)!==null}
-    <MarineOutlook source={liveManifest} {point} {timelineReference} {onhour} {instant}/>
+    <MarineOutlook {field} source={liveManifest} {point} {timelineReference} {onhour} {instant}/>
   {/if}
 {/if}
 

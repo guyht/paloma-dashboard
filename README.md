@@ -4,7 +4,7 @@ A standalone Svelte 5 and TypeScript client for Signal K. It plots the current v
 
 ## Sailing weather
 
-Choose **Weather → Open-Meteo** with a GPS fix or tap the chart to select an area. The first choice stays with the current session, including passage review. **Boat feed** keeps using the existing manifest. Public forecasts send a rounded grid, without the vessel identifier or track. Chart tiles reveal the area viewed to their provider. Use the free services for personal, non-commercial sailing within their terms.
+Open **Weather** and tap a chart position. Without a configured local forecast, Helm uses Open-Meteo automatically. The optional local source is a separate weather/manifest.json service hosted with Helm. It can supply custom, offline or high-resolution products. Signal K instrument readings remain available independently. To switch from a configured local forecast to public data, open **Forecast source**. The choice lasts for this session, including passage review. Public forecasts send a rounded grid without the vessel identifier or track. Chart tiles reveal the viewed area to their provider. Use the free services for personal, non-commercial sailing within their terms.
 
 | Question | Source and use | Limits |
 | --- | --- | --- |
@@ -14,7 +14,9 @@ Choose **Weather → Open-Meteo** with a GPS fix or tap the chart to select an a
 | Is convection active? | [NOAA GOES-19 GLM](https://www.star.nesdis.noaa.gov/GOES/sector_band.php?sat=G19&sector=cam&band=EXTENT3&length=12) Central America or Caribbean. Tap the image to enlarge. | Regional flash density up to an hour old, unsuitable for strike proximity alerts. Keep the boat’s dedicated strike feed if available. |
 | What’s actually being measured? | **Stations** shows fresh Signal K true wind and the closest three [NOAA NDBC](https://www.ndbc.noaa.gov/data/latest_obs/) reports within 500 nm from the past two hours. | Compare distance and UTC time first. Near Colón the closest reporting buoy in the sample was over 300 nm away. Conditions there can differ substantially. |
 
-Each forecast download samples 7 × 7 locations at 0.25° spacing over 1.5° × 1.5°, with up to 72 hours at hourly intervals. Select **Extended forecast** for times beyond 48 hours. Scrubbing costs no additional requests. Use **Load here** after picking a point beyond the grid. Passage review centres a grid on the route. Legs outside it have no estimate. Forecasts cannot resolve local shelter or squalls.
+The grid follows the chart after a pan or zoom settles. Each download samples 7 × 7 locations with spacing from 0.25° to 28° and up to 72 hours of hourly forecasts. The grid label shows sampling distance, not the model's native resolution. Scrubbing uses downloaded frames. The last six regions stay in memory. To respect public provider limits the client allows five regional downloads per minute and automatically retries on the next refresh. Passage review sizes its grid around the route. A wide area will have less detail. Forecasts cannot resolve local shelter or squalls.
+
+Select **Radar** to replace the timeline with observed scans. Drag in either direction, use the step buttons, play the loop, or tap **Latest**. **Forecast** restores the forecast timeline. The small-screen map omits repeated timestamps to keep the vessel visible.
 
 The last area is cached in IndexedDB. Refresh is due after three hours, or 15 minutes for incomplete data. After a failed download the same area can be reused for up to 24 hours, dimmed after six hours. Avoid repeated manual refreshes. Each batch counts multiple locations against the [free API limits](https://open-meteo.com/en/terms). [Data attribution and CC BY 4.0](https://open-meteo.com/en/licence). The app converts units and directions, samples the grid and renders its own overlays.
 
@@ -137,7 +139,7 @@ Weather and History share a time axis from 24 hours ago to 48 hours ahead. The s
 
 In Weather, tap the timeline or drag quickly to select a three-hour interval. Drag slowly or use the arrow keys to select individual hours. The −6 h, +6 h and +24 h buttons step relative to the selected time.
 
-When the selected wind or gust feed runs past 48 hours, **Extended forecast** expands the future end of the timeline up to seven days. After 48 hours, quick scrubbing and playback step six hours at a time. The chart marks the provider’s actual frame time. Choosing a field with a shorter horizon returns to the 48-hour view.
+The timeline shows the available wind forecast automatically up to seven days. The right edge indicates the last selectable hour.
 
 Move the timeline into the past and enable **Show archived forecast** to replay the selected model field. The chart and legend use a frame previously cached by this browser. The panel shows its source, run time and valid time. When a recorded vessel position is available, it also shows the forecast value at that fix. The browser reports a gap if it has no matching frame.
 

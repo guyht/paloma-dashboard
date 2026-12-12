@@ -381,8 +381,7 @@
       image && layer
         ? {
             ...image,
-            pointReading: onresetpoint && pickedReading
-              ? pickedReading + (stale ? ' · Stale' : '') : undefined,
+            picker: grid ? { layer, grid } : undefined,
             forecastCellDegrees: field === 'radar' ? undefined : forecastCellDegrees(layer),
             vectors: layer.retrieved && display.arrows && arrowGrid && display.fieldOpacity > 0
               ? {layer,grid:arrowGrid,isLand:coast?.mask(layer.bounds).contains} : undefined,

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import WeatherPicker from './WeatherPicker.svelte';
   import ContactCard from './ContactCard.svelte';
   import RoutePins from './RoutePins.svelte';
   import ChartHandles from './ChartHandles.svelte';
@@ -12,7 +13,7 @@
   import {
     Map,
     Marker,
-    Popup,
+
     setWorkerUrl,
     LngLatBounds,
     NavigationControl,
@@ -133,7 +134,7 @@
     showObservations: boolean;
     oncoast: (coast: WeatherCoast) => void;
     weatherPoint?: Point;
-    onpick: (p: Point) => void;
+    onpick: (p?: Point) => void;
     editor: RouteEditor;
     course: Course | null;
     satellite?: SatelliteImage;
@@ -1186,28 +1187,6 @@
     return () => pins.forEach(pin => pin.remove());
   });
   $effect(() => {
-    if (!map || !weatherPoint) return;
-    const element = document.createElement('div');
-    element.className = 'weather-point';
-    element.setAttribute('role', 'img');
-    element.setAttribute('aria-label', 'Picked weather point');
-    const pin = new Marker({ element }).setLngLat(weatherPoint).addTo(map);
-    return () => pin.remove();
-  });
-  $effect(() => {
-    const reading = overlay?.pointReading;
-    if (!map || !weatherPoint || !reading) return;
-    const popup = new Popup({
-      className: 'weather-point-reading',
-      closeButton: false,
-      closeOnClick: false,
-      focusAfterOpen: false,
-      offset: 15,
-    }).setLngLat(weatherPoint).setText(reading).addTo(map);
-    popup.getElement().setAttribute('aria-hidden', 'true');
-    return () => popup.remove();
-  });
-  $effect(() => {
     if (!map || !coastReady || !mark) return;
     const element = document.createElement('div');
     element.className = 'saved-mark';
@@ -1521,6 +1500,9 @@
     </div>
   </div>
   <div class="canvas" bind:this={host}></div>
+  {#if map && weatherPoint && !session.measuring}
+    <WeatherPicker {map} point={weatherPoint} {overlay} {onpick}/>
+  {/if}
   {#if canInspect && contact}
     <ContactCard {contact} close={() => inspected=undefined}
       inspect={() => { if (inspected) onselect(inspected); inspected=undefined; }}/>

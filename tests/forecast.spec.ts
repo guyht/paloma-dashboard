@@ -26,7 +26,7 @@ test('inspect a forecast field, scrub time and return to now', async ({
   const callout = page.locator('.weather-point-reading');
   await expect(callout).toBeVisible();
   await expect(callout).toHaveText((await panel.locator('strong').textContent())!.trim());
-  await expect.poll(() => callout.locator('.maplibregl-popup-content').evaluate((node: HTMLElement) => {
+  await expect.poll(() => callout.evaluate((node: HTMLElement) => {
     const { x, y, width, height } = node.getBoundingClientRect();
     node.style.pointerEvents = 'auto';
     const top = document.elementFromPoint(x + width / 2, y + height / 2);

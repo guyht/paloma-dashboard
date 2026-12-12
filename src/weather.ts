@@ -122,7 +122,7 @@ export interface Overlay extends ChartImage {
   retrieved?: number;
   vectors?: Overlay['windFlow'];
   windFlow?: { layer: Layer; grid: Grid; isLand?: (point: Point) => boolean };
-  pointReading?: string;
+  picker?: { layer: Layer; grid: Grid };
   forecastCellDegrees?: [number, number];
   archivedSource?: string;
   cached?: boolean;

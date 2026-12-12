@@ -218,6 +218,11 @@
     routing = false;
   }
   function routeKey(event: KeyboardEvent) {
+    if (page === 'Weather' && event.key === 'Escape' && !menu && !session.measuring &&
+        !document.querySelector('dialog[open]') && !event.defaultPrevented) {
+      picked = undefined;
+      return;
+    }
     if (
       !routing ||
       event.defaultPrevented ||

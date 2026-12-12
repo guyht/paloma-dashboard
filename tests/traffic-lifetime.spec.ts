@@ -49,6 +49,12 @@ test('move aged reports into the lost list and recover when a new fix arrives', 
   const marker = page.getByRole('button', { name: 'Inspect Harbour pilot' });
   await expect(marker).toHaveAttribute('data-motion', 'Stale fix');
   await expect(marker).toHaveAttribute('data-fix-age', '4m');
+  const badge = marker.locator('.fix-age');
+  await expect(badge).toHaveText('4m');
+  const box = (await badge.boundingBox())!;
+  expect(box.height).toBeLessThan(24);
+  expect(box.y).toBeGreaterThan((await marker.boundingBox())!.y + 20);
+  await captureChart(page, 'stale-ais-' + info.project.name);
   await page.locator('.traffic-toggle').click();
   const panel = page.getByRole('complementary', { name: 'AIS traffic' });
   const active = panel.getByRole('group', { name: 'Reported contacts' });

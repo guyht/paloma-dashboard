@@ -1201,6 +1201,9 @@
       if (!marker) {
         const button = document.createElement('button');
         button.className = 'traffic-marker';
+        const age = document.createElement('span');
+        age.className = 'fix-age';
+        button.append(age);
         button.title = 'Inspect AIS target';
         enableInspection(button, target.id);
         marker = new Marker({ element: button, rotationAlignment: 'map' });
@@ -1224,6 +1227,7 @@
       if (motion === 'Stale fix')
         element.dataset.fixAge = Math.max(0, Math.floor((now - target.time) / 60_000)) + 'm';
       else delete element.dataset.fixAge;
+      element.firstElementChild!.textContent = element.dataset.fixAge ?? '';
       marker
         .setLngLat(target.position)
         .setRotation(

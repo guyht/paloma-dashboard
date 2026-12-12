@@ -38,6 +38,7 @@
     fresh: (path: string) => boolean;
   } = $props();
   const windSpeed = 'environment.wind.speedTrue';
+  const trueDirection = $derived(fresh(windDirectionPath) ? formatReading(samples[windDirectionPath]?.value,'°T') : '—');
   const trueSpeed = $derived(fresh(windSpeed) ? formatReading(samples[windSpeed]?.value,'kn') : '—');
   let sensorsOpen = $state(false);
   const destination = $derived(course?.next);
@@ -149,6 +150,9 @@
               : !samples[path] ? 'Awaiting source' : fresh(path) ? 'Unavailable' : 'Stale'}
             <article class:direction={path === windDirectionPath} data-path={path} class:secondary-reading={group.title === 'Climate' ||
               path === windDirectionPath || path === apparentAnglePath || path.startsWith('electrical.solar.') || path === houseChargePath || path === 'navigation.headingTrue' || path === 'environment.water.waves.significantHeight'}>
+              {#if path === windSpeed && trueDirection !== '—'}
+                <div class="mobile-rose"><WindRose direction={trueDirection} speed={trueSpeed}/></div>
+              {/if}
               <h3>{name}</h3>
               <div class="reading"><b>{reading}</b><small>{path === apparentAnglePath ? '' : unit}</small></div>
               {#if path === windDirectionPath && reading !== '—'}
@@ -179,6 +183,7 @@
 <style>
   .reading-source summary { display: list-item; cursor: pointer; }
   .source-name { overflow-wrap: anywhere; font-size: .75rem; }
+  .mobile-rose {display:none}
   .rose {width:min(100%, 105px)}
   @media (min-width:851px), (orientation:landscape) {
     aside {padding:8px}
@@ -187,7 +192,8 @@
     .group-values {display:grid; grid-template-columns:repeat(3,minmax(0,1fr));margin:0;gap:6px}
     .group-values:has(article:nth-child(2):last-child) {grid-template-columns:1fr 1fr}
     .wind {position:relative}
-    .wind .group-values {grid-template-columns:1fr 1fr; padding-left:41%; gap:10px 4px}
+    article {min-width:0}
+    .wind .group-values {grid-template-columns:repeat(2,minmax(0,1fr)); padding-left:41%; gap:10px 4px}
     .rose {position:absolute; left:1%; top:50%; transform:translateY(-50%);width:39%;max-width:148px}
     .reading {margin:4px 0 2px;gap:2px}
     .reading b {font-size:clamp(16px,1.6vw,24px);letter-spacing:-.06em}
@@ -198,6 +204,8 @@
     .readings {gap:6px}
   }
   @media (max-width:850px) and (orientation:portrait) {
+    .mobile-rose {display:block;width:min(100%,86px);margin:auto;color:#c3f9ef}
+    article:has(.mobile-rose) :is(.reading,.source,h3,.reading-source), article:has(.mobile-rose) :global(.instrument-trend) {display:none}
     .rose {color:#c3f9ef}
     .direction:has(.rose) h3,.direction:has(.rose) .source {display:none}
     .direction:has(.rose) .reading {margin:0;justify-content:center}

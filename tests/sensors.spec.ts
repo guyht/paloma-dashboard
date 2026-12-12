@@ -70,6 +70,8 @@ test('read climate sensors in Celsius and percent', async ({ page, request }, in
   } else {
     await expect(pages).toBeHidden();
   }
+  const instruments = page.getByRole('complementary',{name:'Instruments'});
+  expect(await instruments.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
   await climate.getByText('Humidity', { exact: true }).scrollIntoViewIfNeeded();
   await captureChart(page, 'climate-' + info.project.name);
   if (portraitStrip) {

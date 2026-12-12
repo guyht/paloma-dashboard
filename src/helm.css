@@ -1419,6 +1419,10 @@ footer .quick-link, footer .quick-icon { display: none; }
   footer .quick-pages {gap:2px}
 }
 .routing {position:relative}
+.routing.expanded:has(.plan-panel.compact) {
+  grid-template-rows: minmax(0,1fr) auto;
+}
+.routing.expanded .panel-slot:has(.plan-panel.compact) {display: contents}
 .routing.expanded .panel-slot {display:grid;position:absolute;bottom:10px;left:10px;max-width:calc(100% - 84px);width:325px;grid-template-rows:minmax(0,1fr);max-height:40%;border-radius:12px;box-shadow:0 4px 24px #08151c44;overflow:hidden;z-index:3}
 .routing.expanded .panel-slot aside {max-height:100%;overflow:auto}
 

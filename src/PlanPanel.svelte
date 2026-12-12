@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { ChartSession } from './chart-session.svelte';
   import { currentCourseState } from './course';
-  import { GripVertical } from '@lucide/svelte';
+  import { GripVertical, Maximize, Redo2, Undo2 } from '@lucide/svelte';
   import type { Point } from './traffic';
   import { formatLeg } from './navigation';
   import { exportRoute } from './gpx';
@@ -21,6 +21,7 @@
   } from './routes.svelte';
   let {
     session,
+    compact,
     activeRoute,
     editor,
     speed = $bindable(),
@@ -30,6 +31,7 @@
     onsnapmarks,
   }: {
     session: ChartSession;
+    compact: boolean;
     activeRoute?: string;
     editor: RouteEditor;
     speed: number;
@@ -98,7 +100,7 @@
   ));
   $effect(() => {
     session.routeSearch =
-      browsing || (!creating && !editor.points.length && !editor.dirty)
+      (browsing && !compact) || (!creating && !editor.points.length && !editor.dirty)
         ? choices
         : [];
     return () => {
@@ -236,13 +238,60 @@
   }
 </script>
 
-<aside class="plan-panel" aria-label="Route editor">
+{#snippet actions()}
+    <div class="plan-actions">
+      {#if compact}
+        <button disabled={!editor.points.length} aria-label="Fit route" title="Fit route" onclick={onfit}>
+          <Maximize size={18} />
+        </button>
+      {/if}
+      <button aria-label="Undo" title="Undo" disabled={!editor.history.length} onclick={() => editor.undo()}>
+        {#if compact}<Undo2 size={18}/>{:else}Undo{/if}
+      </button>
+      <button aria-label="Redo" title="Redo" disabled={!editor.future.length} onclick={() => editor.redo()}>
+        {#if compact}<Redo2 size={18}/>{:else}Redo{/if}
+      </button>
+      {#if !compact || (!isActive && (!editor.id || editor.dirty))}
+      <button aria-label="Save route"
+        disabled={isActive || editor.points.length < 2 || !editor.name.trim()}
+        onclick={() => save()}
+      >
+        {compact ? 'Save' : 'Save route'}
+      </button>
+      {/if}
+      {#if editor.points.length >= 2 && !isActive && (!editor.id || editor.dirty)}
+        <button
+          class="primary"
+          disabled={!editor.name.trim()}
+          onclick={() => save(false, true)}
+        >
+          Save &amp; go
+        </button>
+      {/if}
+      {#if editor.id && !editor.dirty}<button
+          class="primary"
+          onclick={() => onreview(editor.id)}
+        >
+          Review passage
+        </button>{/if}
+      {#if editor.id && ((!compact && editor.dirty) || isActive)}<button
+          disabled={editor.points.length < 2 || !editor.name.trim()}
+          onclick={() => save(true)}
+        >
+          Save copy
+        </button>{/if}
+    </div>
+{/snippet}
+
+<aside class="plan-panel" class:compact aria-label="Route editor">
+  {#if !compact}
   <div class="plan-actions title">
     <h1 data-editor-id={editor.id}>Route planner</h1>
     <button disabled={editor.busy} title="Back to chart · Esc" onclick={onexit}>
       Done
     </button>
   </div>
+  {/if}
   {#each collections as collection}
     {#if catalogueErrors[collection]}
       <p role="status">
@@ -266,6 +315,25 @@
     </div>
   </dialog>
   <fieldset disabled={editor.busy || waypointBusy || !!pending}>
+    {#if compact}
+      <div class="route-bar">
+        <div class="route-info">
+          <input aria-label="Route name" placeholder="Route name" bind:value={editor.name} />
+          {#if editor.operation !== 'append'}
+            <button onclick={() => (editor.operation = 'append')}>Cancel placement</button>
+          {:else}
+            <span>{editor.points.length ? length.toFixed(2) + ' nm' : 'Tap to start'}</span>
+          {/if}
+          <button onclick={onexit}>Done</button>
+        </div>
+        {@render actions()}
+      </div>
+      <span role="status">{editor.operation === 'move'
+        ? 'Tap to move WP ' + (editor.selected + 1)
+        : editor.operation === 'insert'
+          ? 'Tap to insert after WP ' + (editor.selected + 1)
+          : message}</span>
+    {:else}
     <div class="plan-actions">
       <button aria-expanded={browsing} onclick={() => (browsing = !browsing)}>
         {browsing ? 'Close search' : 'Find route'}
@@ -317,41 +385,7 @@
     {#if isActive}<small>
         Following this route. Save changes as a copy.
       </small>{/if}
-    <div class="plan-actions">
-      <button disabled={!editor.history.length} onclick={() => editor.undo()}>
-        Undo
-      </button>
-      <button disabled={!editor.future.length} onclick={() => editor.redo()}>
-        Redo
-      </button>
-      <button
-        disabled={isActive || editor.points.length < 2 || !editor.name.trim()}
-        onclick={() => save()}
-      >
-        Save route
-      </button>
-      {#if editor.points.length >= 2 && !isActive && (!editor.id || editor.dirty)}
-        <button
-          class="primary"
-          disabled={!editor.name.trim()}
-          onclick={() => save(false, true)}
-        >
-          Save &amp; go
-        </button>
-      {/if}
-      {#if editor.id && !editor.dirty}<button
-          class="primary"
-          onclick={() => onreview(editor.id)}
-        >
-          Review passage
-        </button>{/if}
-      {#if editor.id && (editor.dirty || isActive)}<button
-          disabled={editor.points.length < 2 || !editor.name.trim()}
-          onclick={() => save(true)}
-        >
-          Save copy
-        </button>{/if}
-    </div>
+    {@render actions()}
     <span role="status">{message}</span>
     {#if length > 0}
       <div class="leg-strip" role="img" aria-label="Route legs by distance">
@@ -556,10 +590,49 @@
         Discard edits
       </button>
     </div>
+    {/if}
   </fieldset>
 </aside>
 
 <style>
+  .compact {
+    padding: 6px 10px;
+    background: #14252b;
+    color: white;
+    border: 0;
+    border-top: 1px solid #51646a;
+    max-height: 40dvh;
+  }
+  .route-bar, .route-info {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    gap: 6px;
+  }
+  .route-info { flex: 1 }
+  .route-info input { font: 600 16px var(--font-ui); height: 44px; max-width: 24rem }
+  .route-info span { font: 600 13px var(--font-mono); color: #9ee6d8; white-space: nowrap }
+  .route-bar button {
+    display: grid;
+    place-items: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 9px;
+    background: #203940;
+    color: white;
+    border: 1px solid #526e76;
+    border-radius: 7px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .route-bar .plan-actions { flex-wrap: wrap }
+  .route-bar .plan-actions button.primary { background:#96e7d8; color:#10262d }
+  .compact span[role=status]:not(:empty) { display:block; padding:4px; font-size:13px; color:#fbd093 }
+  @media(max-width: 760px) {
+    .route-bar {display:grid; grid-template-columns:minmax(0,1fr)}
+    .route-bar .plan-actions button { padding-inline: 5px }
+  }
+
   .title {
     position: sticky;
     top: -12px;

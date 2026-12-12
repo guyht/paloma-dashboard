@@ -10,6 +10,7 @@
     points,
     marks = [],
     route = false,
+    selected = -1,
     onpreview,
     oncommit,
     onselect,
@@ -19,6 +20,7 @@
     points: Point[];
     marks?: Point[];
     route?: boolean;
+    selected?: number;
     onpreview: (points?: Point[]) => void;
     oncommit: (points: Point[], index: number) => void;
     onaction?: (action: 'move' | 'insert' | 'delete', index: number) => void;
@@ -107,6 +109,13 @@
     initial: Point[];
   }>();
   let proposed = $state.raw<Point[]>();
+  const moving = $derived(proposed && drag ? drag.index : -1);
+  const original = $derived.by(() => {
+    void version;
+    if (!route || !drag || !proposed) return [];
+    const { index, insert, initial } = drag;
+    return initial.slice(Math.max(index - 1, 0), index + (insert ? 1 : 2)).map(project);
+  });
   // Open menus on click, after touch release. Otherwise the same tap can
   // activate whichever dialog action appears underneath the finger.
   let suppressClick = false;
@@ -221,9 +230,17 @@
   </dialog>
 {/if}
 <div class="handles" class:route>
+  {#if original.length}
+    <svg class="original" width="100%" height="100%" aria-hidden="true">
+      <polyline points={original.map(p => p.x + ',' + p.y).join(' ')}
+        fill="none" stroke="#6b2846" stroke-width="2" stroke-dasharray="6 5"/>
+    </svg>
+  {/if}
   {#each coords as xy, i}
     <button
       class="pin"
+      class:chosen={route && (moving >= 0 ? moving : selected) === i}
+      aria-pressed={route ? (moving >= 0 ? moving : selected) === i : undefined}
       aria-label={route
         ? 'Route point ' + (i + 1)
         : 'Measurement ' + (i ? 'B' : 'A')}
@@ -253,6 +270,7 @@
       {#if (span > 84 && !crowded.has(i)) || (drag?.insert && drag.index === i)}
         <button
           class="mid"
+          class:dragging={moving >= 0}
           aria-label={'Insert on leg ' + i}
           style:left={(xy.x + a.x) / 2 + 'px'}
           style:top={(xy.y + a.y) / 2 + 'px'}
@@ -269,6 +287,7 @@
       {/if}
       {#if span > 72 && !crowded.has(i)}
         <span
+          class:affected={moving >= 0 && (i === moving || i === moving + 1)}
           style:left={(xy.x + a.x) / 2 + 'px'}
           style:top={(xy.y + a.y) / 2 - 32 + 'px'}
         >
@@ -356,6 +375,12 @@
     padding: 0;
     box-sizing: border-box;
   }
+  .chosen {
+    box-shadow: 0 0 0 2px #a22959, inset 0 0 0 6px #a2295920;
+    z-index: 1;
+  }
+  .dragging {opacity: 0}
+  span.affected {color: white; background: #92254d}
   button.pin,
   button.mid {
     background-repeat: no-repeat;

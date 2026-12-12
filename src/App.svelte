@@ -769,7 +769,8 @@
       {:else if routing}<PlanPanel
           onexit={leaveRoute}
           bind:this={planPanel}
-          onreview={id => (reviewRoute = id)}
+          compact={expanded}
+          onreview={id => { expanded = false; reviewRoute = id; }}
           {session} activeRoute={course?.id}
           {editor}
           onsnapmarks={(marks) => snapMarks = marks}

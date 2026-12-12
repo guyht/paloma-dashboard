@@ -1124,7 +1124,7 @@
       ?.setData({ type: 'FeatureCollection', features });
   });
   $effect(() => {
-    if (!map || !coastReady || !planning || !showWaypoints) return;
+    if (!map || !coastReady || !planning || !showWaypoints || session.routePreview || session.measuring) return;
     const index = editor.selected;
     const point = editor.points[index];
     if (!point) return;
@@ -1143,7 +1143,7 @@
       parts.push(formatLeg(incoming));
     }
     label.textContent = parts.join(' · ');
-    const pin = new Marker({ element: label, anchor: 'bottom', offset: [0, -10] })
+    const pin = new Marker({ element: label, anchor: 'bottom', offset: [0, -22] })
       .setLngLat(point).addTo(map);
     return () => pin.remove();
   });
@@ -1664,10 +1664,7 @@
     <RoutePins {map} choices={saved} choose={onroutepick} compact />
   {/if}
   {#if map && planning && !session.measuring && !editor.busy}
-    {#if session.routeSearch.length}
-      <RoutePins {map} choices={session.routeSearch} choose={onroutepick}/>
-    {/if}
-    <ChartHandles {map} route points={session.routePreview ?? editor.points} marks={snapMarks.map(m=>m.position)}
+    <ChartHandles {map} route selected={editor.selected} points={session.routePreview ?? editor.points} marks={snapMarks.map(m=>m.position)}
       onpreview={pts=>session.routePreview=pts}
       oncommit={(pts,i)=>{editor.replace(pts);editor.selected=i;editor.operation='append'}}
       onaction={(action,i)=>{
@@ -1675,6 +1672,9 @@
         else {editor.selected=i;editor.operation=action}
       }}
       onselect={i=>{editor.selected=i;editor.operation='append'}}/>
+    {#if session.routeSearch.length}
+      <RoutePins {map} choices={session.routeSearch} choose={onroutepick}/>
+    {/if}
   {/if}
   {#if map && session.measuring && measuringPoints.length === 2}
     <ChartHandles {map} points={measuringPoints} marks={[...snapMarks.map(m=>m.position),...(course?.points??[])]}

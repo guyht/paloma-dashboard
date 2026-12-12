@@ -404,6 +404,14 @@
     .rose {
       color: #c3f9ef;
     }
+    .sensors-open .direction {
+      grid-column: span 2;
+    }
+    .sensors-open .direction:has(.rose) {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      align-items: center;
+    }
     .direction:has(.rose) h3,
     .direction:has(.rose) .source {
       display: none;

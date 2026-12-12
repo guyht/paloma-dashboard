@@ -159,6 +159,7 @@
   }
   @media (max-width: 850px) and (orientation: portrait) {
     .wind-history {
+      order: -1;
       background: #142328;
       padding: 6px 10px;
       margin: 0;

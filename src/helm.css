@@ -1427,3 +1427,15 @@ footer .quick-link, footer .quick-icon { display: none; }
   .timed:not(.expanded) .time-axis {grid-row:3}
   .timed .time-inspector {grid-column:1;grid-row:2;max-height:min(28dvh, 240px)}
 }
+
+.weather-legend select {
+  pointer-events: auto;
+  width: 100%;
+  min-height: 44px;
+  color: white;
+  background: #20393f;
+  border: 1px solid #538482;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}

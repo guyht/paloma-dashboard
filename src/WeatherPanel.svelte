@@ -146,6 +146,9 @@
   export function lightningLayer() {
     return manifest?.lightning;
   }
+  export function availableFields(): Field[] {
+    return savedPack ? [] : fieldGroups.flatMap(group => [...group.options]).filter(key => manifest?.layers[key]);
+  }
   export function activeField() {
     return field;
   }
@@ -332,7 +335,7 @@
       {field === 'radar' ? 'Cached radar feed' : 'Cached forecast'}
     </p>{/if}
   <label>
-    Weather field<select
+    Weather field<select disabled={!!savedPack}
       value={field}
       onchange={(e) => {
         const next = e.currentTarget.value as Field;

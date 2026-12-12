@@ -720,6 +720,10 @@ test('full weather chart keeps one timeline through history and forecast', async
   const axis = page.getByLabel('Viewing time', { exact: true });
   await axis.fill('6');
   await expect(axis).toBeInViewport();
+  const layer = page.getByRole('combobox', {name: 'Map layer'});
+  await layer.selectOption('swell');
+  await expect(layer).toHaveValue('swell');
+  await expect(axis).toHaveValue('6');
   await captureChart(page, 'weather-dock-' + info.project.name);
   await axis.fill('-3');
   await expect(

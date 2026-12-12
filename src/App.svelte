@@ -498,6 +498,8 @@
         ? overlay
         : null}
       weather={page === 'Weather'}
+      availableFields={expanded && page === 'Weather' ? weatherPanel?.availableFields() : undefined}
+      onfield={(field) => weatherViews[mode] = { ...weatherViews[mode], field }}
       showObservations={page === 'Chart' || (page === 'Weather' && offset === 0)}
       oncoast={coast => (weatherCoast = coast)}
       weatherPoint={page === 'Weather' && offset >= 0 ? picked : undefined}

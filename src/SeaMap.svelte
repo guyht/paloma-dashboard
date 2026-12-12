@@ -20,7 +20,7 @@
   import { replayLines, savedTrackFeatures, speedBands, trackTime } from './track-display';
   import type { TideStation } from './tides';
   import type { RecordPoint } from './records';
-  import { fields, fieldNames, scaleLabels, fieldGradient, weatherTime, type Overlay } from './weather';
+  import { fields, fieldNames, scaleLabels, fieldGradient, weatherTime, type Field, type Overlay } from './weather';
   import type { Point } from './traffic';
   import type { SatelliteImage } from './satellite';
   import type { ChartNote } from './chart-notes.svelte';
@@ -71,6 +71,8 @@
     cursor,
     overlay,
     weather,
+    availableFields,
+    onfield,
     showObservations,
     oncoast,
     weatherPoint,
@@ -112,6 +114,8 @@
     cursor: number;
     overlay: Overlay | null;
     weather: boolean;
+    availableFields?: Field[];
+    onfield: (field: Field) => void;
     showObservations: boolean;
     oncoast: (coast: WeatherCoast) => void;
     weatherPoint?: Point;
@@ -1467,7 +1471,16 @@
   {/if}
   {#if overlay}
     <div class="field-legend weather-legend" aria-label="Weather field legend">
-      <strong>{overlay.field === 'radar' ? 'Observed radar' : fieldNames[overlay.field].toLowerCase()} · {fields[overlay.field]}</strong>
+      {#if availableFields && availableFields.length > 1}
+        <select aria-label="Map layer" value={overlay.field}
+          onchange={event => onfield(event.currentTarget.value as Field)}>
+          {#each availableFields as key}
+            <option value={key}>{key === 'radar' ? 'Observed radar' : fieldNames[key]} · {fields[key]}</option>
+          {/each}
+        </select>
+      {:else}
+        <strong>{overlay.field === 'radar' ? 'Observed radar' : fieldNames[overlay.field].toLowerCase()} · {fields[overlay.field]}</strong>
+      {/if}
       {#if overlay.archivedSource}<small>{overlay.field === 'radar' ? 'Archived radar' : 'Archived forecast'} · {overlay.archivedSource}</small>{/if}
       {#if areaForecast && overlay.forecastCellDegrees}
         <small>Area forecast · {overlay.forecastCellDegrees.map(size => Number(size.toPrecision(2))).join(' × ')}° grid</small>

@@ -153,6 +153,13 @@ export function installChartLayers(chart: Map) {
   });
   addCollection('measure');
   chart.addLayer({
+    id: 'measure-casing',
+    source: 'measure',
+    type: 'line',
+    filter: ['==', '$type', 'LineString'],
+    paint: { 'line-color': '#fff', 'line-width': 4, 'line-opacity': 0.9 },
+  });
+  chart.addLayer({
     id: 'measure-line',
     source: 'measure',
     type: 'line',

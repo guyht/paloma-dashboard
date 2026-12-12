@@ -319,6 +319,7 @@
     color: #ff9f8c;
   }
   .handles {
+    z-index: 1;
     position: absolute;
     inset: 0;
     overflow: hidden;

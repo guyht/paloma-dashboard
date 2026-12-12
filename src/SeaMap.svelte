@@ -2,6 +2,7 @@
   import WeatherPicker from './WeatherPicker.svelte';
   import ContactCard from './ContactCard.svelte';
   import RoutePins from './RoutePins.svelte';
+  import MeasureBar from './MeasureBar.svelte';
   import ChartHandles from './ChartHandles.svelte';
   import ChartActions, { type ChartAction } from './ChartActions.svelte';
   import { installChartLayers } from './chart-layers';
@@ -214,23 +215,6 @@
     }
   });
   const measuringPoints=$derived(session.preview??session.measurement);
-  function resetMeasure() {
-    session.fromBoat=false;
-    session.preview=undefined;
-    session.measurement = [];
-    session.movingEndpoint = undefined;
-  }
-  function placeEndpoint(point: Point) {
-    if(session.movingEndpoint==='start'||(!session.movingEndpoint&&session.measurement.length===2)) session.fromBoat=false;
-    if (session.movingEndpoint === 'start') session.measurement = [point, session.measurement[1]];
-    else if (session.movingEndpoint === 'end' || session.measurement.length === 1)
-      session.measurement = [session.measurement[0], point];
-    else session.measurement = [point];
-    session.movingEndpoint = undefined;
-  }
-  const measured = $derived(
-    measuringPoints.length === 2 ? leg(measuringPoints[0], measuringPoints[1]) : null,
-  );
   let coastReady = $state(false);
   let arrivalBoundaryVisible = $state(false);
   let visibleStrikes = $state(0);
@@ -606,12 +590,9 @@
         'keydown',
         (event) => {
           if (!session.measuring || onmarkpick) return;
-          if (event.key === 'Escape') {
-            session.measuring = false;
-            resetMeasure();
-          } else if (event.key === 'Enter' || event.key === ' ') {
+          if (event.key === 'Enter' || event.key === ' ') {
             const center = chart.getCenter().wrap();
-            placeEndpoint([center.lng, center.lat]);
+            session.placeEndpoint([center.lng, center.lat]);
           } else return;
           event.preventDefault();
         },
@@ -655,7 +636,7 @@
         }
         if (session.measuring) {
           const p: Point = [event.lngLat.wrap().lng, event.lngLat.lat];
-          placeEndpoint(p);
+          session.placeEndpoint(p);
           return;
         }
         if (browseTracks) {
@@ -1510,9 +1491,8 @@
   {#if oncontextaction}
     <ChartActions bind:this={actions} own={fresh ? position : undefined} append={editor.points.length > 0 && !editor.busy}
       onaction={(action, point) => {
-        resetMeasure();
-        session.measuring = action === 'Measure from here';
-        if (session.measuring) placeEndpoint(point);
+        session.resetMeasure(action === 'Measure from here');
+        if (session.measuring) session.placeEndpoint(point);
         else oncontextaction?.(action, point);
       }}/>
   {/if}
@@ -1525,6 +1505,9 @@
   >
     {#if fresh}<Navigation2 size={32} fill="currentColor" />{:else}<Crosshair size={28} />{/if}
   </div>
+  {#if session.measuring && !secondary}
+    <MeasureBar {session} {fresh} {speed} />
+  {:else}
   <div class="map-caption" class:weather class:planning class:comparison class:switchable={!!oncontextaction && !comparison && !chooser}>
     <button disabled={comparison}
       class="chart-source"
@@ -1612,6 +1595,7 @@
       </div>
     {/if}
   </div>
+  {/if}
   {#if browseTracks && replay.length > 1}
     <div class="field-legend track-legend" aria-label="Track speed legend">
       <strong>Recorded SOG · kn</strong>
@@ -1670,8 +1654,8 @@
     aria-pressed={session.measuring}
     aria-label="Measure distance and bearing"
     onclick={() => {
-      session.measuring = !session.measuring;
-      resetMeasure();
+      chooser = false;
+      session.resetMeasure(!session.measuring);
     }}
   >
     Measure
@@ -1698,41 +1682,6 @@
       oncommit={(pts,i)=>{session.measurement=pts;if(!i)session.fromBoat=false;session.movingEndpoint=undefined}}
       onselect={i=>session.movingEndpoint=i?'end':'start'}/>
   {/if}
-  {#if session.measuring}<div class="measure-result">
-      <div role="status">
-        {session.movingEndpoint
-          ? 'Tap new ' + session.movingEndpoint + ' point'
-          : measured
-            ? formatLeg(measured)
-            : session.measurement.length
-              ? 'Tap end point'
-              : 'Tap start point'}
-      </div>
-      {#if measured}<small>{Math.round(measured.nm*1852)} m{speed && speed>0.2?' · '+Math.round(measured.nm*1852/speed/60)+' min':''}</small>{/if}
-      <div class="measure-actions">
-        {#if fresh && position}<button aria-pressed={session.fromBoat} onclick={()=>{
-          session.fromBoat=!session.fromBoat;session.movingEndpoint=undefined;
-        }}>From boat</button>{:else if session.fromBoat}Fix stale{/if}
-        <button onclick={()=>{resetMeasure();session.measuring=false}}>Done</button>
-        {#if session.measurement.length}
-          {#if measured}
-            <button
-              aria-pressed={session.movingEndpoint === 'start'}
-              onclick={() => (session.movingEndpoint = 'start')}
-            >
-              Move start
-            </button>
-            <button
-              aria-pressed={session.movingEndpoint === 'end'}
-              onclick={() => (session.movingEndpoint = 'end')}
-            >
-              Move end
-            </button>
-          {/if}
-          <button onclick={resetMeasure}>Reset</button>
-        {/if}
-      </div>
-    </div>{/if}
   <button
     class="center"
     onclick={recenter}
@@ -1778,9 +1727,6 @@
   .comparison .source-description {max-width:18vw;overflow:hidden;white-space:nowrap}
   .comparison .source-description small {display:none}
   .exit-compare {min-height:44px;color:inherit;background:transparent;border:0}
-  .measure-result {top:8px;right:70px;bottom:auto;z-index:2;padding:6px 10px;font-size:13px;max-width:min(385px,calc(100% - 82px))}
-  .measure-result small {display:block}
-  .measure-result button[aria-pressed=true]{background:#26685d}
   .switchable {display:flex;align-items:center;flex-wrap:wrap}
   .switchable > small, .comparison > small {flex-basis:100%}
   .map-caption.comparison {flex-wrap:wrap}

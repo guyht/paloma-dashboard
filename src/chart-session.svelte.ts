@@ -44,6 +44,24 @@ export class ChartSession {
   movingEndpoint = $state<'start' | 'end'>();
   preview = $state.raw<Point[]>();
   fromBoat = $state(false);
+  resetMeasure(active = false) {
+    this.measuring = active;
+    this.fromBoat = false;
+    this.measurement = [];
+    this.preview = this.movingEndpoint = undefined;
+  }
+
+  placeEndpoint(point: Point) {
+    if (this.movingEndpoint === 'start') {
+      this.fromBoat = false;
+      this.measurement = [point, this.measurement[1]];
+    } else {
+      // Compare successive destinations from the same origin until Reset.
+      this.measurement = this.measurement.length ? [this.measurement[0], point] : [point];
+    }
+    this.movingEndpoint = undefined;
+  }
+
   cursor = $state.raw<Point>();
   private camera?: CameraOptions;
   private syncing = false;

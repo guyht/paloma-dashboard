@@ -170,9 +170,7 @@
   }
 
   function openPage(destination: (typeof pages)[number]) {
-    session.measuring = session.fromBoat = false;
-    session.measurement = [];
-    session.movingEndpoint = session.preview = undefined;
+    session.resetMeasure();
     offset = 0;
     timelineOrigin = undefined;
     timelinePlaying = false;
@@ -221,6 +219,13 @@
     routing = false;
   }
   function routeKey(event: KeyboardEvent) {
+    if (session.measuring && event.key === 'Escape' && !menu && !event.defaultPrevented &&
+        !session.preview && !document.querySelector('dialog[open]')) {
+      event.preventDefault();
+      if (session.movingEndpoint) session.movingEndpoint = undefined;
+      else session.resetMeasure();
+      return;
+    }
     if (page === 'Weather' && event.key === 'Escape' && !menu && !session.measuring &&
         !document.querySelector('dialog[open]') && !event.defaultPrevented) {
       if (report) report = '';
@@ -553,7 +558,7 @@
     <BoatDashboard {now} {vessel} />
   </div>
   {:else}
-  <div role="group" class="workspace" class:routing={routing} class:timed={page === "Weather" || page === "History"} class:expanded onpointerdown={deckDown} onpointerup={deckUp} onpointercancel={() => (swipe = null)}>
+  <div role="group" class="workspace" class:measuring={session.measuring} class:routing={routing} class:timed={page === "Weather" || page === "History"} class:expanded onpointerdown={deckDown} onpointerup={deckUp} onpointercancel={() => (swipe = null)}>
     <div class="map-deck" class:comparison style:--ratio={splitRatio+'%'}>
     {#each comparison ? [0,1] : [0] as pane (pane)}
     <SeaMap

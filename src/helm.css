@@ -331,6 +331,9 @@ h3 {
   .workspace.routing:not(.expanded) {
     grid-template-rows: minmax(132px, 1fr) minmax(0, 40dvh);
   }
+  .workspace.measuring:not(.expanded, .timed) {
+    grid-template-rows: minmax(230px, 1fr) minmax(0, auto);
+  }
   .workspace.expanded {
     grid-template-rows: 1fr;
   }
@@ -877,8 +880,7 @@ header {
     display: none;
   }
 }
-.measure,
-.measure-result {
+.measure {
   position: absolute;
   border: 1px solid #a8bec0;
   border-radius: 6px;
@@ -904,32 +906,9 @@ header {
   .center { right: 138px; bottom: 12px; }
 }
 .center, .measure { z-index: 2; }
-.measure[aria-pressed='true'],
-.measure-result {
+.measure[aria-pressed='true'] {
   background: #172b30;
   color: white;
-}
-.measure-result {
-  right: 82px;
-  max-width: calc(100% - 92px);
-}
-.measure-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-top: 5px;
-}
-.measure-actions button {
-  min-height: 40px;
-  padding: 4px 8px;
-  border: 1px solid #819497;
-  border-radius: 5px;
-  color: inherit;
-  background: transparent;
-}
-.measure-actions button[aria-pressed='true'] {
-  background: #d6efeb;
-  color: #162a2e;
 }
 .plan-panel dl div {
   display: flex;

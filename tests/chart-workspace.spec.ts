@@ -117,3 +117,39 @@ test('online Esri chart and stable Boat navigation', async ({ page }, info) => {
   await expect(page.locator('.chart-source')).toContainText('Satellite online');
   await expect.poll(() => requests).toBeGreaterThan(0);
 });
+
+test('compare destinations without clearing the origin or losing the boat lock', async ({
+  page,
+}, info) => {
+  await page.goto('/');
+  await waitForChart(page);
+  await page
+    .getByRole('button', { name: 'Measure distance and bearing' })
+    .click();
+  const canvas = page.locator('.maplibregl-canvas');
+  const box = (await canvas.boundingBox())!;
+  const place = async (x: number) => {
+    const position = { x: box.width * x, y: box.height * 0.67 };
+    if (info.project.use.hasTouch) await canvas.tap({ position });
+    else await canvas.click({ position });
+  };
+  const bar = page.locator('.measure-result');
+  const value = bar.getByRole('status');
+  const boat = bar.getByRole('button', { name: 'From boat' });
+  await boat.click();
+  await expect(value).toHaveText('Tap end point');
+  await place(0.21);
+  await expect(value).toHaveText(/nm · 2\d\d° T/);
+  await place(0.72);
+  await expect(value).toHaveText(/nm · 1[0-7]\d° T/);
+  await expect(boat).toHaveAttribute('aria-pressed', 'true');
+  expect((await bar.boundingBox())!.height).toBeLessThan(95);
+  const start = page.getByRole('button', { name: 'Measurement A' });
+  await start.click({ trial: true });
+  await captureScreen(page, 'measure-boat-' + info.project.name);
+  await bar.getByRole('button', { name: 'Move start' }).click();
+  await page.keyboard.press('Escape');
+  await expect(value).toHaveText(/nm ·/);
+  await page.keyboard.press('Escape');
+  await expect(bar).toHaveCount(0);
+});

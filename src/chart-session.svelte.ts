@@ -8,6 +8,7 @@ export class ChartSession {
   measuring = $state(false);
   measurement = $state<Point[]>([]);
   movingEndpoint = $state<'start'|'end'>();
+  preview = $state.raw<Point[]>();
   fromBoat = $state(false);
   cursor = $state.raw<Point>();
   private camera?: CameraOptions;

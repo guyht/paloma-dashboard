@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ChartHandles from './ChartHandles.svelte';
   import ChartActions, { type ChartAction } from './ChartActions.svelte';
   import { installChartLayers } from './chart-layers';
   import { nearLongitude, formatPosition, formatLeg, projectCourse, upwindLaylines } from './navigation';
@@ -198,11 +199,21 @@
   });
   let prediction = $state(true);
 
+  $effect(()=>{
+    if(session.fromBoat && fresh && position && !secondary){
+      const fix=position;
+      untrack(()=>{session.measurement=[fix,...session.measurement.slice(1)]});
+    }
+  });
+  const measuringPoints=$derived(session.preview??session.measurement);
   function resetMeasure() {
+    session.fromBoat=false;
+    session.preview=undefined;
     session.measurement = [];
     session.movingEndpoint = undefined;
   }
   function placeEndpoint(point: Point) {
+    if(session.movingEndpoint==='start'||(!session.movingEndpoint&&session.measurement.length===2)) session.fromBoat=false;
     if (session.movingEndpoint === 'start') session.measurement = [point, session.measurement[1]];
     else if (session.movingEndpoint === 'end' || session.measurement.length === 1)
       session.measurement = [session.measurement[0], point];
@@ -210,7 +221,7 @@
     session.movingEndpoint = undefined;
   }
   const measured = $derived(
-    session.measurement.length === 2 ? leg(session.measurement[0], session.measurement[1]) : null,
+    measuringPoints.length === 2 ? leg(measuringPoints[0], measuringPoints[1]) : null,
   );
   let coastReady = $state(false);
   let arrivalBoundaryVisible = $state(false);
@@ -981,7 +992,7 @@
   });
   $effect(() => {
     if (!coastReady || !map) return;
-    const pts = session.measuring ? session.measurement : [];
+    const pts = session.measuring ? measuringPoints : [];
     const features: GeoJSON.Feature[] = pts.map((p) => ({
       type: 'Feature',
       properties: {},
@@ -1559,6 +1570,12 @@
   >
     Measure
   </button>
+  {#if map && session.measuring && measuringPoints.length === 2}
+    <ChartHandles {map} points={measuringPoints} marks={[...snapMarks.map(m=>m.position),...(course?.points??[])]}
+      onpreview={pts=>session.preview=pts}
+      oncommit={(pts,i)=>{session.measurement=pts;if(!i)session.fromBoat=false;session.movingEndpoint=undefined}}
+      onselect={i=>session.movingEndpoint=i?'end':'start'}/>
+  {/if}
   {#if session.measuring}<div class="measure-result">
       <div role="status">
         {session.movingEndpoint
@@ -1569,8 +1586,13 @@
               ? 'Tap end point'
               : 'Tap start point'}
       </div>
-      {#if session.measurement.length}
-        <div class="measure-actions">
+      {#if measured}<small>{Math.round(measured.nm*1852)} m{speed && speed>0.2?' · '+Math.round(measured.nm*1852/speed/60)+' min':''}</small>{/if}
+      <div class="measure-actions">
+        {#if fresh && position}<button aria-pressed={session.fromBoat} onclick={()=>{
+          session.fromBoat=!session.fromBoat;session.movingEndpoint=undefined;
+        }}>From boat</button>{:else if session.fromBoat}Fix stale{/if}
+        <button onclick={()=>{resetMeasure();session.measuring=false}}>Done</button>
+        {#if session.measurement.length}
           {#if measured}
             <button
               aria-pressed={session.movingEndpoint === 'start'}
@@ -1586,8 +1608,8 @@
             </button>
           {/if}
           <button onclick={resetMeasure}>Reset</button>
-        </div>
-      {/if}
+        {/if}
+      </div>
     </div>{/if}
   <button
     class="center"
@@ -1629,6 +1651,9 @@
   .comparison .source-description {max-width:18vw;overflow:hidden;white-space:nowrap}
   .comparison .source-description small {display:none}
   .exit-compare {min-height:44px;color:inherit;background:transparent;border:0}
+  .measure-result {top:8px;right:70px;bottom:auto;z-index:2;padding:6px 10px;font-size:13px;max-width:min(385px,calc(100% - 82px))}
+  .measure-result small {display:block}
+  .measure-result button[aria-pressed=true]{background:#26685d}
   .chart-switch {display:flex;gap:3px;padding:4px}
   .chart-switch button {background:transparent;color:inherit;min-height:44px;border:none;border-radius:5px;flex:1;padding:0 10px}
   .chart-switch button[aria-pressed=true] {color:white;background:#13665f}

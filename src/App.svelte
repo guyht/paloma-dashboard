@@ -168,6 +168,9 @@
   }
 
   function openPage(destination: (typeof pages)[number]) {
+    session.measuring = session.fromBoat = false;
+    session.measurement = [];
+    session.movingEndpoint = session.preview = undefined;
     offset = 0;
     timelineOrigin = undefined;
     timelinePlaying = false;

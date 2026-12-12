@@ -61,6 +61,9 @@ test('adjust either end of a chart measurement and reset it', async ({
   await page.getByRole('button', { name: 'Move end' }).click();
   await place(0.2, 0.7);
   await expect(result).toHaveText(/nm · 2[67]\d° T/);
+  const beforeDrag=await result.innerText();
+  await page.getByRole('button',{name:'Measurement B'}).dragTo(canvas,{targetPosition:{x:bounds.width*.3,y:bounds.height*.58}});
+  await expect(result).not.toHaveText(beforeDrag);
   await captureChart(page, 'measure-' + info.project.name);
   await page.getByRole('button', { name: 'Reset', exact: true }).click();
   await expect(result).toHaveText('Tap start point');

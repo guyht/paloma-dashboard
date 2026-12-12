@@ -17,16 +17,19 @@ test('the boat screen carries the old helm type and fits its screen', async ({ p
     await page.evaluate(async () => {
       await document.fonts.ready;
       return {
-        grotesk: document.fonts.check('600 16px "Space Grotesk"'),
+        silkscreen: document.fonts.check('400 12px "Silkscreen"'),
         chivo: document.fonts.check('400 12px "Chivo Mono"'),
         caption: getComputedStyle(document.querySelector('.bd-cap h2')!).fontFamily,
+        number: getComputedStyle(document.querySelector('.bd-hero b')!).fontFamily,
         unit: getComputedStyle(document.querySelector('.bd-hero small')!).fontFamily,
       };
     }),
   ).toMatchObject({
-    grotesk: true,
+    silkscreen: true,
     chivo: true,
-    caption: expect.stringContaining('Space Grotesk'),
+    // The helm's roles: labels in Silkscreen, every number in Chivo Mono.
+    caption: expect.stringContaining('Silkscreen'),
+    number: expect.stringContaining('Chivo Mono'),
     unit: expect.stringContaining('Chivo Mono'),
   });
 

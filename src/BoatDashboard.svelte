@@ -117,17 +117,39 @@
     session: equipment('propulsion.generator', 'session'),
     state: equipment('propulsion.generator', 'state'),
   });
+  /* Fuel comes in two shapes on real boats: an estimate object
+     {remaining, capacity} published by the engine bridge, or a raw tank level
+     that has to be multiplied by the tank's capacity. */
   const fuel = $derived.by(() => {
-    const level = sensors.find(s => /^tanks\.fuel\.\d+\.currentLevel$/.test(s.path));
+    const estimate = sensors.find(
+      s => /^tanks\.fuel\.[^.]+\.estimate$/.test(s.path) && s.value && typeof s.value === 'object',
+    );
+    if (estimate) {
+      const value = estimate.value as { remaining?: number; capacity?: number };
+      if (typeof value.remaining === 'number') {
+        const capacity = typeof value.capacity === 'number' ? value.capacity : undefined;
+        return {
+          litres: value.remaining,
+          capacity,
+          ratio: capacity ? value.remaining / capacity : undefined,
+          age: now - estimate.time,
+        };
+      }
+    }
+    const level = sensors.find(s => /^tanks\.fuel\.[^.]+\.(currentLevel|currentVolume)$/.test(s.path));
     if (!level) return undefined;
     const tank = level.path.split('.').slice(0, 3).join('.');
     const capacity = sensors.find(s => s.path === `${tank}.capacity`);
-    const ratio = typeof level.value === 'number' ? level.value : undefined;
+    const raw = typeof level.value === 'number' ? level.value : undefined;
+    if (raw === undefined) return undefined;
+    const ratio = /currentVolume$/.test(level.path) ? undefined : raw;
     const litres =
-      typeof capacity?.value === 'number' && ratio !== undefined
-        ? capacity.value * ratio
-        : undefined;
-    return { ratio, litres, age: now - level.time, path: level.path };
+      /currentVolume$/.test(level.path)
+        ? raw * 1000
+        : typeof capacity?.value === 'number'
+          ? capacity.value * raw
+          : undefined;
+    return { litres, capacity: capacity?.value as number | undefined, ratio, age: now - level.time };
   });
 
   const overnight = $derived(sunriseCharge(sensors, position, now));
@@ -185,24 +207,34 @@
       if (values.length >= 2) built.push({ label: item.label, colour: item.colour, unit, values });
     }
     if (!built.length) return { lines: [], empty: true };
-    const all = built.flatMap(b => b.values.map(v => v[1]));
-    const min = Math.min(...all);
-    const max = Math.max(...all);
-    const flat = min === max;
-    const padded = { min: min === max ? min - 1 : min, max: min === max ? max + 1 : max };
-    const at = (v: number) => (flat ? 50 : (scale(v, padded.min, padded.max) ?? 50));
+    /* Per-line scaling. Two units on one axis (SOC in % beside volts) collapses
+       both into flat lines; each line keeps its own range, and the range is
+       printed beside its legend entry so the reader still knows the span. */
     return {
       empty: false,
-      lines: built.map(b => ({
-        label: b.label,
-        colour: b.colour,
-        unit: b.unit,
-        min,
-        max,
-        points: b.values
-          .map(([x, y]) => `${x.toFixed(2)},${at(y).toFixed(2)}`)
-          .join(' '),
-      })),
+      lines: built.map(b => {
+        const values = b.values.map(v => v[1]);
+        const min = Math.min(...values);
+        const max = Math.max(...values);
+        const flat = min === max;
+        const padded = {
+          min: min === max ? min - 1 : min,
+          max: min === max ? max + 1 : max,
+        };
+        return {
+          label: b.label,
+          colour: b.colour,
+          unit: b.unit,
+          min,
+          max,
+          points: b.values
+            .map(([x, y]) => {
+              const at = flat ? 50 : (scale(y, padded.min, padded.max) ?? 50);
+              return `${x.toFixed(2)},${at.toFixed(2)}`;
+            })
+            .join(' '),
+        };
+      }),
     };
   }
 
@@ -244,43 +276,45 @@
     ),
   );
 
-  /* Daily production vs consumption, from the local recording. A day only
-     counts once it carries a power reading: an empty evening must not read as
-     zero kilowatt-hours. */
+  /* Daily production vs consumption, from the local recording. The energy is
+     integrated over the real gap between recorded rows: a shunt publishes on
+     change, not on a clock, so multiplying every sample by a fixed interval
+     silently undercounts. A gap longer than a minute is not bridged. */
   const daily = $derived.by(() => {
-    const byDay = new Map<
-      string,
-      { solar: number; produced: number; bank: number; consumed: number; n: number }
-    >();
-    for (const row of rows) {
-      const key = new Date(row.time).toISOString().slice(0, 10);
-      const entry = byDay.get(key) ?? { solar: 0, produced: 0, bank: 0, consumed: 0, n: 0 };
-      const solar = row.readings?.['electrical.venus.totalPanelPower'];
-      const bank = row.readings?.['electrical.batteries.house.power'];
-      if (typeof solar === 'number' && Number.isFinite(solar)) {
-        entry.solar += solar;
-        entry.produced += 1;
-      }
-      if (typeof bank === 'number' && Number.isFinite(bank)) {
-        entry.bank += bank;
-        entry.consumed += 1;
-      }
-      entry.n += 1;
-      byDay.set(key, entry);
+    const days = new Map<string, { produced: number; consumed: number; covered: number }>();
+    const dayOf = (time: number) => new Date(time).toISOString().slice(0, 10);
+    for (let i = 1; i < rows.length; i += 1) {
+      const previous = rows[i - 1];
+      const gap = Math.min(60, (rows[i].time - previous.time) / 1000);
+      if (!(gap > 0)) continue;
+      const key = dayOf(rows[i].time);
+      const entry = days.get(key) ?? { produced: 0, consumed: 0, covered: 0 };
+      const solar = previous.readings?.[solarPath];
+      const bank = previous.readings?.['electrical.batteries.house.power'];
+      if (typeof solar === 'number' && Number.isFinite(solar))
+        entry.produced += (Math.max(0, solar) * gap) / 3600000;
+      if (typeof bank === 'number' && Number.isFinite(bank))
+        entry.consumed += (Math.max(0, -bank) * gap) / 3600000;
+      entry.covered += gap;
+      days.set(key, entry);
     }
-    const days = [...byDay.entries()]
-      .filter(([, e]) => e.produced > 0 || e.consumed > 0)
+    const list = [...days.entries()]
+      .filter(([, e]) => e.covered > 60)
       .map(([day, e]) => ({
         day,
         label: day.slice(8),
-        production: (e.solar * 10) / 3600000,
-        consumption: (Math.max(0, -e.bank) * 10) / 3600000,
-        partial: e.n * 10 < 43200,
+        production: e.produced,
+        consumption: e.consumed,
+        partial: e.covered < 0.8 * 86400,
       }));
-    const peak = Math.max(1, ...days.map(d => Math.max(d.production, d.consumption)));
-    return { days, peak, empty: days.length === 0 };
+    const peak = Math.max(1, ...list.map(d => Math.max(d.production, d.consumption)));
+    return { days: list, peak, empty: list.length === 0 };
   });
 
+  const span = (line: Line) => {
+    const digit = line.unit === '%' || line.unit === '°C' ? 0 : 1;
+    return `${line.min.toFixed(digit)}–${line.max.toFixed(digit)}`;
+  };
   const average = $derived.by(() => {
     const complete = daily.days.filter(d => !d.partial);
     if (!complete.length) return undefined;
@@ -342,7 +376,9 @@
           <em>{fuel.ratio !== undefined ? Math.round(fuel.ratio * 100) + '%' : ''}</em>
         </p>
         <div class="bd-bar"><span style="width:{Math.round((fuel.ratio ?? 0) * 100)}%"></span></div>
-        <p class="bd-note neutral">Tank level · Signal K</p>
+        <p class="bd-note neutral">
+          {fuel.capacity !== undefined ? `of ${Math.round(fuel.capacity)} L capacity` : 'Tank level · Signal K'}
+        </p>
       {:else}
         <p class="bd-empty">No tank level on this server</p>
       {/if}
@@ -419,15 +455,16 @@
     <article class="bd-tile wide">
       <div class="bd-cap">
         <h2>House bank · SOC / voltage</h2>
-        <span class="bd-legend"><i style="background:var(--bd-accent)"></i>SOC <i style="background:var(--bd-warn)"></i>Voltage</span>
+        <span class="bd-legend">
+          {#each socSeries.lines as line}<i style="background:{line.colour}"></i>{line.label} {span(line)} {:else}—{/each}
+        </span>
       </div>
       {#if socSeries.lines.length}
         <div class="bd-plot">
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
             {#each socSeries.lines as line}<polyline points={line.points} fill="none" stroke={line.colour} stroke-width="1.4" vector-effect="non-scaling-stroke" />{/each}
           </svg>
-          <span class="bd-scale top">{socSeries.lines[0].max.toFixed(0)}</span>
-          <span class="bd-scale bottom">{socSeries.lines[0].min.toFixed(0)}</span>
+
         </div>
       {:else}
         <p class="bd-empty bd-chart-empty">Collecting — the line needs recorded fixes</p>
@@ -534,8 +571,8 @@
   }
   .bd-head h1 {
     margin: 0;
-    font: 600 10px/1.2 var(--font-label);
-    letter-spacing: 0.16em;
+    font: 400 12px/1.1 var(--font-label);
+    letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--bd-dim);
   }
@@ -556,8 +593,8 @@
     border-radius: 4px;
     background: transparent;
     color: var(--bd-dim);
-    font: 600 10px/1 var(--font-label);
-    letter-spacing: 0.1em;
+    font: 400 10px/1 var(--font-label);
+    letter-spacing: 0.05em;
     padding: 5px 9px;
   }
   .bd-range button[aria-pressed='true'] {
@@ -585,9 +622,9 @@
     flex-direction: column;
     gap: 4px;
     min-height: 0;
-    padding: 7px 9px;
+    padding: 8px 12px;
     border: 1px solid var(--bd-rule);
-    border-radius: 10px;
+    border-radius: 12px;
     background: var(--bd-panel);
     overflow: hidden;
     grid-column: span 2;
@@ -602,15 +639,15 @@
   }
   .bd-tile h2 {
     margin: 0;
-    font: 600 10px/1.2 var(--font-label);
-    letter-spacing: 0.13em;
+    font: 400 12px/1.1 var(--font-label);
+    letter-spacing: 0.8px;
     text-transform: uppercase;
     color: var(--bd-dim);
   }
   .bd-chip {
     margin-left: auto;
-    font: 600 9px/1 var(--font-mono);
-    letter-spacing: 0.08em;
+    font: 400 10px/1 var(--font-label);
+    letter-spacing: 0.04em;
     text-transform: uppercase;
     padding: 3px 6px;
     border-radius: 4px;
@@ -627,14 +664,14 @@
     align-items: baseline;
     gap: 6px;
     margin: 0;
-    line-height: 1;
+    line-height: 1.05;
   }
   .bd-hero b {
-    font: 400 40px/0.9 var(--font-ui);
-    letter-spacing: -0.02em;
+    font: 600 40px/1.05 var(--font-num);
+    padding-bottom: 1px;
   }
   .bd-hero.large b {
-    font-size: 54px;
+    font-size: clamp(38px, min(8vh, 6vw), 72px);
   }
   .bd-hero b.dash {
     font-size: 26px;
@@ -646,7 +683,7 @@
   }
   .bd-hero em {
     margin-left: auto;
-    font: 400 14px/1 var(--font-mono);
+    font: 500 14px/1 var(--font-num);
     font-style: normal;
     color: var(--bd-accent);
   }
@@ -664,7 +701,7 @@
     gap: 2px;
   }
   .bd-pair b {
-    font: 400 26px/1 var(--font-ui);
+    font: 500 22px/1 var(--font-num);
   }
   .bd-pair small {
     font: 400 10px/1.2 var(--font-mono);

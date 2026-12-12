@@ -2,6 +2,14 @@
    dashboard keeps its typographic identity with no network at the boat.
    The same woff2 is declared per weight: it is a variable face with a wght
    axis, and each declaration pins the instance the old sheet used. */
+/* Silkscreen sets the labels, chips and buttons, as on the previous helm. */
+@font-face {
+  font-family: 'Silkscreen';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./assets/fonts/Silkscreen-400.woff2') format('woff2');
+}
 @font-face {
   font-family: 'Chivo Mono';
   font-style: normal;
@@ -9,12 +17,28 @@
   font-display: swap;
   src: url('./assets/fonts/ChivoMono-400.woff2') format('woff2');
 }
+/* Silkscreen sets the labels, chips and buttons, as on the previous helm. */
+@font-face {
+  font-family: 'Silkscreen';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./assets/fonts/Silkscreen-400.woff2') format('woff2');
+}
 @font-face {
   font-family: 'Chivo Mono';
   font-style: normal;
   font-weight: 500;
   font-display: swap;
   src: url('./assets/fonts/ChivoMono-500.woff2') format('woff2');
+}
+/* Silkscreen sets the labels, chips and buttons, as on the previous helm. */
+@font-face {
+  font-family: 'Silkscreen';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./assets/fonts/Silkscreen-400.woff2') format('woff2');
 }
 @font-face {
   font-family: 'Chivo Mono';

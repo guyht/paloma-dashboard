@@ -4,10 +4,14 @@
      secondary values. Nothing reads a raw family name. */
   --font-ui: 'Space Grotesk', ui-sans-serif, system-ui, -apple-system,
     'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
-  --font-label: var(--font-ui);
+  /* Three roles, as on the helm that this replaces: Silkscreen for labels and
+     chips, Chivo Mono for every number and unit, Space Grotesk for headings. */
+  --font-label: 'Silkscreen', var(--font-ui);
   --font-mono: 'Chivo Mono', ui-monospace, SFMono-Regular, Menlo, Consolas,
     'Liberation Mono', monospace;
-  --t-label: 600 10px/1.2 var(--font-label);
+  --font-num: var(--font-mono);
+  --t-label: 400 10px/1.2 var(--font-label);
+  --t-num: 600 40px/1 var(--font-num);
   font-family: var(--font-ui);
   color: #17272d;
   background: #0c181c;
@@ -42,15 +46,18 @@ footer {
   padding: 0.75rem 1.15rem;
 }
 header strong {
-  font-size: 0.89rem;
-  letter-spacing: 0.14em;
+  font-family: var(--font-label);
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
 }
 i {
   color: #60c4b5;
   font-style: normal;
 }
 .mode {
-  font-weight: 650;
+  font-family: var(--font-label);
+  font-size: 0.7rem;
+  font-weight: 400;
   background: #e8efed;
   color: #132329;
   border-radius: 6px;
@@ -224,9 +231,10 @@ h2 {
 }
 footer small {
   display: block;
+  font-family: var(--font-label);
   color: #9eafaf;
-  font-size: 0.65rem;
-  letter-spacing: 0.1em;
+  font-size: 0.6rem;
+  letter-spacing: 0.04em;
 }
 footer b {
   font-size: 0.88rem;
@@ -274,8 +282,10 @@ footer button {
   padding: 14px;
 }
 .instrument-group h2 {
-  font-size: 0.68rem;
-  letter-spacing: 0.14em;
+  font-family: var(--font-label);
+  font-weight: 400;
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   color: #50736f;
 }
@@ -855,6 +865,8 @@ header {
   border: 1px solid #647677;
   background: #19292e;
   color: white;
+  font-family: var(--font-label);
+  font-size: 0.72rem;
   min-height: 40px;
   border-radius: 6px;
   padding: 6px 10px;

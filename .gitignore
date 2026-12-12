@@ -11,3 +11,7 @@ dist-test/
 release/
 
 test-reviews/
+
+# A captured sample of the boat's own telemetry stays off the public repo.
+dev/paloma-sample/*.json
+dev/paloma-sample/*.csv

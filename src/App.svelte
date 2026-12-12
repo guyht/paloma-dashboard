@@ -261,6 +261,14 @@
   let trafficFrame = $state.raw<{ contacts: TrafficContact[]; position?: Point; speed?: number }>({ contacts: [] });
   const trafficUsesRange = $derived(trafficPreset === 'anchor' || usesAnchoredRange(trafficFrame.speed));
   const trafficAlertStability = new TrafficAlertStability();
+  const alarmKey = 'paloma-ais-pause';
+  let pauseUntil = $state(0);
+  try { pauseUntil = Number(localStorage.getItem(alarmKey)) || 0; } catch {}
+  const alarmsOff = $derived(pauseUntil === -1 || pauseUntil > now);
+  function setAlarms(minutes: number) {
+    pauseUntil = minutes > 0 ? Date.now()+minutes*60000 : minutes;
+    try { localStorage.setItem(alarmKey,String(pauseUntil)); } catch {}
+  }
   const trafficAudio = new BrowserAudio();
   let trafficLog = $state.raw<TrafficLogEntry[]>([]);
   let trafficLogUnavailable = $state(false);
@@ -454,10 +462,15 @@
         anchorCritical = critical;
       }}
     />
-    <TrafficAlarm contacts={assessedContacts} {vessel} {now} {anchorCritical} audio={trafficAudio}
+     {#if alarmsOff}
+      <div class="alarm-muted" role="status">AIS alarms off{pauseUntil > 0 ? ' · '+ Math.ceil((pauseUntil-now)/60000)+' min' : ''}
+        <button onclick={() => setAlarms(0)}>Resume AIS alarms</button>
+      </div>
+    {/if}
+    <TrafficAlarm muted={alarmsOff} contacts={assessedContacts} {vessel} {now} {anchorCritical} audio={trafficAudio}
       basis={trafficUsesRange ? 'range' : 'approach'}
       oninspect={selectTarget} onlog={recordTrafficEvent} />
-    <WatchedTrafficAlarm watched={watchedContacts} {targets} {vessel} {now} {anchorCritical} />
+    <WatchedTrafficAlarm watched={watchedContacts} {targets} {vessel} {now} anchorCritical={anchorCritical || alarmsOff} />
   </div>
   {#if page === 'Boat'}
   <div role="group" class="screen-boat" onpointerdown={deckDown} onpointerup={deckUp} onpointercancel={() => (swipe = null)}>
@@ -667,7 +680,7 @@
           }}
           bind:vectorMinutes
           contacts={trafficContacts}
-          audio={trafficAudio}
+          {alarmsOff} setAlarms={setAlarms} audio={trafficAudio}
           log={trafficLog}
           logUnavailable={trafficLogUnavailable}
           lost={lostTargets}

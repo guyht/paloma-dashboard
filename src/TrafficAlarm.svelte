@@ -7,6 +7,7 @@
   import type { TrafficLogEvent } from './traffic-log';
 
   let {
+    muted,
     contacts,
     vessel,
     now,
@@ -16,6 +17,7 @@
     oninspect,
     onlog,
   }: {
+    muted: boolean;
     contacts: TrafficContact[];
     vessel: string;
     now: number;
@@ -58,7 +60,7 @@
   );
   $effect(() => {
     const context = audio.context;
-    if (!context || !audio.running || anchorCritical || !audibleId) return;
+    if (muted || !context || !audio.running || anchorCritical || !audibleId) return;
     let stop = playTrafficTone(context);
     const repeat = setInterval(() => {
       stop();
@@ -79,7 +81,7 @@
   }}
 />
 
-{#if incident && !anchorCritical}
+{#if incident && !anchorCritical && !muted}
   <section
     class="traffic-alarm"
     data-state={incident.state}

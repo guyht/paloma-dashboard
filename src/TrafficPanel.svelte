@@ -28,6 +28,7 @@
   import { formatReading } from './telemetry';
   let {
     contacts,
+    alarmsOff, setAlarms,
     audio,
     log,
     logUnavailable,
@@ -51,6 +52,7 @@
     onclose,
   }: {
     contacts: TrafficContact[];
+    alarmsOff: boolean; setAlarms: (minutes:number)=>void;
     audio: BrowserAudio;
     log: TrafficLogEntry[];
     logUnavailable: boolean;
@@ -210,6 +212,13 @@
       </button>
       <button onclick={onclose}>Instruments</button>
     </div>
+  </div>
+  <div class="alarm-options">
+    <button aria-pressed={!alarmsOff} onclick={()=>setAlarms(alarmsOff?0:-1)}>AIS alarms {alarmsOff?'off':'on'}</button>
+    <select aria-label="Pause AIS alarms" onchange={e=>{setAlarms(Number(e.currentTarget.value));e.currentTarget.value=''}}>
+      <option value="" disabled selected>Pause for…</option>
+      {#each [15,30,60] as m}<option value={m}>{m} min</option>{/each}
+    </select>
   </div>
   {#if audio.context || audio.unavailable}<p
       role="status"

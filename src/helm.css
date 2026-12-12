@@ -1439,3 +1439,8 @@ footer .quick-link, footer .quick-icon { display: none; }
   font-size: 13px;
   font-weight: 600;
 }
+
+.alarm-muted,.alarm-options {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 12px;font-size:13px}
+.alarm-muted {background:#402e16;color:#ffe1a3}
+.alarm-muted button,.alarm-options :is(select,button) {background:transparent;color:inherit;border:1px solid #87969c;border-radius:8px;min-height:44px;padding:4px 11px}
+.alarm-options select option {color:#163237;background:white}

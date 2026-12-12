@@ -39,7 +39,7 @@
   import type { Watch } from './anchor';
   import { swingFeatures, type SwingHistory } from './anchor-swing';
   import type { GeoJSONSource, PaddingOptions } from 'maplibre-gl';
-  import { chartPair, discoverCharts, type ObservationTiles, type RasterChart } from './charts';
+  import { onlineImagery, chartPair, discoverCharts, type ObservationTiles, type RasterChart } from './charts';
   import { Anchor, Crosshair, Layers, Navigation2 } from '@lucide/svelte';
   import coastline from 'world-atlas/land-10m.json?url';
   import { feature } from 'topojson-client';
@@ -363,6 +363,7 @@
     if (coastReady && satellite && map?.getLayer('satellite'))
       map.setPaintProperty('satellite', 'raster-opacity', satelliteOpacity);
   });
+  let catalogueReady = $state(false);
   const pair = $derived(chartPair(charts));
   const preferenceKey = 'paloma-chart:' + location.pathname;
   function selectChart(chart?: RasterChart, remember = true) {
@@ -399,9 +400,9 @@
   }
   // Comparison is temporary. Keep the single-chart choice, including a bare plot.
   $effect(() => {
-    const source = secondary ? pair.satellite : pair.sonar;
+    const source = secondary ? pair.satellite : pair.base;
     const chart = map;
-    if (!comparison || !source || !chart) return;
+    if (!comparison || !catalogueReady || !chart) return;
     const previous = untrack(() => selected);
     untrack(() => selectChart(source, false));
     return () => {
@@ -525,7 +526,7 @@
         if ('sourceId' in event && event.sourceId === 'satellite')
           satelliteError = true;
         if ('sourceId' in event && event.sourceId === 'local-chart')
-          error = 'Local chart tile unavailable';
+          error = selected?.url === onlineImagery.url ? 'Satellite unavailable · check internet connection' : 'Local chart tile unavailable';
         if ('sourceId' in event && typeof event.sourceId === 'string' &&
           event.sourceId.startsWith('observed-tiles-')) {
           const id = event.sourceId.slice('observed-tiles-'.length);
@@ -713,14 +714,14 @@
             let saved: string | null = null;
             try { saved = localStorage.getItem(preferenceKey); } catch {}
             if (saved !== '') {
-              const last = charts.find(c => c.id === saved);
+              const last = [...charts, pair.satellite].find(c => c.id === saved);
               selectChart(last ?? pair.sonar ?? (charts.length === 1 ? charts[0] : undefined), false);
               if (saved && !last) error = 'Saved chart unavailable · choose a chart';
             }
           } catch {
             if (!abort.signal.aborted)
               catalogueStatus = 'Chart catalogue unavailable';
-          }
+          } finally { catalogueReady = true; }
         } catch {
           if (!abort.signal.aborted) error = 'Coastline unavailable';
         }
@@ -1440,7 +1441,7 @@
   >
     {#if fresh}<Navigation2 size={32} fill="currentColor" />{:else}<Crosshair size={28} />{/if}
   </div>
-  <div class="map-caption" class:planning class:comparison>
+  <div class="map-caption" class:planning class:comparison class:switchable={!!oncontextaction && !comparison && !chooser}>
     <button disabled={comparison}
       class="chart-source"
       aria-expanded={chooser}
@@ -1449,17 +1450,17 @@
       <Layers size={20} />
       <span class="source-description">
         <b>{selected?.name ?? 'Position plot'}</b>
-        <small>{selected ? 'Signal K · Local raster chart' : 'Natural Earth · General coastline'}</small>
+        <small>{selected?.url === onlineImagery.url ? 'Online · Esri and contributors' : selected ? 'Signal K · Local raster chart' : 'Natural Earth · General coastline'}</small>
       </span>
       <span class="visually-hidden">Chart sources</span>
     </button>
     {#if comparison}
       <button class="exit-compare" onclick={()=>onsplit(false)}>Single chart</button>
-    {:else if oncontextaction && pair.sonar && pair.satellite}
+    {:else if oncontextaction && !chooser}
       <div class="chart-switch">
-        <button aria-pressed={selected?.id === pair.sonar.id} onclick={() => selectChart(pair.sonar)}>Sonar</button>
-        <button aria-pressed={selected?.id === pair.satellite.id} onclick={() => selectChart(pair.satellite)}>Satellite</button>
-        <button onclick={()=>onsplit(true)}>Split</button>
+        <button disabled={!catalogueReady} aria-pressed={selected?.id === pair.base?.id} onclick={() => selectChart(pair.base)}>{pair.sonar ? 'Sonar' : 'Chart'}</button>
+        <button disabled={!catalogueReady} title="Online satellite imagery" aria-pressed={selected?.id === pair.satellite.id} onclick={() => selectChart(pair.satellite)}>Satellite</button>
+        <button disabled={!catalogueReady} onclick={()=>onsplit(true)}>Split</button>
       </div>
     {/if}
     {#if showSwing}<small class="swing-legend">Observed swing</small>{/if}
@@ -1674,6 +1675,14 @@
   .measure-result {top:8px;right:70px;bottom:auto;z-index:2;padding:6px 10px;font-size:13px;max-width:min(385px,calc(100% - 82px))}
   .measure-result small {display:block}
   .measure-result button[aria-pressed=true]{background:#26685d}
+  .switchable {display:flex;align-items:center}
+  .switchable .chart-source {min-width:44px; padding: 8px 10px}
+  .switchable .source-description {max-width:165px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .switchable .chart-switch {flex-shrink:0}
+  @media(max-width:1050px) {
+    .switchable .source-description {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+    .switchable .chart-switch button {font-size:12px;padding:0 6px}
+  }
   .chart-switch {display:flex;gap:3px;padding:4px}
   .chart-switch button {background:transparent;color:inherit;min-height:44px;border:none;border-radius:5px;flex:1;padding:0 10px}
   .chart-switch button[aria-pressed=true] {color:white;background:#13665f}

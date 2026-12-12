@@ -112,6 +112,8 @@ test('inspect a server-recorded fix and its matching instruments', async ({
   await page.getByLabel('Viewing time').fill('-2');
   await expect(page.getByText('Signal K history · 10 s samples')).toBeVisible();
   await expect(page.getByText('12.7 m', { exact: true })).toBeVisible();
+  await expect(page.getByText('Water temperature',{exact:true})).toBeHidden();
+  await page.getByText('More recorded instruments').click();
   await expect(page.getByText('Water temperature', { exact: true }).locator('..')).toContainText('20.0 °C');
   await expect(page.getByText('Humidity', { exact: true }).locator('..')).toContainText('68 %');
   await expect(

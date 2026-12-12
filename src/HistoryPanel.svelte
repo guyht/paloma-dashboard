@@ -146,6 +146,9 @@
     index = next;
   }
   const instrumentRows = $derived(matched?.sourceRows ?? rows);
+  const primary = new Set(['navigation.speedOverGround','navigation.courseOverGroundTrue',
+    'environment.wind.speedTrue','environment.wind.directionTrue','environment.depth.belowKeel']);
+  const recordedChannels = $derived(record ? visibleInstrumentGroups(record.readings).flatMap(group => group.channels) : []);
   const trends = $derived(
     record ? recordedTrendPaths(instrumentRows, record.time) : {},
   );
@@ -195,13 +198,6 @@
       }}
     />
   {/if}
-  {#if instant === undefined}{#key rows[0].time}<TrackActions
-        {rows}
-        onupdated={() => reloadTracks(vessel)}
-        canPlan={routePoints.length >= 2}
-        planLabel={summary.gaps ? 'Plan route from selected segment' : 'Plan route from track'}
-        onplan={() => onplan(rows.at(-1)?.trackName || 'Recorded track', routePoints)}
-      />{/key}{/if}
   {#if instant === undefined}
     <dl class="track-summary" aria-label="Track summary">
       <div>
@@ -275,26 +271,47 @@
       </button>
     </div>
   {/if}
-  <div class="plan-actions">
-    <button onclick={() => exportTrack(rows)}>Export GPX</button>
-  </div>
   {#if record}<p>Recorded · {trackTime(record.time)}</p>
     {#if Object.values(trends).some(Boolean)}<p>Instrument trends · preceding 2 h</p>{/if}
     <dl>
       <div><dt>Recorded position</dt><dd>{formatPosition(record.position)}</dd></div>
-      {#each visibleInstrumentGroups(record.readings) as group}{#each group.channels as [label, path, unit]}<div>
-            <dt class:with-trend={!!trends[path]}>{label}
-              {#if trends[path]}
-                <InstrumentTrend line={trends[path]} label={label + ' in the two hours before the recorded fix'} />
-              {/if}
-            </dt>
-            <dd>{formatReading(record.readings[path], unit)} {unit === '° relative' ? '' : unit}</dd>
-          </div>
-          {#if path === 'environment.depth.belowKeel'}
-            <div><dt>Minimum depth · last hour</dt><dd>{formatReading(depthMinimum, 'm')} m</dd></div>
+    </dl>
+    {#snippet channel(path:string,label:string,unit:string)}
+      <div class="record-value">
+        <dt>{label}
+          {#if trends[path]}
+            <InstrumentTrend line={trends[path]} label={label + ' in the two hours before the recorded fix'} />
           {/if}
-        {/each}{/each}
-    </dl>{/if}
+        </dt>
+        <dd>{formatReading(record.readings[path], unit)} {unit === '° relative' ? '' : unit}</dd>
+      </div>
+    {/snippet}
+    <dl class="primary">
+      {#each recordedChannels as [label,path,unit]}
+        {#if primary.has(path)}{@render channel(path,label,unit)}{/if}
+      {/each}
+      <div class="record-value"><dt>Minimum depth · last hour</dt><dd>{formatReading(depthMinimum, 'm')} m</dd></div>
+    </dl>
+    <details>
+      <summary>More recorded instruments</summary>
+      <dl>
+        {#each recordedChannels as [label,path,unit]}
+          {#if !primary.has(path) && Number.isFinite(record.readings[path])}{@render channel(path,label,unit)}{/if}
+        {/each}
+      </dl>
+    </details>
+  {/if}
+  {#if instant === undefined}{#key rows[0].time}<TrackActions
+        {rows}
+        onupdated={() => reloadTracks(vessel)}
+        canPlan={routePoints.length >= 2}
+        planLabel={summary.gaps ? 'Plan route from selected segment' : 'Plan route from track'}
+        onplan={() => onplan(rows.at(-1)?.trackName || 'Recorded track', routePoints)}
+      />{/key}{/if}
+  <div class="plan-actions">
+    <button onclick={() => exportTrack(rows)}>Export GPX</button>
+  </div>
+
 {:else if historyUnavailable}
   <p role="status">Signal K history unavailable. No local fix for this time.</p>
   <button onclick={() => historyAttempt++}>Retry history</button>
@@ -307,7 +324,12 @@
   </p>{/if}
 
 <style>
-  dt.with-trend {
+  .primary {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .primary .record-value {display:flex;flex-direction:column;align-items:stretch;padding:9px;border-radius:8px;border:1px solid #82969850;background:#4589780a}
+  .primary dt {font-size:12px}
+  .primary dd {margin:0;font:600 17px 'Chivo Mono',monospace}
+  summary {cursor:pointer;padding:12px 0}
+  .record-value dt {
     flex: 1;
     min-width: min-content;
   }

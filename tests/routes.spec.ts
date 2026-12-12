@@ -342,6 +342,9 @@ test('select the nearest plotted waypoint before moving it', async ({
   await page.goto('/');
   await page.getByRole('button', { name: 'Open Routes', exact: true }).click();
   await waitForChart(page);
+  // Clear saved route flags before placing points at specific screen positions.
+  await page.getByRole('button', { name: 'New route', exact: true }).click();
+  await expect(page.locator('.pins .flag')).toHaveCount(0);
   const chart = page.locator('.canvas');
   const box = (await chart.boundingBox())!;
   const touch = !!info.project.use.hasTouch;
@@ -395,6 +398,9 @@ test('insert on the closest leg of a crossing route', async ({
   await page.getByRole('button', { name: 'Open Routes', exact: true }).click();
   const chart = page.locator('.chart');
   await waitForChart(page);
+  // Clear saved route flags before placing points at specific screen positions.
+  await page.getByRole('button', { name: 'New route', exact: true }).click();
+  await expect(page.locator('.pins .flag')).toHaveCount(0);
   const canvas = page.locator('.canvas');
   async function tap(dx: number, dy: number) {
     const box = (await canvas.boundingBox())!;

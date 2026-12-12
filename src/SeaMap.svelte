@@ -328,13 +328,13 @@
   let observations = $state.raw<ObservationTiles[]>([]);
   let enabledObservations = $state<string[]>([]);
   let failedObservations = $state<string[]>([]);
-  const recentRadar = $derived(weather && session.radar && now - session.radar.time < 1800000 ? session.radar : undefined);
+  const recentRadar = $derived(weather && session.radar && now < session.radar.expires ? session.radar : undefined);
   const visibleObservations = $derived.by(() => {
     if (!showObservations) return [];
     const active = observations.filter(entry => enabledObservations.includes(entry.id));
     if (recentRadar) active.push(
       {id:'public-coverage',kind:'Radar',name:'Dark shading = no coverage',url:'https://tilecache.rainviewer.com/v2/coverage/0/256/{z}/{x}/{y}/0/0_0.png',maxzoom:7},
-      {id:'public-radar',kind:'Radar',name:'RainViewer',url:recentRadar.url,maxzoom:7}
+      {id:'public-radar',kind:'Radar',name:recentRadar.historical ? 'RainViewer · Past scan' : 'RainViewer',url:recentRadar.url,maxzoom:7}
     );
     return active;
   });

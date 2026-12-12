@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { captureChart, waitForChart } from './capture';
 import {
-  latestRadar,
+  radarScans,
   lightningTime,
   nearbyReports,
 } from '../src/marine-reports';
@@ -12,7 +12,7 @@ test('observations reject expired scans and distant reports', () => {
     host: 'https://tilecache.rainviewer.com',
     radar: { past: [{ path: '/v2/radar/abc', time: now / 1000 - 1800 }] },
   };
-  expect(() => latestRadar(radar, now)).toThrow();
+  expect(() => radarScans(radar, now)).toThrow();
   expect(
     lightningTime(new TextEncoder().encode('GLM:20263461830').buffer),
   ).toBe(now);
@@ -88,6 +88,10 @@ test('sailing outlook works without Signal K weather and toggles observed radar'
         radar: {
           past: [
             {
+              path: '/v2/radar/old',
+              time: Math.floor(Date.now() / 1000) - 3600,
+            },
+            {
               path: '/v2/radar/abc',
               time: Math.floor(Date.now() / 1000) - 600,
             },
@@ -133,6 +137,12 @@ test('sailing outlook works without Signal K weather and toggles observed radar'
   await tile;
   await expect(panel.getByLabel('Viewing time')).toHaveValue('0');
   await expect(page.locator('.observation-caption')).toHaveCount(2);
+  const pastTile = page.waitForRequest('**/v2/radar/old/**');
+  await panel.getByLabel('Radar scan').fill('0');
+  await pastTile;
+  await expect(page.getByText(/RainViewer · Past scan/)).toBeVisible();
+  await click('Latest');
+  await expect(page.getByText(/RainViewer · Past scan/)).toHaveCount(0);
   await click('Radar');
   await expect(page.locator('.observation-caption')).toHaveCount(0);
 });

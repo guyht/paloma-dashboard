@@ -579,7 +579,7 @@
       satelliteOpacity={weatherViews[mode].satelliteOpacity}
       satellite={page === 'Weather' ? satellite : undefined}
       strikes={page === 'Weather' || (page === 'History' && selectedInstant !== undefined) ? strikes : []}
-      overlay={(page === 'Weather' && !(session.radar && offset === 0 && now-session.radar.time < 1800000)) || (page === 'History' && selectedInstant)
+      overlay={(page === 'Weather' && !(session.radar && offset === 0 && now < session.radar.expires)) || (page === 'History' && selectedInstant)
         ? overlay
         : null}
       weather={page === 'Weather'}

@@ -3,7 +3,7 @@
   import type { ChartSession } from './chart-session.svelte';
   import type { Point } from './traffic';
   import { weatherTime } from './weather';
-  import { latestRadar, lightningTime, nearbyReports } from './marine-reports';
+  import { radarScans, lightningTime, nearbyReports } from './marine-reports';
   let {
     tab = $bindable(),
     session,
@@ -29,6 +29,7 @@
     ['Lightning', Zap],
     ['Stations', RadioTower],
   ] as const;
+  let scans = $state.raw<ReturnType<typeof radarScans>>([]);
   let sector = $state('cam');
   const bucket = $derived(Math.floor(now / 300000));
   const minute = $derived(Math.floor(now / 60000) * 60000);
@@ -39,6 +40,7 @@
     void bucket;
     error = false;
     session.radar = undefined;
+    scans = [];
     lightning = undefined;
     reports = '';
     if (!mode || instant !== undefined) return;
@@ -63,7 +65,9 @@
       if (mode === 'Radar') {
         const data = await r.json();
         signal.throwIfAborted();
-        session.radar = latestRadar(data, Date.now());
+        const frames = radarScans(data, Date.now());
+        scans = frames;
+        session.radar = frames.at(-1);
       } else if (mode === 'Lightning') {
         const bytes = await r.arrayBuffer();
         signal.throwIfAborted();
@@ -122,7 +126,9 @@
           >
             NOAA {r.id}
           </a>
-          · {Math.round(r.distance)} nm · {weatherTime(r.time)}<br />
+          · {Math.round(r.distance)} nm · {Math.floor(
+            (minute - r.time) / 60000,
+          )} min ago · {weatherTime(r.time)}<br />
           {#if r.wind !== undefined}Wind {r.wind} kn {r.direction !== undefined
               ? 'from ' + r.direction + '°'
               : ''}
@@ -152,6 +158,25 @@
             ? 'RainViewer · ' + weatherTime(session.radar.time)
             : 'Loading radar…'}
       </p>
+      {#if session.radar && scans.length > 1}
+        <div class="scans">
+          <input
+            type="range"
+            aria-label="Radar scan"
+            min="0"
+            max={scans.length - 1}
+            value={scans.indexOf(session.radar)}
+            oninput={(event) =>
+              (session.radar = scans[event.currentTarget.valueAsNumber])}
+          />
+          <button
+            disabled={!session.radar.historical}
+            onclick={() => (session.radar = scans.at(-1))}
+          >
+            Latest
+          </button>
+        </div>
+      {/if}
       <small>
         Shaded areas lack coverage. A blank map cannot rule out rain. <a
           href="https://www.rainviewer.com/"
@@ -194,6 +219,24 @@
 </div>
 
 <style>
+  .scans {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    margin-block: 6px;
+  }
+  .scans input {
+    flex: 1;
+    min-width: 0;
+    height: 40px;
+    accent-color: #267d77;
+  }
+  .scans button {
+    flex: 0 0 74px;
+  }
+  .scans button:disabled {
+    opacity: 0.6;
+  }
   .reports {
     padding-block: 7px;
     border-block: 1px solid #80969745;

@@ -1,24 +1,29 @@
 import type { Point } from './traffic';
 import { leg } from './routes.svelte';
-export function latestRadar(
+export function radarScans(
   data: { host: string; radar: { past: { path: string; time: number }[] } },
   now: number,
 ) {
   if (data.host !== 'https://tilecache.rainviewer.com')
     throw Error('Unexpected tile host');
-  const scan = data.radar.past
+  const scans = data.radar.past
     .filter(
       (s) =>
         /^\/v2\/radar\/[a-z0-9]+$/i.test(s.path) &&
         s.time * 1000 <= now &&
-        now - s.time * 1000 < 1800000,
+        now - s.time * 1000 < 90 * 60000,
     )
-    .sort((a, b) => b.time - a.time)[0];
-  if (!scan) throw Error('No recent scan');
-  return {
+    .sort((a, b) => a.time - b.time)
+    .slice(-7);
+  const latest = scans.at(-1);
+  if (!latest || now - latest.time * 1000 >= 30 * 60000)
+    throw Error('No recent scan');
+  return scans.map((scan) => ({
     url: data.host + scan.path + '/256/{z}/{x}/{y}/2/1_1.png',
     time: scan.time * 1000,
-  };
+    expires: latest.time * 1000 + 30 * 60000,
+    historical: scan.time !== latest.time,
+  }));
 }
 export function lightningTime(bytes: ArrayBuffer) {
   const stamp = /GLM:(\d{4})(\d{3})(\d{2})(\d{2})/.exec(

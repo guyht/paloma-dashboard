@@ -1521,3 +1521,15 @@ All four Chromium layouts confirmed the reading was the topmost content at its c
 The chart refreshes test counters after the affected layer draws. A continuously updating map can now report a just-cleared layline, route marker, strike, arrival circle or AIS vector without waiting for the entire chart to become idle. The anchor tests use the simulator’s measured radius, and sensor fixtures hold the test clock while checking a one-off sample.
 
 The 72-case review of earlier timeouts passed 71 cases. A desktop layline check still reported a line after the screenshot showed it had cleared. After updating the chart counters, all 20 targeted checks passed across the four layouts, including the original layline case. The separate review of anchor, GPS loss, instruments, traffic, timeline and layout passed 52 checks. Its four extended-horizon cases passed in the corrected run recorded in iteration 251. Strict type checks and the installed-package offline/reconnect rehearsal passed. [Regression archive](test-reviews/review-m6WNWf/helm-review.tar.gz) [Chart follow-up](test-reviews/review-wZsAq3/helm-review.tar.gz) [Screenshots](evidence/iteration-255/)
+
+### Chart usability · 12 December 2026
+
+The ruler keeps its origin when comparing destinations, with an optional live boat origin. Dragging a short measurement used to obscure one end. A four-metre check now verifies both handles are independently reachable while the dots mark the measured coordinates. See `81de05f` and `d7d321e`.
+
+The full-chart route controls sit below the map. A drag shows the old geometry and updated leg distances. The point menu test checks that the leg distances leave room for the waypoint label. The first phone precision test tapped a saved group of eight routes. It now selects **New route** to start with a clear chart. A separate scenario checks that a shared flag still opens a choice of routes. See `f37a379`, `68bae71` and `3a61acd`.
+
+The AIS card shows a north-up bearing dial, closing rate and approach information. **Watch** uses the existing browser watch list. **Fit both** accounts for the card and chart tools. Opening the card on a portrait device fills the instrument slot and leaves the chart in place. See `194a3fc` and `413ccc9`.
+
+Verified 24 distinct scenarios across four Chromium 156 layouts using Playwright 1.65.2, Signal K 2.38.0 and voyage simulator 0.4.1. Desktop used 1440 × 900. The two tablet orientations used 1024 × 768 and 768 × 1024, and the phone used 390 × 844 with touch emulation. The targeted runs passed all 96 checks after fixes. Svelte reported zero errors and warnings. The installed package loaded simulated data, reopened offline and reconnected. Physical-device Safari and sea trials remain unverified.
+
+The review gallery contains 28 PNGs. To reproduce these views, run `npm run test:review -- chart-workspace.spec.ts tools.spec.ts route-actions.spec.ts route-handles.spec.ts inspect-contact.spec.ts`. The review directory includes screenshots named `measure-boat`, `short-range`, `route-bar`, `route-drag`, `point-menu`, `contact` and `fit-contact` with a viewport suffix.

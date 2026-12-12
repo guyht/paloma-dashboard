@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Play, Pause, RotateCcw } from '@lucide/svelte';
   import { onMount } from 'svelte';
   let {
     offset,
@@ -138,13 +139,16 @@
 <svelte:window onpointerup={endDrag} onpointercancel={endDrag} />
 
 <section class="time-axis" aria-label="Weather and history timeline">
+  <div class="rail" style:--now={2400 / (24 + endHour) + '%'}>
   <label>
+    <span class="cursor" class:recorded={offset < 0}>
     {offset === 0 ? 'Viewing time · Now' : period + ' · ' + (offset > 0 ? '+' : '') + offset + ' h'}
     {#if instant !== undefined}
       <time datetime={new Date(instant).toISOString()}>
         {selectedDate}
       </time>
     {/if}
+    </span>
     <input
       bind:this={slider}
       aria-label="Viewing time"
@@ -178,10 +182,20 @@
       <span style:flex-grow={segment.duration / dayMs}>{segment.label}</span>
     {/each}
   </div>
+  </div>
+  <button class="play" aria-label={playing ? 'Pause' : 'Play'} onclick={() => (playing = !playing)}>
+    {#if playing}<Pause size={18} fill="currentColor"/>{:else}<Play size={18} fill="currentColor"/>{/if}
+  </button>
   <div class="plan-actions">
-    <button onclick={() => (playing = !playing)}>
-      {playing ? 'Pause' : 'Play'}
-    </button>
+    {#if offset !== 0}<button class="now"
+        onclick={() => {
+          selectHour(0);
+          slider.focus();
+        }}
+      >
+        <RotateCcw size={15}/> Back to now
+      </button>{/if}
+
     <select aria-label="Timeline playback pace" value={playbackDelay} onchange={event => {
       playbackDelay = Number(event.currentTarget.value);
       try { localStorage.setItem(playbackKey, String(playbackDelay)); } catch {}
@@ -206,24 +220,38 @@
           extended = !extended;
         }}
       >Extended forecast</button>{/if}
-    {#if offset !== 0}<button
-        onclick={() => {
-          selectHour(0);
-          slider.focus();
-        }}
-      >
-        Back to now
-      </button>{/if}
   </div>
 </section>
 
 <style>
-  select {
-    min-height: 44px;
-    padding: 0 0.75rem;
-    border: 1px solid #829397;
-    border-radius: 6px;
-    background: #142329;
-    color: #e7f2ef;
+  .time-axis {
+    display:grid;grid-template-columns:44px minmax(0,1fr) minmax(270px,32%);
+    align-items:center;gap:16px;padding:10px 16px;background:#101e24;color:#d6e4e5;
+    border-block:1px solid #35454b;
+  }
+  .rail {grid-column:2;min-width:0}
+  .time-axis .play {grid-row:1;grid-column:1;border:0;border-radius:50%;background:#f7fbfb;color:#102229;display:grid;place-items:center;width:44px;height:44px}
+  .time-axis label {display:block;color:inherit;margin:0}
+  .cursor {display:flex;align-items:center;gap:10px;flex-wrap:wrap;font:600 12px var(--font-mono);color:#71e0ca}
+  .recorded {color:#f5ba61}
+  .cursor time {font-size:11px;color:#d7e3e2}
+  .time-axis input[type=range] {display:block;appearance:none;min-height:34px;margin:0;background:transparent;border:none;cursor:ew-resize}
+  input::-webkit-slider-runnable-track {height:7px;background:linear-gradient(to right,#887044 var(--now),#34786f var(--now));border-radius:6px}
+  input::-webkit-slider-thumb {appearance:none;background:white;width:18px;height:18px;border-radius:50%;margin-top:-6px;box-shadow:0 0 8px #7fffea73}
+  input::-moz-range-track {height:7px;background:linear-gradient(to right,#887044 var(--now),#34786f var(--now))}
+  .axis-scale,.axis-days {margin-bottom:2px;font-size:11px}
+  .axis-scale span:nth-child(2) {color:#71e0ca}
+  .axis-hours {color:#adc0c7;height:17px;font-size:10px}
+  .plan-actions {gap:5px;justify-content:flex-end}
+  .time-axis .plan-actions :is(select,button) {border:1px solid #42555d;border-radius:8px;background:#1a2c33;color:inherit;min-height:44px;padding:0 10px;font-size:12px;white-space:nowrap}
+  .time-axis .plan-actions .now {color:#72e2cc;border-color:#3b9787;display:flex;align-items:center;gap:6px}
+  .time-axis button:disabled {opacity:.45}
+  @media(max-width:850px) {
+    .time-axis {grid-template-columns:44px minmax(0,1fr);padding:6px 10px;gap:5px 12px}
+    .plan-actions {grid-column:1/-1;flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;scrollbar-width:thin}
+    .time-axis .plan-actions :is(select,button) {flex:none}
+    .cursor {gap:4px;font-size:11px}
+    .cursor time {font-size:10px}
+    .axis-hours {display:none}
   }
 </style>

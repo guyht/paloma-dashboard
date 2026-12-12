@@ -464,7 +464,7 @@
     <BoatDashboard {now} {vessel} />
   </div>
   {:else}
-  <div role="group" class="workspace" class:expanded onpointerdown={deckDown} onpointerup={deckUp} onpointercancel={() => (swipe = null)}>
+  <div role="group" class="workspace" class:timed={page === "Weather" || page === "History"} class:expanded onpointerdown={deckDown} onpointerup={deckUp} onpointercancel={() => (swipe = null)}>
     <SeaMap
       bind:this={seaMap}
       oncontextaction={page === 'Chart' ? actAt : undefined}
@@ -528,7 +528,7 @@
         ? (Number(samples['navigation.headingTrue'].value) * 180) / Math.PI
         : undefined}
     />
-    <div class="panel-slot" hidden={expanded}>
+    <div class="panel-slot" hidden={expanded && page !== "Weather" && page !== "History"}>
       {#if page === 'Energy' || page === 'Vessel'}{#key page}<SystemsPanel
             energy={page === 'Energy'}
             ondashboard={() => openPage('Boat')}
@@ -543,6 +543,8 @@
             ? 'Recorded tracks'
             : 'Weather forecast'}
         >
+          <TimeAxis {now} {offset} {forecastHours} instant={selectedInstant} bind:playing={timelinePlaying} onchange={scrub} />
+          <div class="time-inspector plan-panel" hidden={expanded}>
           <div class="panel-heading">
             <h1>{page === 'History' ? 'Recorded tracks' : 'Weather'}</h1>
             {#if page === 'History'}<button
@@ -554,7 +556,6 @@
                 Back to live
               </button>{/if}
           </div>
-          <TimeAxis {now} {offset} {forecastHours} instant={selectedInstant} bind:playing={timelinePlaying} onchange={scrub} />
           {#if page === 'History'}
             {#if selectedInstant !== undefined && historyLightning}
               <LightningOverlay
@@ -603,6 +604,7 @@
               onoverlay={(o) => (overlay = o)}
             />
           {/if}
+          </div>
         </aside>
       {:else if page === 'Chart notes'}<NotesPanel bind:this={notePanel}
           {notes}

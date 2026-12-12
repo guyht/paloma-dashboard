@@ -709,3 +709,29 @@ test('pick a forecast at a visible AIS contact without leaving Weather', async (
   await page.getByRole('button', { name: 'Chart', exact: true }).click();
   await expect(contact).not.toHaveAttribute('inert', '');
 });
+
+test('full weather chart keeps one timeline through history and forecast', async ({
+  page,
+}, info) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Pages', exact: true }).click();
+  await page.getByRole('button', { name: 'Weather', exact: true }).click();
+  await page.getByRole('button', { name: 'Full chart' }).click();
+  const axis = page.getByLabel('Viewing time', { exact: true });
+  await axis.fill('6');
+  await expect(axis).toBeInViewport();
+  await captureChart(page, 'weather-dock-' + info.project.name);
+  await axis.fill('-3');
+  await expect(
+    page.getByText('Viewing history', { exact: true }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Back to now' }).click();
+  await expect(axis).toHaveValue('0');
+  await page.getByRole('button', { name: 'Weather', exact: true }).click();
+  await expect(page.getByRole('combobox', { name: 'Weather field' })).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - innerWidth,
+    ),
+  ).toBeLessThanOrEqual(1);
+});

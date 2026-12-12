@@ -530,6 +530,7 @@
     <div class="panel-slot" hidden={expanded}>
       {#if page === 'Energy' || page === 'Vessel'}{#key page}<SystemsPanel
             energy={page === 'Energy'}
+            ondashboard={() => openPage('Boat')}
             position={fresh(positionPath) ? position : undefined}
             {vessel}
             {now}

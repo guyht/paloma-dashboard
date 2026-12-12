@@ -16,10 +16,11 @@
   import { readRecordingWindow, type RecordPoint } from './records';
   let {
     energy,
+    ondashboard,
     vessel,
     position,
     now,
-  }: { energy: boolean; vessel: string; position?: Point; now: number } =
+  }: { ondashboard: () => void; energy: boolean; vessel: string; position?: Point; now: number } =
     $props();
   let sensors = $state.raw<Sensor[]>([]),
     name = $state(''),
@@ -118,6 +119,7 @@
   aria-label={energy ? 'Energy' : 'Vessel systems'}
 >
   <h1>{energy ? 'Energy' : 'Vessel systems'}</h1>
+  {#if energy}<button class="target-row" onclick={ondashboard}>House energy dashboard</button>{/if}
   {#if name}<p>{name}</p>{/if}
   {#if !energy}<label>
       View<select bind:value={view}>

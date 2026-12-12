@@ -85,7 +85,7 @@ export function equipmentSession(sensor: Sensor) {
 }
 
 function electricalUnit(path: string) {
-  if (path === 'electrical.venus.totalPanelPower') return 'W';
+  if (['electrical.venus.totalPanelPower','electrical.venus.dcPower','electrical.inverters.house.power'].includes(path)) return 'W';
   if (path === 'electrical.venus.totalPanelCurrent') return 'A';
   const match = /^electrical\.(batteries|solar)\.[^.]+\.(.+)$/.exec(path);
   if (!match) return '';

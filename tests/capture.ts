@@ -12,6 +12,12 @@ export async function captureChart(page: Page, name: string) {
   const directory = process.env.HELM_EVIDENCE;
   if (!directory) return;
   await waitForChart(page);
+  await captureScreen(page, name);
+}
+
+export async function captureScreen(page: Page, name: string) {
+  const directory = process.env.HELM_EVIDENCE;
+  if (!directory) return;
   await mkdir(directory, { recursive: true });
   const path = join(directory, name + '.png');
   await page.screenshot({ path });

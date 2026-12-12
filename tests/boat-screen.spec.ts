@@ -1,3 +1,4 @@
+import {captureScreen} from './capture';
 import { expect, test } from '@playwright/test';
 
 const tiles = 11;
@@ -172,6 +173,7 @@ test('show Panama energy history with measured loads and unclipped instruments',
   await expect(page.locator('.bd-tile svg')).toHaveCount(4);
   await page.locator('.plot').first().hover();
   await expect(page.locator('.plot-value')).toHaveCount(4);
+  await captureScreen(page,'boat-inspection-'+info.project.name);
   await page.getByRole('button',{name:/House bank · SOC/}).click();
   await expect(page.locator('.enlarged')).toBeVisible();
   await page.keyboard.press('Escape');

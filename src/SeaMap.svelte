@@ -397,9 +397,17 @@
       );
     }
   }
+  // Comparison is temporary. Keep the single-chart choice, including a bare plot.
   $effect(() => {
     const source = secondary ? pair.satellite : pair.sonar;
-    if (comparison && source && map) untrack(()=>selectChart(source,false));
+    const chart = map;
+    if (!comparison || !source || !chart) return;
+    const previous = untrack(() => selected);
+    untrack(() => selectChart(source, false));
+    return () => {
+      if (!secondary && map === chart && chart.getLayer('route-line'))
+        selectChart(previous, false);
+    };
   });
   $effect(()=>{
     if(!comparison || !map || !session.cursor) return;
@@ -1447,11 +1455,11 @@
     </button>
     {#if comparison}
       <button class="exit-compare" onclick={()=>onsplit(false)}>Single chart</button>
-    {:else if pair.sonar && pair.satellite}
+    {:else if oncontextaction && pair.sonar && pair.satellite}
       <div class="chart-switch">
         <button aria-pressed={selected?.id === pair.sonar.id} onclick={() => selectChart(pair.sonar)}>Sonar</button>
         <button aria-pressed={selected?.id === pair.satellite.id} onclick={() => selectChart(pair.satellite)}>Satellite</button>
-        <button onclick={()=>{ selectChart(pair.sonar); onsplit(true); }}>Split</button>
+        <button onclick={()=>onsplit(true)}>Split</button>
       </div>
     {/if}
     {#if showSwing}<small class="swing-legend">Observed swing</small>{/if}

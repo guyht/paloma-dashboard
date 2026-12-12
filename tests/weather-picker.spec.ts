@@ -93,6 +93,7 @@ test('missing radar never leaves forecast shading beneath an observation label',
   await click('Radar');
   await expect(page.getByText('No recent radar available')).toBeVisible();
   await expect(legend).toHaveCount(0);
+  await expect(page.getByLabel('Rain reflectivity in dBZ')).toHaveCount(0);
   await expect(point).toHaveCount(0);
   await expect(axis).toHaveCount(0);
   await captureChart(page, 'missing-radar-' + info.project.name);

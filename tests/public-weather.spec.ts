@@ -240,6 +240,8 @@ test('sailing outlook works without Signal K weather and toggles observed radar'
   await expect(page.getByLabel('Weather field legend')).toHaveCount(0);
   await tile;
   await expect(page.getByLabel('Radar history')).toBeVisible();
+  const scale = panel.getByRole('group', { name: 'Rain reflectivity in dBZ' });
+  await expect(scale).toBeInViewport({ ratio: 1 });
   await expect(page.locator('.observation-caption')).toHaveCount(2);
 
   const slider = page.getByLabel('Radar scan');
@@ -260,6 +262,7 @@ test('sailing outlook works without Signal K weather and toggles observed radar'
   await drag(true);
 
   await expect(page.getByText(/RainViewer · Past scan/)).toBeVisible();
+  await captureChart(page, 'rain-echoes-' + info.project.name);
   await drag(false);
   await expect(slider).toHaveValue('1');
   await click('Play radar');
@@ -268,6 +271,7 @@ test('sailing outlook works without Signal K weather and toggles observed radar'
   await expect(page.getByText(/RainViewer · Past scan/)).toHaveCount(0);
   await click('Radar');
   await expect(page.locator('.observation-caption')).toHaveCount(0);
+  await expect(scale).toHaveCount(0);
   await expect(panel.getByLabel('Viewing time')).toHaveValue('6');
   await expect(
     panel.getByRole('button', { name: 'Swell', exact: true }),

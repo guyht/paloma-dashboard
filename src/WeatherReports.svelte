@@ -157,7 +157,9 @@
         NOAA buoy map ↗
       </a>
     {:else if tab === 'Radar'}
-      <p>
+      <p
+        class:scanTime={session.radar && now < session.radar.expires && !error}
+      >
         {session.radar && now < session.radar.expires
           ? 'RainViewer · ' +
             weatherTime(session.radar.time) +
@@ -166,6 +168,19 @@
             ? 'Loading radar…'
             : 'No recent radar available'}
       </p>
+      {#if session.radar && now < session.radar.expires}
+        <div
+          class="reflectivity"
+          role="group"
+          aria-label="Rain reflectivity in dBZ"
+        >
+          <div><b>Rain · dBZ</b><span>Weak to strong</span></div>
+          <div class="scale"></div>
+          <div class="ticks">
+            {#each [15, 25, 35, 45, 55, 65] as value}<span>{value}</span>{/each}
+          </div>
+        </div>
+      {/if}
       <small>
         Shaded areas lack coverage. A blank map cannot rule out rain. <a
           href="https://www.rainviewer.com/"
@@ -219,6 +234,63 @@
       margin: 4px 0;
       padding-block: 0;
       border: 0;
+    }
+  }
+  .reflectivity {
+    margin: 8px 0;
+    padding: 9px 12px;
+    border-radius: 8px;
+    background: #10252b;
+    color: #e2efef;
+    font-size: 12px;
+  }
+  .reflectivity div {
+    display: flex;
+    justify-content: space-between;
+  }
+  .ticks {
+    font: 11px var(--font-mono);
+  }
+  /* RainViewer Universal Blue (scheme 2), rain only, 15–65 dBZ in 5 dBZ steps.
+     https://www.rainviewer.com/files/rainviewer_api_colors_table.csv */
+  .scale {
+    height: 9px;
+    border-radius: 3px;
+    margin: 6px 0 3px;
+    background: linear-gradient(
+      to right,
+      #88ddee,
+      #00a3e0,
+      #0077aa,
+      #005588,
+      #ffee00,
+      #ffaa00,
+      #ff4400,
+      #c10000,
+      #ffaaff,
+      #ff77ff,
+      #fff
+    );
+  }
+  @media (max-width: 850px) and (orientation: portrait) {
+    /* The transport already displays the selected scan time. */
+    .scanTime,
+    .reflectivity div:first-child span {
+      display: none;
+    }
+    .reflectivity {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      align-items: center;
+      column-gap: 10px;
+      padding: 5px 9px;
+      margin: 6px 0;
+    }
+    .reflectivity div:first-child {
+      grid-row: span 2;
+    }
+    .scale {
+      margin: 0 0 2px;
     }
   }
   .tools {

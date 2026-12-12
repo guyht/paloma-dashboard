@@ -731,7 +731,7 @@
             try { saved = localStorage.getItem(preferenceKey); } catch {}
             if (saved !== '') {
               const last = [...charts, pair.satellite].find(c => c.id === saved);
-              selectChart(last ?? pair.sonar ?? (charts.length === 1 ? charts[0] : undefined), false);
+              selectChart(last ?? pair.sonar ?? (charts.length === 1 && charts[0].url !== onlineImagery.url ? charts[0] : undefined), false);
               if (saved && !last) error = 'Saved chart unavailable · choose a chart';
             }
           } catch {
@@ -1589,6 +1589,9 @@
       {/if}
     </div>
   {/if}
+  {#if selected?.url === onlineImagery.url}
+    <small class="imagery-credit">Esri World Imagery · Esri and contributors</small>
+  {/if}
   {#if satelliteError}<p class="map-error" role="alert">
       Satellite tile unavailable
     </p>{/if}
@@ -1697,7 +1700,10 @@
   .measure-result {top:8px;right:70px;bottom:auto;z-index:2;padding:6px 10px;font-size:13px;max-width:min(385px,calc(100% - 82px))}
   .measure-result small {display:block}
   .measure-result button[aria-pressed=true]{background:#26685d}
-  .switchable {display:flex;align-items:center}
+  .switchable {display:flex;align-items:center;flex-wrap:wrap}
+  .switchable > small, .comparison > small {flex-basis:100%}
+  .map-caption.comparison {flex-wrap:wrap}
+  .imagery-credit {position:absolute;bottom:2px;left:50%;transform:translateX(-50%);font-size:10px;color:#15252c;background:#fffd;padding:1px 5px;pointer-events:none;white-space:nowrap}
   .switchable .chart-source {min-width:44px; padding: 8px 10px}
   .switchable .source-description {max-width:165px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
   .switchable .chart-switch {flex-shrink:0}

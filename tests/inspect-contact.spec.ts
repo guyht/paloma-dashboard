@@ -18,10 +18,18 @@ test('tap the AIS marker or its label without leaving or zooming the chart', asy
     'aria-pressed',
     'false',
   );
+  if (info.project.name === 'phone') {
+    const mapBox = (await canvas.boundingBox())!;
+    expect((await card.boundingBox())!.y).toBeGreaterThanOrEqual(
+      mapBox.y + mapBox.height - 1,
+    );
+  }
   await captureChart(page, 'contact-' + info.project.name);
   await page.keyboard.press('Escape');
   await expect(card).toBeHidden();
-  expect((await canvas.getAttribute('data-view'))!.split(',').slice(2)).toEqual(before!.split(',').slice(2));
+  expect((await canvas.getAttribute('data-view'))!.split(',').slice(2)).toEqual(
+    before!.split(',').slice(2),
+  );
   const label = page.getByRole('button', {
     name: 'Vessel details for Crossing simulator',
   });

@@ -139,4 +139,16 @@
     margin: 0;
     font: 600 14px monospace;
   }
+  @media (max-width: 850px) and (orientation: portrait) {
+    :global(.workspace:not(.expanded):has(.readings)) .contact {
+      top: 100%;
+      bottom: auto;
+      left: 0;
+      width: 100%;
+      max-height: min(34dvh, 255px);
+      border-radius: 0 0 12px 12px;
+      border-top: 2px solid #6ecbbb;
+      padding: 8px 14px;
+    }
+  }
 </style>

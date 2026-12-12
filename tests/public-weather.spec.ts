@@ -146,6 +146,7 @@ test('sailing outlook works without Signal K weather and toggles observed radar'
     .getByRole('button', { name: 'Forecast now' })
     .locator('[title]');
   await expect(direction).toHaveAttribute('title', 'Toward 150° true');
+  await expect(panel.getByLabel('Sailing outlook')).toBeInViewport({ ratio: 1 });
   await captureChart(page, 'sailing-weather-' + info.project.name);
   await click('Forecast in 6 hours');
   await expect(panel.getByLabel('Viewing time')).toHaveValue('6');

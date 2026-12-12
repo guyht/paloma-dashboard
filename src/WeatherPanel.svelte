@@ -663,8 +663,12 @@
   .shortcuts{display:grid;grid-template-columns:repeat(3,1fr)}
   .providers button,.shortcuts button{flex:1;min-height:40px;font:inherit;font-size:13px;display:flex;align-items:center;justify-content:center;gap:5px;border:1px solid #80969760;border-radius:8px;color:inherit;background:transparent;cursor:pointer}
   .stamp b{font:600 14px 'Chivo Mono',monospace}
+  @media(max-width:850px) and (orientation:portrait){
+    .shortcuts,.stamp{margin-bottom:4px}
+    .shortcuts{grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+  }
   @media(max-width:600px){
-    .shortcuts{grid-template-columns:repeat(6,minmax(0,1fr));gap:2px}
+    .shortcuts{gap:2px}
     .shortcuts button{flex-direction:column;font-size:11px;padding:3px 0;gap:2px}
   }
   button[aria-pressed=true]{background:#125f60;color:white}

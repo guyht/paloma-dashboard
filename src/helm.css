@@ -1411,6 +1411,20 @@ footer .quick-link, footer .quick-icon { display: none; }
   .timed .time-inspector {grid-column:1;grid-row:2;max-height:min(28dvh, 240px)}
 }
 
+@media (max-width:850px) and (orientation:portrait) {
+  .timed .time-inspector:has(.outlook) {
+    padding: 6px 10px;
+    max-height: min(246px, 36dvh);
+  }
+  .timed .time-inspector:has(.outlook) .panel-heading {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+}
+
 .weather-legend select {
   pointer-events: auto;
   width: 100%;

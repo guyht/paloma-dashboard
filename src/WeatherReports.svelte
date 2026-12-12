@@ -205,6 +205,13 @@
     margin: 6px 0;
     font-size: 13px;
   }
+  @media (max-width: 850px) and (orientation: portrait) {
+    .reports {
+      margin: 4px 0;
+      padding-block: 0;
+      border: 0;
+    }
+  }
   .tools {
     display: flex;
     gap: 4px;

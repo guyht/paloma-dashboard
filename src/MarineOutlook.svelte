@@ -151,6 +151,10 @@
     align-items: center;
     font-size: 12px;
   }
+  @media (max-width: 850px) and (orientation: portrait) {
+    .outlook { margin: 4px 0 12px }
+    .outlook > * { grid-template-rows: repeat(5, 20px) }
+  }
   button {
     border-radius: 7px;
     border: 1px solid transparent;

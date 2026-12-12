@@ -39,6 +39,7 @@ test('reuse the visited forecast frame during a feed outage', async ({
 
 test('recover a first visit during a weather feed outage', async ({ page }, info) => {
   await page.route('**/weather/manifest.json', route => route.fulfill({ status: 503 }));
+  await page.route('https://*.open-meteo.com/**',route=>route.abort());
   await page.goto('/');
   await page.getByRole('button', { name: 'Pages' }).click();
   await page.getByRole('button', { name: 'Weather', exact: true }).click();

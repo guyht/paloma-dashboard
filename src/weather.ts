@@ -101,6 +101,7 @@ export interface Manifest {
   retrieved?: number;
   partial?: boolean;
   centre?: Point;
+  spacing?: number;
   satellite?: SatelliteLayer;
   lightning?: ObservationLayer;
   source: string;

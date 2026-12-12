@@ -3,7 +3,6 @@ import type { Point } from './traffic';
 import { openDB } from 'idb';
 
 const side = 7,
-  step = 0.25,
   hour = 3600000;
 const atmosphere = {
   wind: 'wind_speed_10m',
@@ -25,17 +24,38 @@ type Row = {
   hourly: Record<string, (number | null)[]>;
   hourly_units: Record<string, string>;
 };
-export function region([lon, lat]: Point): Point {
-  return [
-    Math.round(lon * 4) / 4,
-    Math.max(-84, Math.min(84, Math.round(lat * 4) / 4)),
-  ];
+export type ForecastArea = { centre: Point; step: number };
+
+// Keep a margin around the viewport so minor camera movements can reuse the download.
+export function forecastArea([
+  west,
+  south,
+  east,
+  north,
+]: Layer['bounds']): ForecastArea {
+  const span = Math.max(east - west, north - south);
+  const step =
+    [0.25, 0.5, 1, 2, 4, 8, 16].find((size) => size * 5 >= span) ?? 28;
+  const snap = (v: number) => Math.round(v / step) * step;
+  const limit = 85 - 3 * step;
+  return {
+    centre: [
+      normal(snap((west + east) / 2)),
+      Math.max(-limit, Math.min(limit, snap((south + north) / 2))),
+    ],
+    step,
+  };
+}
+function key({ centre, step }: ForecastArea) {
+  return [step, ...centre].join('/');
 }
 function normal(lon: number) {
   return ((lon + 540) % 360) - 180;
 }
-export function forecastRequest(point: Point, marine: boolean) {
-  const [x, y] = region(point);
+export function forecastRequest(
+  { centre: [x, y], step }: ForecastArea,
+  marine: boolean,
+) {
   const url = new URL(
     marine
       ? 'https://marine-api.open-meteo.com/v1/marine'
@@ -74,7 +94,7 @@ function speedFactor(unit: string) {
 }
 export function decodeWeather(
   rows: Row[],
-  point: Point,
+  { centre: [x, y], step }: ForecastArea,
   marine: boolean,
 ): Manifest['layers'] {
   const times = rows[0]?.hourly?.time;
@@ -93,8 +113,7 @@ export function decodeWeather(
     )
   )
     throw Error('Invalid forecast times');
-  const [x, y] = region(point),
-    span = 3 * step;
+  const span = 3 * step;
   const layers: Manifest['layers'] = {};
   for (const [key, name] of Object.entries(marine ? ocean : atmosphere)) {
     const field = key as Field;
@@ -134,7 +153,8 @@ export function decodeWeather(
       }
       return {
         valid: new Date(Number(time) * 1000).toISOString(),
-        url: 'open-meteo:' + x + ',' + y + '/' + field + '/' + time,
+        url:
+          'open-meteo:' + step + '/' + x + ',' + y + '/' + field + '/' + time,
         grid,
       };
     });
@@ -150,22 +170,30 @@ export function decodeWeather(
 }
 export const publicCredit =
   'Open-Meteo · NOAA GFS · Copernicus Marine / DWD / ECMWF';
-let recent: Manifest | undefined;
+let db: Promise<Awaited<ReturnType<typeof openDB>> | undefined> | undefined;
+const recent = new Map<string, Manifest>();
+const downloads: number[] = [];
 let retryAfter = 0;
 export async function publicForecast(
-  point: Point,
+  area: ForecastArea,
   signal: AbortSignal,
   force = false,
 ): Promise<Manifest> {
-  const centre = region(point);
-  const cache = await openDB('paloma-weather-region', 1, {
+  const { centre, step } = area;
+  const id = key(area);
+  const cache = await (db ??= openDB('paloma-weather-region', 1, {
     upgrade(db) {
       db.createObjectStore('area');
     },
-  }).catch(() => undefined);
+  }).catch(() => undefined));
   const last: Manifest | undefined =
-    recent ?? (await cache?.get('area', 'latest').catch(() => undefined));
-  const same = last?.centre?.every((n, i) => n === centre[i]);
+    recent.get(id) ??
+    (await cache?.get('area', 'latest').catch(() => undefined));
+
+  signal.throwIfAborted();
+  const same =
+    (last?.spacing ?? 0.25) === step &&
+    last?.centre?.every((n, i) => n === centre[i]);
   const age = Date.now() - (last?.retrieved ?? 0);
   if (
     !force &&
@@ -175,19 +203,22 @@ export async function publicForecast(
     age < (last.partial ? 15 * 60000 : 3 * hour)
   )
     return last;
-  if (Date.now() < retryAfter) {
+  while (downloads.length && Date.now() - downloads[0] >= 60000)
+    downloads.shift();
+  if (Date.now() < retryAfter || downloads.length >= 5) {
     if (last && same && age >= 0 && age < 24 * hour)
       return { ...last, cached: true };
-    throw Error('Please wait before retrying');
+    throw Error('Waiting for forecast quota');
   }
+  downloads.push(Date.now());
   const result = await Promise.allSettled(
     [false, true].map(async (marine) => {
-      const response = await fetch(forecastRequest(point, marine), {
+      const response = await fetch(forecastRequest(area, marine), {
         signal: AbortSignal.any([signal, AbortSignal.timeout(14000)]),
         referrerPolicy: 'no-referrer',
       });
       if (!response.ok) throw Error('Weather provider unavailable');
-      return decodeWeather(await response.json(), point, marine);
+      return decodeWeather(await response.json(), area, marine);
     }),
   );
   signal.throwIfAborted();
@@ -204,6 +235,7 @@ export async function publicForecast(
     source: publicCredit,
     layers,
     centre,
+    spacing: step,
     retrieved: Date.now(),
     maxAgeMinutes: 360,
     cached: false,
@@ -211,7 +243,8 @@ export async function publicForecast(
   };
   for (const l of Object.values(layers)) l.retrieved = data.retrieved;
   retryAfter = 0;
-  recent = data;
+  recent.set(id, data);
+  if (recent.size > 6) recent.delete(recent.keys().next().value!);
   await cache?.put('area', data, 'latest').catch(() => {});
   return data;
 }

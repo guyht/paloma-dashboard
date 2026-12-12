@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { publicForecast } from './public-weather';
+  import { publicForecast, forecastArea } from './public-weather';
   import MarineOutlook from './MarineOutlook.svelte';
   import WeatherReports from './WeatherReports.svelte';
   import { Wind, Waves, ArrowUpRight, CloudRain, WindArrowDown, WavesArrowUp } from '@lucide/svelte';
@@ -18,7 +18,7 @@
   import { readForecastPackFrame, type ForecastPack } from './forecast-pack';
   import LightningOverlay from './LightningOverlay.svelte';
   import { drawIsobars } from './isobars';
-  import { onMount, untrack } from 'svelte';
+  import { onMount } from 'svelte';
   import {
     coversForecastTime,
     cellAt,
@@ -234,25 +234,37 @@
   }
   const online = $derived(session.publicWeather);
   let notice = $state('');
+  const area = $derived(session.viewport && forecastArea(session.viewport));
+  const areaId = $derived(area && [area.step,...area.centre].join('/'));
+  let localSource = $state('');
+  let requested = '';
   async function refreshFeed(force=false) {
-    const location = force ? point : liveManifest?.centre ?? point;
-    if (savedPack || refreshingFeed || (online && !location)) return;
+    if (savedPack || refreshingFeed || (online && !area)) return;
     const {signal} = feedController;
     refreshingFeed = true;
     try {
       notice = '';
-      const next = online && location
-        ? await publicForecast(location, signal, force)
-        : await loadManifest(AbortSignal.any([feedController.signal, AbortSignal.timeout(8000)]));
+      let next:Manifest;
+      if (online && area) {
+        requested=areaId!;
+        next=await publicForecast(area,signal,force);
+      } else {
+        next=await loadManifest(AbortSignal.any([signal,AbortSignal.timeout(5000)]));
+        if (!signal.aborted) localSource=next.source;
+      }
       if (signal.aborted) return;
       feedUnavailable = false;
       if (next !== liveManifest && (next.retrieved || JSON.stringify(liveManifest) !== JSON.stringify(next))) liveManifest = next;
-
-    } catch {
-      if (!signal.aborted) {
-        if (!liveManifest) feedUnavailable = true;
-        if (online) notice = 'Cannot download this area. Check the connection and retry.';
+    } catch (err) {
+      if (signal.aborted) return;
+      if (!online && !liveManifest && !localSource) {
+        session.publicWeather=true;
+        return;
       }
+      feedUnavailable = !liveManifest;
+      if (online) notice = err instanceof Error && err.message.includes('quota')
+        ? 'Request limit reached. Retrying automatically within a minute.'
+        : 'Forecast update failed. Check the connection and retry.';
     } finally {
       if (!signal.aborted) refreshingFeed = false;
     }
@@ -267,15 +279,27 @@
     session.publicWeather=usePublic;
     liveManifest=undefined;
     feedUnavailable=false;
+    requested='';
     void refreshFeed();
   }
   $effect(() => {
-    if (online && point && !liveManifest && !feedUnavailable && !refreshingFeed && !savedPack)
-      untrack(() => void refreshFeed());
+    const id=areaId;
+    if (!online || !id || savedPack || report) return;
+    // The chart emits many move events. Keep the previous image until the new area arrives.
+    const timer=setTimeout(()=>{
+      if (id===requested) return;
+      if(refreshingFeed){
+        feedController.abort();
+        feedController=new AbortController();
+        refreshingFeed=false;
+      }
+      void refreshFeed();
+    },450);
+    return ()=>clearTimeout(timer);
   });
   onMount(() => {
-    void refreshFeed();
-    const timer = setInterval(() => refreshFeed(), 60000);
+    if(!online) void refreshFeed();
+    const timer = setInterval(() => {if(!report) void refreshFeed()}, 60000);
     return () => {
       clearInterval(timer);
       feedController.abort();
@@ -286,9 +310,9 @@
     frameAttempt;
     const l = layer,
       i = index;
-    grid = undefined;
     error = '';
-    if (!l || !l.frames[i] || beyond) return;
+    grid = beyond ? undefined : l?.frames[i]?.grid;
+    if (!l || !l.frames[i] || beyond || l.frames[i].grid) return;
     const cancel = new AbortController();
     readGrid(l, i, AbortSignal.any([cancel.signal, AbortSignal.timeout(8000)]))
       .then((data) => {
@@ -369,27 +393,25 @@
 </script>
 
 {#if !savedPack}
-  <div class="providers">
-    <button aria-pressed={!online} onclick={()=>switchSource(false)}>Boat feed</button>
-    <button aria-pressed={online} disabled={!point} onclick={()=>switchSource(true)}>Open-Meteo</button>
-  </div>
-  {#if !point}<p>Tap a point on the chart to get a forecast.</p>{/if}
-  {#if !online && feedUnavailable}<p>Choose Open-Meteo for a 72 h forecast. It shares the rounded chart area for personal use.</p>{/if}
+  {#if !point}<p>Tap the chart to inspect a point.</p>{/if}
   {#if notice}<p role="status">{notice}</p>{/if}
-  {#if online && refreshingFeed}<small>Updating regional forecast…</small>{/if}
+
 {/if}
 {#if manifest && layer}
   {#if !savedPack}
     <div class="shortcuts" role="group" aria-label="Marine layers">
     {#each shortcuts as [key,label,Icon]}
-      <button aria-pressed={field===key && !session.radar} disabled={!manifest.layers[key]} onclick={()=>selectField(key)}><Icon size={17}/>{label}</button>
+      <button aria-pressed={field===key && !report} disabled={!manifest.layers[key]} onclick={()=>selectField(key)}><Icon size={17}/>{label}</button>
     {/each}
     </div>
   {/if}
+{/if}
+<WeatherReports bind:tab={report} {session} {now} {instant} {point} {measuredWind} {onhour}/>
+{#if manifest && layer && !report}
   {#if layer.retrieved}
     <div class="stamp"><span>{onresetpoint?'Picked point':'Boat'} · {fieldNames[field]} <b>{pickedReading || '—'}{bearing!==null?' '+(field==='wind'?'from':'toward')+' '+bearing+'°':''}</b>
     {#if stale || manifest.cached} · {stale?'Stale':'Cached'}{/if}</span>
-      {#if !savedPack}<button disabled={refreshingFeed || !point} onclick={()=>refreshFeed(true)}>{point && cellAt(layer,point)===null?'Load here':'Refresh'}</button>{/if}
+      <small>{refreshingFeed?'Updating…':(liveManifest?.spacing??.25)+'° grid'}</small>
     </div>
     {#if liveManifest?.partial && !savedPack}<small>Partial forecast · missing fields disabled</small>{/if}
   {/if}
@@ -409,9 +431,8 @@
     <MarineOutlook source={liveManifest} {point} {timelineReference} {onhour} {instant}/>
   {/if}
 {/if}
-<WeatherReports bind:tab={report} {session} {now} {instant} {point} {measuredWind} {onhour}/>
-{#if manifest && layer}
-  {#if layer.retrieved}<small>Fetched {weatherTime(layer.retrieved)} · {manifest.source} · <a href="https://open-meteo.com/en/licence" target="_blank" rel="noreferrer">Credits</a></small>{/if}
+
+{#if manifest && layer && !report}
   <label>
     Weather field<select disabled={!!savedPack}
       value={field}
@@ -540,6 +561,20 @@
     {/each}
   </details>
 {/if}
+{#if !savedPack && !report}
+  <details class="sources">
+    <summary>Forecast source · {online?'Open-Meteo':localSource || 'Checking…'}</summary>
+    {#if liveManifest?.retrieved}
+      <p>Fetched {weatherTime(liveManifest.retrieved)} · {liveManifest.source} · <a href="https://open-meteo.com/en/licence" target="_blank" rel="noreferrer">Credits</a></p>
+      <p>Regional estimates for personal use. Zooming and panning share a rounded area with Open-Meteo.</p>
+    {/if}
+    <div class="providers">
+      {#if localSource}<button aria-pressed={!online} onclick={()=>switchSource(false)}>{localSource}</button>{/if}
+      {#if !online || localSource}<button aria-pressed={online} onclick={()=>switchSource(true)}>Open-Meteo</button>{/if}
+      <button disabled={refreshingFeed} onclick={()=>refreshFeed(true)}>Refresh</button>
+    </div>
+  </details>
+{/if}
 <ForecastSpots
   point={onresetpoint ? point : undefined}
   wind={spotWind}
@@ -554,7 +589,7 @@
     if (!pack) void refreshFeed();
   }}
 />
-{#if manifest}
+{#if manifest && !manifest.retrieved}
   {#if !layer}<p>{manifest.source}</p>{/if}
   <LightningOverlay
     layer={manifest.lightning}
@@ -599,10 +634,10 @@
       </small>{/if}
   {/if}
 {/if}
-{#if !manifest}
-  <p role="status">{refreshingFeed ? 'Loading weather feed…' : 'Weather feed unavailable'}</p>
+{#if !manifest && !report}
+  <p role="status">{refreshingFeed || !feedUnavailable ? 'Loading weather feed…' : 'Weather feed unavailable'}</p>
   {#if feedUnavailable}
-    <button disabled={refreshingFeed} onclick={() => refreshFeed(true)}>Retry weather feed</button>
+    <button disabled={refreshingFeed} onclick={() => online && !localSource ? switchSource(false) : refreshFeed(true)}>Retry weather feed</button>
   {/if}
 {/if}
 {#if error}
@@ -616,13 +651,12 @@
   .providers,.shortcuts,.stamp{display:flex;gap:5px;margin-bottom:8px;align-items:center}
   .stamp{font-size:12px;justify-content:space-between}
   .shortcuts{display:grid;grid-template-columns:repeat(3,1fr)}
-  .providers button,.shortcuts button,.stamp button{flex:1;min-height:40px;font:inherit;font-size:13px;display:flex;align-items:center;justify-content:center;gap:5px;border:1px solid #80969760;border-radius:8px;color:inherit;background:transparent;cursor:pointer}
+  .providers button,.shortcuts button{flex:1;min-height:40px;font:inherit;font-size:13px;display:flex;align-items:center;justify-content:center;gap:5px;border:1px solid #80969760;border-radius:8px;color:inherit;background:transparent;cursor:pointer}
   .stamp b{font:600 14px 'Chivo Mono',monospace}
   @media(max-width:600px){
     .shortcuts{grid-template-columns:repeat(6,minmax(0,1fr));gap:2px}
     .shortcuts button{flex-direction:column;font-size:11px;padding:3px 0;gap:2px}
   }
-  .stamp button{flex:none;min-height:34px}
   button[aria-pressed=true]{background:#125f60;color:white}
   button:disabled{opacity:.45}
   a{color:inherit}

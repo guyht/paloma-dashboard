@@ -32,12 +32,15 @@ test('sailing outlook works without Signal K weather and toggles observed radar'
 }, info) => {
   const headers = { 'access-control-allow-origin': '*' };
   let requests = 0;
+  let width = 0;
   await page.route('**/weather/manifest.json', (r) =>
     r.fulfill({ status: 404 }),
   );
   await page.route('https://*.open-meteo.com/**', (r) => {
     requests++;
     const q = new URL(r.request().url()).searchParams;
+    const lon = q.get('longitude')!.split(',').map(Number);
+    width = Math.max(...lon) - Math.min(...lon);
     const time = Array.from(
       { length: 73 },
       (_, i) => (Math.floor(Date.now() / 3600000) + i) * 3600,
@@ -116,7 +119,7 @@ test('sailing outlook works without Signal K weather and toggles observed radar'
     page.getByRole('button', { name, exact: true }).click();
   await click('Pages');
   await click('Weather');
-  await click('Open-Meteo');
+  await expect(page.getByText('Boat feed')).toHaveCount(0);
   const panel = page.getByRole('complementary', { name: 'Weather forecast' });
   await expect(
     panel.getByRole('button', { name: 'Forecast now' }),
@@ -160,4 +163,14 @@ test('sailing outlook works without Signal K weather and toggles observed radar'
   await expect(page.getByText(/RainViewer · Past scan/)).toHaveCount(0);
   await click('Radar');
   await expect(page.locator('.observation-caption')).toHaveCount(0);
+  const initial = width;
+  await click('Zoom out');
+  await page.waitForTimeout(320);
+  await click('Zoom out');
+  await expect.poll(() => width).toBeGreaterThan(initial);
+  await expect(panel.getByLabel('Viewing time')).toHaveAttribute(
+    'max',
+    /7[012]/,
+  );
+  await captureChart(page, 'forecast-area-' + info.project.name);
 });

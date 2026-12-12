@@ -1404,7 +1404,7 @@ footer .quick-link, footer .quick-icon { display: none; }
 .workspace.timed {grid-template-rows:minmax(0,1fr) auto}
 .timed .weather-panel {display:contents}
 .timed .time-axis {grid-column:1/-1;grid-row:2}
-.timed .time-inspector {grid-row:1;grid-column:2;min-width:0;min-height:0}
+.timed .time-inspector {overscroll-behavior:contain;overflow-anchor:none;grid-row:1;grid-column:2;min-width:0;min-height:0}
 @media(max-width:850px) and (orientation:portrait) {
   .workspace.timed:not(.expanded) {grid-template-rows:minmax(125px,1fr) auto auto}
   .timed:not(.expanded) .time-axis {grid-row:3}

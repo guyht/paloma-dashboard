@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { publicForecast } from './public-weather';
+  import { publicForecast, forecastArea } from './public-weather';
   import { arrivalClock, formatLeg, formatTrueBearing, nearLongitude } from './navigation';
   import { arrivalDaylight } from './arrival-daylight';
   import type { Point } from './traffic';
@@ -187,11 +187,10 @@
     }
     return peak;
   }
-  function routeCentre(route: Point[]): Point {
+  function routeArea(route: Point[]) {
     const xs = route.map(([lon]) => nearLongitude(lon, route[0][0]));
     const ys = route.map(([,lat]) => lat);
-    return [nearLongitude((Math.min(...xs)+Math.max(...xs))/2, 0),
-      (Math.min(...ys)+Math.max(...ys))/2];
+    return forecastArea([Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]);
   }
   const peakFields = [
     { field: 'wind', label: 'Sustained wind', unit: 'kn' },
@@ -227,13 +226,17 @@
       current = request;
       try {
         const next = route
-          ? await publicForecast(routeCentre(route), request.signal)
+          ? await publicForecast(routeArea(route), request.signal)
           : await loadManifest(AbortSignal.any([request.signal,AbortSignal.timeout(8000)]));
         if (request.signal.aborted) return;
         previousSamples.clear();
         manifest = next;
         forecastError = '';
       } catch {
+        if (!request.signal.aborted && !route && !manifest) {
+          session.publicWeather = true;
+          return;
+        }
         if (!request.signal.aborted)
           forecastError = manifest
             ? 'Forecast refresh failed · showing last run'

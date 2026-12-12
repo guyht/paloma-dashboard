@@ -316,10 +316,16 @@
     const grouped = new Set(trafficClusters.flatMap(group => group.members));
     return chartTargets.filter(target => !grouped.has(target.id));
   });
+  $effect(()=>{
+    void trafficViewVersion;
+    if(!map || !weather || secondary)return;
+    const b=map.getBounds();
+    session.viewport=[b.getWest(),b.getSouth(),b.getEast(),b.getNorth()];
+  });
   const areaForecast = $derived.by(() => {
     void trafficViewVersion;
     const cell = overlay?.forecastCellDegrees;
-    if (!map || !coastReady || !cell || !overlay?.opacity) return false;
+    if (!map || !coastReady || !cell || !overlay?.opacity || overlay.retrieved) return false;
     const bounds = map.getBounds();
     return (bounds.getEast() - bounds.getWest()) < 1.5 * cell[0] &&
       (bounds.getNorth() - bounds.getSouth()) < 1.5 * cell[1];

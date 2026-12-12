@@ -51,7 +51,7 @@ export function drawWindFlow(map: Map, layer: Layer, grid: Grid, isLand?: (posit
   }
   function draw(time: number) {
     frame = requestAnimationFrame(draw);
-    if (time - previous < 40) return;
+    if (map.isMoving() || time - previous < 40) return;
     const dt = Math.min((time - previous) / 1000, 0.1);
     previous = time;
     ctx.globalCompositeOperation = 'destination-out';

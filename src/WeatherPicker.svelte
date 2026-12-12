@@ -47,9 +47,13 @@
     ]);
     const { clientWidth: w, clientHeight: h } = map.getCanvas();
     if (x < 0 || x > w || y < 0 || y > h) return;
-    // Leave space on the right for zoom controls and below for the legend.
-    const left = Math.max(4, Math.min(x - 88, w - 244));
-    const top = y > 84 ? y - 76 : y + 24;
+    // On a short phone chart, dock beside the chart selector when the
+    // readout would overlap the colour scale at the lower left.
+    const above = y >= 72;
+    const top = above ? Math.max(4, y - 76) : y + 22;
+    const dock = w <= 540 && top + 60 > h - 110 && x < 282;
+    const left = Math.max(dock ? 64 : 4, Math.min(x - 88, w - 244));
+    if (dock && above) return { x, y, left, top: 4 };
     return { x, y, left, top };
   });
   const reading = $derived.by(() => {

@@ -489,7 +489,6 @@
   <p>
     {point ? formatPosition(point) : 'No current GPS fix. Tap the chart to inspect a point.'}
   </p>
-  {#if onresetpoint}<button onclick={onresetpoint}>Use vessel position</button>{/if}
   <strong>
     {pickedReading || (beyond
         ? '—'
@@ -525,6 +524,7 @@
       {/each}
     {/if}
   {/if}
+  {#if onresetpoint}<button class="reset-point" onclick={onresetpoint}>Use vessel position</button>{/if}
   </section>
   {#if field !== 'radar' && !beyond && point}
     <PointForecast {layer} {index} {point} {stale} unit={fields[field]} load={readGrid} />
@@ -680,6 +680,18 @@
   a{color:inherit}
 
   .conditions {display:flow-root; padding:12px; border:1px solid #82969845; background:#49aa9e0b; border-radius:12px; margin-block:10px}
+  .reset-point {
+    clear:both;
+    display:block;
+    width:100%;
+    min-height:44px;
+    border:1px solid #80969770;
+    border-radius:8px;
+    background:#33848113;
+    color:inherit;
+    cursor:pointer;
+    font:inherit; font-size:13px; font-weight:600;
+  }
   .conditions strong {font:700 1.45rem 'Chivo Mono', monospace}
   .conditions p {font-size:.82rem; margin:.4em 0}
   .rose {float:right;width:42%;max-width:150px}

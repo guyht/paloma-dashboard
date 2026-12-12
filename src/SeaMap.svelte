@@ -1648,7 +1648,7 @@
       </small>
       {#if overlay.field !== 'radar'}
         {@const issueTime = weatherTime(overlay.run)}
-        <small>
+        <small class:downloadTime={overlay.retrieved && !overlay.stale}>
           {overlay.retrieved ? 'Fetched · ' + weatherTime(overlay.retrieved) : issueTime ? 'Issued · ' + issueTime : 'Issue time unknown'}{overlay.stale ? ' · Stale run' : ''}
         </small>
       {/if}
@@ -1753,6 +1753,10 @@
   }
 
 
+  @container helm-chart (max-height: 275px) and (max-width: 540px) {
+    .weather-legend {padding:5px 8px;bottom:32px}
+    .weather-legend .downloadTime {display:none}
+  }
   @media(max-width:540px) {
     .weather .duplicate {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
     :is(.planning,.weather) .chart-source .source-description {

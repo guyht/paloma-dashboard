@@ -36,8 +36,8 @@
   );
   const hourMs = 3600000;
   const dayMs = 24 * hourMs;
-  let extended = $state(false);
-  const endHour = $derived(extended ? forecastHours : 48);
+  const endHour = $derived(forecastHours);
+  const longRange = $derived(endHour > 84);
   const duration = $derived((24 + endHour) * hourMs);
   const playbackPaces = [
     { label: 'Standard', delay: 900 },
@@ -60,7 +60,7 @@
   // Use the same reference instant as the cursor while inspecting a frame.
   const start = $derived((instant === undefined ? now : instant - offset * hourMs) - dayMs);
   const hourTicks = $derived.by(() => {
-    const interval = (extended ? 24 : 6) * hourMs;
+    const interval = (longRange ? 24 : 6) * hourMs;
     const ticks = [];
     for (let time = Math.ceil(start / interval) * interval; time < start + duration; time += interval) {
       const percent = 100 * (time - start) / duration;
@@ -76,8 +76,8 @@
     const segments = [];
     for (let day = Math.floor(start / dayMs) * dayMs; day < end; day += dayMs) {
       const span = Math.min(end, day + dayMs) - Math.max(start, day);
-      const format = extended ? weekdayFormat : dayFormat;
-      segments.push({ day, duration: span, label: span >= (extended ? 18 : 8) * hourMs ? format.format(day) : '' });
+      const format = longRange ? weekdayFormat : dayFormat;
+      segments.push({ day, duration: span, label: span >= (longRange ? 18 : 8) * hourMs ? format.format(day) : '' });
     }
     return segments;
   });
@@ -96,7 +96,7 @@
         drag.time = time;
       }
       if (!drag.precise) {
-        const step = extended && rawHour > 48 ? 6 : 3;
+        const step = longRange && rawHour > 48 ? 6 : 3;
         hour = Math.min(endHour, Math.round(rawHour / step) * step);
       }
       input.valueAsNumber = hour;
@@ -114,7 +114,7 @@
   }
 
   $effect(() => {
-    if (forecastHours <= 48) extended = false;
+
     if (offset > endHour) selectHour(endHour);
   });
 
@@ -128,7 +128,7 @@
           ? Math.min(0, hours + 1)
           : hours >= end
             ? 0
-            : Math.min(end, hours + (extended && hours >= 48 ? 6 : 3));
+            : Math.min(end, hours + (longRange && hours >= 48 ? 6 : 3));
       if (hours < 0 && next === 0) playing = false;
       onchange(next);
     }, playbackDelay);
@@ -187,13 +187,13 @@
     {#if playing}<Pause size={18} fill="currentColor"/>{:else}<Play size={18} fill="currentColor"/>{/if}
   </button>
   <div class="plan-actions">
-    {#if offset !== 0}<button class="now"
+    {#if offset !== 0}<button class="now" aria-label="Back to now"
         onclick={() => {
           selectHour(0);
           slider.focus();
         }}
       >
-        <RotateCcw size={15}/> Back to now
+        <RotateCcw size={15}/> <span>Back to now</span>
       </button>{/if}
 
     <select aria-label="Timeline playback pace" value={playbackDelay} onchange={event => {
@@ -213,13 +213,6 @@
       </button>
     {/each}
     <button disabled={offset === 48} onclick={() => selectHour(48)}>48 h</button>
-    {#if forecastHours > 48}<button
-        aria-pressed={extended}
-        onclick={() => {
-          playing = false;
-          extended = !extended;
-        }}
-      >Extended forecast</button>{/if}
   </div>
 </section>
 
@@ -235,7 +228,7 @@
   .cursor {display:flex;align-items:center;gap:10px;flex-wrap:wrap;font:600 12px var(--font-mono);color:#71e0ca}
   .recorded {color:#f5ba61}
   .cursor time {font-size:11px;color:#d7e3e2}
-  .time-axis input[type=range] {display:block;appearance:none;min-height:34px;margin:0;background:transparent;border:none;cursor:ew-resize}
+  .time-axis input[type=range] {display:block;appearance:none;min-height:34px;margin:0;background:transparent;border:none;cursor:ew-resize;touch-action:none}
   input::-webkit-slider-runnable-track {height:7px;background:linear-gradient(to right,#887044 var(--now),#34786f var(--now));border-radius:6px}
   input::-webkit-slider-thumb {appearance:none;background:white;width:18px;height:18px;border-radius:50%;margin-top:-6px;box-shadow:0 0 8px #7fffea73}
   input::-moz-range-track {height:7px;background:linear-gradient(to right,#887044 var(--now),#34786f var(--now))}
@@ -246,6 +239,11 @@
   .time-axis .plan-actions :is(select,button) {border:1px solid #42555d;border-radius:8px;background:#1a2c33;color:inherit;min-height:44px;padding:0 10px;font-size:12px;white-space:nowrap}
   .time-axis .plan-actions .now {color:#72e2cc;border-color:#3b9787;display:flex;align-items:center;gap:6px}
   .time-axis button:disabled {opacity:.45}
+  @media(max-width:520px) {
+    .now span{display:none}
+    .time-axis .plan-actions :is(select,button){padding:0 6px}
+    .time-axis .plan-actions select{width:85px}
+  }
   @media(max-width:850px) {
     .time-axis {grid-template-columns:44px minmax(0,1fr);padding:6px 10px;gap:5px 12px}
     .plan-actions {grid-column:1/-1;flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;scrollbar-width:thin}

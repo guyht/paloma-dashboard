@@ -30,8 +30,7 @@ test('extend the wind timeline only when the feed supplies later frames', async 
   await page.getByRole('button', { name: 'Weather', exact: true }).click();
   const timeline = page.getByRole('slider', { name: 'Viewing time' });
   const extend = page.getByRole('button', { name: 'Extended forecast' });
-  await expect(timeline).toHaveAttribute('max', '48');
-  await extend.click();
+  await expect(extend).toHaveCount(0);
   await expect(timeline).toHaveAttribute('max', '168');
   const lastFrame = page.waitForResponse('**/weather/wind-168.json');
   await timeline.fill('168');

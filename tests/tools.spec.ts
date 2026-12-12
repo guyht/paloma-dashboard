@@ -266,6 +266,13 @@ test('keep a short chart measurement steady as the boat moves', async ({ page, r
   await expect.poll(markerShift).toBeGreaterThan(8);
   await place(point.x + 12);
   await expect(page.locator('.measure-result [role=status]')).toHaveText(/^(?:<1|[1-9]\d?) m · 090° T$/);
+  const start = page.getByRole('button', { name: 'Measurement A' });
+  const end = page.getByRole('button', { name: 'Measurement B' });
+  const a = (await start.boundingBox())!;
+  const b = (await end.boundingBox())!;
+  expect(b.x - a.x).toBeGreaterThanOrEqual(44);
+  await start.click({ trial: true });
+  await end.click({ trial: true });
   await captureChart(page, 'short-range-' + info.project.name);
   await toggle.click();
   await expect.poll(markerShift).toBeLessThan(3);

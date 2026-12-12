@@ -72,6 +72,19 @@
     void version;
     return points.map(project);
   });
+  // Separate overlapping ruler grips without changing either measured point.
+  const grips = $derived.by(() => {
+    if (route || coords.length !== 2) return coords;
+    const [a, b] = coords;
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const span = Math.hypot(dx, dy);
+    if (span >= 48) return coords;
+    const ux = span ? dx / span : 1, uy = span ? dy / span : 0;
+    return coords.map(({ x, y }, i) => ({
+      x: x + (i ? 26 : -26) * ux,
+      y: y + (i ? 26 : -26) * uy,
+    }));
+  });
   // Leave a crossing clear for the chart's nearest-leg hit test. Index
   // handles by touch-sized cells so long routes stay cheap to pan.
   const crowded = $derived.by(() => {
@@ -236,7 +249,16 @@
         fill="none" stroke="#6b2846" stroke-width="2" stroke-dasharray="6 5"/>
     </svg>
   {/if}
-  {#each coords as xy, i}
+  {#if grips !== coords}
+    <svg width="100%" height="100%" aria-hidden="true">
+      {#each coords as dot, i}
+        <line x1={dot.x} y1={dot.y} x2={grips[i].x} y2={grips[i].y}
+          stroke="var(--ink)" stroke-width="1.5" />
+        <circle cx={dot.x} cy={dot.y} r="3.5" fill="var(--ink)" stroke="white" />
+      {/each}
+    </svg>
+  {/if}
+  {#each grips as xy, i}
     <button
       class="pin"
       class:chosen={route && (moving >= 0 ? moving : selected) === i}

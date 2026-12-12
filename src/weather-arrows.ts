@@ -25,7 +25,7 @@ export function drawWeatherArrows(
     ctx.lineJoin = 'round';
     const arrows = new Path2D();
     const bearing = (map.getBearing() * Math.PI) / 180;
-    const space = w < 550 ? 62 : 82;
+    const space = w < 550 ? 80 : 108;
     for (let x = space / 2; x < w; x += space)
       for (let y = space / 2; y < h; y += space) {
         const p = map.unproject([x, y]).wrap().toArray();
@@ -44,11 +44,11 @@ export function drawWeatherArrows(
         arrows.lineTo(x + 10 * dx, y + 10 * dy);
         arrows.lineTo(x + 4 * dx + 4 * dy, y + 4 * dy - 4 * dx);
       }
-    ctx.lineWidth = 3.4;
-    ctx.strokeStyle = 'rgba(6,44,53,.32)';
+    ctx.lineWidth = 4.4;
+    ctx.strokeStyle = 'rgba(3,24,39,.86)';
     ctx.stroke(arrows);
-    ctx.lineWidth = 1.8;
-    ctx.strokeStyle = 'rgba(255,255,255,.92)';
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#fff';
     ctx.stroke(arrows);
     canvas.hidden = false;
   }

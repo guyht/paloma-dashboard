@@ -33,7 +33,7 @@
     if (!grid || index === null) return;
     return {
       speed: intensity(grid, index),
-      from: pointDirection(l, grid, point, field),
+      bearing: pointDirection(l, grid, point, field),
     };
   }
   type Metric = [Field, string, number];
@@ -88,13 +88,17 @@
     [0, 3, 6, 12, 24].map((h) => {
       const time = timelineReference + h * 3600000;
       const vector = reading(display.direction, time);
-      const angle =
+      const bearing =
         display.direction === 'wind' || display.direction === 'current'
-          ? vector?.from
+          ? vector?.bearing
           : vector?.speed;
       return {
         h,
-        angle,
+        // Meteorological wind and wave bearings are origins, current is a destination.
+        angle:
+          bearing == null
+            ? null
+            : (bearing + (display.direction === 'current' ? 0 : 180)) % 360,
         values: display.rows.map(
           ([key, , precision]) =>
             reading(key, time)?.speed?.toFixed(precision) ?? '—',
@@ -106,9 +110,7 @@
 
 <div class="outlook" role="group" aria-label="Sailing outlook">
   <div>
-    <b>Forecast</b><span>
-      {display.direction === 'current' ? 'Toward' : 'From'}
-    </span>
+    <b>Forecast</b><span> Toward </span>
     {#each display.rows as [, name]}<span>{name}</span>{/each}
   </div>
   {#each outlook as row}
@@ -121,7 +123,9 @@
       onclick={() => onhour(row.h)}
     >
       <b>{row.h ? '+' + row.h + 'h' : 'Now'}</b>
-      <span title={row.angle != null ? row.angle + '° true' : undefined}>
+      <span
+        title={row.angle != null ? 'Toward ' + row.angle + '° true' : undefined}
+      >
         {#if row.angle != null}<ArrowUp
             size={17}
             style={'transform:rotate(' + row.angle + 'deg)'}

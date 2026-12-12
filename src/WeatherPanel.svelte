@@ -378,7 +378,7 @@
             forecastCellDegrees: field === 'radar' ? undefined : forecastCellDegrees(layer),
             vectors: layer.retrieved && display.arrows && grid?.north && display.fieldOpacity > 0
               ? {layer,grid,isLand:coast?.mask(layer.bounds).contains} : undefined,
-            windFlow: display.windFlow && field === 'wind' && grid?.north && !stale && display.fieldOpacity > 0
+            windFlow: display.windFlow && (field === 'wind' || field === 'current') && grid?.north && !stale && display.fieldOpacity > 0
               ? { layer, grid, isLand: coast?.mask(layer.bounds).contains } : undefined,
             field,
             valid: valid!,
@@ -530,8 +530,8 @@
       oninput={(event) => onchange({ fieldOpacity: event.currentTarget.valueAsNumber })}
     />
   </label>
-  {#if field === 'wind' && grid?.north}<label>
-      <input type="checkbox" checked={display.windFlow} disabled={stale} onchange={e => onchange({windFlow:e.currentTarget.checked})} /> Animated wind trails
+  {#if (field === 'wind' || field === 'current') && grid?.north}<label>
+      <input type="checkbox" checked={display.windFlow} disabled={stale} onchange={e => onchange({windFlow:e.currentTarget.checked})} /> Animated {field} trails
     </label>{/if}
   {#if grid?.north}<label>
       <input

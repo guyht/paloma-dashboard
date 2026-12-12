@@ -128,6 +128,10 @@ test('sailing outlook works without Signal K weather and toggles observed radar'
   ).toHaveText(['15', '19', '1.4']);
   await expect(panel).toContainText('Wind from 330° true');
   await expect(page.getByLabel('Weather field legend')).toBeVisible();
+  const direction = panel
+    .getByRole('button', { name: 'Forecast now' })
+    .locator('[title]');
+  await expect(direction).toHaveAttribute('title', 'Toward 150° true');
   await captureChart(page, 'sailing-weather-' + info.project.name);
   await click('Forecast in 6 hours');
   await expect(panel.getByLabel('Viewing time')).toHaveValue('6');
@@ -136,7 +140,17 @@ test('sailing outlook works without Signal K weather and toggles observed radar'
   await expect(panel.getByLabel('Sailing outlook')).toContainText('Flow kn');
   await expect(page.locator('canvas.weather-arrows')).toBeVisible();
   await expect(panel).toContainText('1.0 kn');
+  await expect(direction).toHaveAttribute('title', 'Toward 90° true');
+  const flow = page.locator('canvas.current-flow');
+  await expect(flow).toBeVisible();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(flow).toBeHidden();
+  await expect(page.locator('canvas.weather-arrows')).toBeVisible();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect(flow).toBeVisible();
+  await captureChart(page, 'current-' + info.project.name);
   await click('Swell');
+  await expect(flow).toHaveCount(0);
   await expect(panel.getByLabel('Sailing outlook')).toContainText('Period s');
   await expect(panel).toContainText(/Swell period · 8(.0)? s/);
   expect(requests).toBe(2);

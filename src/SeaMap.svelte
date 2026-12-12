@@ -6,7 +6,7 @@
   import { installChartLayers } from './chart-layers';
   import { nearLongitude, formatPosition, formatLeg, projectCourse, upwindLaylines } from './navigation';
   import { drawWeatherArrows } from './weather-arrows';
-  import { drawWindFlow } from './wind-flow';
+  import { drawWeatherFlow } from './weather-flow';
   import { WeatherCoast, type CoastGeometry } from './weather-coast';
   import { onMount, tick, untrack } from 'svelte';
   import {
@@ -393,7 +393,7 @@
   });
   $effect(() => {
     if (map && coastReady && overlay?.windFlow && !areaForecast) {
-      return drawWindFlow(map, overlay.windFlow.layer, overlay.windFlow.grid, overlay.windFlow.isLand);
+      return drawWeatherFlow(map, overlay.field === 'current', overlay.windFlow.layer, overlay.windFlow.grid, overlay.windFlow.isLand);
     }
   });
   $effect(() => {

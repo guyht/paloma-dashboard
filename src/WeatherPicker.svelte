@@ -125,7 +125,7 @@
   >
     <span role="img" aria-label="Picked weather point"></span>
   </button>
-  <div class="reading" style:left={pin.left + 'px'} style:top={pin.top + 'px'}>
+  <div class="probe-card" style:left={pin.left + 'px'} style:top={pin.top + 'px'}>
     <div>
       <small>
         {overlay ? fieldNames[overlay.field] : 'Forecast'}{overlay?.stale
@@ -145,7 +145,7 @@
 
 <style>
   .probe,
-  .reading {
+  .probe-card {
     position: absolute;
     z-index: 3;
   }
@@ -176,7 +176,7 @@
     box-shadow: 0 0 0 2px #0c242e;
     background: radial-gradient(circle, #fff 0 3px, #102c3888 4px);
   }
-  .reading {
+  .probe-card {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -188,11 +188,11 @@
     font-size: 12px;
     pointer-events: none;
   }
-  .reading div {
+  .probe-card div {
     padding: 5px 8px 6px;
     min-width: 95px;
   }
-  .reading small {
+  .probe-card small {
     display: block;
     color: #a9ded7;
     font: 600 11px/1.3 var(--font-mono);
@@ -201,12 +201,12 @@
   b {
     font: 700 15px/1.4 var(--font-mono);
   }
-  .reading span {
+  .probe-card span {
     white-space: nowrap;
     color: #d6ebee;
     margin-left: 4px;
   }
-  .reading button {
+  .probe-card button {
     pointer-events: auto;
     border-left: 1px solid #ffffff29;
   }

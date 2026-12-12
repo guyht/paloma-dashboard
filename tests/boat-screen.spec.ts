@@ -101,6 +101,7 @@ test('show Panama energy history with measured loads and unclipped instruments',
   await page.goto('/');
   await page.getByRole('button',{name:'Boat screen'}).click();
   await expect(page.locator('.boat-screen')).toContainText('397.3');
+  await expect(page.locator('.bd-hero.large')).toContainText('45.0%');
   await expect(page.locator('.bd-day')).toHaveCount(7);
   await expect(page.locator('.bd-tile svg')).toHaveCount(4);
   await page.evaluate(() => document.fonts.ready);

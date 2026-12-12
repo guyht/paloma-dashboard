@@ -11,10 +11,11 @@
   import { analyseEnergy, houseLoad, dcPath, inverterPath, solarPath, loadEnergy, type EnergyRow } from './house-energy';
   import { readRecordingWindow, recordingInterval } from './records';
 
-  let { now, vessel }: { now: number; vessel: string } = $props();
+  let { now: clockTime, vessel }: { now: number; vessel: string } = $props();
 
   let sensors = $state.raw<Sensor[]>([]);
   let received = $state<number | null>(null);
+  const now = $derived(Math.max(clockTime, received ?? 0));
   let error = $state('');
   let rows = $state.raw<EnergyRow[]>([]);
   let remote = $state(false);
@@ -161,7 +162,8 @@
 
   const liveLoad = $derived(houseLoad(reading(dcPath, 'W'), reading(inverterPath, 'W')));
   const sessionText = (entry?: { sensor: Sensor }) =>
-    entry ? equipmentSession(entry.sensor) : undefined;
+    entry ? (entry.sensor.value as {running?:boolean; complete?:boolean} | null)?.running &&
+      !(entry.sensor.value as {complete?:boolean}).complete ? 'This session · Start unknown' : equipmentSession(entry.sensor) : undefined;
 
   const age = (ms: number | undefined) =>
     ms === undefined ? '' : ms < 90000 ? `${Math.round(ms / 1000)} s` : `${Math.round(ms / 60000)} min`;

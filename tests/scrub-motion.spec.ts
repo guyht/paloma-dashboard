@@ -1,11 +1,19 @@
 import { test, expect } from '@playwright/test';
 test.use({ serviceWorkers:'block' });
 
-test('a fast wind drag paints the field without rebuilding the particle canvas for each hour', async ({page})=>{
+test('a fast wind drag paints the field without rebuilding the particle canvas for each hour', async ({page,request})=>{
   const errors:string[]=[];
   page.on('pageerror',error=>errors.push(error.message));
   const start=Date.now();
   await page.clock.setFixedTime(start);
+  // The moving simulator sometimes crosses a masked land cell. Sample a
+  // fixed offshore position so this test exercises wind instead of the mask.
+  const own=await (await request.get('/signalk/v1/api/self')).json();
+  await page.routeWebSocket('**/signalk/v1/stream*',socket=>socket.send(JSON.stringify({
+    context:own,updates:[{timestamp:new Date(start).toISOString(),values:[{
+      path:'navigation.position',value:{longitude:-79.95,latitude:10.4},
+    }]}],
+  })));
   const frames=Array.from({length:9},(_,i)=>({valid:new Date(start+i*10800000).toISOString(),url:`wind/f${i}.json`}));
   await page.route('**/weather/manifest.json',r=>r.fulfill({json:{v:1,source:'Wind test',maxAgeMinutes:360,
     layers:{gust:{run:new Date(start).toISOString(),frames:frames.map(f=>({...f,url:f.url.replace('wind/','gust/')})),width:2,height:2,bounds:[-81,8,-78,11]},wind:{run:new Date(start).toISOString(),frames,width:2,height:2,bounds:[-81,8,-78,11]}}}}));

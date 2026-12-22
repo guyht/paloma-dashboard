@@ -18,7 +18,7 @@ test('helm controls meet automated WCAG checks in day and night display', async 
     })), display + ' display').toEqual([]);
     await captureChart(page, 'helm-' + display + '-' + info.project.name);
     if (display === 'day') {
-      await page.getByRole('button', { name: 'Pages' }).click();
+      await page.getByRole('button', { name: 'More', exact: true }).click();
       await page.getByRole('button', { name: 'Night display' }).click();
     }
   }

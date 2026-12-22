@@ -21,7 +21,7 @@ test('persist waypoint details, export GPX, append and delete the selected mark'
   const response = await request.put(url, { data: fixture });
   expect(response.ok()).toBe(true);
   async function open() {
-    await page.getByRole('button', { name: 'Pages', exact: true }).click();
+    await page.getByRole('button', { name: 'More', exact: true }).click();
     await page.getByRole('button', { name: 'Waypoints', exact: true }).click();
     await page
       .getByRole('combobox', { name: 'Saved waypoint', exact: true })
@@ -134,7 +134,7 @@ test('place and move a new waypoint on the chart', async ({
 }, info) => {
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Pages' }).click();
+  await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('button', { name: 'Waypoints', exact: true }).click();
   await page.getByRole('button', { name: 'New waypoint' }).click();
   const chart = page.locator('.canvas');
@@ -191,7 +191,7 @@ for (const entry of ['Open Routes', 'Waypoints']) {
       await page.goto('/');
       await showChartControls(page);
       if (entry === 'Waypoints') {
-        await page.getByRole('button', { name: 'Pages' }).click();
+        await page.getByRole('button', { name: 'More', exact:true }).click();
         await page.getByRole('button', { name: entry, exact: true }).click();
         await page.getByRole('button', { name: 'New waypoint' }).click();
       } else {
@@ -282,7 +282,7 @@ test('clearing a waypoint with missing course coordinates rechecks the live dest
   });
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Pages' }).click();
+  await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('button', { name: 'Waypoints', exact: true }).click();
   await page
     .getByRole('button', { name: 'Clear destination', exact: true })
@@ -337,7 +337,7 @@ test('recover the saved waypoint list in place after a provider outage', async (
   );
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Pages', exact: true }).click();
+  await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('button', { name: 'Waypoints', exact: true }).click();
   const panel = page.getByLabel('Waypoint details', { exact: true });
   const retry = panel.getByRole('button', { name: 'Retry waypoints' });
@@ -377,7 +377,7 @@ test('plot a course from the current fix to a saved waypoint', async ({ page, re
     const editor = page.getByRole('complementary', { name: 'Route editor' });
     await editor.getByLabel('Route name').fill('Existing draft');
     async function plot() {
-      await page.getByRole('button', { name: 'Pages', exact: true }).click();
+      await page.getByRole('button', { name: 'More', exact: true }).click();
       await page.getByRole('button', { name: 'Waypoints', exact: true }).click();
       await page.getByRole('combobox', { name: 'Saved waypoint', exact: true }).selectOption(id);
       await page.getByRole('button', { name: 'Plot a course here' }).click();
@@ -425,7 +425,7 @@ test('keep proposed arrival settings scoped to the selected waypoint', async ({ 
     }
     await page.goto('/');
     await showChartControls(page);
-    await page.getByRole('button', { name: 'Pages', exact: true }).click();
+    await page.getByRole('button', { name: 'More', exact: true }).click();
     await page.getByRole('button', { name: 'Waypoints', exact: true }).click();
     const panel = page.getByRole('complementary', { name: 'Waypoint details' });
     const select = panel.getByRole('combobox', { name: 'Saved waypoint' });

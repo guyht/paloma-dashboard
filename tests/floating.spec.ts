@@ -37,7 +37,7 @@ test('one edge-to-edge surface and a stationary dock through a round trip', asyn
     }
     await expect(page.getByText('AIS danger',{exact:true})).toBeInViewport();
     await button('Acknowledge AIS').click({trial:true,timeout:1800});
-    await button('Pages').click({trial:true,timeout:1800});
+    await button('More').click({trial:true,timeout:1800});
     if (screen !== 'Boat') await button('Center on vessel').click({trial:true,timeout:1800});
     expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBe(0);
   }
@@ -61,7 +61,7 @@ test('the folded dock reveals live dials without pushing the chart away', async 
   await page.goto('/');
   const dock = page.locator('.chart-dock');
   await expect(dock).toBeVisible();
-  const glance = page.getByRole('button',{name:'Live instruments',exact:true});
+  const glance = page.getByRole('button',{name:/Live instruments/});
   const chart = page.locator('.chart');
   await expect(page.getByText('AIS danger',{exact:true})).toBeVisible();
   const before = await chart.boundingBox();
@@ -130,7 +130,7 @@ test('secondary screens keep the same dock and do not take over the chart', asyn
     await menu.getByRole('button',{name,exact:true}).click();
     await expect(menu).toBeHidden();
     await expect(more).toHaveAttribute('aria-current','page');
-    await expect(page.getByRole('button',{name:'Pages',exact:true})).toBeInViewport();
+    await expect(page.getByRole('button',{name:'More',exact:true})).toBeInViewport();
     await expect(page.getByText('AIS danger',{exact:true})).toBeInViewport();
     expect(await nav.boundingBox()).toEqual(origin);
     expect(await canvas!.evaluate(el=>el.isConnected)).toBe(true);

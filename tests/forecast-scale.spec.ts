@@ -5,8 +5,7 @@ test('keep the point forecast while hiding coarse weather shading at local chart
   test.slow();
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Pages', exact: true }).click();
-  await page.getByRole('button', { name: 'Weather', exact: true }).click();
+  await page.getByRole('button', { name: 'Open Weather', exact: true }).click();
   const chart = page.getByRole('region', { name: 'Vessel position map' });
   const legend = chart.locator('.weather-legend');
   const area = legend.getByText(/Area forecast/);

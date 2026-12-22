@@ -30,8 +30,7 @@ test('clear the forecast field over land while retaining its pixels over water',
   });
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Pages', exact: true }).click();
-  await page.getByRole('button', { name: 'Weather', exact: true }).click();
+  await page.getByRole('button', { name: 'Open Weather', exact: true }).click();
   const html = page.locator('html');
   const pixels = /^[1-9]\d{2,}$/;
   await expect(html).toHaveAttribute('data-weather-land-pixels', pixels, { timeout: 20000 });

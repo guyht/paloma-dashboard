@@ -3,7 +3,7 @@ import { captureChart, showChartControls } from './capture';
 test('reopen a recorded fix and export the voyage', async ({ page }, info) => {
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Pages' }).click();
+  await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('button', { name: 'History', exact: true }).click();
   const panel = page.getByRole('complementary', { name: 'Recorded tracks' });
   await expect(panel.getByRole('button', { name: 'Export GPX' })).toBeVisible({
@@ -11,7 +11,7 @@ test('reopen a recorded fix and export the voyage', async ({ page }, info) => {
   });
   await page.reload();
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Pages' }).click();
+  await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('button', { name: 'History', exact: true }).click();
   const download = page.waitForEvent('download');
   await panel.getByRole('button', { name: 'Export GPX' }).click();

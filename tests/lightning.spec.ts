@@ -5,10 +5,14 @@ import { openForecastDetails } from './weather-panel';
 async function openWeather(page: Page, clockPaused = false) {
   await page.goto('/');
   await showChartControls(page, { clockPaused });
-  await page.getByRole('button', { name: 'Pages', exact: true }).click();
-  await page.getByRole('button', { name: 'Weather', exact: true }).click();
+  await page.getByRole('button', { name: 'Open Weather', exact: true }).click();
   await page.getByLabel('Observed lightning').waitFor({state:'attached'});
   if (await page.locator('.stamp').count()) await openForecastDetails(page);
+}
+
+async function closeDetails(page: Page) {
+  const toggle = page.getByRole('button', { name: 'Forecast details', exact: true });
+  if (await toggle.getAttribute('aria-expanded') === 'true') await toggle.click();
 }
 
 test('reported strikes draw at Now and clear when forecasting', async ({
@@ -28,13 +32,17 @@ test('reported strikes draw at Now and clear when forecasting', async ({
   await expect(chart).toHaveAttribute('data-visible-strikes', '0');
   await page.getByRole('button', { name: 'Stop replay' }).click();
   await expect(chart).toHaveAttribute('data-visible-strikes', '2');
+  await closeDetails(page);
   await page.getByLabel('Viewing time').fill('6');
+  await openForecastDetails(page);
   await expect(chart).toHaveAttribute('data-visible-strikes', '0');
   await expect(
     page.getByText('No lightning observations for a future time'),
   ).toBeVisible();
+  await closeDetails(page);
   await page.getByRole('button', { name: 'Back to now' }).click();
   await expect(chart).toHaveAttribute('data-visible-strikes', '2');
+  await openForecastDetails(page);
   await toggle.uncheck();
   await expect(chart).toHaveAttribute('data-visible-strikes', '0');
 });
@@ -75,11 +83,10 @@ test('lightning-only feeds distinguish stale, malformed and empty frames', async
   await expect(page.getByText('No recent strike observations')).toBeVisible();
   stale = false;
   async function reopen() {
-    await page.getByRole('button', { name: 'Pages', exact: true }).click();
-    await page.getByRole('button', { name: 'Chart', exact: true }).click();
+    await page.getByRole('button', { name: 'Open Chart', exact: true }).click();
     await showChartControls(page);
-    await page.getByRole('button', { name: 'Pages', exact: true }).click();
-    await page.getByRole('button', { name: 'Weather', exact: true }).click();
+    await page.getByRole('button', { name: 'Open Weather', exact: true }).click();
+    await openForecastDetails(page);
   }
   await reopen();
   await expect(
@@ -183,15 +190,36 @@ test('select the lightning report for the historical cursor and clear coverage g
   const chart = page.locator('.chart');
   await expect(chart).toHaveAttribute('data-visible-strikes', '2');
   const cursor = page.getByLabel('Viewing time');
+  await closeDetails(page);
   await cursor.fill('-1');
+  await openForecastDetails(page);
   await expect(chart).toHaveAttribute('data-visible-strikes', '1');
   const report = page.getByText('15 min ending 10 Dec, 12:55 UTC');
   await expect(report).toBeVisible();
   await report.scrollIntoViewIfNeeded();
   await captureChart(page, 'historical-lightning-' + info.project.name);
+  await closeDetails(page);
   await cursor.fill('-2');
+  await openForecastDetails(page);
   await expect(page.getByText('No strike report for this time')).toBeVisible();
   await expect(chart).toHaveAttribute('data-visible-strikes', '0');
+  await closeDetails(page);
   await page.getByRole('button', { name: 'Back to now' }).click();
   await expect(chart).toHaveAttribute('data-visible-strikes', '2');
+});
+
+test('History opened directly from Chart can load a local strike frame', async ({page}) => {
+  const now = Date.now();
+  await page.clock.setFixedTime(now);
+  const valid = new Date(now - 3600000).toISOString();
+  await page.route('**/weather/manifest.json', r => r.fulfill({json:{
+    v:1, source:'History test', layers:{lightning:{bounds:[-81,8,-79,11], frames:[{valid,url:'history-strikes.json'}]}},
+  }}));
+  await page.route('**/weather/history-strikes.json', r => r.fulfill({json:{points:[[-79.92,9.36,valid]]}}));
+  await page.goto('/');
+  await page.getByRole('button',{name:'More',exact:true}).click();
+  await page.getByRole('button',{name:'History',exact:true}).click();
+  await page.getByLabel('Viewing time').fill('-1');
+  await page.getByLabel('Observed lightning').check();
+  await expect(page.getByText('1 reported strike')).toBeVisible();
 });

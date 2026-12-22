@@ -41,8 +41,7 @@ test('overlay Signal K radar and lightning tiles while keeping the base chart an
   await expect(page.getByText('EUMETSAT · Some tiles unavailable', { exact: true })).toBeVisible();
   await sources.click();
   await captureChart(page, 'signal-k-observation-tiles-' + info.project.name);
-  await page.getByRole('button', { name: 'Pages', exact: true }).click();
-  await page.getByRole('button', { name: 'Weather', exact: true }).click();
+  await page.getByRole('button', { name: 'Open Weather', exact: true }).click();
   await openForecastDetails(page);
   const weather = page.getByRole('complementary', { name: 'Weather forecast' });
   await weather.getByLabel('Viewing time').fill('6');

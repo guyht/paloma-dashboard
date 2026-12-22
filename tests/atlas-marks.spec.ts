@@ -9,7 +9,7 @@ async function openMarks(page: Page) {
   await page.route('**/resources/waypoints', r => r.fulfill({ json: marks }));
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', {name:'Pages',exact:true}).click();
+  await page.getByRole('button', {name:'More',exact:true}).click();
   await page.getByRole('button', {name:'Waypoints',exact:true}).click();
   return page.getByRole('complementary', { name:'Waypoint details' });
 }

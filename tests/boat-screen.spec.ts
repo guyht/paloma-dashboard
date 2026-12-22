@@ -167,7 +167,7 @@ test('show Panama energy history with measured loads and unclipped instruments',
   });
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Pages' }).click();
+  await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('button', { name: 'Energy', exact: true }).click();
   await page.getByRole('button', { name: 'House energy dashboard' }).click();
   await expect(page.locator('.boat-screen')).toContainText('Consumption 700 W');

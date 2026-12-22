@@ -162,10 +162,11 @@ async function decode(blob: Blob, signal: AbortSignal) {
 // Cache Storage can be blocked or slow to initialise in a private window.
 // Never let it stall a visible request (or prefetch if nothing can persist).
 let opening: Promise<Cache> | undefined;
-async function lookup(key: string) {
+async function lookup(key: string, matching: () => void) {
   // A desktop viewport can request dozens of tiles in a single paint.
   const handle = opening ??= globalThis.caches?.open(cacheName);
   const cache = await handle?.finally(() => { if (opening === handle) opening = undefined; });
+  if (cache) matching();
   return { cache, hit: await cache?.match(key) };
 }
 
@@ -217,14 +218,18 @@ export async function loadTile(chart: RasterChart, tile: Tile, signal: AbortSign
   const url = new URL(path, location.origin).href;
   const key = url + '?_chart=' + encodeURIComponent(chart.id);
   let timer: ReturnType<typeof setTimeout> | undefined;
+  // A blocked store should yield quickly. Once it opens, allow the batched
+  // tile matches to complete even if a WebGL paint delays their delivery.
+  let matching = false;
   const deadline = new Promise<undefined>((resolve) => {
-    // A long WebGL paint can queue both the cache reply and the deadline.
-    // Give already-queued replies one task turn before issuing a duplicate GET.
     timer = setTimeout(() => {
-      timer = setTimeout(() => { opening = undefined; resolve(undefined); }, 0);
+      timer = setTimeout(() => {
+        if (!matching) opening = undefined;
+        resolve(undefined);
+      }, matching ? 350 : 0);
     }, 150);
   });
-  const pending = lookup(key).catch(() => undefined);
+  const pending = lookup(key, () => { matching = true; }).catch(() => undefined);
   const local = await Promise.race([pending, deadline]);
   clearTimeout(timer);
   const { cache, hit } = local ?? {};

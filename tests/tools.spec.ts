@@ -18,12 +18,12 @@ test('measure the chart, inspect house voltage and persist night display', async
   await page.locator('.canvas').click({ position: { x: 100, y: 140 } });
   await page.locator('.canvas').click({ position: { x: 180, y: 180 } });
   await expect(page.locator('.measure-result')).toHaveText(/nm · \d+° T/);
-  await page.getByRole('button', { name: 'Pages' }).click();
+  await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('button', { name: 'Energy', exact: true }).click();
   await expect(
     page.getByRole('complementary', { name: 'Energy' }),
   ).toContainText('28.2 V');
-  await page.getByRole('button', { name: 'Pages' }).click();
+  await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('button', { name: 'Night display' }).click();
   await page.reload();
   await expect(page.locator('main')).toHaveClass(/night/);
@@ -100,7 +100,7 @@ test('plot recorded battery charge on a full day axis with gaps', async ({
   });
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Pages' }).click();
+  await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('button', { name: 'Energy', exact: true }).click();
   const panel = page.getByRole('complementary', { name: 'Energy' });
   await expect(panel).toContainText('28.2 V');
@@ -181,7 +181,7 @@ test('read vessel energy history without a position and retry the selected chann
   });
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Pages' }).click();
+  await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('button', { name: 'Energy', exact: true }).click();
   const panel = page.getByRole('complementary', { name: 'Energy' });
   await panel.getByLabel('History source').selectOption('Signal K');
@@ -218,7 +218,7 @@ test('read signed house power, bank temperature and consumed charge with their u
   }));
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Pages' }).click();
+  await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('button', { name: 'Energy', exact: true }).click();
   const panel = page.getByRole('complementary', { name: 'Energy' });
   const bank = panel.getByRole('article').filter({ has: page.getByRole('heading', { name: 'House bank', exact: true }) });

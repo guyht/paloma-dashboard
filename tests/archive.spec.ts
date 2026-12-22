@@ -65,7 +65,8 @@ for (const [field, expectedBearing] of [
     });
     const menu = async (name: string) => {
       await showChartControls(page);
-      await page.getByRole('button', { name: 'Pages', exact: true }).click();
+      if (['Weather','Chart'].includes(name)) return page.getByRole('button', { name: 'Open '+name, exact: true }).click();
+    await page.getByRole('button', { name: 'More', exact:true }).click();
       await page.getByRole('button', { name, exact: true }).click();
     };
     await page.goto('/');
@@ -208,8 +209,7 @@ test('replay only a recent archived radar observation at the historical cursor',
     await page.clock.setFixedTime(new Date(valid));
     await page.goto('/');
     await showChartControls(page);
-    await page.getByRole('button', { name: 'Pages', exact: true }).click();
-    await page.getByRole('button', { name: 'Weather', exact: true }).click();
+    await page.getByRole('button', { name: 'Open Weather', exact: true }).click();
     await expect(legend).toContainText('Observed radar');
   }
   await visitScan();
@@ -219,7 +219,7 @@ test('replay only a recent archived radar observation at the historical cursor',
   await visitScan();
   offline = true;
   await page.clock.setFixedTime(new Date(now));
-  await page.getByRole('button',{name:'Pages',exact:true}).click();
+  await page.getByRole('button',{name:'More',exact:true}).click();
   await page.getByRole('button',{name:'History',exact:true}).click();
   const timeline = page.getByLabel('Viewing time');
   await timeline.fill('-2');

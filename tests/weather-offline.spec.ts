@@ -11,8 +11,7 @@ test('reuse the visited forecast frame during a feed outage', async ({
   await page.goto('/');
   async function openWeather() {
     await showChartControls(page);
-    await page.getByRole('button', { name: 'Pages' }).click();
-    await page.getByRole('button', { name: 'Weather', exact: true }).click();
+    await page.getByRole('button', { name: 'Open Weather', exact: true }).click();
     await openForecastDetails(page);
   }
   await openWeather();
@@ -49,8 +48,7 @@ test('recover a first visit during a weather feed outage', async ({ page }, info
   await page.route('https://*.open-meteo.com/**',route=>route.abort());
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Pages' }).click();
-  await page.getByRole('button', { name: 'Weather', exact: true }).click();
+  await page.getByRole('button', { name: 'Open Weather', exact: true }).click();
   const panel = page.getByRole('complementary', { name: 'Weather forecast' });
   const retry = panel.getByRole('button', { name: 'Retry weather feed' });
   await expect(retry).toBeEnabled();

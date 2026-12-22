@@ -31,8 +31,7 @@ test('save and reopen a chart spot with its wind outlook after a reload', async 
   });
   async function openWeather() {
     await showChartControls(page);
-    await page.getByRole('button', { name: 'Pages', exact: true }).click();
-    await page.getByRole('button', { name: 'Weather', exact: true }).click();
+    await page.getByRole('button', { name: 'Open Weather', exact: true }).click();
     await openForecastDetails(page);
     await waitForChart(page);
   }

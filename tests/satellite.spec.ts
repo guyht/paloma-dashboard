@@ -4,8 +4,7 @@ import { openForecastDetails } from './weather-panel';
 async function openWeather(page: Page) {
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Pages', exact: true }).click();
-  await page.getByRole('button', { name: 'Weather', exact: true }).click();
+  await page.getByRole('button', { name: 'Open Weather', exact: true }).click();
 }
 
 test('load dated satellite tiles with precipitation and clear them when forecasting', async ({
@@ -18,7 +17,8 @@ test('load dated satellite tiles with precipitation and clear them when forecast
   await page.getByRole('button', { name: 'Choose weather layer' }).click();
   await page.getByRole('dialog', { name: 'Weather layers' })
     .getByRole('button', { name: 'Rain', exact: true }).click();
-  await expect(page.getByRole('combobox', { name: /Weather field/ })).toHaveValue('precip');
+  await expect(page.getByRole('button', { name: 'Choose weather layer' })).toContainText('Rain');
+  await openForecastDetails(page);
   await page.getByLabel('Satellite imagery').check();
   await expect(chart).toHaveAttribute('data-satellite-loaded', 'true');
   await expect(page.getByText('Simulated cloud imagery')).toBeVisible();
@@ -26,12 +26,16 @@ test('load dated satellite tiles with precipitation and clear them when forecast
   await page.getByLabel('Imagery opacity').fill('0.95');
   await expect(chart).toHaveAttribute('data-satellite-loaded', 'true');
   await captureChart(page, 'satellite-' + info.project.name);
+  await page.getByRole('button',{name:'Forecast details'}).click();
   await page.getByLabel('Viewing time').fill('6');
+  await openForecastDetails(page);
   await expect(
     page.getByText('Satellite observations are available at Now'),
   ).toBeVisible();
   await expect(chart).toHaveAttribute('data-satellite-loaded', 'false');
+  await page.getByRole('button',{name:'Forecast details'}).click();
   await page.getByRole('button', { name: 'Back to now' }).click();
+  await openForecastDetails(page);
   await expect(chart).toHaveAttribute('data-satellite-loaded', 'true');
   await page.getByLabel('Satellite imagery').uncheck();
   await expect(chart).toHaveAttribute('data-satellite-loaded', 'false');
@@ -67,10 +71,12 @@ test('distinguish stale satellite scans from tile outages', async ({
     route.fulfill({ status: 503, body: 'Unavailable' }),
   );
   await openWeather(page);
+  await openForecastDetails(page);
   await page.getByLabel('Satellite imagery').check();
   await expect(page.getByText('No recent satellite imagery')).toBeVisible();
   old = false;
   await openWeather(page);
+  await openForecastDetails(page);
   await page.getByLabel('Satellite imagery').check();
   await expect(
     page.getByRole('alert').filter({ hasText: 'Satellite tile unavailable' }),

@@ -23,7 +23,8 @@
   );
 </script>
 
-<button class="chart-dock" aria-label="Live instruments" onclick={open}>
+<button class="chart-dock" onclick={open}>
+  <span class="sr-only">Live instruments</span>
   <span><small>SOG</small><b>{formatReading(speed, 'kn')}</b> kn</span>
   <span>
     <small>COG</small><b>
@@ -59,6 +60,7 @@
 
 <style>
   .chart-dock {
+    overflow-x:auto;
     display: flex;
     align-items: center;
     justify-content: space-evenly;
@@ -72,7 +74,7 @@
     white-space: nowrap;
     min-height: 50px;
   }
-  .chart-dock > span {
+  .chart-dock > span:not(.sr-only) {
     padding: 0 1.7vw;
     border-right: 1px solid #ffffff29;
     line-height: 1.25;
@@ -106,7 +108,7 @@
     stroke-width: 3;
   }
   @media (max-width: 410px) {
-    .chart-dock > span {
+    .chart-dock > span:not(.sr-only) {
       padding-inline: 3px !important;
     }
     .wind svg {
@@ -120,7 +122,7 @@
     }
   }
   @media (max-width: 430px) {
-    .chart-dock > span {
+    .chart-dock > span:not(.sr-only) {
       padding: 0 1.2vw;
     }
     .wind svg {
@@ -133,7 +135,7 @@
     }
   }
   @media (max-width: 360px) {
-    .chart-dock > span {
+    .chart-dock > span:not(.sr-only) {
       padding: 0 4px;
     }
     small,
@@ -149,7 +151,7 @@
       padding: 3px;
       min-height: 44px;
     }
-    .chart-dock > span {
+    .chart-dock > span:not(.sr-only) {
       font-size: 11px;
       display: flex;
       align-items: baseline;

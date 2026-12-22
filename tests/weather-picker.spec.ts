@@ -10,9 +10,7 @@ test('drag a forecast probe, switch layers and clear it in full chart', async ({
   await showChartControls(page);
   const click = (name: string) =>
     page.getByRole('button', { name, exact: true }).click();
-  await click('Pages');
-  await click('Weather');
-  await click('Full chart');
+  await click('Open Weather');
   await expect(page.getByLabel('Weather field legend')).toBeVisible();
   const axis = page.getByLabel('Viewing time', { exact: true });
   await axis.fill('6');
@@ -79,8 +77,7 @@ test('missing radar never leaves forecast shading beneath an observation label',
   await showChartControls(page);
   const click = (name: string) =>
     page.getByRole('button', { name, exact: true }).click();
-  await click('Pages');
-  await click('Weather');
+  await click('Open Weather');
   const legend = page.getByLabel('Weather field legend');
   await expect(legend).toBeVisible();
   const axis = page.getByLabel('Viewing time', { exact: true });
@@ -124,9 +121,7 @@ test.describe('intercepted swell window', () => {
       await page.getByRole('dialog', { name: 'Weather layers' })
         .getByRole('button', { name, exact: true }).click();
     }
-    await click('Pages');
-    await click('Weather');
-    await click('Full chart');
+    await click('Open Weather');
     const axis = page.getByLabel('Viewing time', { exact: true });
     await axis.fill('6');
     const menu = page.getByLabel('Map layer');

@@ -150,6 +150,23 @@ export function samePublication(current: Manifest | undefined, next: Manifest) {
     JSON.stringify(current) === JSON.stringify(next);
 }
 
+// Observation scans can roll independently of the model. Keep the layer
+// identity that owns particles and loaded grids when only scans changed.
+export function refreshPublication(current: Manifest | undefined, next: Manifest): Manifest {
+  if (!current || current === next || current.retrieved || next.retrieved ||
+      current.cached !== next.cached || current.source !== next.source) return next;
+  if (samePublication(current, next)) return current;
+  const layers = { ...next.layers };
+  for (const field of Object.keys(layers) as Field[]) {
+    const old = current.layers[field], layer = layers[field];
+    if (!old || !layer || field === 'radar' || typeof layer.run !== 'string' ||
+        !Number.isFinite(Date.parse(layer.run)) || old.run !== layer.run) continue;
+    const model = (l: Layer) => JSON.stringify({ ...l, origin: { ...l.origin, modified: undefined } });
+    if (model(old) === model(layer)) layers[field] = old;
+  }
+  return { ...next, layers };
+}
+
 // Only foreground reads update the offline manifest, in request order.
 let manifestRequest = 0;
 let lastSavedRequest = 0;

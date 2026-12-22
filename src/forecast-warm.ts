@@ -175,6 +175,12 @@ export function warmForecast(viewport?: () => Bounds | undefined) {
   let failures = 0;
   let refresh: ReturnType<typeof setTimeout> | undefined;
   let observationRequest: AbortController | undefined;
+  let pendingObservations: (() => void) | undefined;
+  function startObservations() {
+    const start = pendingObservations;
+    pendingObservations = undefined;
+    start?.();
+  }
   let lastIndex = 0;
   let retryDelay = 15000;
   function recheck(delay: number) {
@@ -218,16 +224,18 @@ export function warmForecast(viewport?: () => Bounds | undefined) {
       observationRequest?.abort();
       observationRequest = new AbortController();
       const request = observationRequest;
-      // Defer one paint so current wind and visible chart tiles go first.
-      setTimeout(() => {
+      // Wait for the first model read (including the cache lookup).
+      // A timer alone races the wind request on a busy first chart paint.
+      pendingObservations = () => {
         if (!request.signal.aborted && !paused())
           void observations(feed, request.signal, viewport);
-      }, 200);
+      };
       lastIndex = index;
       latest = { feed, at: Date.now() };
     }
     queue = targets(feed, field, index, contours, index < lastIndex ? -1 : 1);
     lastIndex = index;
+    if (!queue.length) startObservations();
     schedule(20);
   };
   async function pump() {
@@ -267,6 +275,7 @@ export function warmForecast(viewport?: () => Bounds | undefined) {
       }
     } finally {
       if (controller === request) {
+        if (next) startObservations();
         controller = undefined;
         schedule(12);
       }

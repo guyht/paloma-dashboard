@@ -40,7 +40,7 @@ test('saved trip trends and depth minimum follow the selected fix', async ({ pag
   await page.goto('/');
   await showChartControls(page);
   const panel = page.getByRole('complementary', { name: 'Recorded tracks' });
-  await page.getByRole('button', { name: 'Pages', exact: true }).click();
+  await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('button', { name: 'History', exact: true }).click();
   await expect(panel.getByRole('button', { name: 'Export GPX' })).toBeVisible({ timeout: 15000 });
   await seedSurvey(page);
@@ -70,7 +70,7 @@ test('rename a local trip, export its name and confirm deletion of that trip alo
   const panel = page.getByRole('complementary', { name: 'Recorded tracks' });
   async function open() {
     await showChartControls(page);
-    await page.getByRole('button', { name: 'Pages', exact: true }).click();
+    await page.getByRole('button', { name: 'More', exact: true }).click();
     await page.getByRole('button', { name: 'History', exact: true }).click();
     await expect(panel.getByRole('button', { name: 'Export GPX' })).toBeVisible(
       { timeout: 15000 },
@@ -228,7 +228,7 @@ test('keep the latest track name when a second tab saves and recording continues
   async function begin(tab: typeof page) {
     await tab.goto('/');
     await showChartControls(tab);
-    await tab.getByRole('button', { name: 'Pages', exact: true }).click();
+    await tab.getByRole('button', { name: 'More', exact: true }).click();
     await tab.getByRole('button', { name: 'History', exact: true }).click();
     await tab
       .getByRole('button', { name: 'Rename track' })
@@ -337,7 +337,7 @@ test('plan a route from a continuous recorded segment and protect existing edits
   const history = page.getByRole('complementary', { name: 'Recorded tracks' });
   async function browse() {
     await showChartControls(page);
-    await page.getByRole('button', { name: 'Pages', exact: true }).click();
+    await page.getByRole('button', { name: 'More', exact: true }).click();
     await page.getByRole('button', { name: 'History', exact: true }).click();
   }
   await browse();

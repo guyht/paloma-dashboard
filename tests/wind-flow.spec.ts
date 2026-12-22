@@ -27,8 +27,7 @@ test('animate the selected wind field and stop for reduced motion, stale data or
   async function openWeather() {
     await page.goto('/');
     await showChartControls(page);
-    await page.getByRole('button', { name: 'Pages', exact: true }).click();
-    await page.getByRole('button', { name: 'Weather', exact: true }).click();
+    await page.getByRole('button', { name: 'Open Weather', exact: true }).click();
     await openForecastDetails(page);
   }
   await openWeather();

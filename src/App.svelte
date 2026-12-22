@@ -3,7 +3,7 @@
   import { onMount, tick, untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import ChartDock from './ChartDock.svelte';
-  import { warmForecast } from './forecast-warm';
+  import { initialForecast, warmForecast } from './forecast-warm';
   import { PanelRightClose, PanelRightOpen, Sailboat } from '@lucide/svelte';
   import LegStrip from './LegStrip.svelte';
   import { apparentAnglePath, crossTrackPaths } from './telemetry';
@@ -21,7 +21,7 @@
   import type { TideStation } from './tides';
   import TidePanel from './TidePanel.svelte';
   import PassagePanel from './PassagePanel.svelte';
-  import { weatherDisplay, type Field, type Overlay } from './weather';
+  import { loadManifest, weatherDisplay, type Field, type Overlay } from './weather';
   import type { WeatherCoast } from './weather-coast';
   import HelmPages from './HelmPages.svelte';
   import { dockPages, pageIcons, type Destination, type PageName, type Picker } from './helm-pages';
@@ -172,7 +172,7 @@
     if (destination !== 'Chart') rememberChart();
     dashboard = false;
     if (destination === 'History' && page !== 'History') {
-      historyLightning = weatherPanel?.lightningLayer();
+      historyLightning = weatherPanel?.lightningLayer() ?? initialForecast()?.lightning;
       historyField = weatherPanel?.activeField() ?? weatherView.field;
     }
     session.resetMeasure();
@@ -193,6 +193,15 @@
     routeOnChart = false;
     if (destination === 'Chart' && restore) returnToChart();
   }
+  $effect(() => {
+    if (page !== 'History') return;
+    const cancel = new AbortController();
+    // History can open directly from Chart, before the background read finishes.
+    void loadManifest(AbortSignal.any([cancel.signal, AbortSignal.timeout(8000)]))
+      .then(feed => { if (!cancel.signal.aborted) historyLightning = feed.lightning; })
+      .catch(() => {});
+    return () => cancel.abort();
+  });
   function scrub(hours: number) {
     offset = hours;
     timelineOrigin = hours === 0 ? undefined : (timelineOrigin ?? Date.now());
@@ -731,6 +740,8 @@
               climate={outsideClimate}
               coast={weatherCoast}
               boat={fresh(positionPath) ? position : undefined}
+              onpoints={(points) => strikes = points}
+              satelliteUnavailable={seaMap?.satelliteUnavailable()}
               display={weatherView}
               onchange={(patch) => {
                 weatherView = { ...weatherView, ...patch };
@@ -844,7 +855,8 @@
           <button class="nav-item" aria-label={'Open '+name} aria-current={destination === name ? 'page' : undefined}
             onclick={() => selectPage(name)}><Icon size={22}/>{name}</button>
         {/each}
-        <button class="nav-item" aria-current={showTraffic ? 'page' : undefined} aria-label={trafficLabel}
+        <button class="nav-item" aria-current={showTraffic ? 'page' : undefined}
+          aria-label={'AIS '+(trafficCounts.danger+trafficCounts.caution || '')+' · '+trafficLabel}
           onclick={() => selectPage('Traffic')}>
           <Radar size={22}/>AIS
           {#if trafficCounts.danger || trafficCounts.caution}

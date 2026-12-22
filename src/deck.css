@@ -164,11 +164,11 @@
     min-height: 44px;
   }
   .helm .watch-settings-panel {
-    max-height: min(19dvh, calc(100dvh - 100% - 12px));
+    max-height: min(19dvh, calc(100dvh - 100% - 12px)) !important;
     border-radius: 8px;
   }
   .helm:has(.helm-menu[data-state='open'])
-    :is(.watch-settings-panel, .contact, .probe-card) {
+    .watch-settings-panel {
     display: none !important;
   }
   .workspace {
@@ -215,6 +215,8 @@
     flex-wrap: wrap;
   }
   .helm .chart-source {
+    display: flex;
+    align-items: center;
     font-size: 13px;
     min-width: 44px;
     padding: 5px 10px;
@@ -227,11 +229,6 @@
     color: var(--muted);
     font-size: 11px;
     margin: 0;
-  }
-  .helm .peek-toggle {
-    background: var(--tint);
-    color: var(--accent);
-    border: 0;
   }
   .helm .maplibregl-ctrl-group button {
     height: 44px !important;
@@ -592,27 +589,6 @@
       max-width: 120px;
       overflow: hidden;
       text-overflow: ellipsis;
-    }
-    .contact .line small,
-    .contact .status span,
-    .contact .readout svg,
-    .contact dl > div:not(:nth-child(4), :nth-child(5)) {
-      display: none;
-    }
-    .contact .readout,
-    .contact dl,
-    .contact .actions {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-      padding: 0;
-      margin: 0;
-    }
-    .contact .actions {
-      order: 4;
-    }
-    .contact .actions button:last-child {
-      order: -1;
     }
     .contact .status {
       order: 3;
@@ -992,13 +968,7 @@
       details[open] > .watch-settings-panel
     )
     :is(.contact, .probe-card, .measure-result) {
-    visibility: hidden;
-  }
-  .helm:has(details[open] > .watch-settings-panel) .contact {
     display: none !important;
-  }
-  .helm .watch-settings-panel {
-    max-height: 19dvh !important;
   }
   .helm:has(.time-axis):not(:has(.study)) .helm-menu {
     bottom: calc(8px + var(--axis-size, 56px));
@@ -1068,12 +1038,13 @@
 }
 
 @layer helm {
-  .helm .chart-source .source-description {
-    display: none;
+  @media (max-width: 1050px) {
+    .helm .chart-source .source-description {
+      display: none;
+    }
   }
-  .helm .chart-source {
-    display: flex;
-    align-items: center;
+  .helm .source-description {
+    text-align: left;
   }
   .helm .screen-boat .system-panel > div:not(:first-child) {
     padding-inline: 10px;

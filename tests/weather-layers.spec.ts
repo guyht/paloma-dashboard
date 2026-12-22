@@ -35,11 +35,11 @@ test('weather chooser keeps its exit visible and separates forecasts from observ
   await button('Close layers').click();
   await page.setViewportSize({width: 390, height: 844});
   await button('Forecast details').click();
-  await button('Pages').click();
+  await button('More').click();
   await button('Night display').click();
   await button('Choose weather layer').click();
   await captureScreen(page, 'layers-night-' + info.project.name);
-  await expect(menu).toHaveCSS('background-color', 'rgb(20, 35, 40)');
+  await expect(menu).toHaveCSS('background-color', 'rgb(20, 44, 63)');
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
 });

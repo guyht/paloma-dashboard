@@ -108,7 +108,7 @@ test('derive next-low keel clearance and withhold it when the sounder is unavail
   });
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Pages', exact: true }).click();
+  await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('button', { name: 'Tides', exact: true }).click();
   const panel = page.getByRole('complementary', { name: 'Tide predictions' });
   await expect(panel).toContainText('Height now · 2.00 m');
@@ -190,7 +190,8 @@ test('choose a nearby tide station, retry a failed prediction and retain the cho
   await page.goto('/');
   async function open(name: string) {
     await showChartControls(page);
-    await page.getByRole('button', { name: 'Pages' }).click();
+    if (['Weather','Chart'].includes(name)) return page.getByRole('button', { name: 'Open '+name, exact: true }).click();
+    await page.getByRole('button', { name: 'More', exact:true }).click();
     await page.getByRole('button', { name, exact: true }).click();
   }
   await open('Tides');
@@ -276,7 +277,7 @@ test('search from the new vessel position and clear predictions after leaving th
   });
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Pages' }).click();
+  await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('button', { name: 'Tides', exact: true }).click();
   const panel = page.getByRole('complementary', { name: 'Tide predictions' });
   await expect(
@@ -319,7 +320,7 @@ test('inspect a predicted height, cross a coverage gap and return to the current
   });
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Pages' }).click();
+  await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('button', { name: 'Tides', exact: true }).click();
   const panel = page.getByRole('complementary', { name: 'Tide predictions' });
   const slider = panel.getByRole('slider', { name: 'Inspect tide time' });

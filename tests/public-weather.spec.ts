@@ -172,8 +172,7 @@ test('sailing outlook works without Signal K weather and toggles observed radar'
   await showChartControls(page);
   const click = (name: string) =>
     page.getByRole('button', { name, exact: true }).click();
-  await click('Pages');
-  await click('Weather');
+  await click('Open Weather');
   await expect(page.locator('.stamp')).toContainText('Open-Meteo fallback');
   // Allow the 450 ms refresh debounce to expire with the compact inspector in place.
   await page.waitForTimeout(800);

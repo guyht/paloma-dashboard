@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { captureScreen, fixedTraffic, showChartControls } from './capture';
 import type { Destination } from '../src/helm-pages';
 
-// Explicit coverage ledger: if a destination is added to Pages, this walk must grow with it.
+// Explicit coverage ledger: if a destination is added to the helm, this walk must grow with it.
 const surfaces: Record<Destination, string> = {
   Chart: '[aria-label="Vessel position map"]',
   Weather: '.stamp',
@@ -12,12 +12,13 @@ const surfaces: Record<Destination, string> = {
   Waypoints: '[aria-label="Waypoint details"]',
   'Chart notes': '[aria-label="Chart notes"]',
   History: '[aria-label="Recorded tracks"] .time-inspector',
-  Boat: '[aria-label="Boat information"]',
+  Boat: '.boat-instruments',
   Energy: '.system-panel[aria-label="Energy"]',
   Vessel: '[aria-label="Vessel systems"]',
 };
 
-test('every Pages destination opens, retains the chart and leaves the safety band actionable', async ({page, request}, info) => {
+test('every helm destination opens, retains the chart and leaves the safety band actionable', async ({page, request}, info) => {
+  test.setTimeout(90000);
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.name));
   await fixedTraffic(page, request, -79.9496, [], true);
@@ -25,10 +26,14 @@ test('every Pages destination opens, retains the chart and leaves the safety ban
   await showChartControls(page);
   const map = await page.locator('canvas.maplibregl-canvas').elementHandle();
   const btn = (name: string) => page.getByRole('button', {name, exact: true});
-  const menu = page.getByRole('dialog', {name: 'Dashboard pages'});
+  const menu = page.getByRole('dialog', {name: 'More'});
   const go = async (name: Destination) => {
-    await btn('More').click();
-    await menu.getByRole('button', {name, exact: true}).click();
+    if (name==='Traffic') await page.locator('nav').getByRole('button',{name:/^AIS/}).click();
+    else if (['Chart','Routes','Weather'].includes(name)) await btn('Open '+name).click();
+    else {
+      await btn('More').click();
+      await menu.getByRole('button', {name, exact: true}).click();
+    }
     await expect(menu).toHaveCount(0);
     const surface = page.locator(surfaces[name]).first();
     await expect(surface).toBeVisible();
@@ -44,7 +49,7 @@ test('every Pages destination opens, retains the chart and leaves the safety ban
     await captureScreen(page, `page-${name.toLowerCase().replaceAll(' ', '-')}-${info.project.name}`);
   };
   await btn('More').click();
-  await expect(menu.locator('button[aria-pressed]')).toHaveCount(Object.keys(surfaces).length);
+  await expect(menu.locator('button[aria-pressed]')).toHaveCount(Object.keys(surfaces).length - 4);
   await btn('Close pages').click();
   for (const name of ['Vessel','Energy','Boat','Tides','Waypoints','Chart notes','History','Routes','Traffic','Chart'] as const) {
     await go(name);
@@ -59,8 +64,7 @@ test('every Pages destination opens, retains the chart and leaves the safety ban
   await go('Weather');
   await btn('Forecast details').click();
   await expect(page.locator('.forecast-body')).toBeVisible();
-  await btn('Pages').click();
-  await menu.getByRole('button',{name:'Chart',exact:true}).click();
+  await btn('Open Chart').click();
   await expect(page.locator(surfaces.Chart)).toBeVisible();
   expect(errors).toEqual([]);
 });

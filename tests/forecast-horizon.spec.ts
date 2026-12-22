@@ -31,8 +31,7 @@ test('keep one clock across forecast layers and offer a jump for shorter coverag
 
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Pages', exact: true }).click();
-  await page.getByRole('button', { name: 'Weather', exact: true }).click();
+  await page.getByRole('button', { name: 'Open Weather', exact: true }).click();
   const timeline = page.getByRole('slider', { name: 'Viewing time' });
   const extend = page.getByRole('button', { name: 'Extended forecast' });
   await expect(extend).toHaveCount(0);

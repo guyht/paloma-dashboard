@@ -86,8 +86,36 @@ test('a single tap returns to the original panned chart after exploring other pa
   await expect(page.locator('main')).toHaveAttribute('data-screen', 'Traffic');
   await button(page, 'Open Chart').click();
   await expect.poll(view).toBe(saved);
-  await button(page, 'Live instruments').click();
+  await page.getByRole('button',{name:/Live instruments/}).click();
   await expect(page.locator('.rose')).toHaveCount(1);
   await button(page, 'Open Chart').click();
   await expect.poll(view).toBe(saved);
+});
+
+test('Center on vessel and Back to live override a saved pan while preserving chart zoom', async ({page}) => {
+  await page.goto('/');
+  const chart = page.locator('.chart[data-ready=true]').first();
+  await expect(chart).toBeVisible();
+  await expect(page.locator('.signal.live')).toBeVisible();
+  const scale = async () => (await chart.getAttribute('data-camera'))!.split(',').slice(2);
+  for (const weather of [true,false]) {
+    const saved = await scale();
+    await page.mouse.move(180, 310);
+    await page.mouse.down();
+    await page.mouse.move(84, 248, { steps: 6 });
+    await page.mouse.up();
+    await expect(chart).toHaveAttribute('data-following','false');
+    if (weather) {
+      await button(page,'Open Weather').click();
+      await button(page,'Center on vessel').click();
+      await button(page,'Open Chart').click();
+    } else {
+      await button(page,'More').click();
+      await button(page,'History').click();
+      await button(page,'Back to live').click();
+    }
+    await expect(page.locator('main')).toHaveAttribute('data-screen','Chart');
+    await expect(chart).toHaveAttribute('data-following','true');
+    await expect.poll(scale).toEqual(saved);
+  }
 });

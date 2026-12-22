@@ -74,7 +74,7 @@
 <svg aria-hidden="true" width="100%" height="100%">
   {#each meridians as { pixel, text }}
     <line x1={pixel} x2={pixel} y1="0" y2="100%" />
-    {#if pixel > 95 && pixel < map.getCanvas().clientWidth - 95}
+    {#if pixel > (map.getCanvas().clientWidth > 740 ? 254 : 95) && pixel < map.getCanvas().clientWidth - 95}
       <text text-anchor="middle" x={pixel} y="14">{text}</text>
     {/if}
   {/each}

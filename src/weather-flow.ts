@@ -48,7 +48,11 @@ export function drawWeatherFlow(
     if (canvas.width !== w) canvas.width = w;
     if (canvas.height !== h) canvas.height = h;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    const spacing = Math.max(12, Math.sqrt((width * height) / 3800));
+    // Scale particle count sublinearly with the area. Dense coverage on
+    // short charts should not triple the work on a tall phone.
+    const area = width * height;
+    const budget = Math.min(3000, 720 * Math.sqrt(area / 108000));
+    const spacing = Math.max(12, Math.sqrt(area / budget));
     columns = Math.max(1, Math.floor(width / spacing));
     rows = Math.max(1, Math.floor(height / spacing));
     particles = Array.from({ length: columns * rows }, (_, i) => seed(i, true));

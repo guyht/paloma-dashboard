@@ -10,7 +10,7 @@ test('place, reopen, move and delete a chart annotation', async ({
   await page.goto('/');
   const chart = page.locator('.chart');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Pages', exact: true }).click();
+  await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('button', { name: 'Chart notes', exact: true }).click();
   await page.getByRole('button', { name: 'New note' }).click();
   await page.getByLabel('Title', { exact: true }).fill('West entrance');
@@ -59,7 +59,7 @@ test('keep the saved revision when two tabs edit a chart note', async ({
 }) => {
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Pages', exact: true }).click();
+  await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('button', { name: 'Chart notes', exact: true }).click();
   await page.getByRole('button', { name: 'New note' }).click();
   await page.getByLabel('Title', { exact: true }).fill('Mooring');
@@ -73,7 +73,7 @@ test('keep the saved revision when two tabs edit a chart note', async ({
   const second = await context.newPage();
   await second.goto('/');
   await showChartControls(second);
-  await second.getByRole('button', { name: 'Pages', exact: true }).click();
+  await second.getByRole('button', { name: 'More', exact: true }).click();
   await second.getByRole('button', { name: 'Chart notes', exact: true }).click();
   await second.getByLabel('Saved notes').selectOption({ label: 'Mooring' });
   await second.getByRole('button', { name: 'Edit note' }).click();

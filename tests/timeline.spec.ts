@@ -12,8 +12,7 @@ test('scrub across recorded and forecast time while keeping the live vessel', as
   const boat = page.getByLabel('Vessel position', { exact: true });
   await expect(boat).toBeVisible();
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Pages' }).click();
-  await page.getByRole('button', { name: 'Weather', exact: true }).click();
+  await page.getByRole('button', { name: 'Open Weather', exact: true }).click();
   const axis = page.getByLabel('Viewing time', { exact: true });
   const dates = page.getByRole('group', { name: 'Timeline dates in UTC' });
   await axis.focus();
@@ -114,7 +113,7 @@ test('inspect a server-recorded fix and its matching instruments', async ({
   });
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Pages' }).click();
+  await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('button', { name: 'History', exact: true }).click();
   await page.getByLabel('Viewing time').fill('-2');
   await expect(page.getByText('Signal K history · 10 s samples')).toBeVisible();
@@ -168,8 +167,7 @@ test('forecast playback loops and recorded playback stops at now', async ({
   };
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Pages' }).click();
-  await page.getByRole('button', { name: 'Weather', exact: true }).click();
+  await page.getByRole('button', { name: 'Open Weather', exact: true }).click();
   const timeline = page.getByRole('region', {
     name: 'Weather and history timeline',
   });
@@ -204,8 +202,7 @@ test('change and retain the timeline playback pace', async ({ page }, info) => {
   await page.goto('/');
   async function openWeather() {
     await showChartControls(page);
-    await page.getByRole('button', { name: 'Pages', exact: true }).click();
-    await page.getByRole('button', { name: 'Weather', exact: true }).click();
+    await page.getByRole('button', { name: 'Open Weather', exact: true }).click();
   }
   await openWeather();
   const axis = page.getByRole('region', { name: 'Weather and history timeline' });
@@ -234,8 +231,7 @@ test('step through recorded and forecast hours within the timeline limits', asyn
 }, info) => {
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Pages' }).click();
-  await page.getByRole('button', { name: 'Weather', exact: true }).click();
+  await page.getByRole('button', { name: 'Open Weather', exact: true }).click();
   const axis = page.getByRole('region', {
     name: 'Weather and history timeline',
   });
@@ -276,8 +272,7 @@ test('pointer scrubbing snaps to frames and slow dragging selects an hour', asyn
 }, info) => {
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Pages' }).click();
-  await page.getByRole('button', { name: 'Weather', exact: true }).click();
+  await page.getByRole('button', { name: 'Open Weather', exact: true }).click();
   const slider = page.getByRole('slider', { name: 'Viewing time' });
   await slider.scrollIntoViewIfNeeded();
   const box = (await slider.boundingBox())!;
@@ -303,8 +298,7 @@ test('touch the timeline to select a three-hour interval', async ({
   test.skip(!hasTouch, 'Requires a touch viewport');
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Pages' }).tap();
-  await page.getByRole('button', { name: 'Weather', exact: true }).tap();
+  await page.getByRole('button', { name: 'Open Weather', exact: true }).tap();
   const slider = page.getByRole('slider', { name: 'Viewing time' });
   await slider.scrollIntoViewIfNeeded();
   const box = (await slider.boundingBox())!;
@@ -319,8 +313,7 @@ test('keep the selected time origin until returning to now', async ({ page }, in
   await page.clock.setFixedTime(start);
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Pages' }).click();
-  await page.getByRole('button', { name: 'Weather', exact: true }).click();
+  await page.getByRole('button', { name: 'Open Weather', exact: true }).click();
   const axis = page.getByRole('region', { name: 'Weather and history timeline' });
   const slider = axis.getByLabel('Viewing time');
   const instant = axis.locator('time');
@@ -337,7 +330,7 @@ test('keep the selected time origin until returning to now', async ({ page }, in
 test('stop timeline playback when browsing saved tracks', async ({ page }, info) => {
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Pages' }).click();
+  await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('button', { name: 'History', exact: true }).click();
   const axis = page.getByRole('region', { name: 'Weather and history timeline' });
   await axis.getByLabel('Viewing time').fill('-12');
@@ -353,8 +346,7 @@ test('UTC calendar labels stay aligned when scrubbing across a new year', async 
   await page.clock.setFixedTime(new Date('2026-12-31T23:00:00Z'));
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Pages' }).click();
-  await page.getByRole('button', { name: 'Weather', exact: true }).click();
+  await page.getByRole('button', { name: 'Open Weather', exact: true }).click();
   const dates = page.getByRole('group', { name: 'Timeline dates in UTC' });
   const labels = dates.locator('span');
   await expect(labels).toHaveText(['', 'Thu 31', 'Fri 1', 'Sat 2']);
@@ -411,7 +403,7 @@ test('replay positions on both sides of the date line', async ({ page }, info) =
   });
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Pages' }).click();
+  await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('button', { name: 'History', exact: true }).click();
   await page.getByLabel('Viewing time').fill('-2');
   await expect(page.getByText(/Track to selected fix/)).toContainText('3.84 nm');

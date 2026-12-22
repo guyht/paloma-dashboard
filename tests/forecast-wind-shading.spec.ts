@@ -25,8 +25,7 @@ test('keep the underlying chart visible through calm wind shading', async ({ pag
   });
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Pages', exact: true }).click();
-  await page.getByRole('button', { name: 'Weather', exact: true }).click();
+  await page.getByRole('button', { name: 'Open Weather', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-wind-alphas', '0,128,255,255');
   await expect(page.getByLabel('Weather field legend')).toBeVisible();
   await captureChart(page, 'wind-shading-' + info.project.name);

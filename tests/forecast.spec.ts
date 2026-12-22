@@ -7,8 +7,7 @@ test('inspect a forecast field, scrub time and return to now', async ({
 }, info) => {
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Pages', exact: true }).click();
-  await page.getByRole('button', { name: 'Weather', exact: true }).click();
+  await page.getByRole('button', { name: 'Open Weather', exact: true }).click();
   await openForecastDetails(page);
   const panel = page.getByRole('complementary', { name: 'Weather forecast' });
   await expect(panel).toContainText('Simulated coastal forecast');
@@ -83,7 +82,8 @@ test('station predictions retain the source datum and reject a mismatched pair',
   await page.goto('/');
   async function open(label: string) {
     await showChartControls(page);
-    await page.getByRole('button', { name: 'Pages' }).click();
+    if (['Weather','Chart'].includes(label)) return page.getByRole('button', { name: 'Open '+label, exact: true }).click();
+    await page.getByRole('button', { name: 'More', exact:true }).click();
     await page.getByRole('button', { name: label, exact: true }).click();
   }
   await open('Tides');
@@ -204,8 +204,7 @@ test('Back to now clears forecasts outside the field coverage window', async ({
   await page.goto('/');
   async function openWeather() {
     await showChartControls(page);
-    await page.getByRole('button', { name: 'Pages' }).click();
-    await page.getByRole('button', { name: 'Weather', exact: true }).click();
+    await page.getByRole('button', { name: 'Open Weather', exact: true }).click();
     await openForecastDetails(page);
   }
   await openWeather();
@@ -265,8 +264,7 @@ test('advance live radar scans and clear expired coverage', async ({
   const panel = page.getByRole('complementary', { name: 'Weather forecast' });
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Pages' }).click();
-  await page.getByRole('button', { name: 'Weather', exact: true }).click();
+  await page.getByRole('button', { name: 'Open Weather', exact: true }).click();
   await openForecastDetails(page);
   await panel.getByLabel('Weather field').selectOption('radar');
   await waitForChart(page);
@@ -318,8 +316,7 @@ test('inspect the next twelve hours at a weather point', async ({
   });
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Pages' }).click();
-  await page.getByRole('button', { name: 'Weather', exact: true }).click();
+  await page.getByRole('button', { name: 'Open Weather', exact: true }).click();
   await openForecastDetails(page);
   const panel = page.getByRole('complementary', { name: 'Weather forecast' });
   await page.locator('.canvas').click({ position: { x: 170, y: 180 } });
@@ -367,8 +364,7 @@ test('read wind origin and current direction at a point', async ({
   });
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Pages' }).click();
-  await page.getByRole('button', { name: 'Weather', exact: true }).click();
+  await page.getByRole('button', { name: 'Open Weather', exact: true }).click();
   await openForecastDetails(page);
   const panel = page.getByRole('complementary', { name: 'Weather forecast' });
   const field = panel.getByLabel('Weather field');
@@ -438,8 +434,7 @@ test('pair point readings only at matching forecast times and runs', async ({
   });
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Pages' }).click();
-  await page.getByRole('button', { name: 'Weather', exact: true }).click();
+  await page.getByRole('button', { name: 'Open Weather', exact: true }).click();
   await openForecastDetails(page);
   const panel = page.getByRole('complementary', { name: 'Weather forecast' });
   await waitForChart(page);
@@ -512,8 +507,7 @@ test.describe('forecast clock labels', () => {
     });
     await page.goto('/');
     await showChartControls(page);
-    await page.getByRole('button', { name: 'Pages' }).click();
-    await page.getByRole('button', { name: 'Weather', exact: true }).click();
+    await page.getByRole('button', { name: 'Open Weather', exact: true }).click();
     await openForecastDetails(page);
     const panel = page.getByRole('complementary', { name: 'Weather forecast' });
     const legend = page.getByLabel('Weather field legend');
@@ -548,8 +542,7 @@ test('read magnitude scales and a wrapped swell origin on the chart', async ({
   );
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Pages' }).click();
-  await page.getByRole('button', { name: 'Weather', exact: true }).click();
+  await page.getByRole('button', { name: 'Open Weather', exact: true }).click();
   await openForecastDetails(page);
   const panel = page.getByRole('complementary', { name: 'Weather forecast' });
   const legend = page.getByLabel('Weather field legend');
@@ -581,8 +574,7 @@ test('retain weather field opacity when returning from Chart', async ({ page }, 
   const opacity = page.getByRole('slider', { name: /Overlay opacity/ });
   async function openWeather() {
     await showChartControls(page);
-    await page.getByRole('button', { name: 'Pages' }).click();
-    await page.getByRole('button', { name: 'Weather', exact: true }).click();
+    await page.getByRole('button', { name: 'Open Weather', exact: true }).click();
     await openForecastDetails(page);
   }
   await openWeather();
@@ -616,8 +608,7 @@ test('inspect a chart point while the vessel fix is stale', async ({ page, reque
   });
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Pages', exact: true }).click();
-  await page.getByRole('button', { name: 'Weather', exact: true }).click();
+  await page.getByRole('button', { name: 'Open Weather', exact: true }).click();
   await openForecastDetails(page);
   const panel = page.getByRole('complementary', { name: 'Weather forecast' });
   const reading = panel.locator('.conditions > strong');
@@ -640,8 +631,7 @@ test('inspect a chart point while the vessel fix is stale', async ({ page, reque
 test('inspect simulated air temperature, sea temperature and cloud cover', async ({ page }, info) => {
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Pages', exact: true }).click();
-  await page.getByRole('button', { name: 'Weather', exact: true }).click();
+  await page.getByRole('button', { name: 'Open Weather', exact: true }).click();
   await openForecastDetails(page);
   const panel = page.getByRole('complementary', { name: 'Weather forecast' });
   const field = panel.getByLabel('Weather field');
@@ -707,8 +697,7 @@ test('pick a forecast at a visible AIS contact without leaving Weather', async (
   });
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Pages', exact: true }).click();
-  await page.getByRole('button', { name: 'Weather', exact: true }).click();
+  await page.getByRole('button', { name: 'Open Weather', exact: true }).click();
   await openForecastDetails(page);
   const panel = page.getByRole('complementary', { name: 'Weather forecast' });
   const contact = page.locator(
@@ -730,8 +719,7 @@ test('pick a forecast at a visible AIS contact without leaving Weather', async (
     page.getByRole('img', { name: 'Picked weather point' }),
   ).toBeVisible();
   await captureChart(page, 'ais-weather-' + info.project.name);
-  await page.getByRole('button', { name: 'Pages', exact: true }).click();
-  await page.getByRole('button', { name: 'Chart', exact: true }).click();
+  await page.getByRole('button', { name: 'Open Chart', exact: true }).click();
   await expect(contact).not.toHaveAttribute('inert', '');
 });
 
@@ -740,8 +728,7 @@ test('full weather chart keeps one timeline through history and forecast', async
 }, info) => {
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Pages', exact: true }).click();
-  await page.getByRole('button', { name: 'Weather', exact: true }).click();
+  await page.getByRole('button', { name: 'Open Weather', exact: true }).click();
   await openForecastDetails(page);
   await page.getByRole('button', { name: 'Full chart' }).click();
   const axis = page.getByLabel('Viewing time', { exact: true });

@@ -33,7 +33,8 @@
   );
 </script>
 
-<button class="leg-strip" aria-label="Next waypoint" onclick={open}>
+<button class="leg-strip" onclick={open}>
+  <span class="sr-only">Next waypoint</span>
   <FlagTriangleRight size={20} />
   <span class="mark">
     <small>Next mark</small><b>{course.nextName || 'Waypoint'}</b>

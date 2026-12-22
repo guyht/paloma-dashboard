@@ -53,7 +53,7 @@ const hooks = registerHooks({
     return next(/^\.\/[^.]+$/.test(id) ? id + '.ts' : id, context);
   },
 });
-const { samePublication, loadFrame, fieldImage } = await import('../src/weather.ts');
+const { refreshPublication, samePublication, loadFrame, fieldImage } = await import('../src/weather.ts');
 hooks.deregister();
 
 test('identical runless JSON starts a new publication and cannot recover another instance’s archived grid', async t => {
@@ -84,4 +84,18 @@ test('3×3 live wind raster uses endpoint-centred samples and clears the full mi
   fieldImage({ ...layer, width:3, height:3 }, grid, 'wind', false, coast, live);
   assert.deepEqual(calls[0].slice(1), [.5,.5,2,2,0,0,768,384]);
   assert.deepEqual(calls[1], [192,96,384,192]);
+});
+
+test('new lightning scans retain the identical wind model, but never a runless layer', () => {
+  const wind = { ...layer, run: '2026-12-21T00:00:00Z', origin: { field:'wind', modified:'old' } };
+  const current = { layers: { wind, gust: { ...layer } }, lightning: { frames: [{valid:1}] } };
+  const next = structuredClone(current);
+  next.layers.wind.origin.modified = 'new';
+  next.lightning.frames[0].valid = 2;
+  const refreshed = refreshPublication(current, next);
+  assert.equal(refreshed.lightning.frames[0].valid, 2);
+  assert.equal(refreshed.layers.wind, wind);
+  assert.notEqual(refreshed.layers.gust, current.layers.gust);
+  next.layers.wind.frames[1].url = 'different.json';
+  assert.notEqual(refreshPublication(current, next).layers.wind, wind);
 });

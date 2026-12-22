@@ -93,7 +93,7 @@ test('read the estimated house charge and net current on Energy', async ({
   });
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Pages' }).click();
+  await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('button', { name: 'Energy', exact: true }).click();
   const panel = page.getByRole('complementary', { name: 'Energy' });
   await expect(panel).toContainText(/\d+% estimated at 06:\d\d UTC/);
@@ -125,7 +125,7 @@ test('show provider discharge time only with a fresh discharging shunt', async (
   });
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Pages' }).click();
+  await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('button', { name: 'Energy', exact: true }).click();
   const card = page
     .getByRole('article')

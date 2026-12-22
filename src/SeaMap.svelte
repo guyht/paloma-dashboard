@@ -485,6 +485,7 @@
   let catalogueStatus = $state('Loading local charts');
   let satelliteError = $state(false);
   let satelliteLoaded = $state(false);
+  export function satelliteUnavailable() { return satelliteError; }
   const motionField = $derived(overlay?.field);
   const flowLayer = $derived(overlay?.windFlow?.layer);
   const flowMask = $derived(overlay?.windFlow?.isLand);
@@ -631,18 +632,22 @@
   }
   const markerPosition = $derived(position ?? lastFix?.position);
   const centerLabel = $derived(!fresh && markerPosition ? 'Center on last known position' : 'Center on vessel');
+  let centerRequests = 0;
   export function saveView() {
     if (!map) return;
     const chart = map;
     const camera = { center: chart.getCenter(), zoom: chart.getZoom(), bearing: chart.getBearing(), pitch: chart.getPitch() };
-    const follow = session.following;
+    const follow = session.following, requests = centerRequests;
     const inspected = session.inspection;
     const base = selected, ready = catalogueReady;
     return () => {
       if (chart !== map) return;
       if (ready && selected?.id !== base?.id && catalogueReady) selectChart(base);
-      session.following = follow;
-      chart.jumpTo({...camera, center: follow && position && fresh ? position : camera.center});
+      // A deliberate Center or Back to live supersedes the saved pan only.
+      const centered = requests !== centerRequests;
+      session.following = centered || follow;
+      const center = centered ? markerPosition : follow && fresh ? position : undefined;
+      chart.jumpTo({...camera, center: center ?? camera.center});
       session.inspection = inspected;
     };
   }
@@ -653,6 +658,7 @@
   }
   export function recenter() {
     if (!markerPosition || !map) return;
+    centerRequests++;
     session.following = true;
     map.jumpTo({ center: markerPosition });
   }
@@ -1670,6 +1676,7 @@
 <section
   class="chart"
   data-ready={coastReady}
+  data-following={session.following}
   data-camera={trafficViewVersion >= 0 && map ? [map.getCenter().lng,map.getCenter().lat,map.getZoom(),map.getBearing()].join(',') : undefined}
   data-swing-sectors={showSwing ? swingHistory?.size : 0}
   data-satellite-loaded={satelliteLoaded}

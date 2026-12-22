@@ -90,7 +90,6 @@ test('new lightning scans retain the identical wind model, but never a runless l
   const wind = { ...layer, run: '2026-12-21T00:00:00Z', origin: { field:'wind', modified:'old' } };
   const current = { layers: { wind, gust: { ...layer } }, lightning: { frames: [{valid:1}] } };
   const next = structuredClone(current);
-  next.layers.wind.origin.modified = 'new';
   next.lightning.frames[0].valid = 2;
   const refreshed = refreshPublication(current, next);
   assert.equal(refreshed.lightning.frames[0].valid, 2);
@@ -98,4 +97,32 @@ test('new lightning scans retain the identical wind model, but never a runless l
   assert.notEqual(refreshed.layers.gust, current.layers.gust);
   next.layers.wind.frames[1].url = 'different.json';
   assert.notEqual(refreshPublication(current, next).layers.wind, wind);
+});
+
+
+test('a same-run correction invalidates the previous wind grid even at a reused URL', async t => {
+  const baseURI = 'https://helm.invalid/';
+  const url = baseURI + 'weather/wind/shared.json';
+  const wind = { ...layer, run:'2026-12-21T00:00:00Z',
+    frames:[{valid:layer.frames[0].valid,url}],
+    origin:{source:'test',field:'wind',manifest:baseURI+'weather/manifest.json',modified:'Mon, 21 Dec 2026 00:00:00 GMT'} };
+  const current = {source:'test',layers:{wind}};
+  const next = structuredClone(current);
+  next.layers.wind.origin.modified = 'Mon, 21 Dec 2026 01:00:00 GMT';
+  const refreshed = refreshPublication(current,next);
+  assert.equal(refreshed.layers.wind,next.layers.wind);
+  const {enableFrameReuse,readyFrame}=await import('../src/weather.ts');
+  const {rememberGrid,warmKey}=await import('../src/forecast-cache.ts');
+  const prevLocation=globalThis.location, prevDocument=globalThis.document;
+  globalThis.location={origin:new URL(baseURI).origin};
+  globalThis.document={baseURI};
+  t.after(()=>{globalThis.location=prevLocation;globalThis.document=prevDocument});
+  enableFrameReuse(current);
+  enableFrameReuse(refreshed);
+  await rememberGrid(warmKey(wind,0),{values:[1,1,1,1]});
+  assert.equal(readyFrame(refreshed.layers.wind,0),undefined);
+  t.mock.method(globalThis,'fetch',async()=>Response.json({values:[9,9,9,9],north:[1,1,1,1]},
+    {headers:{'Last-Modified':'Mon, 21 Dec 2026 00:50:00 GMT'}}));
+  const grid = await loadFrame(refreshed.layers.wind,0,new AbortController().signal);
+  assert.equal(grid.values[0],9);
 });

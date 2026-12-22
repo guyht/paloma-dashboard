@@ -161,8 +161,9 @@ export function refreshPublication(current: Manifest | undefined, next: Manifest
     const old = current.layers[field], layer = layers[field];
     if (!old || !layer || field === 'radar' || typeof layer.run !== 'string' ||
         !Number.isFinite(Date.parse(layer.run)) || old.run !== layer.run) continue;
-    const model = (l: Layer) => JSON.stringify({ ...l, origin: { ...l.origin, modified: undefined } });
-    if (model(old) === model(layer)) layers[field] = old;
+    // A corrected model may keep both the run ID and the grid URLs.
+    // Include the publisher's Last-Modified in the cache identity.
+    if (JSON.stringify(old) === JSON.stringify(layer)) layers[field] = old;
   }
   return { ...next, layers };
 }

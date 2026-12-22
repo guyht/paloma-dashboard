@@ -94,10 +94,16 @@ export function drawWeatherFlow(
     ctx.lineWidth = width;
     ctx.stroke(path);
   }
+  // Ease down the number of visible streaks on slow devices. Keep evenly
+  // distributed seeds alive so a change in frame rate never resets the field.
+  let cadence = 16, density = 1;
   function draw(time: number) {
     frame = requestAnimationFrame(draw);
     const dt = Math.max(0, Math.min((time - previous) / 1000, 0.05));
     previous = time;
+    cadence += (dt * 1000 - cadence) * .08;
+    if (cadence > 30) density = Math.max(.48, density - dt * .38);
+    else if (cadence < 21) density = Math.min(1, density + dt * .15);
     clear();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -109,7 +115,8 @@ export function drawWeatherFlow(
         particles[i] = seed(i);
         continue;
       }
-      if (!sample(p.x, p.y)) continue;
+      const visibility = Math.min(1, (density - (i * .61803398875 % 1)) * 12 + 1);
+      if (visibility <= 0 || !sample(p.x, p.y)) continue;
       const speed = Math.sqrt(vector.x * vector.x + vector.y * vector.y);
       // Seas: constant visual cue, never a speed inferred from height,
       // period or the magnitude of blended unit directions.
@@ -123,7 +130,7 @@ export function drawWeatherFlow(
       // field is traced, never a segment joining the two edges.
       if (p.x < 0 || p.x >= width) p.x = (p.x + width) % width;
       if (p.y < 0 || p.y >= height) p.y = (p.y + height) % height;
-      const length = Math.min(37, 0.52 * rate) * Math.min(1, p.age * 3, p.life * 3);
+      const length = Math.min(37, 0.52 * rate) * Math.min(visibility, p.age * 3, p.life * 3);
       if (length < 1 || !sample(p.x, p.y)) continue;
 
       // Follow the field back from the bright head in short steps. A single
@@ -149,7 +156,7 @@ export function drawWeatherFlow(
     }
     // Six strokes for the whole field. Thin, translucent tails build to a
     // sharply cased white head that reads over light charts and satellite.
-    stroke(tails, 1.6, 'rgba(3,24,39,.11)');
+    if (density > .75) stroke(tails, 1.6, 'rgba(3,24,39,.11)');
     stroke(bodies, 2, 'rgba(3,24,39,.32)');
     stroke(heads, 2.7, 'rgba(3,24,39,.61)');
     const ink = current ? '185,255,244' : '255,255,255';

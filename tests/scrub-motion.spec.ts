@@ -9,27 +9,36 @@ test('a fast wind drag paints the field without rebuilding the particle canvas f
   const frames=Array.from({length:9},(_,i)=>({valid:new Date(start+i*10800000).toISOString(),url:`wind/f${i}.json`}));
   await page.route('**/weather/manifest.json',r=>r.fulfill({json:{v:1,source:'Wind test',maxAgeMinutes:360,
     layers:{gust:{run:new Date(start).toISOString(),frames:frames.map(f=>({...f,url:f.url.replace('wind/','gust/')})),width:2,height:2,bounds:[-81,8,-78,11]},wind:{run:new Date(start).toISOString(),frames,width:2,height:2,bounds:[-81,8,-78,11]}}}}));
-  await page.route('**/weather/wind/*.json',r=>r.fulfill({json:{values:[10,11,12,13],north:[3,2,1,0]}}));
+  await page.route('**/weather/wind/*.json',r=>r.fulfill({json:{values:Array(4).fill(r.request().url().includes('f0.json') ? -2 : 2),north:Array(4).fill(-10)}}));
   await page.route('**/weather/gust/*.json',r=>r.fulfill({json:{values:[15,16,17,18]}}));
   await page.goto('/');
-  await expect.poll(()=>page.evaluate(async()=> (await (await caches.open('paloma-forecast-warm-v1')).keys()).length)).toBe(12);
+  await expect.poll(()=>page.evaluate(async()=> (await (await caches.open('paloma-forecast-warm-v1')).keys()).filter(k=>k.url.includes('/wind/')).length)).toBe(9);
   await page.getByRole('button',{name:'Open Weather',exact:true}).click();
   const flow=page.locator('canvas.wind-flow');
   await expect(flow).toHaveCount(1);
-  const count=await page.getByRole('slider',{name:'Viewing time'}).evaluate(async el=>{
-    let count=0;
-    for(const h of [3,6,9,12,15,18,21,24]){
+  const sameCanvas=await page.getByRole('slider',{name:'Viewing time'}).evaluate(async el=>{
+    const canvas=document.querySelector('canvas.wind-flow');
+    for(const h of [1.5,3,6,9,12,15,18,21,24,13.5,7.5,1.5]){
       (el as HTMLInputElement).value=String(h);
       el.dispatchEvent(new Event('input',{bubbles:true}));
       await Promise.resolve();await Promise.resolve();
       if(!document.querySelector('[aria-label="Weather field legend"]'))throw Error('missing field');
-      if(document.querySelector('canvas.wind-flow'))count++;
+      if(!canvas || canvas !== document.querySelector('canvas.wind-flow')) return false;
     }
-    return count;
+    return true;
   });
   expect(errors).toEqual([]);
-  expect(count).toBe(0);
+  expect(sameCanvas).toBe(true);
+  await expect(page.getByRole('slider',{name:'Viewing time'})).toHaveValue('1.5');
+  await expect(page.locator('.stamp [role=status] time')).toHaveAttribute('datetime', new Date(start+5400000).toISOString());
+  await expect(page.locator('.stamp [role=status]')).toContainText('10.0 kn from 0°');
   await expect(flow).toHaveCount(1);
+  await page.getByRole('button',{name:'Play',exact:true}).click();
+  await expect.poll(()=>page.getByRole('slider',{name:'Viewing time'}).evaluate(el => {
+    const hour = (el as HTMLInputElement).valueAsNumber;
+    return hour > 1.5 && !Number.isInteger(hour*2);
+  })).toBe(true);
+  await page.getByRole('button',{name:'Pause',exact:true}).click();
   expect(errors).toEqual([]);
 });
 

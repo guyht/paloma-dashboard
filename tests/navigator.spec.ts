@@ -1,3 +1,4 @@
+import {openRoutes} from './route-picker';
 import { test, expect, type Page } from '@playwright/test';
 import { captureScreen, fixedTraffic, showChartControls } from './capture';
 
@@ -31,7 +32,7 @@ test('More stays compact and keeps warnings accessible in day and night', async 
   const box=(await menu.boundingBox())!;
   const {width,height} = page.viewportSize()!;
   expect(box.width * box.height).toBeLessThanOrEqual(width * height * .2);
-  await expect(button(page,'Boat')).toBeVisible();
+  await expect(button(page,'Routes')).toBeVisible();
   await button(page, 'Acknowledge AIS').click({trial:true});
   await page.keyboard.press('Escape');
   await expect(more).toBeFocused();
@@ -48,12 +49,12 @@ test('More stays compact and keeps warnings accessible in day and night', async 
 });
 
 test('compact navigation keeps all destinations tappable and does not select Chart over Routes', async ({page},info) => {
-  await button(page,'Open Routes').click();
+  await openRoutes(page);
   await button(page,'More').click();
   const menu = page.locator('.pages');
   await expect(menu).toBeVisible();
   await expect(button(page,'Open Chart')).not.toHaveAttribute('aria-current','page');
-  await expect(button(page,'Open Routes')).toHaveAttribute('aria-current','page');
+  await expect(button(page,'Routes')).toHaveAttribute('aria-pressed','true');
   for(const [width,height] of [[320,568],[568,320],[320,350]]) {
     await page.setViewportSize({width,height});
     await expect(menu).toBeInViewport({ratio:0.99});
@@ -61,11 +62,11 @@ test('compact navigation keeps all destinations tappable and does not select Cha
     await button(page,'Acknowledge AIS').click({trial:true});
     await captureScreen(page, 'compact-'+width+'-'+height+'-'+info.project.name);
     await expect(page.locator('.status-bar time')).toBeInViewport({ratio:1});
-    for (const name of ['Chart','Weather','Routes']) {
+    for (const name of ['Chart','Weather','Boat']) {
       await button(page,'Open '+name).click({trial:true});
     }
     expect(await menu.evaluate(el => el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
-    for (const name of ['Tides','Waypoints','Chart notes','History','Boat','Energy','Vessel','Night display']) {
+    for (const name of ['Tides','Waypoints','Chart notes','History','Routes','Night display']) {
       const action = menu.getByRole('button',{name,exact:true});
       await action.scrollIntoViewIfNeeded();
       const box = (await action.boundingBox())!;

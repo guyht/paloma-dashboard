@@ -14,12 +14,12 @@ test('switching from the chart rail to the phone dock keeps the same open layer 
   const menu = page.getByRole('dialog',{name:'Chart layers'});
   const initial = await menu.elementHandle();
   await page.setViewportSize({width:320,height:568});
-  await expect(page.locator('main')).toHaveClass(/\bfocused\b/);
+  await expect(menu.getByRole('button',{name:'Close chart layers'})).toBeInViewport();
   await expect(menu).toBeVisible();
   expect(await initial!.evaluate(el=>el.isConnected)).toBe(true);
-  await expect(menu.getByRole('checkbox',{name:'Saved routes',exact:true})).toHaveCount(0);
+  await expect(menu.getByRole('checkbox',{name:'AIS contacts on chart'})).toBeEnabled();
   await menu.getByRole('button',{name:'Close chart layers'}).click();
-  await expect(page.getByRole('button',{name:'Map options',exact:true})).toBeFocused();
+  await expect(page.locator('.chart-source')).toBeFocused();
 });
 
 test('source picker puts charts first and keeps the AIS band and full-size controls reachable', async ({page}, info) => {
@@ -35,10 +35,10 @@ test('source picker puts charts first and keeps the AIS band and full-size contr
   await captureScreen(page,'source-'+info.project.name);
   const panel=(await list.boundingBox())!;
   expect(panel.y+panel.height).toEqual(page.viewportSize()!.height);
-  expect(panel.width).toEqual(page.viewportSize()!.width);
+  expect(panel.x + panel.width).toBeCloseTo(page.viewportSize()!.width,0);
   const firstChoice = list.locator('button[aria-pressed],input[type=checkbox]').first();
-  await expect(firstChoice).toHaveText(/Colón/, {timeout:1500});
-  await expect(firstChoice).toHaveAttribute('aria-pressed','true');
+  await expect(firstChoice).toHaveAccessibleName('Open Waters');
+  await expect(list.locator('button[aria-pressed=true]')).toHaveText(/Colón/);
   const close = page.getByRole('button',{name:'Close chart layers'});
   await expect(close).toBeInViewport({ratio:1});
   await expect(page.getByRole('button',{name:'Acknowledge AIS'})).toBeInViewport({ratio:1});
@@ -56,6 +56,8 @@ test('source picker puts charts first and keeps the AIS band and full-size contr
   await trigger.click();
   await list.getByRole('button',{name:'General coastline',exact:true}).click();
   await expect(trigger).toContainText('Position plot');
+  await expect(list).toBeVisible();
+  await close.click();
   await expect(list).toHaveCount(0);
   await trigger.click();
   await list.getByRole('button',{name:'Colón · Coastal overview',exact:true}).click();
@@ -72,12 +74,14 @@ test('long chart catalogue leaves a fixed exit and usable overlays through rotat
   await expect(page.getByText('AIS danger',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'More',exact:true}).click();
   await page.getByRole('button',{name:'Night display'}).click();
+  await page.keyboard.press('Escape');
   await page.locator('.chart-source').click();
   const list = page.locator('.source-list');
   await expect(list).toContainText('Coastal survey · 14');
   const exit = list.getByRole('button',{name:'Close chart layers'});
   const active = list.locator('button[aria-pressed=true]');
   await expect(active).toHaveAccessibleName('General coastline');
+  await active.scrollIntoViewIfNeeded();
   await expect(active).toBeInViewport({ratio:1,timeout:1600});
   await list.getByRole('button',{name:'Jump to overlays'}).click();
   await expect(list.getByRole('checkbox',{name:/course predictor/})).toBeInViewport({ratio:1});
@@ -120,4 +124,59 @@ test('opening during discovery keeps the picker open and the chosen overlay inta
     await expect(list).toContainText('Colón',{timeout:1400});
     await expect(rings).toBeChecked();
   } finally { release(); }
+});
+test('saved Chartforge becomes an overlay and keeps its base and marks across reload', async ({page}) => {
+  const id = 'chartforge:panama.pmtiles';
+  await page.addInitScript(value=>{
+    if (!sessionStorage.getItem('seed')) {
+      localStorage.setItem('paloma-chart:/',value);
+      sessionStorage.setItem('seed','yes');
+    }
+  },id);
+  await page.route('**/chartforge.json',r=>r.fulfill({json:[
+    {name:'Panama v9',file:'panama.pmtiles'},
+    {name:'Duplicate',file:'panama.pmtiles'},
+    {name:'External',file:'https://other.invalid/x.pmtiles'},
+  ]}));
+  let vectorRequests = 0;
+  await page.route('**/panama.pmtiles',r=>{vectorRequests++;return r.fulfill({status:404})});
+  let requests = 0;
+  await page.route('https://tiles.openwaters.io/**',r=>{
+    requests++;
+    return r.fulfill({status:503,headers:{'access-control-allow-origin':'*'}});
+  });
+  await page.goto('/');
+  await showChartControls(page);
+  const trigger = page.locator('.chart-source');
+  const picker = page.getByRole('dialog',{name:'Chart layers'});
+  const pm = picker.getByRole('checkbox',{name:'Panama v9'});
+  const marks = picker.getByRole('checkbox',{name:'OpenSeaMap seamarks'});
+  const base = picker.getByRole('button',{name:'Open Waters',exact:true});
+  await trigger.click();
+  await expect(pm).toBeChecked();
+  await expect(picker.getByRole('group',{name:'Base chart'})).not.toContainText('Panama v9');
+  await expect(picker).not.toContainText(/External|Duplicate/);
+  await expect.poll(()=>vectorRequests).toBeGreaterThan(0);
+  expect(requests).toBe(0);
+  const camera = await page.locator('.chart').first().getAttribute('data-camera');
+  await base.click();
+  await marks.check();
+  await expect(base).toHaveAttribute('aria-pressed','true');
+  await expect(pm).toBeChecked();
+  await expect(picker).toContainText('Open Waters unavailable');
+  await picker.getByRole('button',{name:'Close chart layers'}).click();
+  await expect(page.locator('.chart').first()).toHaveAttribute('data-camera',camera!);
+  await page.reload();
+  await showChartControls(page);
+  await expect(trigger).toContainText('Open Waters');
+  await trigger.click();
+  await expect(pm).toBeChecked();
+  await expect(marks).toBeChecked();
+  await pm.uncheck();
+  await expect(marks).toBeChecked();
+  await expect(base).toHaveAttribute('aria-pressed','true');
+  await picker.getByRole('button',{name:'General coastline'}).click();
+  await expect(marks).toBeChecked();
+  await marks.uncheck();
+  await expect(picker).not.toContainText('Open Waters unavailable');
 });

@@ -86,10 +86,10 @@ test('navigates the connected helm and recovers the live feed', async ({
   await expect(
     page.getByRole('button', { name: 'Chart sources' }),
   ).toContainText('Position plot');
-  await page.getByRole('button', { name: 'Chart sources' }).click();
   await page
     .getByRole('button', { name: 'Colón · Coastal overview', exact: true })
     .click();
+  await page.getByRole('button', { name: 'Close chart layers' }).click();
   const depth = page.locator(
     '[data-path="environment.depth.belowKeel"] .reading b',
   );

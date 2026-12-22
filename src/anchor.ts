@@ -1,3 +1,4 @@
+import { signalK } from './signal-k';
 import { projectDistance } from './navigation';
 import type { Point } from './traffic';
 import { coordinates } from './telemetry';
@@ -44,15 +45,15 @@ export function customBoundary(position: Point, zone: unknown): Watch['customBou
 
 export async function readWatch(signal: AbortSignal): Promise<Watch | null> {
   const request = { method: 'GET', signal, cache: 'no-store' as const };
-  const response = await fetch(plugin + '/sessions', request);
+  const response = await signalK.request(plugin + '/sessions', request);
   if (!response.ok) throw Error('Anchor provider unavailable');
   const { sessions } = await response.json();
   if (!Array.isArray(sessions)) throw Error('Invalid anchor sessions');
   const session = sessions.find((s) => !s.raisedAt);
   if (!session) return null;
   const [geometry, notification] = await Promise.all([
-    fetch(vessel + '/navigation/anchor', request),
-    fetch(vessel + '/notifications/navigation/anchor', request),
+    signalK.request(vessel + '/navigation/anchor', request),
+    signalK.request(vessel + '/notifications/navigation/anchor', request),
   ]);
   if (!geometry.ok || (!notification.ok && notification.status !== 404))
     throw Error('Anchor readings unavailable');

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { signalK } from './signal-k';
   import PanelHeading, { sheet } from './PanelHeading.svelte';
   import { MapPin, Plus, Navigation, PencilLine, Crosshair, Trash2, ChevronDown } from '@lucide/svelte';
   import { arrivalClock, formatLeg, formatPosition } from './navigation';
@@ -226,10 +227,11 @@
 
 <aside class={[sheet, 'plan-panel waypoint-panel pilotage']} aria-label="Waypoint details">
   <PanelHeading icon={MapPin} title={editing ? newWaypointId ? 'New waypoint' : 'Edit waypoint' : 'Waypoints'}>
-    {#if !editing && !loading}<button class="primary" onclick={newMark} disabled={busy}>
+    {#if !signalK.readOnly && !editing && !loading}<button class="primary" onclick={newMark} disabled={busy}>
         <Plus size={17}/>New waypoint
       </button>{/if}
   </PanelHeading>
+  {#if signalK.readOnly}<small>OpenPlotter · Read-only</small>{/if}
   {#if Object.keys(catalogue).length && !editing}
     <label class="mt-2! relative">
       <span class="sr-only">Saved waypoint</span><select class="appearance-none! min-h-11! pr-10!" aria-label="Saved waypoint"
@@ -287,7 +289,7 @@
         </div>
         <label>Notes<textarea rows="2" bind:value={notes}></textarea></label>
         <div class="plan-actions">
-          <button class="primary" type="submit" disabled={!draftPoint || !name.trim()}>
+          <button class="primary" type="submit" disabled={signalK.readOnly || !draftPoint || !name.trim()}>
             {newWaypointId ? 'Save waypoint' : 'Save changes'}
           </button><button
             type="button"
@@ -306,10 +308,10 @@
       <h2 class="m-0! text-lg! wrap-anywhere">{resource.name}</h2>
       <span class="font-mono text-xs">{formatPosition(point)}</span>
     </div>
-    <div class="plan-actions grid! grid-cols-2 mb-3">
+    {#if !signalK.readOnly}<div class="plan-actions grid! grid-cols-2 mb-3">
       <button class="primary" onclick={navigate} disabled={busy || (requestedRadius !== undefined && !(requestedRadius > 0))}><Navigation size={16}/>Go to waypoint</button>
       <button onclick={edit} disabled={busy}><PencilLine size={16}/>Edit waypoint</button>
-    </div>
+    </div>{/if}
     <div class="border-y border-current/20 py-2 [&_p]:my-1! [&_b]:font-mono [&_time]:font-mono">
     {#if distance}<p>
         From vessel · <b>
@@ -352,7 +354,7 @@
         Add to route
       </button>
     </div>
-    <div class="plan-actions">
+    {#if !signalK.readOnly}<div class="plan-actions">
       {#if isActiveDestination}
         {#if confirming === 'clear'}
           <button disabled={busy} onclick={clearDestination}>Confirm clear destination</button>
@@ -368,7 +370,7 @@
         </button>{:else}<button class="danger" disabled={busy} onclick={() => (confirming = 'delete')}>
           <Trash2 size={15}/>Delete waypoint
         </button>{/if}
-    </div>
+    </div>{/if}
   {:else if resource}<p>Waypoint position unavailable</p>
   {:else if loading}<p>
       Loading waypoints

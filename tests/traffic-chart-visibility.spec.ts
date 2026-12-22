@@ -27,7 +27,7 @@ test('hide chart AIS marks without hiding reports or disabling their alerts', as
   await expect(target).toHaveCount(0);
   await expect(chart).toHaveAttribute('data-visible-vectors', '0');
   await expect(page.getByText('AIS danger', { exact: true })).toBeVisible();
-  await sources.click();
+  await page.getByRole('button', {name:'Close chart layers'}).click();
   await page.locator('.traffic-toggle').click();
   const traffic = page.getByRole('complementary', { name: 'AIS traffic' });
   const reported = traffic.getByRole('group', { name: 'Reported contacts' }).getByRole('button').first();

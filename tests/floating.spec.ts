@@ -1,3 +1,4 @@
+import {openRoutes} from './route-picker';
 import { expect, test } from '@playwright/test';
 import { fixedTraffic, showChartControls } from './capture';
 
@@ -7,16 +8,17 @@ test('one edge-to-edge surface and a stationary dock through a round trip', asyn
   await showChartControls(page);
   await expect(page.getByText('AIS danger', {exact:true})).toBeVisible();
   const canvas = await page.locator('.chart .maplibregl-canvas').elementHandle();
-  const nav = page.getByRole('navigation', {name:'Quick navigation'});
+  const nav = page.getByRole('navigation', {name:'Helm'});
   const start = await nav.boundingBox();
   const button = (name:string) => page.getByRole('button', {name, exact:true});
   for (const screen of ['Chart', 'Routes', 'Weather', 'Boat', 'Weather']) {
-    if (screen !== 'Chart') await button('Open ' + screen).click();
+    if (screen === 'Routes') await openRoutes(page);
+    else if (screen !== 'Chart') await button('Open ' + screen).click();
     // Routes is a tool on Chart: keep the underlying page announced but
     // show only one selected destination in the dock.
     const active = nav.locator('[aria-current="page"]:not([data-underlay]), [aria-pressed="true"]');
     await expect(active).toHaveCount(1);
-    await expect(active).toContainText(screen);
+    await expect(active).toContainText(screen === 'Routes' ? 'More' : screen);
     await expect.poll(() => nav.locator('button').evaluateAll(buttons => {
       const selected = getComputedStyle(document.querySelector('header button[aria-pressed=true]')!).backgroundColor;
       return buttons.filter(b => getComputedStyle(b).backgroundColor === selected).length;
@@ -83,6 +85,7 @@ test('phone Boat prioritises bank readings and gives each time range a touch tar
   await page.goto('/');
   await showChartControls(page);
   await page.getByRole('button',{name:'Open Boat'}).click();
+  await page.getByRole('button',{name:'House',exact:true}).click();
   const bank=page.locator('.bd-hero.large');
   await expect(bank).toBeVisible();
   expect((await bank.boundingBox())!.y).toBeLessThan(300);
@@ -99,6 +102,7 @@ test('Boat and Weather use the dock palette and keep space for readings', async 
   await expect(page.getByText('AIS danger',{exact:true})).toBeVisible();
   const btn=(name:string)=>page.getByRole('button',{name,exact:true});
   await btn('Open Boat').click();
+  await btn('House').click();
   const screen=page.locator('.boat-screen');
   await expect(screen).toBeVisible();
   expect(await screen.evaluate(el=>el.scrollHeight-el.clientHeight)).toBeLessThanOrEqual(2);
@@ -120,11 +124,11 @@ test('secondary screens keep the same dock and do not take over the chart', asyn
   await page.goto('/');
   await showChartControls(page);
   await expect(page.getByText('AIS danger',{exact:true})).toBeVisible();
-  const nav=page.getByRole('navigation',{name:'Quick navigation'});
+  const nav=page.getByRole('navigation',{name:'Helm'});
   const more=nav.getByRole('button',{name:'More',exact:true});
   const origin=await nav.boundingBox();
   const canvas=await page.locator('canvas.maplibregl-canvas').elementHandle();
-  for(const name of ['Tides','Waypoints','Chart notes','History','Energy','Vessel']) {
+  for(const name of ['Tides','Waypoints','Chart notes','History','Routes']) {
     await more.click();
     const menu=page.locator('.pages');
     await menu.getByRole('button',{name,exact:true}).click();
@@ -133,6 +137,11 @@ test('secondary screens keep the same dock and do not take over the chart', asyn
     await expect(page.getByRole('button',{name:'More',exact:true})).toBeInViewport();
     await expect(page.getByText('AIS danger',{exact:true})).toBeInViewport();
     expect(await nav.boundingBox()).toEqual(origin);
+    if (name !== 'Routes') {
+      await page.getByRole('button', {name:'Full chart',exact:true}).click();
+      await page.getByRole('button', {name:'Details',exact:true}).click();
+      expect(await nav.boundingBox()).toEqual(origin);
+    }
     expect(await canvas!.evaluate(el=>el.isConnected)).toBe(true);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBe(0);
   }

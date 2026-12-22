@@ -1,3 +1,4 @@
+import {openRoutes} from './route-picker';
 import { expect, test } from '@playwright/test';
 import { captureChart, showChartControls, waitForChart } from './capture';
 
@@ -33,7 +34,7 @@ test('fit a draft route after zooming away from its endpoints', async ({
 }, info) => {
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Open Routes', exact: true }).click();
+  await openRoutes(page);
   const chart = page.locator('.chart');
   await waitForChart(page);
   const fit = page.getByRole('button', { name: 'Fit route', exact: true });

@@ -17,7 +17,7 @@ test('local radar stays accessible from the map without opting into RainViewer',
 test('outside NOAA the forecast and selected lightning report have distinct status',async({page,request})=>{
   const id=await (await request.get('/signalk/v1/api/self')).json();
   await page.routeWebSocket('**/signalk/v1/stream*',s=>s.send(JSON.stringify({context:id,updates:[{timestamp:new Date().toISOString(),values:[{path:'navigation.position',value:{longitude:12,latitude:40}}]}]})));
-  await page.route('https://nowcoast.noaa.gov/**',r=>r.abort());
+  await page.route('https://noaa-goes19.s3.amazonaws.com/**',r=>r.abort());
   await page.goto('/');await showChartControls(page);
   const btn=(name:string)=>page.getByRole('button',{name,exact:true});
   await btn('Open Weather').click();await expect(page.locator('.stamp')).toContainText('Boat feed');

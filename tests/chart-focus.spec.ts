@@ -1,3 +1,4 @@
+import {openRoutes} from './route-picker';
 import { test, expect } from '@playwright/test';
 import { captureScreen, fixedTraffic, waitForChart } from './capture';
 
@@ -152,13 +153,13 @@ test('phone chart fills the available glass and controls unfold in place',async 
   if(initialWarning)await expect(page.locator('[aria-label="Acknowledge AIS"],.traffic-alarm').first()).toBeVisible();
   await page.setViewportSize({width:390,height:844});
   await captureScreen(page,'full-'+info.project.name);
-  await btn('Show controls').click();await expect(btn('Open Routes')).toBeVisible();
+  await btn('Show controls').click();await expect(btn('More')).toBeVisible();
   await expect(page.locator('.chart-switch')).toBeVisible();await expect(page.locator('.maplibregl-ctrl-zoom-in')).toBeVisible();
   await captureScreen(page,'controls-'+info.project.name);
   await btn('Full chart').click();await expect(btn('Show controls')).toBeVisible();
   await btn('Open Weather').click();await expect(page.getByRole('complementary',{name:'Weather forecast'})).toBeVisible();
   await btn('Open Chart').click();await expect(btn('Show controls')).toBeVisible();
-  await btn('Show controls').click();await btn('Open Routes').click();await expect(btn('Find route')).toBeVisible();
+  await btn('Show controls').click();await openRoutes(page);await expect(btn('Find route')).toBeVisible();
   await btn('Close Routes').click();await expect(btn('Show controls')).toBeVisible();
   await page.setViewportSize({width:1024,height:768});await expect(btn('Show controls')).toHaveCount(0);
   await expect(page.locator('.panel-slot')).toBeVisible();await expect(page.locator('header')).toBeVisible();

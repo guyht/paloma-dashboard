@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { signalK } from './signal-k';
   import PanelHeading, { sheet } from './PanelHeading.svelte';
   import { Route as SheetIcon } from '@lucide/svelte';
   import { publicForecast, forecastArea } from './public-weather';
@@ -304,7 +305,9 @@
     >
       Edit route
     </button>
-    {#if selectedRouteActive}
+    {#if signalK.readOnly}
+      <small>OpenPlotter · Read-only{selectedRouteActive ? ' · Route active' : ''}</small>
+    {:else if selectedRouteActive}
       <p>Route active</p>
       {#if stopRequested}
         <button disabled={activating} onclick={() => changeCourse(true)}>Confirm stop route</button>

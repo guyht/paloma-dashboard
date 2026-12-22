@@ -294,7 +294,9 @@ export function trafficLimitSummary(
   preset: TrafficPreset,
   ownSpeed: number | undefined,
 ) {
-  if (preset === 'anchor' || usesAnchoredRange(ownSpeed))
+  if (preset !== 'anchor' && usesAnchoredRange(ownSpeed))
+    return 'Stationary · Closing traffic only · Danger <0.10 nm · Caution <0.30 nm';
+  if (preset === 'anchor')
     return `Range · Danger <${anchoredDanger.toFixed(2)} nm · Caution <${anchoredCaution.toFixed(2)} nm`;
   const { danger, caution } = approachLimits[preset];
   return `CPA and TCPA · Danger <${danger[0].toFixed(2)} nm in <${danger[1]} min · Caution <${caution[0].toFixed(2)} nm in <${caution[1]} min`;
@@ -304,6 +306,28 @@ export function usesAnchoredRange(ownSpeed: number | undefined) {
   return (
     ownSpeed !== undefined && ownSpeed >= 0 && ownSpeed < (0.5 * 1852) / 3600
   );
+}
+
+// Use only fresh SOG samples to leave stationary mode. A single GPS wobble
+// must not classify the whole marina as CPA threats. Never change the SOG
+// displayed to the skipper or wait when there is clear headway.
+export class TrafficMotion {
+  private vessel = '';
+  private movingSince?: number;
+  private underway = false;
+
+  sample(vessel: string, speed: number | undefined, time: number) {
+    if (this.vessel !== vessel || speed === undefined || usesAnchoredRange(speed)) {
+      this.vessel = vessel;
+      this.movingSince = undefined;
+      this.underway = !usesAnchoredRange(speed);
+      return speed;
+    }
+    if (speed >= 1.5 * 1852 / 3600) this.underway = true;
+    this.movingSince ??= time;
+    if (time - this.movingSince >= 8000) this.underway = true;
+    return this.underway ? speed : 0;
+  }
 }
 
 export function nearbyTrackCrossing(
@@ -332,6 +356,14 @@ export function assessTraffic(
   if (!metrics || state === 'Stale fix' || state === 'Motion unknown')
     return 'unknown';
   if (preset === 'anchor' || usesAnchoredRange(ownSpeed)) {
+    // The explicit anchor guard is a perimeter, even for a moored target.
+    // At low SOG in the sailing presets a neighbouring berth isn't an approach.
+    if (preset !== 'anchor') {
+      if (state === 'Stationary') return 'clear';
+      if (metrics.range === 0) return 'danger';
+      if (metrics.rangeRate === undefined) return 'unknown';
+      if (metrics.rangeRate >= 0) return 'clear';
+    }
     if (metrics.range < anchoredDanger * 1852 + margin) return 'danger';
     if (metrics.range < anchoredCaution * 1852 + margin) return 'caution';
     return 'clear';
@@ -407,8 +439,11 @@ export function assessTrafficContacts(
   course: number | undefined,
   preset: TrafficPreset = 'coastal',
 ): TrafficContact[] {
+  // Near zero speed the GPS course can be absent or change with each fix.
+  // Project moving targets against a fixed position for this assessment.
+  const stopped = preset !== 'anchor' && usesAnchoredRange(speed);
   return targets.map((target) => {
-    const metrics = contactMotion(target, now, own, speed, course);
+    const metrics = contactMotion(target, now, own, stopped ? 0 : speed, course);
     const motion = targetState(target, now);
     return {
       target,

@@ -17,6 +17,15 @@ test('reuse the visited forecast frame during a feed outage', async ({
   await openWeather();
   const panel = page.getByRole('complementary', { name: 'Weather forecast' });
   await expect(panel.getByLabel('Direction arrows')).toBeChecked();
+  // The first paint can precede the asynchronous cache writes. Simulate
+  // losing connectivity only once the manifest and wind samples are on disk.
+  await expect.poll(() => page.evaluate(async () => {
+    const cache = await caches.open('paloma-forecast-v1');
+    const keys = await cache.keys();
+    return keys.some(k => k.url.endsWith('/weather/manifest.json')) &&
+      keys.some(k => k.url.includes('/wind/') && k.url.includes('_paloma_frame'));
+  })).toBe(true);
+  await page.route('https://*.open-meteo.com/**', r => r.abort());
   await page.route('**/weather/**', (r) => r.fulfill({ status: 503 }));
   await page.reload();
   await openWeather();
@@ -27,7 +36,10 @@ test('reuse the visited forecast frame during a feed outage', async ({
   await expect(panel.getByLabel('Direction arrows')).toBeChecked();
   // The visible 24-hour outlook also visits the +12 h frame. Exercise a
   // frame beyond that plot so the outage tests an unvisited time.
+  const details = page.getByRole('button', {name:'Forecast details', exact:true});
+  await details.click();
   await panel.getByLabel('Viewing time').fill('36');
+  await openForecastDetails(page);
   await expect(panel).toContainText('Weather frame unavailable');
   await expect(panel.getByLabel('Direction arrows')).toHaveCount(0);
   await expect(panel.locator('.conditions > strong')).toHaveText('Unavailable');
@@ -38,6 +50,7 @@ test('reuse the visited forecast frame during a feed outage', async ({
   await retry.click();
   await expect(panel.locator('.conditions > strong')).toHaveText(/^\d+\.\d kn$/);
   await expect(retry).toHaveCount(0);
+  await details.click();
   await expect(legend).toBeVisible();
   await expect(legend).not.toContainText('Cached frame');
   await expect(panel.getByLabel('Viewing time')).toHaveValue('36');

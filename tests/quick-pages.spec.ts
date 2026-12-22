@@ -1,53 +1,26 @@
 import { expect, test } from '@playwright/test';
 import { captureChart, showChartControls } from './capture';
 
-test('reach the main helm pages from the phone navigation', async ({
-  page,
-}, info) => {
+test('the helm dock opens AIS and Boat directly and keeps Routes in More', async ({page}, info) => {
   await page.goto('/');
   await showChartControls(page);
-  const nav = page.getByRole('navigation', { name: 'Quick navigation' });
-  const chart = nav.getByRole('button', { name: 'Open Chart' });
-  if (info.project.use.viewport!.width > 540) {
-      await expect(chart).toBeVisible();
-    await expect(page.locator('.traffic-toggle')).toBeVisible();
-    await captureChart(page, 'navigation-' + info.project.name);
-    return;
-  }
-
-  await expect(chart).toHaveAttribute('aria-current', 'page');
-  await nav.getByRole('button', { name: 'Open Routes' }).tap();
-  await expect(
-    page.getByRole('complementary', { name: 'Route editor' }),
-  ).toBeVisible();
-  await nav.getByRole('button', { name: 'Open Weather' }).tap();
-  await page.getByLabel('Viewing time').fill('-2');
-  await page.getByRole('button', { name: 'Open Chart', exact: true }).tap();
-  await showChartControls(page);
-  await page.getByRole('button', { name: 'Open Weather', exact: true }).tap();
-  await expect(page.getByLabel('Viewing time')).toHaveValue('0');
-  await page.getByRole('button', { name: 'Open Chart', exact: true }).tap();
-  await showChartControls(page);
-
-  await nav.getByRole('button', { name: /Traffic/ }).tap();
-  await expect(nav.getByRole('button', { name: /Traffic/ })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
-  await nav.getByRole('button', { name: 'More', exact: true }).tap();
-  await expect(page.locator('.pages').getByRole('button', { name: 'Traffic', exact: true })).toBeFocused();
-  await page
-    .locator('.pages')
-    .getByRole('button', { name: 'Tides', exact: true })
-    .tap();
-  await chart.tap();
-  await showChartControls(page);
-  await expect(chart).toHaveAttribute('aria-current', 'page');
-  await expect(nav.getByRole('button', { name: /Traffic/ })).toHaveAttribute(
-    'aria-pressed',
-    'false',
-  );
+  const nav = page.getByRole('navigation', {name:'Helm'});
+  const buttons = nav.getByRole('button');
+  await expect(buttons).toHaveText(['Chart','Weather',/^AIS/, 'Boat','More']);
+  await buttons.nth(2).click();
+  await expect(page.locator('main')).toHaveAttribute('data-screen','Traffic');
+  await buttons.nth(3).click();
+  await expect(page.locator('.boat-tabs button')).toHaveText(['Underway','House']);
+  await expect(page.locator('.boat-tabs button').first()).toHaveAttribute('aria-pressed','true');
+  await buttons.last().click();
+  const menu = page.getByRole('dialog',{name:'More'});
+  await expect(menu.locator('.destinations button')).toHaveText(['Routes','Tides','Waypoints','History','Chart notes','Night display']);
   await captureChart(page, 'navigation-' + info.project.name);
+  await menu.getByRole('button',{name:'Routes',exact:true}).click();
+  await expect(page.getByRole('complementary', {name:'Route editor'})).toBeVisible();
+  await expect(buttons.last()).toHaveAttribute('aria-current','page');
+  await buttons.first().click();
+  await expect(buttons.first()).toHaveAttribute('aria-current','page');
 });
 
 test('full chart retains the live essentials without overflowing', async ({

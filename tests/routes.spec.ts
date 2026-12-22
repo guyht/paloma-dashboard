@@ -1,4 +1,4 @@
-import {chooseRoute} from './route-picker';
+import {openRoutes, chooseRoute} from './route-picker';
 import { drag } from './drag';
 import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
@@ -10,7 +10,7 @@ test('plot, edit and reload a route and waypoint via Signal K', async ({
 }, info) => {
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Open Routes', exact: true }).click();
+  await openRoutes(page);
   const name = 'Passage ' + info.project.name;
   await page.getByLabel('Route name', { exact: true }).fill(name);
   const routeDetails = page.getByRole('button', { name: 'Route details', exact: true });
@@ -51,7 +51,7 @@ test('plot, edit and reload a route and waypoint via Signal K', async ({
   expect(catalog[id].feature.geometry.coordinates).toHaveLength(3);
   await page.reload();
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Open Routes', exact: true }).click();
+  await openRoutes(page);
   await chooseRoute(page,id);
   await expect(page.getByRole('button', { name: /WP 3/ })).toBeVisible();
   await page.getByRole('button', { name: 'Edit on chart', exact: true }).click();
@@ -136,7 +136,7 @@ test('tap a plotted leg to insert a point and clear redo after a different edit'
 }) => {
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Open Routes', exact: true }).click();
+  await openRoutes(page);
   await page.getByRole('button',{name:'New route',exact:true}).click();
   await page.getByRole('button',{name:'Edit on chart',exact:true}).click();
   const routeDetails = page.getByRole('button',{name:'Route details',exact:true});
@@ -178,10 +178,9 @@ test('recover a draft after refresh and clear it on discard', async ({
   page,
 }, info) => {
   await page.goto('/');
-  const plan = page.getByRole('button', { name: 'Open Routes', exact: true });
   const name = page.getByLabel('Route name', { exact: true });
   await showChartControls(page);
-  await plan.click();
+  await openRoutes(page);
   await waitForChart(page);
   await name.fill('Harbour approach');
   await page.getByRole('button', { name: 'Edit on chart', exact: true }).click();
@@ -197,7 +196,7 @@ test('recover a draft after refresh and clear it on discard', async ({
   }
   await page.reload();
   await showChartControls(page);
-  await plan.click();
+  await openRoutes(page);
   await expect(name).toHaveValue('Harbour approach');
   await expect(page.getByText(/Draft recovered in this tab/)).toBeVisible();
   await expect(page.getByRole('button', { name: /WP 2/ })).toBeVisible();
@@ -206,7 +205,7 @@ test('recover a draft after refresh and clear it on discard', async ({
   await page.getByRole('button', { name: 'Discard changes' }).click();
   await page.reload();
   await showChartControls(page);
-  await plan.click();
+  await openRoutes(page);
   await expect(name).toHaveValue('New route');
   await expect(page.getByRole('button', { name: /WP 2/ })).toHaveCount(0);
 });
@@ -232,9 +231,8 @@ test('reorder route stops, undo, redo and reload the saved sailing order', async
   });
   expect(seed.ok()).toBeTruthy();
   await page.goto('/');
-  const plan = page.getByRole('button', { name: 'Open Routes', exact: true });
   await showChartControls(page);
-  await plan.click();
+  await openRoutes(page);
   await chooseRoute(page,id);
   const lastPoint = page.getByRole('button', { name: /WP 3/ });
   const lastLeg = await lastPoint.locator('span').innerText();
@@ -280,7 +278,7 @@ test('reorder route stops, undo, redo and reload the saved sailing order', async
   ]);
   await page.reload();
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Open Routes', exact: true }).click();
+  await openRoutes(page);
   await chooseRoute(page,id);
   await expect(lastPoint.locator('span')).toHaveText(reorderedLeg);
 });
@@ -329,7 +327,7 @@ test('snap a route stop to a charted saved waypoint, cancel and undo placement',
   const button = (name: string) =>
     page.getByRole('button', { name, exact: true });
   await showChartControls(page);
-  await button('Open Routes').click();
+  await openRoutes(page);
   await chooseRoute(page,id);
   await button('Fit route').click();
   await button('Route details').click();
@@ -392,7 +390,7 @@ test('select the nearest plotted waypoint before moving it', async ({
 }, info) => {
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Open Routes', exact: true }).click();
+  await openRoutes(page);
   await waitForChart(page);
   // Clear saved route flags before placing points at specific screen positions.
   await page.getByRole('button', { name: 'New route', exact: true }).click();
@@ -476,7 +474,7 @@ test('insert on the closest leg of a crossing route', async ({
 }, info) => {
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Open Routes', exact: true }).click();
+  await openRoutes(page);
   const chart = page.locator('.chart');
   await waitForChart(page);
   // Clear saved route flags before placing points at specific screen positions.
@@ -538,7 +536,7 @@ test('confirmed saves stay available when catalogue reads fail', async ({
   await page.route(catalogue, (route) => route.fulfill({ status: 503 }));
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Open Routes', exact: true }).click();
+  await openRoutes(page);
   await waitForChart(page);
   await page.getByRole('button', { name: 'Edit on chart', exact: true }).click();
   const routeDetails = page.getByRole('button', { name: 'Route details', exact: true });
@@ -591,7 +589,7 @@ test('browse and edit a 361-point route across range boundaries', async ({ page 
   });
   await page.reload();
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Open Routes', exact: true }).click();
+  await openRoutes(page);
   const editor = page.getByRole('complementary', { name: 'Route editor' });
   const range = editor.getByLabel('Route point range');
   const points = editor.getByRole('button', { name: /^WP \d/ });
@@ -626,7 +624,7 @@ test('drag a route stop across two rows and undo it in one step', async ({ page,
   }, { key, points });
   await page.reload();
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Open Routes', exact: true }).click();
+  await openRoutes(page);
   const editor = page.getByRole('complementary', { name: 'Route editor' });
   const grip = (n: number) => editor.getByRole('button', { name: 'Reorder waypoint ' + n, exact: true });
   await grip(2).evaluate(el => el.scrollIntoView({ block: 'center' }));
@@ -666,7 +664,7 @@ test('show north consistently and omit bearings for coincident route points', as
   await page.route('**/signalk/v2/api/resources/routes', request => request.fulfill({ json: { channel: route } }));
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Open Routes', exact: true }).click();
+  await openRoutes(page);
   await chooseRoute(page,'channel');
   const north = page.getByRole('button', { name: /^WP 2/ });
   const duplicate = page.getByRole('button', { name: /^WP 3/ });

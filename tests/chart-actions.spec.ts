@@ -25,13 +25,14 @@ test('a chart press shows a compact popup next to the chosen point', async ({pag
     expect(Math.min(Math.abs(popup.y - point.clientY), Math.abs(popup.y + popup.height - point.clientY))).toBeLessThan(32);
     await expect(menu).toBeInViewport({ratio:.99});
     await warning.click({trial:true});
-    return popup;
+    // The popup can flip above its anchor near the bottom of the chart.
+    return popup.y + (popup.y < point.clientY - 32 ? popup.height : 0) - box.y;
   };
   const upper = await openAt(160, 155);
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
   const lower = await openAt(190, 490);
-  expect(lower.y - upper.y).toBeGreaterThan(190);
+  expect(Math.abs((lower - upper) - (490 - 155))).toBeLessThan(64);
   await menu.getByRole('button', {name:'Close chart location',exact:true}).click();
   await expect(menu).toHaveCount(0);
 });

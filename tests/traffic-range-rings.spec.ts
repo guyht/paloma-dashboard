@@ -41,7 +41,7 @@ test('change chart range rings with traffic mode and clear them when the fix is 
   const toggle = page.getByRole('dialog', {name:'Chart layers'}).getByRole('checkbox', { name: 'AIS range rings' });
   await expect(toggle).not.toBeChecked();
   await toggle.check();
-  await sources.click();
+  await page.getByRole('button', {name:'Close chart layers'}).click();
   await expect(chart.getByText('AIS range rings · 3 / 6 / 12 nm')).toBeVisible();
   await captureChart(page, 'ais-underway-range-rings-' + info.project.name);
   report(0, true);

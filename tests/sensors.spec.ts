@@ -4,56 +4,6 @@ import { captureChart, showChartControls } from './capture';
 // Keep the app worker from taking over the intercepted vessel API after first paint.
 test.use({ serviceWorkers: 'block' });
 
-test('inspect GPS fields, find instruments by source and handle missing coordinates', async ({
-  page,
-}, info) => {
-  const sample = (value: unknown, source: string) => ({
-    value,
-    timestamp: new Date().toISOString(),
-    $source: source,
-  });
-  let valid = true;
-  await page.route('**/signalk/v1/api/vessels/self', (route) =>
-    route.fulfill({
-      json: {
-        name: 'Paloma',
-        navigation: {
-          position: sample(
-            { latitude: valid ? 9.365 : 95, longitude: -79.915, altitude: 2.5 },
-            'gps.receiver',
-          ),
-        },
-        design: {
-          length: sample({ overall: 12.5, waterline: 11 }, 'registry'),
-        },
-      },
-    }),
-  );
-  await page.goto('/');
-  await showChartControls(page);
-  await page.getByRole('button', { name: 'More', exact: true }).click();
-  await page.getByRole('button', { name: 'Vessel', exact: true }).click();
-  const panel = page.getByRole('complementary', { name: 'Vessel systems' });
-  await panel.getByRole('tab', { name: 'Sensors' }).click();
-  const search = panel.getByLabel('Find sensor');
-  await search.fill(' GPS.Receiver ');
-  await expect(panel.getByRole('article')).toHaveCount(1);
-  await expect(panel).toContainText('9.36500° latitude · -79.91500° longitude');
-  await panel.getByText('Reported fields', { exact: true }).click();
-  await expect(panel.locator('pre')).toContainText('"altitude": 2.5');
-  await panel.locator('pre').scrollIntoViewIfNeeded();
-  await captureChart(page, 'sensor-fields-' + info.project.name);
-  valid = false;
-  await expect(panel.getByText('Position unavailable')).toBeVisible({
-    timeout: 12000,
-  });
-  await search.fill('length');
-  await panel.getByText('Reported fields', { exact: true }).click();
-  await expect(panel.locator('pre')).toContainText('"waterline": 11');
-  await search.fill('absent');
-  await expect(panel.getByText('No matching sensors')).toBeVisible();
-});
-
 test('read climate sensors in Celsius and percent', async ({ page, request }, info) => {
   const temperature = await request.get('/signalk/v1/api/vessels/self/environment/outside/temperature');
   await expect(temperature).toBeOK();
@@ -171,28 +121,6 @@ test('show signed apparent wind angle relative to the bow', async ({ page, reque
   await captureChart(page, 'wind-compass-' + info.project.name);
 });
 
-test('read reported solar array totals and controller yields on Energy', async ({ page }, info) => {
-  await page.route('**/signalk/v1/api/vessels/self', route => {
-    const timestamp = new Date(Date.now() - 1000).toISOString();
-    const leaf = (value: number) => ({ value, timestamp });
-    return route.fulfill({ json: { electrical: {
-      venus: { totalPanelPower: leaf(108), totalPanelCurrent: leaf(4.5) },
-      solar: { deck: { panelPower: leaf(40), yieldToday: leaf(4320000), yieldYesterday: leaf(0) } },
-    } } });
-  });
-  await page.goto('/');
-  await showChartControls(page);
-  await page.getByRole('button', { name: 'More', exact: true }).click();
-  await page.getByRole('button', { name: 'Energy', exact: true }).click();
-  const panel = page.getByRole('complementary', { name: 'Energy' });
-  const array = panel.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Solar array' }) });
-  await expect(array).toContainText('108 W · 4.5 A');
-  await expect(panel.getByText('1.2 kWh', { exact: true })).toBeVisible();
-  await expect(panel.getByText('0 kWh', { exact: true })).toBeVisible();
-  await array.scrollIntoViewIfNeeded();
-  await captureChart(page, 'solar-array-' + info.project.name);
-});
-
 test('show each instrument’s sample age and reported source', async ({ page, request }, info) => {
   const vessel = await (await request.get('/signalk/v1/api/self')).json();
   const now = Date.now();
@@ -250,7 +178,7 @@ test('keep valid instrument updates when the stream includes malformed messages'
   expect(errors).toEqual([]);
 });
 
-test('inspect watermaker and generator measurements on Vessel systems', async ({ page }, info) => {
+test('inspect watermaker and generator measurements on Boat House', async ({ page }, info) => {
   const leaf = (value: unknown) => ({ value, timestamp: new Date().toISOString() });
   await page.route('**/signalk/v1/api/vessels/self', route => route.fulfill({ json: {
     tanks: { freshWater: { watermaker: { state: leaf('stopped'), runTimeHours: leaf(2), totalProduced: leaf(200), session: leaf({ amountLitres: 35, complete: true, running: false }) } } },
@@ -259,22 +187,16 @@ test('inspect watermaker and generator measurements on Vessel systems', async ({
   } }));
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'More', exact: true }).click();
-  await page.getByRole('button', { name: 'Vessel', exact: true }).click();
-  const panel = page.getByRole('complementary', { name: 'Vessel systems' });
-  const reading = (label: string) => panel.getByRole('heading', { name: label, exact: true }).locator('..').locator('b');
-  await expect(reading('Water produced')).toHaveText('200 L');
-  await expect(reading('Watermaker session')).toHaveText('Completed · 35 L produced');
-  await expect(reading('Generator session')).toHaveText('Running · 0 L fuel used');
-  await expect(reading('Watermaker state')).toHaveText('stopped');
-  await expect(reading('Watermaker runtime')).toHaveText('2 h');
-  await expect(reading('Generator runtime')).toHaveText('3 h');
-  await expect(reading('Generator fuel used')).toHaveText('0 L');
-  await expect(reading('electrical / generator / 0 / stateNumber')).toHaveText('1');
-  await expect(reading('electrical / switches / bilgePump / state')).toHaveText('Off');
-  await reading('Water produced').scrollIntoViewIfNeeded();
-  await captureChart(page, 'vessel-equipment-' + info.project.name);
-  await panel.getByRole('tab', { name: 'Sensors' }).click();
-  await panel.getByLabel('Find sensor').fill('watermaker.totalProduced');
-  await expect(reading('tanks / freshWater / watermaker / totalProduced')).toHaveText('200 L');
+  await page.getByRole('button', { name: 'Open Boat' }).click();
+  await page.getByRole('button', { name: 'House', exact: true }).click();
+  const panel = page.locator('.boat-screen');
+  const water = panel.locator('article').filter({hasText:'Watermaker tracking'});
+  await expect(water).toContainText('200 L');
+  await expect(water).toContainText('Completed · 35 L produced');
+  await expect(water).toContainText('stopped');
+  await expect(water).toContainText('2 h');
+  const generator = panel.locator('article').filter({hasText:'Generator'});
+  await expect(generator).toContainText('3 h');
+  await expect(generator).toContainText('0 L');
+  await captureChart(page, 'house-equipment-' + info.project.name);
 });

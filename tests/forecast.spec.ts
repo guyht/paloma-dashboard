@@ -335,21 +335,20 @@ test('inspect the next twelve hours at a weather point', async ({
 });
 
 test('read wind origin and current direction at a point', async ({
-  page,
+  page, request,
 }, info) => {
   const start = Date.now();
   await page.clock.setFixedTime(new Date(start));
-  await page.route('**/weather/manifest.json', async (route) => {
-    const manifest = await (await route.fetch()).json();
-    delete manifest.layers.temp;
-    for (const field of ['wind', 'current']) {
-      manifest.layers[field].frames = [0, 3, 6, 9].map((h) => ({
-        valid: new Date(start + h * 3600000).toISOString(),
-        url: 'vector-' + h + '.json',
-      }));
-    }
-    await route.fulfill({ json: manifest });
-  });
+  // One frozen publication for startup prefetch, point reads and confirmations.
+  const manifest = await (await request.get('/weather/manifest.json')).json();
+  delete manifest.layers.temp;
+  for (const field of ['wind', 'current']) {
+    manifest.layers[field].frames = [0, 3, 6, 9].map((h) => ({
+      valid: new Date(start + h * 3600000).toISOString(),
+      url: 'vector-' + h + '.json',
+    }));
+  }
+  await page.route('**/weather/manifest.json', route => route.fulfill({ json: manifest }));
   await page.route('**/weather/vector-*.json', (route) => {
     const h = Number(
       route
@@ -365,7 +364,7 @@ test('read wind origin and current direction at a point', async ({
   await page.goto('/');
   await showChartControls(page);
   await page.getByRole('button', { name: 'Open Weather', exact: true }).click();
-  await openForecastDetails(page);
+  const details = page.getByRole('button', { name: 'Forecast details', exact: true });
   const panel = page.getByRole('complementary', { name: 'Weather forecast' });
   const field = panel.getByLabel('Weather field');
   const time = panel.getByLabel('Viewing time');
@@ -375,19 +374,23 @@ test('read wind origin and current direction at a point', async ({
   // The frozen forecast clock makes later simulator fixes appear future-dated.
   await waitForChart(page);
   await page.locator('.canvas').click({ position: { x: 170, y: 180 } });
+  await openForecastDetails(page);
   const direction = panel.getByText(/^(Wind from|Current toward)/);
   await expect(panel.locator('.conditions > strong')).toHaveText('5.0 kn');
   await expect(direction).toHaveText('Wind from 217° true');
   await direction.scrollIntoViewIfNeeded();
   await captureChart(page, 'wind-direction-' + info.project.name);
   await field.selectOption('current');
+  await openForecastDetails(page);
   await expect(direction).toHaveText('Current toward 37° true');
   for (const [hour, value] of [
     ['3', '0.0 kn'],
     ['6', '3.0 kn'],
     ['9', 'No coverage'],
   ]) {
+    await details.click();
     await time.fill(hour);
+    await openForecastDetails(page);
     await expect(panel.locator('.conditions > strong')).toHaveText(value);
     await expect(direction).toHaveCount(0);
   }
@@ -537,22 +540,27 @@ test('read magnitude scales and a wrapped swell origin on the chart', async ({
 }, info) => {
   await page.route('**/weather/swellDirection/*.json', (route) =>
     route.fulfill({
-      json: { values: Array(320).fill(-10) },
+      // Include valid travel bearings alongside the signed point reading.
+      json: { values: Array(320).fill(-10).fill(350, 0, 20) },
     }),
   );
   await page.goto('/');
   await showChartControls(page);
   await page.getByRole('button', { name: 'Open Weather', exact: true }).click();
-  await openForecastDetails(page);
+
   const panel = page.getByRole('complementary', { name: 'Weather forecast' });
   const legend = page.getByLabel('Weather field legend');
   const labels = legend.locator('.legend-limits span');
   const ramp = legend.locator('.legend-ramp');
   const field = panel.getByLabel('Weather field');
-  await expect(labels).toHaveText(['0', '22.5', '45']);
+  await expect(labels).toHaveText(['0', '10', '15', '20', '30', '45']);
   const windGradient = await ramp.evaluate(
     (el) => getComputedStyle(el).backgroundImage,
   );
+  await field.selectOption('current');
+  await expect(labels).toHaveText(['0', '0.4', '0.8', '1.6', '2', '3.2']);
+  await expect(page.locator('.current-flow')).toBeVisible();
+  await expect(page.locator('.weather-arrows')).toBeVisible();
   await field.selectOption('pressure');
   await expect(labels).toHaveText(['980', '1010', '1040']);
   await field.selectOption('precip');

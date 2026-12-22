@@ -1,3 +1,4 @@
+import { signalK } from './signal-k';
 export type NumericRow = { time: number; readings: Record<string, number> };
 export async function numericHistory(
   vessel: string,
@@ -15,7 +16,7 @@ export async function numericHistory(
     from: new Date(start).toISOString(),
     to: new Date(now).toISOString(),
   });
-  const response = await fetch('/signalk/v2/api/history/values?' + query, {
+  const response = await signalK.request('/signalk/v2/api/history/values?' + query, {
     signal,
   });
   if (!response.ok) throw Error('History unavailable');

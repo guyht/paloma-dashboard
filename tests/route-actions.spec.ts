@@ -1,3 +1,4 @@
+import {openRoutes} from './route-picker';
 import { expect, test, type Page, type APIRequestContext } from '@playwright/test';
 import { captureChart, captureScreen, fixedTraffic, showChartControls, waitForChart } from './capture';
 test('point menu, shortcuts, exit and resume a route draft', async ({
@@ -5,8 +6,7 @@ test('point menu, shortcuts, exit and resume a route draft', async ({
 }, info) => {
   await page.goto('/');
   await showChartControls(page);
-  const routes = page.getByRole('button', { name: 'Open Routes', exact: true });
-  await routes.click();
+  await openRoutes(page);
   await page.getByRole('button', { name: 'New route', exact: true }).click();
   const editOnChart = page.getByRole('button', { name: 'Edit on chart', exact: true });
   await editOnChart.click();
@@ -55,7 +55,7 @@ test('point menu, shortcuts, exit and resume a route draft', async ({
   await expect(page.getByRole('complementary', {name: 'Route editor'})).toBeVisible();
   await page.keyboard.press('Escape');
   await showChartControls(page);
-  await routes.click();
+  await openRoutes(page);
   await expect(name).toHaveValue('South channel ' + info.project.name);
   await editOnChart.click();
   await expect(pins).toHaveCount(2);
@@ -63,7 +63,7 @@ test('point menu, shortcuts, exit and resume a route draft', async ({
   await page.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(pins).toHaveCount(0);
   await showChartControls(page);
-  await routes.click();
+  await openRoutes(page);
   await page.getByRole('button', { name: 'Save & go' }).click();
   await expect(
     page.getByRole('button', { name: 'Activate route' }),
@@ -73,7 +73,7 @@ test('point menu, shortcuts, exit and resume a route draft', async ({
     page.getByRole('complementary', { name: 'Passage planning' }),
   ).toHaveCount(0);
   await showChartControls(page);
-  await routes.click();
+  await openRoutes(page);
   await expect(name).toHaveValue('New route');
 });
 
@@ -145,7 +145,9 @@ test('a crowded route flag opens the shared menu without moving or starting the 
   await expect(menu).toBeInViewport({ratio: .99});
   expect(await menu.evaluate((el, first) => el === first, opened)).toBe(true);
   const box = (await menu.boundingBox())!;
-  expect([box.width, box.y + box.height]).toEqual([320, 350]);
+  expect(box.width).toBe(300);
+  expect(box.height).toBeLessThanOrEqual(350 * .2);
+  expect(box.y + box.height).toBeLessThanOrEqual((await page.locator('.helm-footer').boundingBox())!.y);
   const close = menu.getByRole('button', {name: 'Close routes here', exact: true});
   const exit = await close.boundingBox();
   const south = menu.getByRole('button', {name: 'South channel Start', exact: true});
@@ -156,8 +158,9 @@ test('a crowded route flag opens the shared menu without moving or starting the 
   await captureScreen(page, 'routes-here-short-' + info.project.name);
   await south.click();
   await expect(menu).toHaveCount(0);
+  await page.getByRole('button',{name:'Open route South channel'}).click();
   await expect(name).toHaveValue('South channel');
-  await expect(page.getByRole('button', {name:'Close Routes',exact:true})).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', {name:'More',exact:true})).toHaveAttribute('aria-current', 'page');
   await expect(canvas).toBeHidden();
   expect(await page.locator('canvas.maplibregl-canvas').evaluate((el, first) => el === first, original)).toBe(true);
   await page.setViewportSize({width: 390, height: 844});
@@ -201,7 +204,7 @@ test('closing Routes here after unfolding focuses the recreated flag', async ({p
   await expect(flag).toBeFocused({timeout: 2_000});
 });
 
-test('tap a saved leg on Chart and return without starting navigation', async ({
+test('tap a saved endpoint to preview just that route and return without starting navigation', async ({
   page, request,
 }, info) => {
   // A late warning can resize the chart between measuring the leg and tapping it.
@@ -237,17 +240,19 @@ test('tap a saved leg on Chart and return without starting navigation', async ({
   const finish = page.getByRole('button', { name: 'Finish · Across the bay' });
   await expect(start).toBeVisible();
   await expect(finish).toBeVisible();
-  // The DOM endpoint flags appear before MapLibre draws the tappable leg.
-  await expect(page.locator('.chart')).toHaveAttribute('data-saved-leg-visible', 'true');
-  const canvas = page.locator('.canvas');
-  const zoom = async () => (await canvas.getAttribute('data-view'))?.split(',')[2];
+  const chart = page.locator('.chart');
+  await expect(chart).toHaveAttribute('data-saved-leg-visible','false');
+  const zoom = async () => (await chart.getAttribute('data-camera'))?.split(',')[2];
   const before = await zoom();
-  const a = (await start.boundingBox())!;
-  const b = (await finish.boundingBox())!;
-  const x = a.x + a.width / 2 + (b.x - a.x) * 0.35;
-  const y = a.y + a.height / 2;
-  if (info.project.use.hasTouch) await page.touchscreen.tap(x, y);
-  else await page.mouse.click(x, y);
+  await start.click();
+  await expect(chart).toHaveAttribute('data-saved-leg-visible','true');
+  await expect(page.getByRole('group',{name:'Selected route'})).toContainText('Across the bay');
+  await expect(page.getByRole('button',{name:'Open Chart'})).toHaveAttribute('aria-current','page');
+  await page.getByRole('button',{name:'Hide route'}).click();
+  await expect(chart).toHaveAttribute('data-saved-leg-visible','false');
+  await expect.poll(zoom).toBe(before);
+  await finish.click();
+  await page.getByRole('button',{name:'Open route Across the bay'}).click();
   await expect(page.getByLabel('Route name', { exact: true })).toHaveValue(
     'Across the bay',
   );

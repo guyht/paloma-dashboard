@@ -22,7 +22,7 @@
 <script lang="ts">
   import { Popover } from 'bits-ui';
   import WorkspaceMenu from './WorkspaceMenu.svelte';
-  let { field, options, choose, disabled = false, label, report = '', observe, lightning = false, toggleLightning }: {
+  let { field, options, choose, disabled = false, label, report = '', observe }: {
     field: Field;
     options: Field[];
     choose: (field: Field) => void;
@@ -30,8 +30,6 @@
     label: string;
     report?: string;
     observe?: (name:string)=>void;
-    lightning?: boolean;
-    toggleLightning?: () => void;
   } = $props();
   const description = $props.id();
   let open = $state(false);
@@ -56,7 +54,7 @@
       <div class="space-y-3">
         {#each groupLayers as group}
           {@const observations = group.name === 'Observations'}
-          {#if group.items.length || (observations && (observe || toggleLightning))}
+          {#if group.items.length || (observations && observe)}
             <div role="group" aria-label={group.name}>
               <div class="mb-1.5 flex items-center gap-2 text-xs font-bold tracking-wider uppercase">
                 {group.name}
@@ -75,14 +73,10 @@
                       <Symbol size={18}/>{title}{#if report===title}<Check size={16} class="ml-auto"/>{/if}
                     </button>
                   {/each}
-                {:else if observations && toggleLightning}
-                  <button aria-label="Lightning density" aria-pressed={lightning} onclick={()=>{toggleLightning?.();open=false}} class={!group.items.length ? 'col-span-2' : ''}>
-                    <Zap size={18}/>Lightning<span class="ml-auto text-xs">{lightning?'On':'Off'}</span>
-                  </button>
                 {/if}
               </div>
-              {#if observations && toggleLightning}
-                <p class="text-xs leading-snug mt-2 mb-0">{#if group.items.length}{'Local radar uses the boat feed. '}{/if}Radar · RainViewer. Lightning · NOAA density. These layers request tiles for the map area. A blank map does not rule out a storm.</p>
+              {#if observations && observe}
+                <p class="text-xs leading-snug mt-2 mb-0">{#if group.items.length}{'Local radar uses the boat feed. '}{/if}Radar · RainViewer. Lightning · NOAA GOES-East flashes. Internet required. A blank map cannot rule out storms.</p>
               {/if}
             </div>
           {/if}

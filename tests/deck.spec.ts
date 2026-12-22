@@ -1,3 +1,4 @@
+import {openRoutes} from './route-picker';
 import {test,expect,type Page} from '@playwright/test';
 import {fixedTraffic,showChartControls} from './capture';
 const button=(p:Page,name:string)=>p.getByRole('button',{name,exact:true});
@@ -10,7 +11,7 @@ async function portrait(page: Page, width=390, height=844) {
   await page.setViewportSize({width,height});
   // Wait for matchMedia to mount the folded dock after leaving desktop.
   if(startsOnDesktop) await button(page,'Show controls').click();
-  await expect(button(page,'Open Routes')).toBeInViewport();
+  await expect(button(page,'Open Boat')).toBeInViewport();
 }
 test.beforeEach(async({page,request})=>{
   await fixedTraffic(page,request,-79.9496,[],true);
@@ -22,7 +23,7 @@ test('the same in-place sheet enlarges each chart tool without losing the map or
   await portrait(page);
   const canvas=await page.locator('canvas.maplibregl-canvas').elementHandle();
   for(const name of ['Routes','Traffic','Waypoints','Chart notes','Tides','History']){
-    if(name==='Routes')await button(page,'Open Routes').click();
+    if(name==='Routes')await openRoutes(page);
     else if(name==='Traffic')await page.locator('.traffic-toggle').click();
     else await more(page,name);
     const sheet=page.locator('aside:not(.weather-panel),.time-inspector').filter({visible:true}).first();
@@ -43,27 +44,19 @@ test('the same in-place sheet enlarges each chart tool without losing the map or
     expect(await canvas!.evaluate(el=>el===document.querySelector('canvas.maplibregl-canvas'))).toBe(true);
   }
 });
-test('systems give the whole display to readings while the same chart stays mounted',async({page})=>{
+test('Boat keeps the chart mounted and the safety warning accessible',async({page})=>{
   const canvas=await page.locator('canvas.maplibregl-canvas').elementHandle();
-  for(const name of ['Energy','Vessel']){
-    await more(page,name);
-    const panel=page.locator('.system-panel');
-    const area=await panel.boundingBox();
-    expect(area!.height).toBeGreaterThan(page.viewportSize()!.height*0.64);
-    expect(area!.width).toBeGreaterThan(page.viewportSize()!.width*0.9);
-    await button(page,'Acknowledge AIS').click({trial:true});
-    await expect(page.locator('.chart')).toBeHidden();
-    await expect(page.locator('.workspace .readings')).toHaveCount(0,{timeout:1200});
-    if(name==='Vessel'){
-      await page.getByRole('tab',{name:'Sensors'}).click();
-      await expect(page.getByPlaceholder('Path or source')).toBeInViewport();
-      await page.getByRole('tab',{name:'Alerts'}).click();
-      await expect(page.getByRole('tab',{name:'Alerts'})).toHaveAttribute('aria-selected','true');
-    }
-  }
+  await button(page,'Open Boat').click();
+  await expect(page.locator('.boat-tabs button')).toHaveText(['Underway','House']);
+  await expect(page.locator('.screen-boat aside[aria-label="Instruments"]')).toBeVisible();
+  await button(page,'House').click();
+  await expect(page.locator('.boat-screen')).toBeVisible();
+  await button(page,'Acknowledge AIS').click({trial:true});
+  await expect(page.locator('.chart')).toBeHidden();
+  await button(page,'Underway').click();
+  await expect(page.locator('.boat-screen')).toHaveCount(0);
   await button(page,'Open Chart').click();
   await expect(page.locator('.chart')).toBeVisible();
-  await expect(page.locator('canvas.maplibregl-canvas')).toHaveCount(1);
   expect(await canvas!.evaluate(el=>el===document.querySelector('canvas.maplibregl-canvas'))).toBe(true);
 });
 test('chart sheets share day and night surfaces and preserve controls on a narrow phone',async({page})=>{
@@ -75,7 +68,7 @@ test('chart sheets share day and night surfaces and preserve controls on a narro
       await button(page,'More').click();
       await button(page,'Night display').click();
     }
-    await button(page,'Open Routes').click();
+    await openRoutes(page);
     const background=await colour('.sheet-body');
     surfaces.add(background);
     for(const name of ['Routes','Waypoints','Chart notes','Tides','History','Traffic']){
@@ -119,17 +112,6 @@ test('a short portrait window still exposes the panel body under a warning',asyn
   await button(page,'Acknowledge AIS').click({trial:true});
   await button(page,'Back to live').click();
   await expect(sheet).toHaveCount(0);
-});
-
-test('full chart from instrument pages leaves instruments but not the warning',async({page})=>{
-  await portrait(page);
-  for(const name of ['Energy','Vessel']){
-    await more(page,name);
-    await button(page,'Full chart').click();
-    await expect(page.locator('.workspace.expanded')).toBeVisible({timeout:1600});
-    await expect(page.locator('.readings')).toBeHidden();
-    await button(page,'Acknowledge AIS').click({trial:true});
-  }
 });
 
 test.describe('passage review',()=>{

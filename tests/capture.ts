@@ -9,7 +9,9 @@ export async function fixedTraffic(page: Page, request: APIRequestContext, launc
       for (const [id,longitude] of [[own,-79.95],['vessels.launch',launchLongitude]] as const) {
         socket.send(JSON.stringify({context:id,updates:[{timestamp:new Date().toISOString(),values:[
           {path:'name',value:'Test launch'}, {path:'navigation.position',value:{longitude,latitude:9.38}},
-          {path:'navigation.speedOverGround',value:0}, {path:'navigation.courseOverGroundTrue',value:0},
+          // The fixture launch is inbound. A stationary neighbour no longer triggers a marina alert.
+          {path:'navigation.speedOverGround',value:id===own ? 0 : 1},
+          {path:'navigation.courseOverGroundTrue',value:id===own ? 0 : launchLongitude < -79.95 ? Math.PI/2 : Math.PI*1.5},
           ...(id === own ? readings : []),
         ]}]}));
       }

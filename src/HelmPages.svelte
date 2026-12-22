@@ -1,11 +1,6 @@
 <script lang="ts">
   import { Ellipsis, Moon, Sun } from '@lucide/svelte';
-  import {
-    dockPages,
-    pageIcons,
-    type Destination,
-    type Picker,
-  } from './helm-pages';
+  import { morePages, type Destination } from './helm-pages';
   import { Popover } from 'bits-ui';
   import WorkspaceMenu from './WorkspaceMenu.svelte';
   let {
@@ -15,28 +10,16 @@
     select,
     changeDisplay,
   }: {
-    menu: Picker | null;
+    menu: boolean;
     current: Destination;
     night: boolean;
     select: (destination: Destination) => void;
     changeDisplay: () => void;
   } = $props();
-  const pages: Destination[] = [
-    'Boat',
-    'Tides',
-    'Waypoints',
-    'History',
-    'Chart notes',
-    'Energy',
-    'Vessel',
-  ];
-  const secondary = $derived(!dockPages.some((page) => page === current));
+  const secondary = $derived(morePages.some(([page]) => page === current));
 </script>
 
-<Popover.Root
-  open={menu === 'More'}
-  onOpenChange={(open) => (menu = open ? 'More' : null)}
->
+<Popover.Root bind:open={menu}>
   <Popover.Trigger
     aria-label="More"
     aria-current={secondary ? 'page' : undefined}
@@ -51,8 +34,7 @@
     focusSelected
   >
     <div class="destinations">
-      {#each pages as page}
-        {@const Icon = pageIcons[page]}
+      {#each morePages as [page, Icon]}
         <button
           aria-label={page}
           aria-pressed={current === page}
@@ -64,7 +46,7 @@
       <button
         onclick={() => {
           changeDisplay();
-          menu = null;
+          menu = false;
         }}
       >
         {#if night}<Sun size={21} />Day display{:else}<Moon size={21} />Night

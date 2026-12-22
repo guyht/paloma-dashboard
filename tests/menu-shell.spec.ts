@@ -1,3 +1,4 @@
+import {openRoutes} from './route-picker';
 import { test, expect, type Page, type Locator } from '@playwright/test';
 import { captureScreen, fixedTraffic, showChartControls, waitForChart } from './capture';
 
@@ -30,7 +31,7 @@ test('page, chart-layer, weather and playback menus share a fixed exit', async (
   const canvas = await page.locator('.maplibregl-canvas').elementHandle();
   const more = button(page, 'More');
   await more.click();
-  const pages = await verifyMenu(page, 'Dashboard pages', 'Close pages');
+  const pages = await verifyMenu(page, 'More', 'Close pages');
   await pages.close.click();
   await expect(more).toBeFocused();
   const chart = page.locator('.chart-source');
@@ -53,22 +54,24 @@ test('page, chart-layer, weather and playback menus share a fixed exit', async (
   expect(await canvas!.evaluate(el => el.isConnected)).toBe(true);
 });
 
-test('Routes and AIS Traffic are real destinations in the same Pages menu', async ({ page }) => {
+test('Routes stays selected in More until switching to AIS', async ({ page }) => {
   const more = button(page, 'More');
   await more.click();
-  const menu = page.getByRole('dialog', { name: 'Dashboard pages' });
+  const menu = page.getByRole('dialog', { name: 'More' });
   await button(menu, 'Routes').click();
   await expect(page.getByRole('complementary', {name: 'Route editor'})).toBeVisible();
   await more.click();
   await expect(button(menu, 'Routes')).toHaveAttribute('aria-pressed', 'true');
-  await button(menu, 'Traffic').click();
+  await button(page, 'Close pages').click();
+  const ais = page.getByRole('navigation').getByRole('button', {name:/^AIS/});
+  await ais.click();
   await expect(page.getByRole('complementary', {name: 'AIS traffic'})).toBeVisible();
-  await more.click();
-  await expect(button(menu, 'Traffic')).toHaveAttribute('aria-pressed', 'true');
+  await expect(ais).toHaveAttribute('aria-current', 'page');
+  await expect(more).not.toHaveAttribute('aria-current', 'page');
 });
 
 test('route point actions use the shared workspace without changing the draft on Escape', async ({ page }) => {
-  await button(page, 'Open Routes').click();
+  await openRoutes(page);
   await button(page, 'New route').click();
   await button(page, 'Edit on chart').click();
   const canvas = page.locator('.chart .canvas');
@@ -100,7 +103,7 @@ test('AIS filters open the shared workspace and leave alarms actionable', async 
 test('a lost fix stays visible while Pages occupies the workspace', async ({ page }) => {
   await button(page, 'More').click();
   await page.clock.setFixedTime(Date.now() + 120_000);
-  await expect(page.getByRole('dialog', {name: 'Dashboard pages'})).toBeVisible();
+  await expect(page.getByRole('dialog', {name: 'More'})).toBeVisible();
   await expect(page.getByText('Stale GPS fix', {exact: true})).toBeInViewport();
   await button(page, 'Close pages').click();
 });

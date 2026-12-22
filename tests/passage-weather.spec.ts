@@ -1,4 +1,4 @@
-import {chooseRoute,reviewRoute} from './route-picker';
+import {openRoutes, chooseRoute,reviewRoute} from './route-picker';
 import { expect, test } from '@playwright/test';
 import { arrivalDaylight } from '../src/arrival-daylight';
 import { captureChart, showChartControls, waitForChart } from './capture';
@@ -479,7 +479,7 @@ test('edit a passage route while preserving unsaved work', async ({
   };
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Open Routes', exact: true }).click();
+  await openRoutes(page);
   const name = page.getByLabel('Route name', { exact: true });
   await name.fill('Unsaved draft');
   await openPassage();
@@ -529,7 +529,7 @@ test('require a new selection when the route under review was removed', async ({
   );
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Open Routes', exact: true }).click();
+  await openRoutes(page);
   await chooseRoute(page,'second');
   removed = true;
   await page.getByRole('button', { name: 'Review passage' }).click();

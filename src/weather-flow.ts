@@ -51,8 +51,8 @@ export function drawWeatherFlow(
     // Scale particle count sublinearly with the area. Dense coverage on
     // short charts should not triple the work on a tall phone.
     const area = width * height;
-    const budget = Math.min(3000, 720 * Math.sqrt(area / 108000));
-    const spacing = Math.max(12, Math.sqrt(area / budget));
+    const budget = Math.min(3000, (current ? 1150 : 720) * Math.sqrt(area / 108000));
+    const spacing = Math.max(current ? 9 : 12, Math.sqrt(area / budget));
     columns = Math.max(1, Math.floor(width / spacing));
     rows = Math.max(1, Math.floor(height / spacing));
     particles = Array.from({ length: columns * rows }, (_, i) => seed(i, true));
@@ -130,7 +130,7 @@ export function drawWeatherFlow(
       // field is traced, never a segment joining the two edges.
       if (p.x < 0 || p.x >= width) p.x = (p.x + width) % width;
       if (p.y < 0 || p.y >= height) p.y = (p.y + height) % height;
-      const length = Math.min(37, 0.52 * rate) * Math.min(visibility, p.age * 3, p.life * 3);
+      const length = Math.min(48, (current ? 1 : .78) * rate) * Math.min(visibility, p.age * 3, p.life * 3);
       if (length < 1 || !sample(p.x, p.y)) continue;
 
       // Follow the field back from the bright head in short steps. A single
@@ -156,12 +156,11 @@ export function drawWeatherFlow(
     }
     // Six strokes for the whole field. Thin, translucent tails build to a
     // sharply cased white head that reads over light charts and satellite.
-    if (density > .75) stroke(tails, 1.6, 'rgba(3,24,39,.11)');
-    stroke(bodies, 2, 'rgba(3,24,39,.32)');
-    stroke(heads, 2.7, 'rgba(3,24,39,.61)');
-    const ink = current ? '185,255,244' : '255,255,255';
-    stroke(tails, 0.75, `rgba(${ink},.36)`);
-    stroke(bodies, 1, `rgba(${ink},.74)`);
+    if (density > .75) stroke(tails, 1.4, 'rgba(3,24,39,.07)');
+    stroke(bodies, 1.8, 'rgba(3,24,39,.18)');
+    stroke(heads, 2.6, current ? 'rgba(3,24,39,.28)' : 'rgba(3,24,39,.58)');
+    stroke(tails, 0.75, 'rgba(255,255,255,.28)');
+    stroke(bodies, 1, 'rgba(255,255,255,.63)');
     stroke(heads, 1.35, '#fff');
   }
   function pause() {

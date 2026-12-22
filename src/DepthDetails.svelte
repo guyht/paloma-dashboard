@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { signalK } from './signal-k';
   import { depthDetails } from './depth';
   import { depthPath, type Samples } from './telemetry';
   let { samples, vessel }: { samples: Samples; vessel: string } = $props();
@@ -9,7 +10,7 @@
     const abort = new AbortController();
     async function refresh() {
       try {
-        const response = await fetch('/signalk/v1/api/vessels/self/design', {
+        const response = await signalK.request('/signalk/v1/api/vessels/self/design', {
           cache: 'no-store',
           signal: AbortSignal.any([abort.signal, AbortSignal.timeout(5000)]),
         });

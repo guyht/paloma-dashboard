@@ -126,3 +126,15 @@ test('a same-run correction invalidates the previous wind grid even at a reused 
   const grid = await loadFrame(refreshed.layers.wind,0,new AbortController().signal);
   assert.equal(grid.values[0],9);
 });
+
+test('blend set across slack, scalar heights and wave origins through north without crossing runs', async () => {
+  const {forecastAt} = await import('../src/wind-interpolation.ts');
+  const time = hour * 1.5;
+  assert.equal(forecastAt('current', a, b, time).values[1], 0);
+  assert.equal(forecastAt('current', a, b, time).north[2], null);
+  const left = {...a,grid:{values:[350,10,270,null]}};
+  const right = {...b,grid:{values:[10,350,90,40]}};
+  assert.deepEqual(forecastAt('waveDirection', left, right, time).values, [0,0,null,null]);
+  assert.deepEqual(forecastAt('swell', left, right, time).values, [180,180,180,null]);
+  assert.equal(forecastAt('current', a, {...b,layer:{...layer}}, time), undefined);
+});

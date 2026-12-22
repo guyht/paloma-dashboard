@@ -1,3 +1,4 @@
+import {openRoutes} from './route-picker';
 import { test, expect } from '@playwright/test';
 import { captureChart, showChartControls, waitForChart } from './capture';
 
@@ -7,7 +8,7 @@ test('keep a plotted route visible through touch-device rotation', async ({
   test.skip(!info.project.use.hasTouch, 'Requires a touchscreen profile');
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Open Routes', exact: true }).tap();
+  await openRoutes(page);
   await waitForChart(page);
   const name = page.getByLabel('Route name', { exact: true });
   await name.fill('Coastal approach');

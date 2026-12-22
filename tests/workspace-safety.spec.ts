@@ -1,3 +1,4 @@
+import {openRoutes} from './route-picker';
 import { expect, test, type Page, type APIRequestContext } from '@playwright/test';
 import { showChartControls, waitForChart } from './capture';
 
@@ -68,7 +69,7 @@ test('route Details ends measurement before the next chart edit',async ({page}) 
   await page.goto('/');
   await showChartControls(page);
   const button = (name:string) => page.getByRole('button',{name,exact:true});
-  await button('Open Routes').click();
+  await openRoutes(page);
   await button('Edit on chart').click();
   const canvas = page.locator('.chart .canvas');
   const box = (await canvas.boundingBox())!;

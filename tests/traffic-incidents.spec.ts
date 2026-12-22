@@ -255,7 +255,7 @@ test('queue AIS danger while a critical anchor alarm is displayed', async ({
   initialContactSpeed = null;
   await page.reload();
   await showChartControls(page);
-  await page.locator('.traffic-toggle').click();
+  await page.getByRole('button',{name:/^AIS .*Traffic/}).click();
   await logControl.click();
   await expect(log.getByRole('listitem')).toHaveCount(2);
   await expect(log.getByText(/Acknowledged .*UTC/)).toHaveCount(2);

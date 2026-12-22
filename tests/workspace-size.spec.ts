@@ -1,3 +1,4 @@
+import {openRoutes} from './route-picker';
 import {test, expect} from '@playwright/test';
 import {captureScreen, fixedTraffic, showChartControls} from './capture';
 
@@ -10,8 +11,9 @@ test('Routes and AIS Traffic open full workspaces instead of chart panes', async
   const canvas = page.locator('canvas.maplibregl-canvas');
   const original = await canvas.elementHandle();
   const chart = page.getByRole('button', {name:'Open Chart',exact:true});
-  for (const [trigger, title] of [['Open Routes','Route editor'],[/^Traffic\b/,'AIS traffic']] as const) {
-    await page.getByRole('navigation', {name:'Quick navigation'}).getByRole('button',{name:trigger}).click();
+  for (const [trigger, title] of [['Routes','Route editor'],[/^AIS\b/,'AIS traffic']] as const) {
+    if (trigger === 'Routes') await openRoutes(page);
+    else await page.getByRole('navigation', {name:'Helm'}).getByRole('button',{name:trigger}).click();
     const surface = page.getByRole('complementary',{name:title,exact:true});
     await expect(surface).toBeVisible();
     await expect(canvas).toBeHidden();
@@ -36,11 +38,12 @@ test('route and traffic workspaces keep a reachable exit on a short screen', asy
   await fixedTraffic(page, request, -79.9496, [], true);
   await page.goto('/');
   await showChartControls(page);
-  const navigation = page.getByRole('navigation',{name:'Quick navigation'});
+  const navigation = page.getByRole('navigation',{name:'Helm'});
   for (const [trigger,title,exit] of [
-    ['Open Routes','Route editor','Done'],[/^Traffic\b/,'AIS traffic','Back to chart'],
+    ['Routes','Route editor','Done'],[/^AIS\b/,'AIS traffic','Back to chart'],
   ] as const) {
-    await navigation.getByRole('button',{name:trigger}).click();
+    if (trigger === 'Routes') await openRoutes(page);
+    else await navigation.getByRole('button',{name:trigger}).click();
     const panel = page.getByRole('complementary',{name:title,exact:true});
     const close = panel.getByRole('button',{name:exit,exact:true});
     await expect(close).toBeInViewport({ratio:1});

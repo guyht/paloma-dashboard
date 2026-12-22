@@ -3,6 +3,8 @@
   import { formatReading } from './telemetry';
   let {
     speed,
+    estimatedSpeed,
+    estimatedCourse,
     course,
     depth,
     angle,
@@ -10,6 +12,8 @@
     open,
   }: {
     speed?: number;
+    estimatedSpeed?: boolean;
+    estimatedCourse?: boolean;
     course?: number;
     depth?: number;
     angle?: number;
@@ -25,9 +29,9 @@
 
 <button class="chart-dock" onclick={open}>
   <span class="sr-only">Live instruments</span>
-  <span><small>SOG</small><b>{formatReading(speed, 'kn')}</b> kn</span>
+  <span><small title={estimatedSpeed?'Estimated from GPS track':undefined}>{estimatedSpeed?'~SOG':'SOG'}</small><b>{formatReading(speed, 'kn')}</b> kn</span>
   <span>
-    <small>COG</small><b>
+    <small title={estimatedCourse?'Estimated from GPS track':undefined}>{estimatedCourse?'~COG':'COG'}</small><b>
       {course === undefined
         ? '—'
         : formatReading(course, '°T').padStart(3, '0')}

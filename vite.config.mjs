@@ -4,6 +4,7 @@ import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { offlineShell } from './scripts/offline-shell.mjs';
 export default defineConfig({
   base: './',
+  worker: { format: 'es' },
   plugins: [tailwindcss(), svelte(), offlineShell()],
   server: {
     host: '127.0.0.1',

@@ -1,3 +1,4 @@
+import { decodeBoatGrid } from './boat-current';
 import { observation } from './observation-cache';
 import type { Field, Grid, Layer } from './weather';
 
@@ -148,34 +149,47 @@ export async function archivedFrame(
     }
   }
   if (match && time < match.info.until)
-    return { info: match.info, grid: (await match.response.json()) as Grid };
+    return { info: match.info, grid: decodeBoatGrid(match.info, await match.response.json()) };
 }
 
 // A missing run ID limits reuse to this exact layer in this document.
 const publications = new WeakMap<Layer,number>();
 let publicationId = 0;
 // Do not follow manifest links to other services (or warm observations).
+const datedKeys = new WeakMap<Layer, string[]>();
 export function warmKey(layer: Layer, index: number) {
+  const known = datedKeys.get(layer)?.[index];
+  if (known) return known;
   const { origin, run, width, height, bounds } = layer;
   const frame = layer.frames[index];
   if (!origin || origin.field === 'radar' || layer.retrieved || !frame || frame.grid ||
       width * height > 4096) return;
   const manifest = new URL('weather/manifest.json', document.baseURI);
   if (origin.manifest !== manifest.href || manifest.origin !== location.origin) return;
-  const prefix = new URL(origin.field + '/', manifest).href;
-  if (!frame.url.startsWith(prefix) || !/^[\w-]+\.json$/.test(frame.url.slice(prefix.length))) return;
+  // The boat publishes dated runs. Only preload direct JSON files under
+  // the expected field, whether or not a run directory is present.
+  const root = new URL('./', manifest).href;
+  if (!frame.url.startsWith(root)) return;
+  const path = /^(?:forecast\/\d{8}T\d{2}Z\/)?([a-zA-Z]+)\/[\w-]+\.json$/.exec(frame.url.slice(root.length));
+  if (path?.[1] !== origin.field) return;
   if (typeof run !== 'string' || !Number.isFinite(Date.parse(run))) {
     if (!publications.has(layer)) publications.set(layer,++publicationId);
     return 'memory:' + publications.get(layer) + ':' + index;
   }
   const key = new URL(frame.url);
-  key.searchParams.set('_model', JSON.stringify([origin.source, origin.field, run, frame.valid, width, height, bounds, origin.modified]));
+  key.searchParams.set('_model', JSON.stringify([origin.source, origin.field, run, frame.valid, width, height, bounds, origin.cycle ?? origin.modified]));
+  if (origin.cycle !== undefined) {
+    let keys = datedKeys.get(layer);
+    if (!keys) datedKeys.set(layer, keys = []);
+    keys[index] = key.href;
+  }
   return key.href;
 }
 
-// One current boat feed fits, even when every layer has been explored.
+// Keep two complete boat cycles while downloading the replacement. Otherwise
+// the first new frames would evict the live playhead before handoff.
 const warmStore = 'paloma-forecast-warm-v1';
-const warmLimit = 384;
+const warmLimit = 768;
 const trimBatch = 16;
 let writesUntilTrim = 0;
 const primed = new Map<string, Grid>();

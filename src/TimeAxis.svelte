@@ -10,6 +10,7 @@
     instant,
     forecastHours = 48,
     continuous = false,
+    buffering = false,
     playing = $bindable(false),
     onchange,
   }: {
@@ -18,6 +19,7 @@
     instant?: number;
     forecastHours?: number;
     continuous?: boolean;
+    buffering?: boolean;
     playing?: boolean;
     onchange: (hours: number) => void;
   } = $props();
@@ -77,7 +79,7 @@
   });
   const weekdayFormat = new Intl.DateTimeFormat('en-GB', { weekday: 'short', timeZone: 'UTC' });
   // Use the same reference instant as the cursor while inspecting a frame.
-  const start = $derived((instant === undefined ? now : instant - offset * hourMs) - dayMs);
+  const start = $derived(Math.round(instant === undefined ? now : instant - offset * hourMs) - dayMs);
   const hourTicks = $derived.by(() => {
     const interval = (longRange ? 24 : 6) * hourMs;
     const ticks = [];
@@ -116,14 +118,14 @@
   });
 
   $effect(() => {
-    if (!playing || hidden) return;
+    if (!playing || hidden || buffering) return;
     const end = endHour;
     const delay = playbackDelay;
     if (continuous && !reduced) {
       let previous = performance.now();
       let frame = requestAnimationFrame(advance);
       function advance(time: number) {
-        const elapsed = Math.max(0, time - previous);
+        const elapsed = Math.min(80, Math.max(0, time - previous));
         previous = time;
         const step = offset < 0 ? 1 : longRange && offset >= 48 ? 6 : 3;
         const next = offset >= end ? 0 :

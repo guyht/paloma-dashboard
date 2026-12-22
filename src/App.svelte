@@ -1,8 +1,11 @@
 <script lang="ts">
+  import { signalK } from './signal-k';
   import PanelHeading, { sheet } from './PanelHeading.svelte';
   import { onMount, tick, untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import ChartDock from './ChartDock.svelte';
+  import { animatedField } from './wind-interpolation';
+  import { forecastTip } from './forecast-schedule';
   import { initialForecast, warmForecast } from './forecast-warm';
   import { PanelRightClose, PanelRightOpen, Sailboat } from '@lucide/svelte';
   import LegStrip from './LegStrip.svelte';
@@ -24,9 +27,8 @@
   import { loadManifest, weatherDisplay, type Field, type Overlay } from './weather';
   import type { WeatherCoast } from './weather-coast';
   import HelmPages from './HelmPages.svelte';
-  import { dockPages, pageIcons, type Destination, type PageName, type Picker } from './helm-pages';
+  import { dockPages, type Destination, type PageName } from './helm-pages';
   import { Radar, History } from '@lucide/svelte';
-  import SystemsPanel from './SystemsPanel.svelte';
   import BoatDashboard from './BoatDashboard.svelte';
   import HistoryPanel from './HistoryPanel.svelte';
   import { writeRecord, type RecordPoint } from './records';
@@ -44,16 +46,18 @@
   import { aisPositionState } from './ais-lifetime';
   import { readWatchedContacts, toggleWatchedContact, type WatchedContact } from './watched-traffic';
   import { defaultTrafficFilters, readTrafficFilters, type TrafficFilterSettings } from './traffic-filters';
-  import { assessTrafficContacts, sortTrafficContacts, targetsFrom, TrafficAlertStability, trafficPresetNames, usesAnchoredRange, type Point, type TrafficContact, type TrafficOrder, type TrafficPreset } from './traffic';
+  import { assessTrafficContacts, sortTrafficContacts, targetsFrom, TrafficMotion, TrafficAlertStability, trafficPresetNames, usesAnchoredRange, type Point, type TrafficContact, type TrafficOrder, type TrafficPreset } from './traffic';
   import SeaMap from './SeaMap.svelte';
   import {
     connect,
     coordinates,
     depthPath,
     positionPath,
+    trackEstimate,
     type Samples,
   } from './telemetry';
 
+  const iosStandalone = (navigator as Navigator & { standalone?: boolean }).standalone === true;
   let vessel = $state(''),
     storageError = $state(false),
     replay = $state.raw<RecordPoint[]>([]),
@@ -67,7 +71,7 @@
   let tideStation = $state<string>();
   let planningSpeed = $state(6);
   let page = $state<PageName>('Chart'),
-    menu = $state<Picker | null>(null),
+    menu = $state(false),
     strikes = $state.raw<Point[]>([]),
     overlay = $state.raw<Overlay | null>(null),
     picked = $state<Point>();
@@ -78,8 +82,9 @@
   let routing = $state(false);
   let routeOnChart = $state(false);
   let expanded = $state(false);
-  const instruments = $derived(page === 'Boat' || page === 'Energy' || page === 'Vessel');
+  const instruments = $derived(page === 'Boat');
   const phone = new MediaQuery('(max-width: 600px), (max-height: 500px) and (max-width: 960px)');
+  const compactNav = new MediaQuery('(max-width: 880px)');
   let dashboard = $state(false);
   let restoreView: (()=>void) | undefined;
   let restoreSplit = false;
@@ -159,14 +164,14 @@
       if (destination === 'Traffic' ? showTraffic : routing) {
         expanded = false;
         if (routeOnChart) backToRoutes();
-        menu = null;
+        menu = false;
       } else if (destination === 'Traffic') openTraffic();
       else openRouting();
       return;
     }
     if (page !== destination || showTraffic || routing) return openPage(destination);
     if (expanded && !comparison) togglePanel();
-    menu = null;
+    menu = false;
   }
   function openPage(destination: PageName, restore = true) {
     if (destination !== 'Chart') rememberChart();
@@ -185,7 +190,7 @@
     reviewRoute = undefined;
     forecastOpen = false;
     page = destination;
-    menu = null;
+    menu = false;
     showTraffic = false;
     trafficMapSelection = undefined;
     expanded = false;
@@ -306,12 +311,11 @@
   }
   let snapMarks = $state.raw<RouteSnapMark[]>([]);
   const draftKey =
-    'paloma-route-draft-v1:' + location.pathname.replace(/\/$/, '');
+    'paloma-route-draft-v1:' + (signalK.readOnly ? 'openplotter:' : '') + location.pathname.replace(/\/$/, '');
   editor.restoreDraft(draftKey);
   $effect(() => editor.persistDraft(draftKey));
   let reviewRoute = $state<string>();
   let weatherView = $state(weatherDisplay('wind'));
-  const quickLinks = dockPages.filter(name => name !== 'Traffic').map(name => [name, pageIcons[name]] as const);
   let watch = $state<Watch | null>(null);
   let outsideBy = $state<number>();
   let anchorCritical = $state(false);
@@ -387,7 +391,9 @@
   );
   const position = $derived(coordinates(samples[positionPath]?.value));
   let trafficFrame = $state.raw<{ contacts: TrafficContact[]; position?: Point; speed?: number }>({ contacts: [] });
+  const stationaryTraffic = $derived(trafficPreset !== 'anchor' && usesAnchoredRange(trafficFrame.speed));
   const trafficUsesRange = $derived(trafficPreset === 'anchor' || usesAnchoredRange(trafficFrame.speed));
+  const trafficMotion = new TrafficMotion();
   const trafficAlertStability = new TrafficAlertStability();
   const alarmKey = 'paloma-ais-pause';
   let pauseUntil = $state(0);
@@ -424,7 +430,8 @@
     // Sample own motion with the contact frame, not on every instrument delta.
     const own = untrack(() => ({
       position: connected && fresh(positionPath) ? position : undefined,
-      speed: connected ? speed : undefined,
+      speed: trafficMotion.sample(ownVessel, connected && fresh(positionPath) ? speed : undefined,
+        samples['navigation.speedOverGround']?.time ?? at),
       course: connected ? courseRadians : undefined,
     }));
     const assessed = assessTrafficContacts(contacts, at, own.position, own.speed, own.course, preset);
@@ -438,8 +445,9 @@
     if (assessment === 'danger' || assessment === 'caution') counts[assessment]++;
     return counts;
   }, { danger: 0, caution: 0 }));
-  const trafficLabel = $derived(trafficCounts.danger || trafficCounts.caution
-    ? `Traffic ${trafficCounts.danger + trafficCounts.caution} · ${trafficCounts.danger} danger, ${trafficCounts.caution} caution`
+  const alertCount = $derived(trafficCounts.danger + trafficCounts.caution);
+  const trafficLabel = $derived(alertCount
+    ? `Traffic ${alertCount} · ${trafficCounts.danger} danger, ${trafficCounts.caution} caution`
     : `Traffic · ${activeTargets.length} reported`);
   const destination = $derived(routing ? 'Routes' : showTraffic ? 'Traffic' : page);
   const fullWorkspace = $derived(showTraffic || (routing && !routeOnChart));
@@ -447,8 +455,15 @@
   const focused = $derived(sailing && (phone.current || comparison));
   const crossTrack = $derived(crossTrackPaths.map(([,path]) => currentNumber(path)).find(value => value !== undefined));
   const secondaryMap = $derived(['Waypoints','Chart notes','Tides','History'].includes(page));
+  const canTogglePanel = $derived((sailing && !phone.current && !comparison) || secondaryMap);
   onMount(() => notes.connect());
-  onMount(() => warmForecast(() => session.viewport));
+  let forecastEta = $state<number>();
+  const forecastNote = $derived(forecastTip(forecastEta, now));
+  onMount(() => warmForecast(
+    () => session.viewport,
+    eta => forecastEta = eta,
+    feed => weatherPanel?.adoptRun(feed),
+  ));
   onMount(() => {
     trafficLogTask = loadTrafficLog().then(entries => { trafficLog = entries; }).catch(() => { trafficLogUnavailable = true; });
     try {
@@ -522,18 +537,18 @@
 </script>
 
 <svelte:window onkeydown={routeKey}/>
-<main class:night class="helm" data-screen={destination} class:weatherMode={page==='Weather'} class:boat={instruments} class:focused>
-  <div class="helm-safety">
+<main class:night class="helm" data-screen={destination} class:weatherMode={page==='Weather'} class:focused>
+  <div class="helm-safety" class:iosStandalone>
     <header class="status-bar">
       <span class="brand"><Sailboat size={17} strokeWidth={2.2}/>Paloma</span>
-      <span class="signal" class:live={status==='Connected' && fresh(positionPath) && !!position}>
+      <span class="signal" title={signalK.readOnly ? 'OpenPlotter · Read-only' : 'Signal K'} class:live={status==='Connected' && fresh(positionPath) && !!position}>
         <span class="sr-only">Signal K · {status} GPS FIX </span>
         {status!=='Connected' ? status : fresh(positionPath) && position ? 'GPS fix' : position ? 'GPS stale' : 'No GPS'}
       </span>
       <time>{new Date(now).toISOString().slice(11,16)} UTC</time>
     </header>
     {#if status!=='Connected' || !position || !fresh(positionPath)}
-      <div role="status" class="fix-warning">{status!=='Connected' ? 'Signal K · '+status : position ? 'Stale GPS fix' : 'Waiting for GPS'}</div>
+      <div role="status" class="fix-warning">{status!=='Connected' ? (signalK.readOnly ? 'OpenPlotter · ' : 'Signal K · ')+status : position ? 'Stale GPS fix' : 'Waiting for GPS'}</div>
     {/if}
     <AnchorWatch
       fix={!!position && fresh(positionPath)}
@@ -559,7 +574,7 @@
       basis={trafficUsesRange ? 'range' : 'approach'}
       oninspect={selectTarget} onlog={recordTrafficEvent} />
     <WatchedTrafficAlarm watched={watchedContacts} {targets} {vessel} {now} anchorCritical={anchorCritical || alarmsOff} />
-    {#if ((focused || page === 'Weather' || fullWorkspace) && trafficCounts.caution) || (trafficCounts.danger && (alarmsOff || anchorCritical))}
+    {#if ((focused || page === 'Weather' || fullWorkspace) && trafficCounts.caution && !stationaryTraffic) || (trafficCounts.danger && (alarmsOff || anchorCritical))}
       <button class="flex w-full min-h-11 items-center justify-center gap-2 border-0! text-sm! font-semibold! {trafficCounts.danger ? 'bg-red-900! text-white!' : 'bg-amber-200! text-amber-950!'}"
         aria-label={trafficLabel} onclick={() => { if (!showTraffic) openTraffic(); }}>
         <Radar size={18}/> AIS · {#if trafficCounts.danger}{trafficCounts.danger} danger{/if}
@@ -571,22 +586,13 @@
     {/if}
   </div>
   {#if instruments}
-  <div role="group" class="screen-boat" class:boat-instruments={page==='Boat'}>
-    {#if page === 'Boat'}
+    <div role="group" class="screen-boat" aria-label="Boat">
       <div class="boat-tabs">
         <button aria-pressed={!dashboard} onclick={()=>dashboard=false}>Underway</button>
         <button aria-pressed={dashboard} onclick={()=>dashboard=true}>House</button>
-        <button onclick={()=>openPage('Energy')}>Energy</button>
-        <button onclick={()=>openPage('Vessel')}>Systems</button>
       </div>
       {#if dashboard}<BoatDashboard {now} {vessel} />{:else}{@render readings()}{/if}
-    {:else}
-      {#key page}
-        <SystemsPanel energy={page === 'Energy'} ondashboard={() => {openPage('Boat');dashboard=true}}
-          position={fresh(positionPath) ? position : undefined} {vessel} {now}/>
-      {/key}
-    {/if}
-  </div>
+    </div>
   {/if}
   <div role="group" inert={instruments} class:invisible={instruments} class:study={page==='Weather' && forecastOpen}
     class="workspace" class:secondary={secondaryMap} class:measuring={session.measuring} class:routing={routing}
@@ -597,6 +603,7 @@
     {#each comparison ? [0,1] : [0] as pane (pane)}
     <SeaMap
       bind:this={maps[pane]}
+      panelControl={compactNav.current && canTogglePanel ? panelToggle : undefined}
       {session} {comparison} secondary={pane===1}
       onsplit={(enabled)=>{session.split=enabled; expanded=enabled}}
       oncontextaction={(page === 'Chart' && !routing) || (page === 'Weather' && !report) ? actAt : undefined}
@@ -633,8 +640,8 @@
         ? overlay
         : null}
       weather={page === 'Weather'}
+      forecastNote={!comparison && (sailing || (page === 'Weather' && !report && !session.publicWeather)) ? forecastNote : ''}
       forecastSummaryVisible={page === 'Weather' && !expanded && !report}
-      densityNotice={page === 'Weather' ? weatherPanel?.fieldMenu()?.densityNotice : undefined}
       fieldMenu={expanded && page === 'Weather' ? weatherPanel?.fieldMenu() : undefined}
       onfield={(field) => weatherView = { ...weatherView, field }}
       showObservations={page === 'Chart' || (page === 'Weather' && (report === 'Radar' || (!report && offset === 0)))}
@@ -685,7 +692,7 @@
             : 'Weather forecast'}
         >
           {#if page === 'Weather' && report}
-            {#if (report==='Radar' && session.radar && now<session.radar.expires) || (report==='Lightning' && session.lightningScans.length)}
+            {#if (report==='Radar' && session.radar && now<session.radar.expires) || report==='Lightning'}
               {#key report}<RadarAxis {session} {now} lightning={report==='Lightning'} close={() => {report = '';forecastOpen=false}}/>{/key}
             {:else}
               <section class="time-axis report-bar h-[52px]! py-1! text-xs!" aria-label="Observations">
@@ -694,7 +701,7 @@
               </section>
             {/if}
           {:else}
-          <TimeAxis continuous={page === 'Weather' && !report && (weatherPanel?.activeField() ?? weatherView.field) === 'wind'} {now} {offset} forecastHours={page==='History'?0:forecastHours} instant={selectedInstant} bind:playing={timelinePlaying} onchange={scrub} />
+          <TimeAxis buffering={page === 'Weather' && !report && weatherPanel?.buffering()} continuous={page === 'Weather' && !report && animatedField(weatherPanel?.activeField() ?? weatherView.field)} {now} {offset} forecastHours={page==='History'?0:forecastHours} instant={selectedInstant} bind:playing={timelinePlaying} onchange={scrub} />
           {/if}
           <div
             class:forecast={page === 'Weather'}
@@ -735,7 +742,7 @@
               }}
             />
           {:else}<WeatherPanel
-              bind:this={weatherPanel} bind:forecastOpen bind:report onreport={() => timelinePlaying = false}
+              bind:this={weatherPanel} bind:forecastOpen bind:report onreport={() => {timelinePlaying = false; expanded = false;}}
               {session} onhour={h=>{timelinePlaying=false;scrub(h)}} measuredWind={currentNumber('environment.wind.speedTrue')}
               climate={outsideClimate}
               coast={weatherCoast}
@@ -846,34 +853,35 @@
   </div>
   <footer class="helm-footer">
     {#if sailing && (focused || expanded)}
-      <ChartDock {speed} course={courseRadians} depth={currentNumber(depthPath)}
+      <ChartDock {speed} estimatedSpeed={speed !== undefined && samples['navigation.speedOverGround']?.source === trackEstimate}
+        estimatedCourse={courseRadians !== undefined && samples['navigation.courseOverGroundTrue']?.source === trackEstimate} course={courseRadians} depth={currentNumber(depthPath)}
         angle={currentNumber(apparentAnglePath)} apparent={currentNumber('environment.wind.speedApparent')} open={()=>openPage('Boat')}/>
     {/if}
     <div class="navigation-bar">
       <nav aria-label="Helm">
-        {#each quickLinks as [name, Icon]}
-          <button class="nav-item" aria-label={'Open '+name} aria-current={destination === name ? 'page' : undefined}
-            onclick={() => selectPage(name)}><Icon size={22}/>{name}</button>
+        {#each dockPages as [name, Icon]}
+          {@const ais = name === 'Traffic'}
+          <button class="nav-item" aria-current={destination === name ? 'page' : undefined}
+            aria-label={ais ? 'AIS '+(alertCount || '')+' · '+trafficLabel : 'Open '+name}
+            onclick={() => selectPage(name)}>
+            <Icon size={22}/>{ais ? 'AIS' : name}
+            {#if ais && alertCount}
+              <span class="ais-count" class:danger={trafficCounts.danger>0}>{alertCount}</span>
+            {/if}
+          </button>
         {/each}
-        <button class="nav-item" aria-current={showTraffic ? 'page' : undefined}
-          aria-label={'AIS '+(trafficCounts.danger+trafficCounts.caution || '')+' · '+trafficLabel}
-          onclick={() => selectPage('Traffic')}>
-          <Radar size={22}/>AIS
-          {#if trafficCounts.danger || trafficCounts.caution}
-            <span class="ais-count" class:danger={trafficCounts.danger>0}>{trafficCounts.danger+trafficCounts.caution}</span>
-          {/if}
-        </button>
         <HelmPages bind:menu current={destination} {night} select={selectPage} {changeDisplay}/>
       </nav>
-      {#if (sailing && !phone.current && !comparison) || secondaryMap}
-        <button class="panel-toggle" aria-expanded={!expanded} onclick={togglePanel}>
-          {#if expanded}<PanelRightOpen size={19}/>{sailing ? 'Instruments' : 'Details'}
-          {:else}<PanelRightClose size={19}/>Full chart{/if}
-        </button>
-      {/if}
+      {#if canTogglePanel && !compactNav.current}{@render panelToggle()}{/if}
     </div>
   </footer>
 </main>
+{#snippet panelToggle()}
+  <button class="panel-toggle" aria-expanded={!expanded} onclick={togglePanel}>
+    {#if expanded}<PanelRightOpen size={19}/>{sailing ? 'Instruments' : 'Details'}
+    {:else}<PanelRightClose size={19}/>Full chart{/if}
+  </button>
+{/snippet}
 {#snippet readings()}
   <InstrumentRail {vessel}
           {speed}

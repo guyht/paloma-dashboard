@@ -1,3 +1,4 @@
+import { signalK } from './signal-k';
 import { nearLongitude } from './navigation';
 import { resourceId } from './resource-id';
 import type { Point } from './traffic';
@@ -28,7 +29,7 @@ const base = '/signalk/v2/api/resources/';
 export async function listResources(
   collection: 'routes' | 'waypoints',
 ): Promise<Record<string, Resource>> {
-  const res = await fetch(base + collection, {
+  const res = await signalK.request(base + collection, {
     cache: 'no-store',
     signal: AbortSignal.timeout(6000),
   });
@@ -45,7 +46,7 @@ export async function putResource(
   id: string,
   resource: Resource,
 ) {
-  const res = await fetch(base + collection + '/' + encodeURIComponent(id), {
+  const res = await signalK.request(base + collection + '/' + encodeURIComponent(id), {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(resource),
@@ -59,7 +60,7 @@ export async function putResource(
     throw Error(result?.message || 'Save unconfirmed. Check the connection and retry.');
 }
 export async function removeWaypoint(id: string) {
-  const res = await fetch(base + 'waypoints/' + encodeURIComponent(id), {
+  const res = await signalK.request(base + 'waypoints/' + encodeURIComponent(id), {
     method: 'DELETE',
     signal: AbortSignal.timeout(6000),
   });

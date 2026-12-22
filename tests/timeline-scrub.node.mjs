@@ -248,3 +248,13 @@ test('a continuous range preserves sub-hour wind time forward and back', t => {
   range.dispatchEvent(Object.assign(new Event('keydown', {cancelable: true}), {key:'ArrowRight'}));
   assert.equal(range.valueAsNumber, 2.25);
 });
+
+test('a trackpad scrubs a continuous field in either direction without waiting a whole hour', t => {
+  const { range, bar, hours, tick } = timeline(t);
+  range.step = 'any';
+  wheel(bar, 0, 12);
+  tick();
+  wheel(bar, 0, -6);
+  tick();
+  assert.deepEqual(hours, [.25, .125]);
+});

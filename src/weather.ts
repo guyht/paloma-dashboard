@@ -1,3 +1,6 @@
+import { boatCycle } from './forecast-schedule';
+import { sampleVector } from './weather-vector';
+import { decodeBoatGrid } from './boat-current';
 import {
   observationLayer,
   weatherFrameUrl,
@@ -78,7 +81,7 @@ export function weatherDisplay(field: Field): WeatherDisplay {
     field,
     satellite: false,
     satelliteOpacity: 0.8,
-    fieldOpacity: 0.6,
+    fieldOpacity: 0.85,
     lightning: false,
     arrows: true,
     windFlow: true,
@@ -91,7 +94,7 @@ export function weatherDisplay(field: Field): WeatherDisplay {
 export interface Layer {
   cadenceMinutes?: number;
   retrieved?: number;
-  origin?: { manifest: string; source: string; field: Field; modified?: string };
+  origin?: { manifest: string; source: string; field: Field; modified?: string; cycle?: number };
   bounds: [number, number, number, number];
   width: number;
   height: number;
@@ -112,6 +115,7 @@ export interface Manifest {
   layers: Partial<Record<Field, Layer>>;
 }
 export interface Grid {
+  currentEncoding?: 'toward-kn';
   cached?: boolean;
   values: (number | null)[];
   north?: (number | null)[];
@@ -140,14 +144,18 @@ export function forecastCellDegrees(layer: Layer): [number, number] {
   return [(east - west) / (layer.width - 1), (north - south) / (layer.height - 1)];
 }
 
-// Without a run ID even a byte-identical manifest can publish new grids
-// behind the same URLs. Only its original layer objects can share frames.
+// Ignore changes to the index timestamp only for immutable boat cycles.
+function publicationIdentity(key: string, value: unknown) {
+  if (key === 'origin' && (value as Layer['origin'])?.cycle !== undefined)
+    return { ...value as Layer['origin'], modified: undefined };
+  return value;
+}
 export function samePublication(current: Manifest | undefined, next: Manifest) {
   if (current === next) return true;
   return !!current && !current.retrieved && !next.retrieved &&
     Object.values(next.layers).every(layer => layer.origin?.field === 'radar' ||
       (typeof layer.run === 'string' && Number.isFinite(Date.parse(layer.run)))) &&
-    JSON.stringify(current) === JSON.stringify(next);
+    JSON.stringify(current, publicationIdentity) === JSON.stringify(next, publicationIdentity);
 }
 
 // Observation scans can roll independently of the model. Keep the layer
@@ -163,7 +171,7 @@ export function refreshPublication(current: Manifest | undefined, next: Manifest
         !Number.isFinite(Date.parse(layer.run)) || old.run !== layer.run) continue;
     // A corrected model may keep both the run ID and the grid URLs.
     // Include the publisher's Last-Modified in the cache identity.
-    if (JSON.stringify(old) === JSON.stringify(layer)) layers[field] = old;
+    if (JSON.stringify(old, publicationIdentity) === JSON.stringify(layer, publicationIdentity)) layers[field] = old;
   }
   return { ...next, layers };
 }
@@ -172,16 +180,26 @@ export function refreshPublication(current: Manifest | undefined, next: Manifest
 let manifestRequest = 0;
 let lastSavedRequest = 0;
 const manifestTags = new WeakMap<Layer, string>();
+const publishWarm = new WeakMap<Manifest, () => Promise<void>>();
+export function saveWarmManifest(feed: Manifest) {
+  const publish = publishWarm.get(feed);
+  publishWarm.delete(feed);
+  return publish?.();
+}
 export async function loadManifest(signal: AbortSignal, speculative = false): Promise<Manifest> {
   const request = ++manifestRequest;
   const endpoint = new URL('weather/manifest.json', document.baseURI);
   if (speculative && endpoint.origin !== location.origin) throw Error('Expected local weather feed');
   const { response, cached } = await forecastResponse(endpoint.href, signal, undefined, speculative);
   const { raw, feed } = await parseManifest(endpoint, response, cached);
-  if (!speculative && !cached && !signal.aborted && request > lastSavedRequest) {
+  async function publish() {
+    if (cached || (!speculative && signal.aborted) || request <= lastSavedRequest) return;
     lastSavedRequest = request;
     await saveForecast(endpoint.href, raw, undefined, response.headers);
   }
+  if (!speculative) await publish();
+  // A background poll must not move the offline index to a half-loaded run.
+  else if (feed.layers.wind?.origin?.cycle !== undefined) publishWarm.set(feed, publish);
   return feed;
 }
 
@@ -228,7 +246,8 @@ async function parseManifest(endpoint: URL, response: Response, cached: boolean)
       layers[key] = {
         ...layer,
         frames,
-        origin: { manifest: endpoint.href, source: raw.source, field: key, modified },
+        origin: { manifest: endpoint.href, source: raw.source, field: key, modified,
+          cycle: boatCycle(raw.source, key, { ...layer, frames }, endpoint) },
       };
   }
   const lightning = observationLayer(raw.layers.lightning, endpoint);
@@ -285,16 +304,20 @@ function validateGrid(layer: Layer, grid: Grid, cached: boolean): Grid {
     Array.isArray(a) && a.length === size && a.every((n) => n === null || Number.isFinite(n));
   if (!valid(grid.values) || (grid.north !== undefined && !valid(grid.north)))
     throw Error('Invalid forecast grid');
-  return { values: grid.values, ...(grid.north && { north: grid.north }), cached };
+  return decodeBoatGrid(layer.origin, {
+    values: grid.values, ...(grid.north && { north: grid.north }), cached,
+    ...(grid.currentEncoding === 'toward-kn' && { currentEncoding: grid.currentEncoding }),
+  });
 }
 
 // Opt in only the Weather panel's layers. Other readers (e.g. anchor watch
 // and route scans) retain their own network-first freshness policy.
 const panelLayers = new WeakSet<Layer>();
 export function enableFrameReuse(feed: Manifest) {
-  // Without a verified manifest the offline fallback is visited frames only.
-  if (feed.cached || feed.retrieved) return;
-  for (const layer of Object.values(feed.layers)) if (layer) panelLayers.add(layer);
+  // Only immutable, run-specific frames can be reused with a cached index.
+  if (feed.retrieved) return;
+  for (const layer of Object.values(feed.layers))
+    if (layer && (!feed.cached || layer.origin?.cycle !== undefined)) panelLayers.add(layer);
 }
 
 export function readyFrame(layer: Layer, index: number) {
@@ -482,7 +505,7 @@ export function currentAlongCourse(
 export const limits: Record<Field, [number, number]> = {
   wind: [0, 45],
   gust: [0, 60],
-  current: [0, 5],
+  current: [0, 3.2],
   wave: [0, 5],
   swell: [0, 5],
   wavePeriod: [0, 20],
@@ -503,10 +526,28 @@ const magnitudeRamp = [
   [233, 137, 85],
   [153, 68, 150],
 ];
-const windRamp = [
-  [56,41,118], [39,83,180], [19,169,204], [3,166,113],
-  [159,211,53], [251,194,43], [246,113,33], [218,42,51], [170,29,110], [105,23,122],
+// Equal visual intervals, unequal physical intervals. Give the first knot
+// and the most common sailing conditions room on a phone-sized legend.
+const flowRamp = [
+  [43, 56, 136], [14, 103, 144], [12, 143, 58], [115, 150, 34],
+  [192, 138, 33], [147, 40, 70], [148, 9, 114], [99, 41, 147],
+  [47, 123, 150], [121, 170, 166], [219, 226, 225],
 ];
+const windRamp = [
+  ...flowRamp.slice(0, 5), [211, 91, 27], [180, 36, 51], [151, 17, 95],
+  [112, 25, 139], [75, 37, 126], [43, 19, 76],
+];
+const gustRamp = [...windRamp, [96, 78, 140], [209, 181, 231]];
+const windStops = [0, 5, 10, 12.5, 15, 17.5, 20, 25, 30, 35, 45];
+const seaStops = [0, .25, .5, .75, 1, 1.5, 2, 2.5, 3, 4, 5];
+const fieldStops: Partial<Record<Field, number[]>> = {
+  current: [0, .2, .4, .6, .8, 1.1, 1.6, 1.8, 2, 2.6, 3.2],
+  wind: windStops,
+  gust: [...windStops, 50, 60],
+  wave: seaStops,
+  swell: seaStops,
+  precip: [0, .1, .5, 2, 5, 15],
+};
 // Bearings wrap back to north at the right edge of the legend.
 const directionRamp = [
   [55, 119, 177],
@@ -523,25 +564,25 @@ export function weatherNumber(value: number, unit: string) {
     ? String(compassDegrees(Math.round(value)))
     : value.toFixed(1);
 }
-// Nonlinear rain scale: distinguish light showers without clipping heavy rain.
-const rainStops = [0, .1, .5, 2, 5, 15];
 function fieldRamp(field: Field) {
-  if (field === 'current') return [[27,40,111],[17,127,196],[14,204,171],[209,225,70],[255,156,48],[221,69,83]];
+  if (field === 'current') return flowRamp;
   if (field === 'precip') return [[55,137,247],[29,115,243],[14,193,156],[251,216,44],[235,76,35],[170,24,121]];
-  if (field === 'wind' || field === 'gust') return windRamp;
+  if (field === 'wind' || field === 'wave' || field === 'swell') return windRamp;
+  if (field === 'gust') return gustRamp;
   return fields[field] === '°' ? directionRamp : magnitudeRamp;
 }
 function fieldAlpha(field: Field, value: number) {
   if (field === 'precip') return value <= 0 ? 0 : Math.min(1,.64 + value*.36);
   return field === 'wind' || field === 'gust' ? Math.min(1, Math.max(0, value / 10)) : 1;
 }
-function rampPosition(value: number, low: number, high: number, stops: number, field:Field) {
-  if (field === 'precip') {
-    if (value <= 0) return 0;
-    const i=rainStops.findIndex(n=>n>=value);
-    return i<0 ? stops-1 : i-1+(value-rainStops[i-1])/(rainStops[i]-rainStops[i-1]);
+function rampPosition(value: number, low: number, high: number, count: number, field: Field) {
+  const stops = fieldStops[field];
+  if (!stops) return Math.max(0, Math.min(1, (value - low) / (high - low))) * (count - 1);
+  if (value <= stops[0]) return 0;
+  for (let i = 1; i < stops.length; i++) {
+    if (value <= stops[i]) return i - 1 + (value - stops[i - 1]) / (stops[i] - stops[i - 1]);
   }
-  return Math.max(0, Math.min(1, (value - low) / (high - low))) * (stops - 1);
+  return stops.length - 1;
 }
 export function fieldColor(field: Field, value: number) {
   const [low, high] = limits[field];
@@ -559,7 +600,7 @@ export function fieldGradient(field: Field) {
     'linear-gradient(to right,' +
     ramp
       .map((color, i) => {
-        const value = field==='precip' ? rainStops[i] : low + i / (ramp.length - 1) * (high - low);
+        const value = fieldStops[field]?.[i] ?? low + i / (ramp.length - 1) * (high - low);
         return 'rgba(' + color.join(',') + ',' + fieldAlpha(field, value) + ')';
       })
       .join(',') +
@@ -567,7 +608,8 @@ export function fieldGradient(field: Field) {
   );
 }
 export function scaleLabels(field: Field) {
-  if (field === 'precip') return rainStops;
+  const stops = fieldStops[field];
+  if (stops) return stops.filter((_, i) => stops.length <= 6 || i % 2 === 0);
   if (fields[field] === '°') return ['N', 'E', 'S', 'W', 'N'];
   const [low, high] = limits[field];
   return [low, (low + high) / 2, high];
@@ -589,13 +631,13 @@ function rainImage(input:HTMLCanvasElement, grid:Grid) {
 }
 // A reverse scrub should not have to re-mask and PNG-encode every frame.
 // Keep only small boat rasters, not public packs, radar or archived layers.
-type WindCanvas = { cells: HTMLCanvasElement; surface: HTMLCanvasElement };
+type ForecastCanvas = { cells: HTMLCanvasElement; surface: HTMLCanvasElement };
 const rasters = new Map<Grid, { layer: Layer; field: Field; coast?: WeatherCoast; result: ChartImage }>();
 export function fieldImage(
   layer: Layer, grid: Grid, field: Field, arrows?: boolean, coast?: WeatherCoast,
 ): ChartImage & { image: string };
 export function fieldImage(
-  layer: Layer, grid: Grid, field: Field, arrows: boolean, coast: WeatherCoast | undefined, live: WindCanvas | undefined,
+  layer: Layer, grid: Grid, field: Field, arrows: boolean, coast: WeatherCoast | undefined, live: ForecastCanvas | undefined,
 ): ChartImage;
 export function fieldImage(
   layer: Layer,
@@ -603,21 +645,34 @@ export function fieldImage(
   field: Field,
   arrows = false,
   coast?: WeatherCoast,
-  live?: WindCanvas,
+  live?: ForecastCanvas,
 ): ChartImage {
   const reusable = !live && !arrows && layer.origin && !layer.retrieved && field !== 'radar' && grid.values.length <= 4096;
   const hit = reusable && rasters.get(grid);
   if (hit && hit.layer === layer && hit.field === field && hit.coast === coast) return hit.result;
   const canvas = live?.cells ?? document.createElement('canvas');
-  if (canvas.width !== layer.width) canvas.width = layer.width;
-  if (canvas.height !== layer.height) canvas.height = layer.height;
+  // Interpolate current components before applying the nonlinear palette.
+  // Blending cell colours instead hides eddies where opposing flows cancel.
+  const currents = field === 'current' && grid.north && !arrows;
+  const scale = Math.max(1, Math.min(live ? 6 : 16, Math.floor((live ? 192 : 512) / Math.max(layer.width, layer.height))));
+  const width = currents ? (layer.width - 1) * scale : layer.width;
+  const height = currents ? (layer.height - 1) * scale : layer.height;
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
   const ctx = canvas.getContext('2d')!,
-    pixels = ctx.createImageData(layer.width, layer.height);
+    pixels = ctx.createImageData(width, height);
   const [lo, hi] = limits[field];
   const ramp = fieldRamp(field);
   const angular = fields[field] === '°';
-  for (let i = 0; i < grid.values.length; i++) {
-    const v = intensity(grid, i);
+  const vector = { x: 0, y: 0 };
+  for (let i = 0; i < width * height; i++) {
+    let v;
+    if (currents) {
+      const x = (i % width + .5) / scale;
+      const y = (Math.floor(i / width) + .5) / scale;
+      if (!sampleVector(grid.values, grid.north!, layer.width, x, y, vector, true)) continue;
+      v = Math.hypot(vector.x, vector.y);
+    } else v = intensity(grid, i);
     if (v === null) continue;
     const value = angular ? compassDegrees(v) : v;
     const t = rampPosition(value, lo, hi, ramp.length,field),
@@ -643,7 +698,8 @@ export function fieldImage(
     // Grid bounds describe sample centres. Trim the outer half texels so
     // the same coordinates drive colour, nearest-cell probes and motion.
     const nx = layer.width - 1, ny = layer.height - 1;
-    paint.drawImage(image, .5, .5, nx, ny, 0, 0, width, height);
+    if (currents) paint.drawImage(image, 0, 0, width, height);
+    else paint.drawImage(image, .5, .5, nx, ny, 0, 0, width, height);
     // Bilinear upscaling otherwise fills missing cells from their neighbours.
     const dx = width / nx, dy = height / ny;
     for (let i = 0; i < grid.values.length; i++) {

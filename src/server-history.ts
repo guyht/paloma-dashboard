@@ -1,3 +1,4 @@
+import { signalK } from './signal-k';
 import { instrumentGroups, coordinates, positionPath, previousHumidityPath, solarOutput } from './telemetry';
 import { validPoint } from './routes.svelte';
 import { maxFixInterval, type RecordPoint } from './records';
@@ -26,7 +27,7 @@ export async function readHistoryWindow(
   });
   const paths = new Set(standardPaths);
   try {
-    const catalogue = await fetch('/signalk/v2/api/history/paths?' + query, {
+    const catalogue = await signalK.request('/signalk/v2/api/history/paths?' + query, {
       signal: AbortSignal.any([signal, AbortSignal.timeout(1000)]),
     });
     if (catalogue.ok) {
@@ -42,7 +43,7 @@ export async function readHistoryWindow(
   }
   query.set('resolution', '10');
   query.set('paths', [...paths].map(path => path + ':last').join(','));
-  const response = await fetch('/signalk/v2/api/history/values?' + query, {
+  const response = await signalK.request('/signalk/v2/api/history/values?' + query, {
     signal,
   });
   if (!response.ok) throw Error('Signal K history unavailable');

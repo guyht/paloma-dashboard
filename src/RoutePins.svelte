@@ -10,12 +10,13 @@
     map,
     choices,
     choose,
+    selecting,
     compact = false,
     showFlags = true,
-  }: { compact?: boolean; showFlags?: boolean; map: Chart; choices: RouteChoice[]; choose: (id: string) => void } =
+  }: { selecting?: () => void; compact?: boolean; showFlags?: boolean; map: Chart; choices: RouteChoice[]; choose: (id: string) => void } =
     $props();
-  type RoutePin = { id: string; name: string; finish: boolean };
-  let revision = $state(0), preview = $state('');
+  type RoutePin = { id: string; name: string; finish: boolean; loop?: boolean };
+  let revision = $state(0);
   let open = $state(false);
   let selection = $state.raw<{key: string; routes: RoutePin[]} | null>(null);
   let pinLayer: HTMLDivElement | undefined = $state();
@@ -37,8 +38,7 @@
     const centre = map.getCenter().lng;
     return choices.map((route) => ({
       ...route,
-      xy: (route.id === preview ? route.points :
-        [route.points[0], route.points[route.points.length - 1]]).map(([lon, lat]) =>
+      xy: [route.points[0], route.points[route.points.length - 1]].map(([lon, lat]) =>
         map.project([nearLongitude(lon, centre), lat]),
       ),
     }));
@@ -57,14 +57,17 @@
         const nearby = groups.find((g) => Math.hypot(x - g.x, y - g.y) < 44);
         const pin = { id, name, finish };
         if (!nearby) groups.push({ x, y, routes: [pin] });
-        else if (!nearby.routes.some((r) => r.id === id))
-          nearby.routes.push(pin);
+        else {
+          const other=nearby.routes.find(r=>r.id===id);
+          if(other)other.loop=true;
+          else nearby.routes.push(pin);
+        }
       }
     }
     return groups;
   });
   // Only the passive saved-route layer competes with live chart targets.
-  // Keep the leg at its true location and the full Find route picker intact.
+  // Leave the full Find route picker intact.
   // MapLibre moves markers independently of the camera as reports arrive.
   let markerRevision = $state(0);
   const hasPins = $derived(showFlags && compact && clusters.length > 0);
@@ -100,34 +103,20 @@
     });
   });
   const groupKey = (g: (typeof clusters)[number]) => JSON.stringify(g.routes.map(r => [r.id, r.finish]));
-  $effect(() => {
-    if (!compact) return;
-    if (preview && !visible.some(g => g.routes.some(r => r.id === preview))) preview = '';
-  });
 </script>
 
 {#if showFlags}
 <div class="pins" class:compact bind:this={pinLayer}>
-  {#each projected.filter((r) => r.id === preview) as route}
-    <svg aria-hidden="true" width="100%" height="100%">
-      <polyline
-        points={route.xy.map((p) => p.x + ',' + p.y).join(' ')}
-        stroke="#cc426d"
-        stroke-width="4"
-        fill="none"
-      />
-    </svg>
-  {/each}
   {#each visible as group (groupKey(group))}
     {@const key = groupKey(group)}
     {@const first = group.routes[0]}
     {@const multiple = group.routes.length > 1}
     {@const label = multiple
       ? group.routes.length + ' routes here'
-      : (first.finish ? 'Finish · ' : 'Start · ') + first.name}
+      : (first.loop ? 'Start and finish · ' : first.finish ? 'Finish · ' : 'Start · ') + first.name}
     <button
       class="flag"
-      class:end={first.finish}
+      class:end={first.finish} class:loop={first.loop} class:cluster={multiple}
       style:left={group.x + 'px'}
       style:top={group.y + 'px'}
       title={label}
@@ -135,17 +124,15 @@
       aria-haspopup={multiple ? 'dialog' : undefined}
       aria-expanded={multiple ? open && selection?.key === key : undefined}
       data-cluster={multiple ? key : undefined}
-      onpointerenter={() => (preview = first.id)}
-      onpointerleave={() => (preview = '')}
       onclick={() => {
+        selecting?.();
         if (!multiple) return choose(first.id);
         // Keep the tapped set while the live map reprojects or declutters its flags.
         selection = {key, routes: group.routes};
-        preview = '';
         open = true;
       }}
     >
-      {#if multiple}{group.routes.length}{:else if first.finish}<Flag
+      {#if multiple}{group.routes.length}{:else if first.loop}<Route size={19}/>{:else if first.finish}<Flag
           size={18}
         />{:else}<Play size={16} />{/if}
     </button>
@@ -174,7 +161,7 @@
             {#if route.finish}<Flag size={18} class="shrink-0" aria-hidden="true"/>
             {:else}<Play size={16} class="shrink-0" aria-hidden="true"/>{/if}
             <span class="min-w-0 flex-1 break-words">{route.name}</span>
-            <small class="shrink-0">{route.finish ? 'Finish' : 'Start'}</small>
+            <small class="shrink-0">{route.loop ? 'Start & finish' : route.finish ? 'Finish' : 'Start'}</small>
           </button>
         {/each}
       </div>
@@ -214,8 +201,8 @@
     position: absolute;
     inset: -10px;
   }
-  .end,
-  .flag:hover {
-    background: #bf3566;
-  }
+  .end { background:#bf3566; }
+  .loop { background:linear-gradient(125deg,#136b69 50%,#bf3566 50%); }
+  .cluster { background:#153857; font-weight:700; }
+  .flag:hover { filter:brightness(1.15); }
 </style>

@@ -11,6 +11,7 @@ const hooks = registerHooks({
 });
 const { waveVectors, drawWeatherArrows } = await import('../src/weather-arrows.ts');
 const { drawWeatherFlow } = await import('../src/weather-flow.ts');
+const { decodeBoatGrid } = await import('../src/boat-current.ts');
 hooks.deregister();
 
 test('only finite positive seas with valid origin bearings give unit travel vectors', () => {
@@ -230,4 +231,26 @@ test('reversing time changes active vectors without restarting particles or repr
   stop.update(uniform(14,0));
   assert.equal(frames.size, 1);
   stop();
+});
+
+test('boat current points southwest in both arrow and particle renderers', async t => {
+  const origin = { field:'current', source:'Open-Meteo ECMWF/GFS + marine' };
+  const raw = uniform(1.06, 1.06);
+  const grid = decodeBoatGrid(origin, raw);
+  assert.equal(decodeBoatGrid(origin, grid), grid);
+  assert.equal(decodeBoatGrid({...origin,field:'wind'}, raw), raw);
+  assert.equal(decodeBoatGrid({...origin,source:'Direct east/north'}, raw), raw);
+  const { map, strokes, tick } = scene(t);
+  t.mock.method(Math, 'random', () => .5);
+  const arrows = drawWeatherArrows(map, {layer, grid});
+  const [x,y,tx,ty] = strokes.at(-1).lines[0];
+  assert.ok(tx < x && ty > y);
+  arrows();
+  const flow = drawWeatherFlow(map, 'current', layer, grid);
+  tick(16);
+  const [hx,hy] = strokes.at(-1).lines[0];
+  tick(16);
+  const [nx,ny] = strokes.at(-1).lines[0];
+  assert.ok(nx < hx && ny > hy);
+  flow();
 });

@@ -126,8 +126,9 @@ export function attachScrubbing(bar: HTMLElement, range: HTMLInputElement, pause
     wheel.time = event.timeStamp;
     if (wheel.pixels * delta < 0) wheel.pixels = 0;
     wheel.pixels += delta * unit;
-    const hours = Math.trunc(wheel.pixels / pixelsPerHour);
-    wheel.pixels %= pixelsPerHour;
+    const continuous = range.step === 'any';
+    const hours = continuous ? wheel.pixels / pixelsPerHour : Math.trunc(wheel.pixels / pixelsPerHour);
+    wheel.pixels = continuous ? 0 : wheel.pixels % pixelsPerHour;
     if (hours) {
       // Clamp each step so reversing at a boundary works within the same frame.
       wheel.target = clamp(wheel.target + hours);

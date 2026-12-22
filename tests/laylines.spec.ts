@@ -36,7 +36,7 @@ test('draw and clear adjustable laylines on the sail chart', async ({
   await page.getByLabel('Upwind laylines').check();
   await page.getByLabel('Target wind angle').fill('38');
   await expect(chart).toHaveAttribute('data-visible-laylines', '2');
-  await chooser.click();
+  await page.getByRole('button', {name:'Close chart layers'}).click();
   await captureChart(page, 'laylines-' + info.project.name);
   await chooser.click();
   await page.getByLabel('Target wind angle').fill('90');

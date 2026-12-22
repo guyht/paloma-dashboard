@@ -22,10 +22,13 @@ test('gust colour has matching wind flow and pressure defaults to contours',asyn
   await field.selectOption('pressure'); await expect(page.locator('canvas.wind-flow')).toHaveCount(0);
   await expect(page.getByText(/Pressure contours · 1 hPa/)).toBeAttached();
 });
-test('full chart has the same lightning switch and explains a future gap',async({page})=>{
-  await page.getByRole('button',{name:'Full chart'}).click();
+test('weather chart opens lightning live independently of the forecast hour',async({page})=>{
+  await page.route('https://noaa-goes19.s3.amazonaws.com/**',r=>r.abort());
   await page.getByLabel('Viewing time').fill('9');
   await page.getByRole('button',{name:'Choose weather layer'}).click();
-  await page.getByRole('button',{name:'Lightning density'}).click();
-  await expect(page.locator('.weather-legend')).toContainText('Lightning · observations only');
+  await page.getByRole('button',{name:'Lightning'}).click();
+  await expect(page.getByLabel('Lightning scan')).toHaveValue('120');
+  await expect(page.locator('.stamp')).toContainText('Data unavailable');
+  await page.getByRole('button',{name:'Forecast',exact:true}).click();
+  await expect(page.getByLabel('Viewing time')).toHaveValue('9');
 });

@@ -1,3 +1,4 @@
+import {openRoutes} from './route-picker';
 import { test, expect } from '@playwright/test';
 import { drag } from './drag';
 import { captureChart, showChartControls } from './capture';
@@ -20,7 +21,7 @@ test('drag route points and legs directly and reopen from Routes', async ({
   });
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Open Routes' }).click();
+  await openRoutes(page);
   const editOnChart = page.getByRole('button', { name: 'Edit on chart', exact: true });
   const routeDetails = page.getByRole('button', { name: 'Route details', exact: true });
   await editOnChart.click();
@@ -89,7 +90,7 @@ test('full chart keeps the route tools below all points while dragging and undoi
 }, info) => {
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'Open Routes' }).click();
+  await openRoutes(page);
   await page.getByRole('button', { name: 'New route', exact: true }).click();
   await page.getByRole('button', { name: 'Edit on chart', exact: true }).click();
   const bar = page.getByRole('complementary', { name: 'Route editor' });

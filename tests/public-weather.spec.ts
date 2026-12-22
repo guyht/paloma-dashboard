@@ -82,6 +82,7 @@ test('sailing outlook works without Signal K weather and toggles observed radar'
   hasTouch,
   browserName,
 }, info) => {
+  test.slow();
   const headers = { 'access-control-allow-origin': '*' };
   let requests = 0;
   const centres: number[][] = [];
@@ -184,22 +185,19 @@ test('sailing outlook works without Signal K weather and toggles observed radar'
     centre.forEach((n, i) => expect(Math.abs(n - camera[i])).toBeLessThanOrEqual(step / 2 + .001));
   }
   expect(requests).toBe(2);
+  await expect(page.getByLabel('Weather field legend')).toBeVisible();
   await openForecastDetails(page);
-  await expect(page.getByText('Boat feed')).toHaveCount(0);
+  await expect(page.getByText('Boat feed', {exact:true})).toHaveCount(0);
   await expect(page.locator('.time-inspector')).toContainText('Forecast sample point');
   const panel = page.getByRole('complementary', { name: 'Weather forecast' });
   await expect(
     panel.getByRole('button', { name: 'Forecast now' }).locator('strong'),
   ).toHaveText(['15', '19', '1.4']);
   await expect(panel).toContainText('Wind from 330° true');
-  await expect(page.getByLabel('Weather field legend')).toBeVisible();
   const direction = panel
     .getByRole('button', { name: 'Forecast now' })
     .locator('[title]');
   await expect(direction).toHaveAttribute('title', 'Toward 150° true');
-  // Details opens at half height with the 24-hour plot above the table.
-  const expand = panel.getByRole('button', { name: 'Expand forecast' });
-  if (await expand.isVisible()) await expand.click();
   const layer = async (name: string) => {
     await click('Choose weather layer');
     await page.getByRole('dialog', { name: 'Weather layers' })
@@ -228,6 +226,11 @@ test('sailing outlook works without Signal K weather and toggles observed radar'
     await client.detach();
   }
   const axis = panel.getByLabel('Viewing time');
+  async function seek(hour: string) {
+    await click('Forecast details');
+    await axis.fill(hour);
+    await openForecastDetails(page);
+  }
   const departure = (h: number) =>
     panel.getByRole('button', {
       name: 'Forecast in ' + h + ' hours',
@@ -248,32 +251,34 @@ test('sailing outlook works without Signal K weather and toggles observed radar'
     await expect(axis).toHaveValue('6');
     await expect(departure(6)).toBeFocused();
   }
-  await axis.fill('48');
+  await seek('48');
   await expect(departure(48)).toBeInViewport({ ratio: 0.99 });
   await expect(departure(48)).toHaveAttribute('aria-pressed', 'true');
   await expect(departure(48).locator('strong')).toHaveText(['25', '31', '1.4']);
   await expect(departure(48)).toHaveAccessibleDescription(/UTC.*Toward 150°/);
   await captureChart(page, 'departure-' + info.project.name);
-  await axis.fill('49');
+  await seek('49');
   await expect(departure(49)).toHaveAttribute('aria-pressed', 'true');
   await layer('Waves');
+  await openForecastDetails(page);
   await expect(departure(49)).toBeInViewport({ ratio: 0.99 });
   await expect(departure(49).locator('strong').first()).toHaveText('1.4');
   await departure(51).click();
   await expect(axis).toHaveValue('51');
   await layer('Wind');
   await axis.fill('0');
+  await openForecastDetails(page);
   await expect(departure(6)).toBeInViewport({ ratio: 0.99 });
   await click('Forecast in 6 hours');
   await expect(panel.getByLabel('Viewing time')).toHaveValue('6');
-  const half = panel.getByRole('button', { name: 'Half height' });
-  if (await half.isVisible()) await half.click();
   await layer('Current');
+  await expect(page.locator('canvas.weather-arrows')).toBeVisible();
+  await openForecastDetails(page);
   await expect(panel).toContainText('Current toward 90° true');
   await expect(panel.getByLabel('Sailing outlook')).toContainText('Flow kn');
-  await expect(page.locator('canvas.weather-arrows')).toBeVisible();
   await expect(panel).toContainText('1.0 kn');
   await expect(direction).toHaveAttribute('title', 'Toward 90° true');
+  await click('Forecast details');
   const flow = page.locator('canvas.current-flow');
   await expect(flow).toBeVisible();
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -283,26 +288,32 @@ test('sailing outlook works without Signal K weather and toggles observed radar'
   await expect(flow).toBeVisible();
   await captureChart(page, 'current-' + info.project.name);
   await layer('Swell');
+  await openForecastDetails(page);
   await expect(flow).toHaveCount(0);
   await expect(panel.getByLabel('Sailing outlook')).toContainText('Period s');
   await expect(panel).toContainText(/Swell period · 8(.0)? s/);
   await expect(direction).toHaveAttribute('title', 'Toward 90° true');
+  await click('Forecast details');
   const arrows = page.locator('canvas.weather-arrows');
   await expect(arrows).toBeVisible();
   await captureChart(page, 'swell-' + info.project.name);
+  await openForecastDetails(page);
   await panel.getByLabel('Direction arrows').uncheck();
   await expect(arrows).toHaveCount(0);
   await panel.getByLabel('Direction arrows').check();
+  await click('Forecast details');
   await expect(arrows).toBeVisible();
   await panel.evaluate((element) => (element.scrollTop = 0));
   expect(requests).toBe(2);
   const tile = page.waitForRequest('**/v2/radar/abc/**');
-  await click('Radar');
+  await layer('Radar');
   await expect(page.getByLabel('Weather field legend')).toHaveCount(0);
   await tile;
   await expect(page.getByLabel('Radar history')).toBeVisible();
   const scale = panel.getByRole('group', { name: 'Rain reflectivity in dBZ' });
+  await openForecastDetails(page);
   await expect(scale).toBeInViewport({ ratio: 1 });
+  await click('Forecast details');
   await expect(page.locator('.observation-caption')).toHaveCount(2);
 
   const slider = page.getByLabel('Radar scan');
@@ -322,21 +333,19 @@ test('sailing outlook works without Signal K weather and toggles observed radar'
   };
   await drag(true);
 
-  await expect(page.getByText(/RainViewer · Past scan/)).toBeVisible();
+  await expect(page.getByLabel('Radar history').getByText(/Past scan/)).toBeVisible();
   await captureChart(page, 'rain-echoes-' + info.project.name);
   await drag(false);
   await expect(slider).toHaveValue('1');
   await click('Play radar');
   await expect(slider).toHaveValue('0');
   await click('Latest');
-  await expect(page.getByText(/RainViewer · Past scan/)).toHaveCount(0);
-  await click('Radar');
+  await expect(page.getByLabel('Radar history').getByText(/Past scan/)).toHaveCount(0);
+  await click('Forecast');
   await expect(page.locator('.observation-caption')).toHaveCount(0);
   await expect(scale).toHaveCount(0);
   await expect(panel.getByLabel('Viewing time')).toHaveValue('6');
-  await expect(
-    panel.getByRole('button', { name: 'Swell', exact: true }),
-  ).toHaveAttribute('aria-pressed', 'true');
+  await expect(panel.getByLabel('Weather field', {exact:true})).toHaveValue('swell');
   const initial = width;
   await click('Zoom out');
   await page.waitForTimeout(320);

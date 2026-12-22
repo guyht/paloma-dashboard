@@ -9,6 +9,7 @@
 </script>
 
 <script lang="ts">
+  import { signalK } from './signal-k';
   import {
     MapPinPlus,
     NotebookPen,
@@ -117,7 +118,7 @@
         </span>
       <div class="grid min-h-0 grid-cols-2 gap-1 overflow-auto overscroll-contain p-1.5">
         {#each options as [option, Icon]}
-          {#if append || option !== 'Append to route'}
+          {#if (append || option !== 'Append to route') && !(signalK.readOnly && option === 'Add waypoint')}
             <button class="flex min-h-11 items-center gap-1.5 rounded-lg border-0 bg-white/10 px-2 text-left text-xs leading-tight text-inherit hover:bg-white/20" onclick={() => {
               open = false;
               if (selected) onaction(option, selected);

@@ -1,3 +1,4 @@
+import {openRoutes} from './route-picker';
 import { test, expect, type Page } from '@playwright/test';
 
 const button = (page: Page, name: string) =>
@@ -24,7 +25,6 @@ test('navigation and layer menus clear the dock through rotation', async ({
   await expect(nav).toBeVisible();
   for (const trigger of [
     button(page, 'More'),
-    page.locator('.chart-source').first(),
     button(page, 'Choose weather layer'),
     button(page, 'Timeline options'),
   ]) {
@@ -48,6 +48,34 @@ test('navigation and layer menus clear the dock through rotation', async ({
     await expect(menu).toHaveCount(0);
     await expect(trigger).toBeFocused();
   }
+});
+
+test('chart layers use a dedicated page on phones and leave the live chart mounted', async ({page}) => {
+  await page.goto('/');
+  const chart = page.locator('.chart[data-ready=true]').first();
+  await expect(chart).toBeVisible();
+  const canvas = await chart.locator('.maplibregl-canvas').elementHandle();
+  const trigger = chart.locator('.chart-source');
+  await trigger.click();
+  const picker = page.getByRole('dialog', {name:'Chart layers'});
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({width, height});
+    await expect(picker).toBeVisible();
+    const box = (await picker.boundingBox())!;
+    if (width < 800 || height < 540) {
+      expect(box.width).toBe(width);
+      expect(box.y + box.height).toBe(height);
+    } else {
+      expect(box.width).toBeLessThanOrEqual(width * .42);
+      expect(box.x + box.width).toBeCloseTo(width, 0);
+    }
+    expect(await picker.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await expect(button(page,'Close chart layers')).toBeInViewport({ratio:1});
+    await expect(picker.getByRole('checkbox',{name:'OpenSeaMap seamarks'})).toBeEnabled();
+  }
+  await button(page,'Close chart layers').click();
+  await expect(trigger).toBeFocused();
+  expect(await canvas?.evaluate(el=>el.isConnected)).toBe(true);
 });
 
 test('a single tap returns to the original panned chart after exploring other pages', async ({
@@ -78,11 +106,11 @@ test('a single tap returns to the original panned chart after exploring other pa
   await expect(page.locator('.forecast-body')).toBeVisible();
   await button(page, 'Open Chart').click();
   await expect.poll(view).toBe(saved);
-  await button(page, 'Open Routes').click();
+  await openRoutes(page);
   await button(page, 'Edit on chart').click();
   await move();
   await button(page, 'Route details').click();
-  await page.locator('nav .nav-item').nth(3).click();
+  await page.getByRole('navigation').getByRole('button',{name:/^AIS/}).click();
   await expect(page.locator('main')).toHaveAttribute('data-screen', 'Traffic');
   await button(page, 'Open Chart').click();
   await expect.poll(view).toBe(saved);

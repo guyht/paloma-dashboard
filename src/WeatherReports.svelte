@@ -168,10 +168,13 @@
         </a>
       </small>
     {:else}
-      <p>NOAA nowCOAST · lightning strike density</p>
-      <p>{session.densityTime ? 'Observed · '+weatherTime(session.densityTime) : 'No observation for this time'}</p>
-      <p>Each coloured area shows activity over a 15-minute interval, not the position of an individual strike. Blank areas do not rule out lightning.</p>
-      <a href="https://nowcoast.noaa.gov/" target="_blank" rel="noreferrer">NOAA nowCOAST ↗</a>
+      <p><b>Lightning · GOES-East</b></p>
+      <p>Each bolt marks a satellite flash in the three minutes ending at the selected time. Zoom in to separate nearby flashes.</p>
+      <p>White · under 1 min &nbsp; Gold · 1–2 min &nbsp; Orange · 2–3 min</p>
+      <p>Drag back up to two hours. Play starts 15 minutes back from Live or resumes from your selection.</p>
+      <p>Updates every 20 seconds while open. Gaps indicate missing observations. Flash locations are approximate and include in-cloud lightning. A blank map cannot rule out lightning.</p>
+      <a href="https://www.nesdis.noaa.gov/our-satellites/currently-flying/goes-east-west/geostationary-lightning-mapper-glm" target="_blank" rel="noreferrer">NOAA GLM ↗</a>
+      · <a href="./h5wasm-LICENSE.txt" target="_blank" rel="noreferrer">NIST h5wasm</a>
     {/if}
   {/if}
 </div>

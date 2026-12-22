@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { signalK } from './signal-k';
   import PanelHeading, { sheet } from './PanelHeading.svelte';
   import { Route as SheetIcon } from '@lucide/svelte';
   import type { ChartSession } from './chart-session.svelte';
@@ -258,7 +259,7 @@
       <button aria-label="Redo" title="Redo" disabled={!editor.future.length} onclick={() => editor.redo()}>
         {#if compact}<Redo2 size={18}/>{:else}Redo{/if}
       </button>
-      {#if !compact || (!isActive && (!editor.id || editor.dirty))}
+      {#if !signalK.readOnly && (!compact || (!isActive && (!editor.id || editor.dirty)))}
       <button aria-label="Save route"
         disabled={isActive || editor.points.length < 2 || !editor.name.trim()}
         onclick={() => save()}
@@ -266,7 +267,7 @@
         {compact ? 'Save' : 'Save route'}
       </button>
       {/if}
-      {#if editor.points.length >= 2 && !isActive && (!editor.id || editor.dirty)}
+      {#if !signalK.readOnly && editor.points.length >= 2 && !isActive && (!editor.id || editor.dirty)}
         <button
           class="primary"
           disabled={!editor.name.trim()}
@@ -281,7 +282,7 @@
         >
           Review passage
         </button>{/if}
-      {#if editor.id && ((!compact && editor.dirty) || isActive)}<button
+      {#if !signalK.readOnly && editor.id && ((!compact && editor.dirty) || isActive)}<button
           disabled={editor.points.length < 2 || !editor.name.trim()}
           onclick={() => save(true)}
         >
@@ -295,6 +296,7 @@
   <PanelHeading title="Route planner" icon={SheetIcon} editorId={editor.id}>
     <button disabled={editor.busy} title="Back to chart · Esc" onclick={onexit}>Done</button>
   </PanelHeading>
+  {#if signalK.readOnly}<small>OpenPlotter · Read-only. Route edits stay in this tab.</small>{/if}
   {/if}
   {#each collections as collection}
     {#if catalogueErrors[collection]}
@@ -306,7 +308,7 @@
       </p>
     {/if}
   {/each}
-  {#if editor.draftNotice}<p role="status">{editor.draftNotice}</p>{/if}
+  {#if editor.draftNotice && !signalK.readOnly}<p role="status">{editor.draftNotice}</p>{/if}
   <dialog
     bind:this={dialog}
     aria-label="Discard route edits"
@@ -390,7 +392,7 @@
         · {Math.round((length / speed) * 60)} min{/if}
     </p>
     {#if isActive}<small>
-        Following this route. Save changes as a copy.
+        Following this route.{#if !signalK.readOnly} Save changes as a copy.{/if}
       </small>{/if}
     {#if editor.points.length || editor.history.length || editor.future.length}
       {@render actions()}
@@ -527,7 +529,7 @@
           </button>
         </div>
       </details>
-      <details>
+      {#if !signalK.readOnly}<details>
         <summary>Keep as saved waypoint</summary>
         <label>Waypoint name<input bind:value={waypointName} /></label><button
           disabled={!waypointName.trim()}
@@ -535,7 +537,7 @@
         >
           Save waypoint
         </button>
-      </details>{/if}
+      </details>{/if}{/if}
     {#if Object.keys(waypoints).length}<label>
         {editor.operation === 'move'
           ? 'Move to saved waypoint'

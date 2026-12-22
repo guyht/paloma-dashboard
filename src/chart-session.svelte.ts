@@ -1,3 +1,4 @@
+import { FlashFeed } from './glm-feed.svelte';
 import type { Map as Chart, CameraOptions } from 'maplibre-gl';
 import {
   listResources,
@@ -33,11 +34,8 @@ export class ChartSession {
   radarPending = $state(false);
   weatherSamples = $state.raw<Point[]>();
   routeProbe = $state.raw<RouteProbe>();
-  lightningScans = $state.raw<number[]>([]);
+  flashes = new FlashFeed();
   lightningCursor = $state<number>();
-  lightningScan = $derived(this.lightningCursor===undefined ? this.lightningScans.at(-1) :
-    this.lightningScans.find(t=>t===this.lightningCursor));
-  densityTime = $state<number>();
   scanIndex = $state(0);
   radar = $derived(this.scans[this.scanIndex]);
   showSaved = $state(true);

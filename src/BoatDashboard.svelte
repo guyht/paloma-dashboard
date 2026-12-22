@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { signalK } from './signal-k';
   import EnergyPlot from './EnergyPlot.svelte';
   import {
     houseReading,
@@ -7,7 +8,7 @@
     sensorList,
     equipmentSession,
     type Sensor,
-  } from './systems';
+  } from './house-sensors';
   import {
     analyseEnergy,
     houseLoad,
@@ -51,7 +52,7 @@
     let timer: ReturnType<typeof setTimeout>;
     async function load() {
       try {
-        const res = await fetch('/signalk/v1/api/vessels/self', {
+        const res = await signalK.request('/signalk/v1/api/vessels/self', {
           signal: AbortSignal.any([
             controller.signal,
             AbortSignal.timeout(6000),

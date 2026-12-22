@@ -4,18 +4,23 @@
   import type { WatchedContact } from './watched-traffic';
   import ContactCard from './ContactCard.svelte';
   import RoutePins from './RoutePins.svelte';
+  import ChartReadout from './ChartReadout.svelte';
+  import { readLocalDetail } from './chart-depth';
+  import { chartDetails, type ChartPick } from './chart-details';
   import MeasureBar from './MeasureBar.svelte';
   import ChartGrid from './ChartGrid.svelte';
   import ChartHandles from './ChartHandles.svelte';
   import ChartActions, { type ChartAction } from './ChartActions.svelte';
+  import { chartforgeSources, showVector, dimVector } from './chartforge';
+  import { installChartSlots, loadOpenWaters, mountWaters, openWaters } from './open-waters';
   import { installChartLayers } from './chart-layers';
   import { nearLongitude, formatPosition, formatLeg, projectCourse, upwindLaylines } from './navigation';
   import { drawWeatherArrows } from './weather-arrows';
   import LayerMenu from './LayerMenu.svelte';
-  import { densityTile } from './density';
+  import FlashLayer from './FlashLayer.svelte';
   import { drawWeatherFlow } from './weather-flow';
   import { WeatherCoast, type CoastGeometry } from './weather-coast';
-  import { onMount, tick, untrack } from 'svelte';
+  import { onMount, tick, untrack, type Snippet } from 'svelte';
   import {
     Map,
     Marker,
@@ -49,7 +54,7 @@
   import { swingFeatures, type SwingHistory } from './anchor-swing';
   import type { GeoJSONSource, PaddingOptions } from 'maplibre-gl';
   import { onlineImagery, chartPair, discoverCharts, readHint, saveHint, type ObservationTiles, type RasterChart } from './charts';
-  import { Anchor, Crosshair, Layers, Eye, EyeOff, Ruler, ScanSearch, Navigation2, MoveUpRight, Radar, Route, CircleDot, Sailboat, CloudLightning, CloudRain } from '@lucide/svelte';
+  import { Anchor, Crosshair, Columns2, Layers, Eye, EyeOff, Ruler, ScanSearch, Navigation2, MoveUpRight, Radar, Route, CircleDot, Sailboat, CloudLightning, CloudRain } from '@lucide/svelte';
   import { Popover } from 'bits-ui';
   import ChartSources from './ChartSources.svelte';
   import coastline from 'world-atlas/land-10m.json?url';
@@ -88,7 +93,7 @@
     cursor,
     overlay,
     weather,
-    fieldMenu, densityNotice,
+    fieldMenu, forecastNote, panelControl,
     forecastSummaryVisible = false,
     onfield,
     showObservations,
@@ -142,8 +147,9 @@
     cursor: number;
     overlay: Overlay | null;
     weather: boolean;
-    densityNotice?: string;
-    fieldMenu?: { field: Field; options: Field[]; status: string; lightning:boolean; toggleLightning:()=>void };
+    forecastNote?: string;
+    panelControl?: Snippet;
+    fieldMenu?: { field: Field; options: Field[]; status: string; observe:(name:string)=>void };
     forecastSummaryVisible?: boolean;
     onfield: (field: Field) => void;
     showObservations: boolean;
@@ -252,7 +258,58 @@
   });
   const flagRoutes = $derived(routeLayer && session.showSaved && !session.measuring
     ? session.savedRoutes : []);
-  const saved = $derived(flagRoutes);
+  let previewId = $state<string>();
+  let previewRestore: (() => void) | undefined;
+  let pick = $state.raw<ChartPick>();
+  const previewRoute = $derived(flagRoutes.find(route => route.id === previewId));
+  const saved = $derived(previewRoute ? [previewRoute] : []);
+  function dismissPick(restore = true) {
+    pick = undefined;
+    previewId = undefined;
+    const previous = previewRestore;
+    previewRestore = undefined;
+    if (restore) previous?.();
+  }
+  function previewSaved(id: string) {
+    if (previewId === id) return dismissPick();
+    const route = flagRoutes.find(r => r.id === id);
+    if (!route || !map) return;
+    pick = undefined;
+    previewRestore ??= saveView();
+    previewId = id;
+    frameTrack(map, route.points, labelPadding(map));
+  }
+  function openPreview() {
+    const id = previewId;
+    dismissPick();
+    if (id) onroutepick(id);
+  }
+  $effect(() => {
+    if (!routeLayer || session.measuring || chooser || inspected || comparison || (previewId && !previewRoute))
+      untrack(() => dismissPick());
+  });
+  $effect(() => {
+    const pin = pick;
+    if (!pin?.loading) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      controller.abort();
+      if (pick === pin) pick = { ...pin, loading:false, incomplete:true };
+    }, 6500);
+    void readLocalDetail(pin, details, controller.signal).then(result => {
+      if (pick === pin && !controller.signal.aborted) pick = result;
+    });
+    return () => { clearTimeout(timer); controller.abort(); };
+  });
+  $effect(() => {
+    if (!map || !pick) return;
+    const chart=map, pin=pick;
+    // A change of scale invalidates the radius. A GPS follow update only moves the pin.
+    const clear=()=>{ if(pick===pin) pick=undefined; };
+    chart.on('zoomstart',clear);
+    chart.on('dragstart',clear);
+    return ()=>{ chart.off('zoomstart',clear); chart.off('dragstart',clear); };
+  });
   $effect(() => {
     if (!map || !coastReady) return;
     map.getSource<GeoJSONSource>('saved-routes')?.setData({
@@ -378,7 +435,6 @@
   const radarActive = $derived(!!recentRadar);
   const tileLayers = $derived.by(() => {
     const active = showObservations ? observations.filter(entry => enabledObservations.includes(entry.id)) : [];
-    if (weather && session.densityTime !== undefined) active.push(densityTile(session.densityTime));
     if (!showObservations) return active;
     if (radarActive) active.push(
       {id:'public-coverage',kind:'Radar',name:'Dark shading = no coverage',url:'https://tilecache.rainviewer.com/v2/coverage/0/256/{z}/{x}/{y}/0/0_0.png',maxzoom:7},
@@ -390,7 +446,6 @@
   const observationSource = (id: string) => 'observed-tiles-' + id;
   function observationLabel({ id, name }: ObservationTiles) {
     if (failedObservations.includes(id)) return name + ' · Some tiles unavailable';
-    if (id.startsWith('density-')) return name + ' · ' + weatherTime(session.densityTime);
     if (id === 'public-coverage') return name;
     if (id.startsWith('scan-') && recentRadar)
       return name + ' · ' + (recentRadar.historical ? 'Past scan · ' : '') + weatherTime(recentRadar.time);
@@ -553,11 +608,93 @@
   const pair = $derived(chartPair(charts));
   const preferenceKey = 'paloma-chart:' + location.pathname;
   const hintKey = 'paloma-source:' + location.pathname;
+  const overlayKey = 'paloma-chart-overlays:' + location.pathname;
+  let vectors = $state.raw<RasterChart[]>([]);
+  let enabled = $state<string[]>([]);
+  let marks = $state(false);
   let hintUntil = 0;
+  const details = $derived(secondary || comparison ? [] : vectors.filter(v => enabled.includes(v.id)));
+  const showMarks = $derived(!secondary && !comparison && marks);
+  const waterBase = $derived(selected?.url === openWaters.url);
+  const bases = $derived([openWaters, ...charts.filter(c => c.id !== openWaters.id),
+    ...(charts.some(c => c.id === pair.satellite.id) ? [] : [pair.satellite])]);
+
+  function toggleOverlay(id: string, on: boolean) {
+    if (id === 'seamarks') {
+      marks = on;
+      if (on && styleFailure) retry++;
+    }
+    else enabled = on ? [...enabled, id] : enabled.filter(key => key !== id);
+    try { localStorage.setItem(overlayKey, JSON.stringify({ enabled, marks })); } catch {}
+  }
+  function readOverlays() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(overlayKey) || '{}');
+      marks = saved?.marks === true;
+      if (Array.isArray(saved?.enabled))
+        enabled = saved.enabled.filter((id: unknown) => typeof id === 'string' && id.startsWith('chartforge:'));
+      const legacy = localStorage.getItem(preferenceKey);
+      if (legacy?.startsWith('chartforge:')) {
+        enabled = [legacy];
+        localStorage.setItem(overlayKey, JSON.stringify({ enabled, marks }));
+        localStorage.setItem(preferenceKey, '');
+      }
+    } catch { /* Storage is optional. */ }
+  }
+
+  let style = $state.raw<Awaited<ReturnType<typeof loadOpenWaters>>>();
+  let retry = $state(0);
+  let styleFailure = $state('');
+  let detailFailure = $state('');
+  let marksFailure = $state('');
+  let baseFailure = $state('');
+  const online = $derived(waterBase || showMarks);
+  $effect(() => {
+    if (!online || style) return;
+    void retry;
+    const controller = new AbortController();
+    styleFailure = '';
+    void loadOpenWaters(AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]))
+      .then(value => { if (!controller.signal.aborted) style = value; })
+      .catch(() => { if (!controller.signal.aborted) styleFailure = 'Open Waters unavailable · check internet connection'; });
+    return () => controller.abort();
+  });
+  $effect(() => {
+    baseFailure = '';
+    if (!map || !coastReady || !waterBase || !style) return;
+    try { return mountWaters(map, style, 'base'); }
+    catch { baseFailure = 'Open Waters base unavailable'; }
+  });
+  $effect(() => {
+    marksFailure = '';
+    if (!map || !coastReady || !showMarks || !style) return;
+    try { return mountWaters(map, style, 'marks'); }
+    catch { marksFailure = 'OpenSeaMap seamarks unavailable'; }
+  });
+  $effect(() => {
+    detailFailure = '';
+    if (!map || !coastReady) return;
+    const remove: (() => void)[] = [];
+    for (const archive of details) {
+      try { remove.push(showVector(map, archive)); }
+      catch { detailFailure = archive.name + ' unavailable'; }
+    }
+    return () => { for (const off of remove) off(); };
+  });
+  $effect(() => {
+    if (map && coastReady)
+      for (const archive of details) dimVector(map, archive.id, weather && !peeking);
+  });
+  let vectorReady = $state(false);
+  const missingDetail = $derived(!secondary && !comparison && vectorReady && enabled.length > details.length
+    ? 'Saved PMTiles unavailable · check chart layers' : '');
+
+  const layerError = $derived((online && styleFailure) || baseFailure || detailFailure || marksFailure || missingDetail);
+  const loadingWaters = $derived(online && !style && !styleFailure);
   function selectChart(chart?: RasterChart, remember = true) {
     // Discovery and hint reconciliation are not a user choice. Leave an open picker alone.
     if (remember) {
-      chooser = false;
+      if (chart?.url === openWaters.url && styleFailure) retry++;
       if(comparison) onsplit(false);
       saveHint(hintKey, chart, hintUntil);
       try { localStorage.setItem(preferenceKey, chart?.id ?? ''); } catch {}
@@ -572,12 +709,12 @@
     if (map.getLayer('local-chart')) map.removeLayer('local-chart');
     if (map.getSource('local-chart')) map.removeSource('local-chart');
     rasterCache?.stop();
-    rasterCache = chart
+    rasterCache = chart && chart.url !== openWaters.url
       ? installChartCache(map, chart, addProtocol, removeProtocol, !secondary, () => session.following && fresh ? courseRadians : undefined)
       : undefined;
     selected = chart;
     error = '';
-    if (chart) {
+    if (chart && chart.url !== openWaters.url) {
       map.addSource('local-chart', {
         type: 'raster',
         tiles: [rasterCache?.url ?? chart.url],
@@ -593,9 +730,7 @@
           source: 'local-chart',
           paint: { 'raster-fade-duration': 0 },
           },
-        ['satellite', 'weather', 'isobars', 'watch-fill'].find((id) =>
-          map?.getLayer(id),
-        ),
+        'base-end',
       );
     }
   }
@@ -658,11 +793,13 @@
   }
   export function recenter() {
     if (!markerPosition || !map) return;
+    dismissPick(false);
     centerRequests++;
     session.following = true;
     map.jumpTo({ center: markerPosition });
   }
   onMount(() => {
+    if (!secondary) readOverlays();
     try { chartTrafficEnabled = localStorage.getItem(aisChartStorageKey) !== 'off'; } catch {}
     const abort = new AbortController();
     try {
@@ -745,6 +882,14 @@
         for (const probe of chartProbes.values()) probe();
       });
       chart.on('error', (event) => {
+        if ('sourceId' in event && typeof event.sourceId === 'string') {
+          if (event.sourceId.startsWith('ow-source-')) {
+            if (waterBase) baseFailure = 'Open Waters · Some tiles unavailable';
+            if (showMarks && event.sourceId === 'ow-source-seamap')
+              marksFailure = 'OpenSeaMap · Some tiles unavailable';
+          }
+          if (event.sourceId.startsWith('chartforge:')) detailFailure = 'Local PMTiles · Some tiles unavailable';
+        }
         if ('sourceId' in event && event.sourceId === 'satellite')
           satelliteError = true;
         if ('sourceId' in event && event.sourceId === 'local-chart')
@@ -773,10 +918,14 @@
       const options = { signal: abort.signal };
       let timer: ReturnType<typeof setTimeout>;
       let touch: PointerEvent | undefined;
+      let held = false;
+      let pressedAt = 0;
       function cancelHold() { clearTimeout(timer); touch = undefined; }
       function inspect(x: number, y: number) {
         cancelHold();
         if (!actions) return;
+        held = true;
+        dismissPick(false);
         const box = canvas.getBoundingClientRect();
         const p = chart.unproject([x-box.left,y-box.top]).wrap();
         actions.show([p.lng,p.lat],x,y,canvas);
@@ -788,6 +937,8 @@
       }, options);
       canvas.addEventListener('pointerdown', event => {
         cancelHold();
+        held = !event.isPrimary;
+        pressedAt = performance.now();
         if (!actions || event.pointerType !== 'touch' || !event.isPrimary) return;
         touch = event;
         timer = setTimeout(() => inspect(event.clientX,event.clientY), 550);
@@ -799,6 +950,7 @@
       canvas.addEventListener('pointercancel',cancelHold,options);
       abort.signal.addEventListener('abort',cancelHold);
       chart.on('click', (event) => {
+        if (held || document.querySelector('.chart-popup[data-state=open], .helm-menu[data-state=open]')) return;
         if (inspected) { closeContact(); return; }
         if (document.querySelector('dialog[open]')) return;
         if (onmarkpick) {
@@ -871,7 +1023,14 @@
               nearest = id;
             }
           }
-          if (nearest) onroutepick(nearest);
+          if (nearest) openPreview();
+          else dismissPick();
+          return;
+        }
+        if (routeLayer && !comparison && !chooser && coastReady) {
+          if (event.originalEvent.detail > 1 || (pressedAt && performance.now()-pressedAt > 500)) return;
+          const radius = matchMedia('(pointer: coarse)').matches ? 24 : 16;
+          pick = chartDetails(chart,event.point,radius,details,annotations);
           return;
         }
         if (!planning || editor.busy) return;
@@ -928,9 +1087,12 @@
         editor.place([event.lngLat.wrap().lng, event.lngLat.lat]);
       });
       chart.on('dragstart', () => (session.following = false));
-      // Start both downloads while MapLibre is setting up. Neither the raster
-      // nor navigation depends on parsing the world coastline.
-      const catalogue = discoverCharts(AbortSignal.any([abort.signal, AbortSignal.timeout(12000)])).catch(() => null);
+      // Discover the two catalogues independently of each other and of land geometry.
+      const catalogueSignal = AbortSignal.any([abort.signal, AbortSignal.timeout(12000)]);
+      const catalogue = discoverCharts(catalogueSignal).catch(() => null);
+      if (!secondary) void chartforgeSources(catalogueSignal).then(entries => {
+        if (!abort.signal.aborted) vectors = entries;
+      }).catch(() => {}).finally(() => { if (!abort.signal.aborted) vectorReady = true; });
       const land = fetch(coastline, { signal: abort.signal })
         .then(r => r.ok ? r.json() : null).catch(() => null);
       chart.once('load', () => {
@@ -941,6 +1103,7 @@
           id: 'land', type: 'fill', source: 'coast',
           paint: { 'fill-color': '#f1ede0', 'fill-outline-color': '#968f7d' },
         });
+        installChartSlots(chart);
         installChartLayers(chart);
         coastReady = true;
         try {
@@ -950,17 +1113,16 @@
         void catalogue.then(available => {
           if (abort.signal.aborted) return;
           try {
-            if (!available) throw Error('No catalogue');
-            hintUntil = available.until;
-            charts = available.charts;
-            observations = available.observations;
-            catalogueStatus = charts.length
-              ? `Signal K · ${charts.length} ${charts.length === 1 ? 'chart' : 'charts'}`
-              : 'No local raster charts';
+            charts = available?.charts ?? [];
+            hintUntil = available?.until ?? 0;
+            observations = available?.observations ?? [];
+            catalogueStatus = !available ? 'Chart catalogue unavailable' :
+              charts.length ? '' : 'No local raster charts';
             let saved: string | null = null;
             try { saved = localStorage.getItem(preferenceKey); } catch {}
             if (saved !== '') {
-              const last = [...charts, pair.satellite].find(c => c.id === saved);
+              const last = bases.find(c => c.id === saved);
+              if (!available && !last) throw Error('No catalogue');
               const source = last ?? pair.sonar ?? (charts.length === 1 && charts[0].url !== onlineImagery.url ? charts[0] : undefined);
               if (!secondary) saveHint(hintKey, source, hintUntil);
               selectChart(source, false);
@@ -1217,6 +1379,9 @@
       .getSource<GeoJSONSource>('route')
       ?.setData({ type: 'FeatureCollection', features });
   });
+  // An interpolated playhead can tick dozens of times per pressure frame.
+  // Don't ask MapLibre to decode the same contour image on every tick.
+  let lastContours: string | undefined;
   $effect(() => {
     if (!map || !coastReady) return;
     for (const id of ['weather', 'isobars'] as const) {
@@ -1237,7 +1402,7 @@
           // Upload this paint once. An idle chart should never keep rendering.
           source.play();
           source.pause();
-        } else if (typeof image.image === 'string') {
+        } else if (typeof image.image === 'string' && (id !== 'isobars' || image.image !== lastContours)) {
           source.updateImage({ url: image.image, coordinates: image.corners });
         }
       } else {
@@ -1258,6 +1423,7 @@
             : 'watch-fill',
         );
       }
+      if (id === 'isobars' && typeof image.image === 'string') lastContours = image.image;
       if (map.getPaintProperty(id,'raster-opacity') !== image.opacity)
         map.setPaintProperty(id,'raster-opacity',image.opacity);
     }
@@ -1713,7 +1879,10 @@
   <div class="canvas">
     <div class="absolute! inset-0 [&_.maplibregl-ctrl-group]:rounded-2xl! [&_.maplibregl-ctrl-group]:overflow-hidden [&_.maplibregl-ctrl-group]:shadow-(--lift)!"
       bind:this={host}></div>
-    {#if map && coastReady && !weather && !overlay && !comparison && (!selected || selected.url.includes('/chart-tiles/colon/'))}
+    {#if map && weather && session.flashes.active}
+      <FlashLayer {map} feed={session.flashes} live={session.lightningCursor===undefined}/>
+    {/if}
+    {#if map && coastReady && !weather && !overlay && !comparison && !details.length && (!selected || selected.url.includes('/chart-tiles/colon/'))}
       <ChartGrid {map}/>
     {/if}
     {#if sailChart && position && fresh && !session.measuring && !comparison && !inspectorOpen && selected?.url !== onlineImagery.url}
@@ -1755,18 +1924,19 @@
     {#snippet chartOptions()}
       <Popover.Trigger disabled={comparison}>
         {#snippet child({props})}
-          <button {...props} class="chart-source">
+          <button {...props} class="chart-source" title="Chart layers">
             <Layers size={20} />
             <span class="source-description">
               <b>{selected?.name ?? 'Position plot'}</b>
-              <small>{selected?.url === onlineImagery.url ? 'Online · Esri and contributors' : selected ? 'Signal K · Local raster chart' : 'Natural Earth · General coastline'}</small>
+              <small>{selected?.url === onlineImagery.url ? 'Online · Esri and contributors' : waterBase ? 'Online · Open Waters Seamap' : selected ? 'Signal K · Local raster chart' : 'Natural Earth · General coastline'}</small>
             </span>
             <span class="visually-hidden">Chart sources</span>
           </button>
         {/snippet}
       </Popover.Trigger>
     {/snippet}
-      <ChartSources charts={charts.some(c=>c.id===pair.satellite.id) ? charts : [...charts,pair.satellite]} {selected} {catalogueStatus} choose={selectChart}
+      <ChartSources charts={bases} {selected} {catalogueStatus} choose={selectChart}
+        {vectors} {enabled} {marks} {toggleOverlay} {layerError} {vectorReady} {loadingWaters}
         onCloseAutoFocus={event => {
           event.preventDefault();
           // The rail and compact dock swap triggers, but not the open menu.
@@ -1775,7 +1945,7 @@
             ?.focus({ preventScroll: true }));
         }}>
         {#if oncontextaction && !comparison && !weather}
-          <button class="layer-split" disabled={!catalogueReady} onclick={()=>{chooser=false;onsplit(true)}}>Split chart</button>
+          <button class="layer-split" disabled={!catalogueReady} onclick={()=>{chooser=false;onsplit(true)}}><Columns2 size={17}/>Split chart</button>
         {/if}
         {#if weather}
           <button class="flex w-full items-center min-h-11 border-0 bg-transparent text-inherit gap-2" onclick={()=>{chooser=false;session.resetMeasure(true)}}><Ruler size={18}/>Measure distance and bearing</button>
@@ -1825,23 +1995,26 @@
 
   <div class="map-caption" class:weather class:planning class:comparison class:peekable={canPeek} class:switchable={!!oncontextaction && !comparison}>
     {@render chartOptions()}
+    {@render panelControl?.()}
     {#if !chartTrafficEnabled && !weather}<small>AIS hidden</small>{/if}
     {#if canPeek}
       <button class="peek-toggle" aria-label={peeking?'Restore forecast':'Peek at chart'} aria-pressed={peeking} onclick={()=>hiddenField=peeking?undefined:overlay?.field}>
         {#if peeking}<Eye size={19}/>{:else}<EyeOff size={19}/>{/if}
       </button>
     {/if}
-    {#if weather && (radarActive || session.densityTime!==undefined)}
-      <button aria-label="Show observation region" title="Show observation region" class="inline-flex align-middle min-h-11 gap-1 items-center px-2 border-0 bg-transparent text-(--mint) text-sm!" onclick={()=>{if(map)region(map,1,true)}}><ScanSearch size={18}/>Region</button>
+    {#if forecastNote && !chooser && !radarActive && !session.measuring && !session.flashes.active}
+      <span class="forecast-tip">{forecastNote}</span>
+    {/if}
+    {#if weather && (radarActive || session.flashes.active)}
+      <button aria-label="Show observation region" title="Show observation region" class="inline-flex align-middle min-h-11 gap-1 items-center px-2 border-0 bg-transparent text-[#085a96]! [.night_&]:text-(--mint)! text-sm!" onclick={()=>{if(map)region(map,1,true)}}><ScanSearch size={18}/>Region</button>
     {/if}
     {#if comparison}
       <button class="exit-compare" onclick={()=>onsplit(false)}>Single chart</button>
     {/if}
-    {#if densityNotice}<small class="observation-caption" role="status">{densityNotice}</small>{/if}
     {#if showSwing}<small class="swing-legend">Observed swing</small>{/if}
     {#if ringCenter}<small class="observation-caption">AIS range rings · {rangeRadii.join(' / ')} nm</small>{/if}
     {#each visibleObservations as tiles (tiles.id)}
-      <small class="observation-caption" class:duplicate={(tiles.id.startsWith('scan-') || (tiles.id.startsWith('density-') && !overlay)) && !failedObservations.includes(tiles.id)} role={failedObservations.includes(tiles.id) ? 'status' : undefined}>
+      <small class="observation-caption" class:duplicate={tiles.id.startsWith('scan-') && !failedObservations.includes(tiles.id)} role={failedObservations.includes(tiles.id) ? 'status' : undefined}>
         {observationLabel(tiles)}
       </small>
     {/each}
@@ -1865,7 +2038,7 @@
   {#if overlay || fieldMenu}
     <div class="field-legend weather-legend" class:compact={forecastSummaryVisible} aria-label={overlay ? 'Weather field legend' : 'Weather layer selection'}>
       {#if fieldMenu && fieldMenu.options.length > 0}
-        <LayerMenu label="Map layer" field={fieldMenu.field} options={fieldMenu.options} choose={onfield} lightning={fieldMenu.lightning} toggleLightning={fieldMenu.toggleLightning}/>
+        <LayerMenu label="Map layer" field={fieldMenu.field} options={fieldMenu.options} choose={onfield} observe={fieldMenu.observe}/>
       {:else if overlay}
         <strong>{overlay.field === 'radar' ? 'Observed radar' : fieldNames[overlay.field].toLowerCase()} · {fields[overlay.field]}</strong>
       {/if}
@@ -1879,7 +2052,7 @@
             <span class="text-xs font-semibold text-[#91e6d8]">Show region ↗</span>
           </button>
         {:else}
-          <div class="legend-ramp" style:background={fieldGradient(overlay.field)}></div>
+          <div class="legend-ramp" style:background-image={fieldGradient(overlay.field)} class:wind-scale={overlay.field === 'wind' || overlay.field === 'gust'}></div>
           <div class="legend-limits">
             {#each scaleLabels(overlay.field) as label}<span>{label}</span>{/each}
           </div>
@@ -1898,13 +2071,19 @@
       {/if}
     </div>
   {/if}
-  {#if selected?.url === onlineImagery.url}
-    <small class="imagery-credit">Esri World Imagery · Esri and contributors</small>
+  {#if online || details.length || selected?.url === onlineImagery.url}
+    <small class="imagery-credit">
+      {#if online}© Open Waters Seamap · © OpenStreetMap contributors{waterBase ? ' · VersaTiles' : ''} ·{/if}
+      {#if selected?.url === onlineImagery.url} Esri World Imagery · Esri and contributors{/if}
+      {#if details.length} Chartforge · Experimental ·{/if}
+      {#if online || details.length} Not for navigation{/if}
+    </small>
   {/if}
   {#if satelliteError}<p class="map-error" role="alert">
       Satellite tile unavailable
     </p>{/if}
-  {#if error || coastMissing}<p class="map-error" role="alert">{error || 'Coastline unavailable'}</p>{/if}
+  {#if loadingWaters && !chooser}<p class="map-error" role="status">Loading Open Waters…</p>{/if}
+  {#if error || layerError || coastMissing}<p class="map-error" role="alert">{error || layerError || 'Coastline unavailable'}</p>{/if}
   {#if !weather || session.measuring}
   <button
     class="measure min-h-11!"
@@ -1919,8 +2098,12 @@
   </button>
   {/if}
   {#if map && flagRoutes.length && !inspected && !chooser}
-    <!-- Folding the dock hides passive flags, not a route menu already in use. -->
-    <RoutePins {map} choices={flagRoutes} choose={onroutepick} compact showFlags={true} />
+    <RoutePins {map} choices={previewRoute ? saved : flagRoutes} choose={previewSaved} compact
+      selecting={() => { pick = undefined; }} />
+  {/if}
+  {#if map && (pick || previewRoute) && !inspected && !chooser}
+    <ChartReadout {map} {pick} route={previewRoute} close={() => dismissPick()} open={openPreview}
+      raster={!!selected && !waterBase}/>
   {/if}
   {#if map && planning && !session.measuring && !editor.busy}
     <ChartHandles {map} route selected={editor.selected} points={session.routePreview ?? editor.points} marks={snapMarks.map(m=>m.position)}
@@ -2005,10 +2188,29 @@
   .comparison .source-description {max-width:18vw;overflow:hidden;white-space:nowrap}
   .comparison .source-description small {display:none}
   .exit-compare {min-height:44px;color:inherit;background:transparent;border:0}
+  .forecast-tip {
+    font: 600 11px var(--font-ui);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    padding: 2px 9px;
+    border-left: 1px solid #80969766;
+    pointer-events: none;
+  }
   .switchable {display:flex;align-items:center;flex-wrap:wrap}
   .switchable > small, .comparison > small {flex-basis:100%}
   .map-caption.comparison {flex-wrap:wrap}
-  .imagery-credit {position:absolute;bottom:2px;left:50%;transform:translateX(-50%);font-size:10px;color:#15252c;background:#fffd;padding:1px 5px;pointer-events:none;white-space:nowrap}
+  .imagery-credit {
+    position:absolute;bottom:2px;left:84px;right:60px;margin:auto;
+    font-size:10px;color:var(--text);background:color-mix(in srgb,var(--paper) 92%,transparent);
+    padding:2px 4px;pointer-events:none;width:fit-content;max-width:calc(100% - 144px);
+    text-align:center;line-height:1.15;border-radius:3px;
+  }
+  .chart:has(.imagery-credit) .position {bottom:42px}
+  .chart:has(:global(.pick-bar)) .position {display:none}
+  .chart:has(:global(.pick-bar)) .imagery-credit {bottom:min(76px,calc(18dvh + 12px))}
+  .chart:has(:global(.pick-bar)) :global(.maplibregl-ctrl-bottom-left) {bottom:min(70px,calc(18dvh + 8px))}
+  .chart:has(:global(.pick-bar)) .traffic-render-count {bottom:min(108px,calc(18dvh + 46px))!important}
+  :global(.helm:has(.helm-menu[data-state=open])) .chart :global(.pick-bar){display:none}
   .switchable .chart-source {min-width:44px; padding: 8px 10px}
   .switchable .source-description {max-width:165px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
   @media(max-width:1050px) {

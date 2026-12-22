@@ -44,7 +44,7 @@ test('apply both closest approach limits and require fresh motion', () => {
   ).toBe('unknown');
 });
 
-test('use range while anchored or below half a knot and sort alerts first', () => {
+test('use range while anchored and closing range below half a knot, sorting alerts first', () => {
   expect(
     assessTraffic(
       { range: 185, bearing: 8, reason: 'Contact course unavailable' },
@@ -54,7 +54,7 @@ test('use range while anchored or below half a knot and sort alerts first', () =
   ).toBe('danger');
   expect(
     assessTraffic(
-      { range: 200, bearing: 8, reason: 'Contact course unavailable' },
+      { range: 200, bearing: 8, rangeRate: -1 },
       'Moving',
       'coastal',
       0.25,

@@ -100,3 +100,54 @@ test('opening Chart requests the current local model and observations before ope
   expect(requested[0]).toBe('wind/now.json');
   await expect(page.locator('main')).toHaveAttribute('data-screen','Chart');
 });
+
+test('Paloma countdown and continuous layers reuse the full dated run through rapid reversals', async ({page}) => {
+  const start = Date.parse('2026-12-22T00:00:00Z');
+  await page.clock.setFixedTime(start + 3600000);
+  const names = ['wind','gust','current','wave','wavePeriod','waveDirection','swell','swellPeriod','swellDirection'];
+  const layers = Object.fromEntries(names.map(field => [field, {
+    run: new Date(start).toISOString(), bounds:[-85,4,-70,17],width:2,height:2,
+    frames:Array.from({length:5},(_,i)=>({
+      valid:new Date(start + i*10800000).toISOString(),
+      url:'forecast/20261222T00Z/'+field+'/'+i+'.json',
+    })),
+  }]));
+  let reads = 0, polls = 0;
+  await page.route('**/weather/manifest.json',route=>route.fulfill({
+    headers:{'Last-Modified':new Date(start + (28 + polls++ * 10)*60000).toUTCString()},
+    json:{v:1,source:'Open-Meteo ECMWF/GFS + marine',maxAgeMinutes:720,layers},
+  }));
+  await page.route('**/weather/forecast/**',route=>{
+    reads++;
+    const [field, file] = route.request().url().split('/').slice(-2);
+    const speed = Number(file[0]) + 1;
+    const vector = field === 'wind' || field === 'current';
+    return route.fulfill({headers:{'Last-Modified':new Date(start + 25*60000).toUTCString()},
+      json:{values:Array(4).fill(speed), ...(vector && {north:Array(4).fill(1)})}});
+  });
+  await page.goto('/');
+  await expect(page.locator('.forecast-tip')).toHaveText('Next forecast ~5h 30m');
+  await expect.poll(()=>page.evaluate(async () =>
+    (await (await caches.open('paloma-forecast-warm-v1')).keys()).length)).toBe(45);
+  await openWeather(page);
+  for (const field of ['wind','current','gust','wave','swell']) {
+    await page.getByLabel('Weather field',{exact:true}).selectOption(field);
+    const flow = page.locator('canvas.'+(field === 'gust' ? 'wind' : field)+'-flow');
+    await expect(flow).toBeVisible();
+    const same = await flow.evaluate(async canvas=>{
+      const range = document.querySelector<HTMLInputElement>('input[aria-label="Viewing time"]')!;
+      if (range.step !== 'any') return false;
+      for(const h of [.5, 4.25, 8.5, 10.25, 3, .5]) {
+        range.value = String(h);
+        range.dispatchEvent(new Event('input',{bubbles:true}));
+        await new Promise(requestAnimationFrame);
+        if (!canvas.isConnected || (canvas as HTMLCanvasElement).hidden || document.querySelector('.stamp')?.textContent?.includes('Loading')) return false;
+      }
+      return true;
+    });
+    expect(same, field).toBe(true);
+    await expect(page.locator('.stamp time')).toHaveAttribute('datetime','2026-12-22T01:30:00.000Z');
+    await expect(page.locator('.forecast-tip')).toHaveText('Next forecast ~5h 30m');
+  }
+  expect(reads).toBe(45);
+});

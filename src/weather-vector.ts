@@ -10,10 +10,11 @@ export interface Vector { x: number; y: number }
 // average compass bearings, or extend a neighbour into a missing/calm cell.
 export function sampleVector(
   east: Samples, north: Samples, width: number, x: number, y: number, out: Vector,
+  includeCalm = false,
 ) {
   const nearest = Math.round(y) * width + Math.round(x);
   const a = east[nearest], b = north[nearest];
-  if (a == null || b == null || !Number.isFinite(a) || !Number.isFinite(b) || a * a + b * b < 0.0001) return false;
+  if (a == null || b == null || !Number.isFinite(a) || !Number.isFinite(b) || (!includeCalm && a * a + b * b < 0.0001)) return false;
   let u = 0, v = 0, sum = 0;
   for (let j = Math.floor(y); j <= Math.ceil(y); j++) {
     for (let i = Math.floor(x); i <= Math.ceil(x); i++) {
@@ -29,7 +30,7 @@ export function sampleVector(
   if (!sum) return false;
   out.x = u / sum;
   out.y = v / sum;
-  return out.x * out.x + out.y * out.y >= 0.0001;
+  return includeCalm || out.x * out.x + out.y * out.y >= 0.0001;
 }
 
 // Screen coordinates in CSS pixels: east right, north up, then rotate the chart.

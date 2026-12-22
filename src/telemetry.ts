@@ -1,3 +1,5 @@
+import { leg } from './routes.svelte';
+import { signalK } from './signal-k';
 import { energyPaths } from './house-energy';
 import { aisRemoveAfter } from './ais-lifetime';
 
@@ -94,6 +96,62 @@ export interface Sample {
   time: number;
 }
 export type Samples = Record<string, Sample>;
+// Multiple receivers can publish own-ship motion. A different GPS may send a
+// newer spike (or null) between two fixes. Prefer motion from the receiver
+// providing the current position, including an explicitly unknown COG.
+const motionPaths = ['navigation.speedOverGround', 'navigation.courseOverGroundTrue'];
+export const trackEstimate = 'GPS track estimate';
+export class FixMotion {
+  private fixes: Sample[] = [];
+  constructor(private readonly openPlotter = false) {}
+
+  private sources = new Map<string, Samples>();
+  record(path: string, sample: Sample) {
+    if (!sample.source || !motionPaths.includes(path)) return;
+    const values = this.sources.get(sample.source) ?? {};
+    if (sample.time < (values[path]?.time ?? 0)) return;
+    values[path] = sample;
+    this.sources.set(sample.source, values);
+  }
+  select(samples: Samples, now: number) {
+    const fix = samples[positionPath];
+    const paired = fix?.source && this.sources.get(fix.source);
+    if (!fix || now - fix.time >= 10000) return samples;
+    for (const path of motionPaths) {
+      const reading = paired && paired[path];
+      if (reading && now - reading.time < 10000) samples[path] = reading;
+    }
+    // On Paloma's temporary OpenPlotter feed the Victron receiver sometimes
+    // suppresses Pepwave SOG/COG entirely, even as Pepwave fixes continue.
+    // In that case derive motion only from this same GPS track. Never apply
+    // this receiver-specific fallback to other boats or to AIS targets.
+    const here = coordinates(fix.value);
+    if (!this.openPlotter || fix.source !== 'pepwave_gps.GP' || !here) {
+      this.fixes = [];
+      return samples;
+    }
+    const last = this.fixes.at(-1);
+    if (!last || fix.time < last.time || fix.time - last.time > 4000) this.fixes = [];
+    if (last?.time !== fix.time) {
+      this.fixes.push(fix);
+      while (this.fixes[0].time < fix.time - 8000) this.fixes.shift();
+    }
+    const [sog, cog] = motionPaths;
+    const other = 'venus.com.victronenergy.gps.0';
+    if (samples[sog]?.source !== other && samples[cog]?.source !== other) return samples;
+    const first = this.fixes[0];
+    const elapsed = (fix.time - first.time) / 1000;
+    const measured = elapsed >= 3 ? leg(coordinates(first.value)!, here) : undefined;
+    const speed = measured ? measured.nm * 1852 / elapsed : null;
+    const estimate = (value: number | null) => ({time:fix.time, source:trackEstimate, value});
+    if (samples[sog]?.source === other) samples[sog] = estimate(speed);
+    if (samples[cog]?.source === other)
+      samples[cog] = estimate(measured && speed !== null && speed >= 0.5 * 1852 / 3600
+        ? measured.bearing * Math.PI / 180 : null);
+    return samples;
+  }
+}
+
 const trafficIdentityPaths = [
   'name',
   'mmsi',
@@ -211,6 +269,7 @@ export function connect(
 ) {
   let vesselId: string | undefined;
   let samples: Samples = {};
+  let motion = new FixMotion(signalK.readOnly);
   let traffic: Record<string, Samples> = {};
   let identities = new Map<string, Samples>();
   let attemptedIdentities = new Set<string>();
@@ -224,10 +283,12 @@ export function connect(
     if (
       (paths.includes(path) || solarOutput.test(path) || /^electrical\.solar\.[^.]+\.yieldToday$/.test(path)) &&
       Number.isFinite(time) &&
-      time <= Date.now() + 2000 &&
-      time >= (samples[path]?.time ?? 0)
+      time <= Date.now() + 2000
     ) {
-      samples[path] = { value, time, source };
+      const sample = { value, time, source };
+      motion.record(path, sample);
+      if (time < (samples[path]?.time ?? 0)) return;
+      samples[path] = sample;
       if (path === depthPath) onSounding(samples[path]);
     }
   }
@@ -257,7 +318,7 @@ export function connect(
     attemptedIdentities.add(id);
     const resource = encodeURIComponent(id.slice('vessels.'.length));
     try {
-      const response = await fetch('/signalk/v1/api/vessels/' + resource, {
+      const response = await signalK.request('/signalk/v1/api/vessels/' + resource, {
         signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
       });
       if (!response.ok) return;
@@ -276,7 +337,7 @@ export function connect(
   }
   async function start() {
     try {
-      const res = await fetch('/signalk/v1/api/self', { signal });
+      const res = await signalK.request('/signalk/v1/api/self', { signal });
       if (!res.ok) throw Error('Vessel unavailable');
       const self = await res.json();
       if (signal.aborted) return;
@@ -284,6 +345,7 @@ export function connect(
       if (vesselId !== self) {
         vesselId = self;
         samples = {};
+        motion = new FixMotion(signalK.readOnly);
         traffic = {};
         identities = new Map();
         attemptedIdentities = new Set();
@@ -292,9 +354,7 @@ export function connect(
         onChange({}, self);
         onTraffic({});
       }
-      const url = new URL('/signalk/v1/stream?subscribe=none', location.href);
-      url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const connection = new WebSocket(url);
+      const connection = new WebSocket(signalK.stream(location.href));
       socket = connection;
       connection.onopen = () => {
         connection.send(subscription(self, ownPaths));
@@ -342,7 +402,7 @@ export function connect(
             accept(field.path, field.value, update.timestamp, source);
         }
         onStatus('Connected');
-        onChange({ ...samples }, self);
+        onChange(motion.select({ ...samples }, Date.now()), self);
       };
     } catch {
       reconnect();

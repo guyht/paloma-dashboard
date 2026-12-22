@@ -10,6 +10,7 @@ test('the boat screen carries the old helm type and fits its screen', async ({
   await showChartControls(page);
   await page.getByRole('button', { name: 'Open Boat' }).click();
 
+  await page.getByRole('button',{name:'House',exact:true}).click();
   const screen = page.locator('.boat-screen');
   await expect(screen).toBeVisible();
   await expect(page.locator('.bd-tile')).toHaveCount(tiles);
@@ -167,9 +168,8 @@ test('show Panama energy history with measured loads and unclipped instruments',
   });
   await page.goto('/');
   await showChartControls(page);
-  await page.getByRole('button', { name: 'More', exact: true }).click();
-  await page.getByRole('button', { name: 'Energy', exact: true }).click();
-  await page.getByRole('button', { name: 'House energy dashboard' }).click();
+  await page.getByRole('button', { name: 'Open Boat' }).click();
+  await page.getByRole('button', { name: 'House', exact: true }).click();
   await expect(page.locator('.boat-screen')).toContainText('Consumption 700 W');
   await expect(page.locator('.boat-screen')).toContainText('397.3');
   await expect(page.locator('.bd-hero.large')).toContainText('45.0%');

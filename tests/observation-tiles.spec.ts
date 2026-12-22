@@ -39,7 +39,7 @@ test('overlay Signal K radar and lightning tiles while keeping the base chart an
   await expect(page.getByText('NWS Caribbean · Observation time unavailable', { exact: true })).toBeVisible();
   await lightning.check();
   await expect(page.getByText('EUMETSAT · Some tiles unavailable', { exact: true })).toBeVisible();
-  await sources.click();
+  await page.getByRole('button', {name:'Close chart layers'}).click();
   await captureChart(page, 'signal-k-observation-tiles-' + info.project.name);
   await page.getByRole('button', { name: 'Open Weather', exact: true }).click();
   await openForecastDetails(page);

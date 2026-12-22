@@ -1,3 +1,4 @@
+import {openRoutes} from './route-picker';
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
@@ -30,7 +31,7 @@ test('persist waypoint details, export GPX, append and delete the selected mark'
   try {
     await page.goto('/');
     await showChartControls(page);
-    await page.getByRole('button', { name: 'Open Routes', exact: true }).click();
+    await openRoutes(page);
     await page.getByText('Route options',{exact:true}).click();
     await page.getByLabel('Planning speed (kn)').fill('5');
     await open();
@@ -184,7 +185,7 @@ test('place and move a new waypoint on the chart', async ({
   }
 });
 
-for (const entry of ['Open Routes', 'Waypoints']) {
+for (const entry of ['Routes', 'Waypoints']) {
   test(
     entry + ' retries a lost save confirmation on the same waypoint',
     async ({ page, request }, info) => {
@@ -195,17 +196,17 @@ for (const entry of ['Open Routes', 'Waypoints']) {
         await page.getByRole('button', { name: entry, exact: true }).click();
         await page.getByRole('button', { name: 'New waypoint' }).click();
       } else {
-        await page.getByRole('button', { name: entry, exact: true }).click();
+        await openRoutes(page);
       }
       const chart = page.locator('.canvas');
       const box = (await chart.boundingBox())!;
       await chart.click({
         position: { x: box.width * 0.3, y: box.height * 0.4 },
       });
-      if(entry === 'Open Routes') await page.getByText('Keep as saved waypoint').click();
+      if(entry === 'Routes') await page.getByText('Keep as saved waypoint').click();
       const name = 'West approach ' + info.project.name + ' ' + entry;
       await page
-        .getByLabel(entry === 'Open Routes' ? 'Waypoint name' : 'Name', {
+        .getByLabel(entry === 'Routes' ? 'Waypoint name' : 'Name', {
           exact: true,
         })
         .fill(name);
@@ -228,7 +229,7 @@ for (const entry of ['Open Routes', 'Waypoints']) {
       ).toBeVisible();
       await save.click();
       const success = page.getByText(
-        entry === 'Open Routes' ? 'Waypoint saved' : 'Waypoint created',
+        entry === 'Routes' ? 'Waypoint saved' : 'Waypoint created',
         { exact: true },
       );
       await expect(success).toBeVisible();
@@ -373,7 +374,7 @@ test('plot a course from the current fix to a saved waypoint', async ({ page, re
   try {
     await page.goto('/');
     await showChartControls(page);
-    await page.getByRole('button', { name: 'Open Routes', exact: true }).click();
+    await openRoutes(page);
     const editor = page.getByRole('complementary', { name: 'Route editor' });
     await editor.getByLabel('Route name').fill('Existing draft');
     async function plot() {

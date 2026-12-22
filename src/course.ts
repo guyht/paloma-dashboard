@@ -1,3 +1,4 @@
+import { signalK } from './signal-k';
 import { coordinates } from './telemetry';
 import { leg, routeCoordinates } from './routes.svelte';
 import type { Point } from './traffic';
@@ -14,7 +15,7 @@ export interface Course {
   afterNextNm?: number;
 }
 export async function readCourse(signal: AbortSignal): Promise<Course | null> {
-  const response = await fetch(coursePath, { signal, cache: 'no-store' });
+  const response = await signalK.request(coursePath, { signal, cache: 'no-store' });
   if (!response.ok) throw Error('Course unavailable');
   const { activeRoute, nextPoint, arrivalCircle } = await response.json();
   const arrivalRadius =
@@ -41,7 +42,7 @@ export async function readCourse(signal: AbortSignal): Promise<Course | null> {
   const href = activeRoute.href;
   if (typeof href !== 'string' || !/^\/resources\/routes\/[\w:-]+$/.test(href))
     throw Error('Invalid active route');
-  const res = await fetch('/signalk/v2/api' + href, {
+  const res = await signalK.request('/signalk/v2/api' + href, {
     signal,
     cache: 'no-cache',
   });
@@ -95,7 +96,7 @@ export async function goToWaypoint(id: string, arrivalCircle?: number) {
   );
 }
 export async function currentCourseState() {
-  const response = await fetch(coursePath, {
+  const response = await signalK.request(coursePath, {
     cache: 'no-store',
     signal: AbortSignal.timeout(6000),
   });
@@ -120,7 +121,7 @@ export async function clearActiveCourse(
   } else if (course.activeRoute || course.nextPoint?.href !== expected) {
     throw Error('The active destination has changed.');
   }
-  const response = await fetch(coursePath, {
+  const response = await signalK.request(coursePath, {
     method: 'DELETE',
     signal: AbortSignal.timeout(6000),
   });
@@ -131,7 +132,7 @@ async function setCourseResource(
   href: string,
   arrivalCircle?: number,
 ) {
-  const res = await fetch(coursePath + '/' + operation, {
+  const res = await signalK.request(coursePath + '/' + operation, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ href, arrivalCircle }),

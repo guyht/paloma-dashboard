@@ -1,13 +1,13 @@
 import {test,expect} from '@playwright/test';
 import {waitForChart} from './capture';
 
-for(const roundTrip of [false,true]) test(`single coarse layer keeps lightning and preserves deliberate zoom (round trip: ${roundTrip})`,async({page})=>{
+for(const roundTrip of [false,true]) test(`lightning scrubbing preserves weather zoom and restores the original chart (round trip: ${roundTrip})`,async({page})=>{
   await page.route('**/weather/manifest.json',async r=>{
     const data=await (await r.fetch()).json();
     data.layers={wind:{...data.layers.wind,bounds:[-85,6,-75,13]}};
     await r.fulfill({json:data});
   });
-  await page.route('https://nowcoast.noaa.gov/**',r=>r.abort());
+  await page.route('https://noaa-goes19.s3.amazonaws.com/**',r=>r.abort());
   await page.goto('/');await waitForChart(page);
   const zoom=async()=>Number((await page.locator('.canvas').getAttribute('data-view'))?.split(',')[2]);
   const button=(name:string)=>page.getByRole('button',{name,exact:true});
@@ -18,20 +18,25 @@ for(const roundTrip of [false,true]) test(`single coarse layer keeps lightning a
   await expect.poll(zoom).toBe(9);
   await button('Open Weather').click();
   await expect.poll(zoom).toBeLessThan(9);
-  await button('Full chart').click();
   await page.getByLabel('Viewing time').fill('6');
   await button('Choose weather layer').click();
-  await page.getByRole('button',{name:'Lightning density'}).click();
-  await expect(page.locator('.weather-legend')).toContainText('Lightning · observations only');
+  await page.getByRole('button',{name:'Lightning'}).click();
+  await expect(page.getByLabel('Lightning scan')).toHaveValue('120');
   const auto=await zoom();await button('Zoom in').click();
   await expect.poll(zoom).toBeCloseTo(auto+1,3);
   if(roundTrip){
     await button('Zoom out').click();
     await expect.poll(zoom).toBeCloseTo(auto,3);
   }
+  await page.getByLabel('Lightning scan').fill('90');
+  await expect.poll(zoom).toBeCloseTo(roundTrip ? auto : auto+1,3);
+  await button('Forecast').click();
+  await expect(page.getByLabel('Viewing time')).toHaveValue('6');
+  await expect.poll(zoom).toBeCloseTo(roundTrip ? auto : auto+1,3);
+  // Leaving Weather restores the saved chart camera, independent of Weather's zoom.
   await button('Open Chart').click();
   await expect(page.getByLabel('Viewing time')).toHaveCount(0);
-  await expect.poll(zoom).toBeCloseTo(roundTrip ? auto : auto+1,3);
+  await expect.poll(zoom).toBe(9);
 });
 
 for(const missing of [false,true]) test(`gust vector without a matching mean wind does not imply motion (missing run: ${missing})`,async({page})=>{

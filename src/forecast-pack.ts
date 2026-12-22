@@ -1,3 +1,4 @@
+import { decodeBoatGrid } from './boat-current';
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import { resourceId } from './resource-id';
 import { loadFrame, type Field, type Grid, type Layer, type Manifest } from './weather';
@@ -42,7 +43,7 @@ export async function readForecastPack() {
 export async function readForecastPackFrame(pack: ForecastPack, index: number): Promise<Grid> {
   const stored = await (await database()).get('frames', frameId(pack, index));
   if (!stored) throw Error('Saved frame unavailable');
-  return { ...JSON.parse(await stored.text()), cached: true };
+  return decodeBoatGrid(pack, { ...JSON.parse(await stored.text()), cached: true });
 }
 
 export async function removeForecastPack(id: string) {
@@ -72,8 +73,8 @@ export async function saveForecastPack(
   progress(0, indexes.length);
   for (const index of indexes) {
     signal.throwIfAborted();
-    const { values, north } = await loadFrame(layer, index, AbortSignal.any([signal, AbortSignal.timeout(8000)]));
-    const body = new Blob([JSON.stringify({ values, north })], { type: 'application/json' });
+    const { values, north, currentEncoding } = await loadFrame(layer, index, AbortSignal.any([signal, AbortSignal.timeout(8000)]));
+    const body = new Blob([JSON.stringify({ values, north, currentEncoding })], { type: 'application/json' });
     bytes += body.size;
     if (bytes > storageLimit) throw Error('Forecast exceeds the 50 MB pack limit');
     bodies.push(body);

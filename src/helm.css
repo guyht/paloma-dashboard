@@ -761,15 +761,6 @@ header {
   border-bottom: 1px solid #d0dada;
   padding: 4px;
 }
-.system-panel article {
-  margin-top: 8px;
-  overflow-wrap: anywhere;
-}
-.system-panel small {
-  display: block;
-  color: #56696d;
-  font-size: 0.68rem;
-}
 main.night {
   background: #0b141a;
   color: #becbd1;
@@ -951,10 +942,18 @@ main.night {
   border-radius: 2px;
   margin: 6px 0 2px;
 }
+.legend-ramp.wind-scale { background-color: #c5dee6; }
 .legend-limits {
   display: flex;
   justify-content: space-between;
 }
+.legend-limits span {
+  width: 0;
+  display: flex;
+  justify-content: center;
+}
+.legend-limits span:first-child { justify-content: flex-start; }
+.legend-limits span:last-child { justify-content: flex-end; }
 .field-legend small {
   display: block;
   color: #b8cece;
@@ -1203,8 +1202,6 @@ main.night {
 .routing.expanded .panel-slot:has(.plan-panel.compact) {display: contents}
 
 
-footer .panel-toggle {width: 9rem; flex-shrink: 0;justify-content: center}
-@media(max-width:540px){footer .panel-toggle {width: 7.5rem}}
 
 .traffic-marker {touch-action:manipulation;cursor:pointer}
 .traffic-marker:not([inert])::before {content:'';position:absolute;inset:-10px;pointer-events:auto}

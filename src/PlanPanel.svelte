@@ -177,6 +177,7 @@
   }
   const collections = ['routes', 'waypoints'] as const;
   onMount(() => {
+    if (!compact && !editor.points.length && !editor.dirty) browsing = true;
     for (const collection of collections) void loadCatalogue(collection);
   });
   async function save(copy = false, review = false) {
@@ -346,12 +347,13 @@
         New route
       </button>
       <button onclick={onchart} class="primary">{editor.operation === 'append' ? 'Edit on chart' : 'Place on chart'}</button>
-      <button disabled={!editor.points.length} onclick={onfit}>
-        Fit route
-      </button>
+      {#if editor.points.length}
+        <button onclick={onfit}>Fit route</button>
+      {/if}
     </div>
     {#if browsing}
-      <label>Search routes<input type="search" bind:value={search} /></label>
+      {#if Object.keys(routes).length}
+      <label>Search routes<input type="search" bind:value={search} /></label>{/if}
       <div class="results">
         {#each matches as [id, route]}
           {@const count = routeCoordinates(route)?.length}
@@ -373,10 +375,10 @@
               Review
             </button>
           </div>
-        {:else}<p>No matching routes</p>{/each}
+        {:else}<p>{search ? 'No matching routes' : 'No saved routes'}</p>{/each}
       </div>
     {/if}
-    {#if !editor.points.length}<p>
+    {#if !editor.points.length && (!browsing || creating)}<p>
         {creating
           ? 'Choose Edit on chart to place the first waypoint.'
           : 'Open a saved route or create a new one.'}
@@ -390,7 +392,9 @@
     {#if isActive}<small>
         Following this route. Save changes as a copy.
       </small>{/if}
-    {@render actions()}
+    {#if editor.points.length || editor.history.length || editor.future.length}
+      {@render actions()}
+    {/if}
     <span role="status">{message}</span>
     {#if length > 0}
       <div class="leg-strip" role="img" aria-label="Route legs by distance">
@@ -584,9 +588,9 @@
         </button>
       </div>
     </details>
+    {#if editor.dirty}
     <div class="plan-actions">
       <button
-        disabled={!editor.dirty}
         onclick={() =>
           replaceDraft(() =>
             loadRoute(editor.original ? editor.id : '', editor.original),
@@ -595,6 +599,7 @@
         Discard edits
       </button>
     </div>
+    {/if}
     {/if}
   </fieldset>
 </aside>

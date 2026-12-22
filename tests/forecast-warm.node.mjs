@@ -68,7 +68,7 @@ async function confirm(requests, source) {
   await flush();
 }
 
-test('warm the first day of wind before unrelated outlook frames on a slow launch', async t => {
+test('warm latest wind and all fields before filling wind timeline', async t => {
   const { requests } = setup(t);
   const source = feed('2026-01-01T00:00:00Z', 'firstday');
   const wind = source.layers.wind;
@@ -88,7 +88,9 @@ test('warm the first day of wind before unrelated outlook frames on a slow launc
     t.mock.timers.tick(130);
     await flush();
     const frame = requests.at(-1);
-    assert.equal(frame.url, source.layers.wind.frames[2+i].url);
+    const field = ['wind', 'gust', 'wave'][i] ?? 'wind';
+    const k = [2,2,2,3,1,4,0,5,6][i];
+    assert.equal(frame.url, source.layers[field].frames[k].url);
     frame.resolve(Response.json({ values: [1,1,1,1], north: [0,0,0,0] }, {
       headers: { 'Last-Modified': publishedAt, ETag: 'W/"grid"' },
     }));
@@ -101,7 +103,7 @@ test('warm the first day of wind before unrelated outlook frames on a slow launc
     assert.equal(requests.at(-1), check, 'confirmation must stay in the single warm lane');
     check.resolve(new Response(null, { status: 304 }));
     await flush();
-    assert.ok(primedGrid(warmKey(initialForecast().layers.wind, 2+i)));
+    assert.ok(primedGrid(warmKey(initialForecast().layers[field], k)));
   }
 });
 
@@ -421,4 +423,48 @@ test('a superseded scrub cannot cancel another visible reader of the same warm f
   await flush();
   assert.equal(requests.length, 2, 'one frame and one shared confirmation');
   assert.equal(stores.get('paloma-forecast-v1').size, 1);
+});
+
+test('opening Chart loads all fields and refreshes without visiting Weather', async t => {
+  const {requests}=setup(t);
+  const model=feed('2026-02-01T00:00:00Z','all-fields');
+  for (const field of ['pressure','sst','cloud','wavePeriod','current']) {
+    model.layers[field]={...model.layers.wind,origin:{...model.layers.wind.origin,field},
+      frames:[{valid:model.layers.wind.frames[0].valid,url:baseURI+'weather/'+field+'/all.json'}]};
+  }
+  t.mock.timers.tick(1);
+  await flush();
+  assert.equal(requests[0]?.url,manifest);
+  requests[0].resolve(Response.json({v:1,...model}));
+  await flush();
+  for(const layer of Object.values(initialForecast().layers)){
+    t.mock.timers.tick(150);
+    await flush();
+    const frame=requests.at(-1);
+    assert.equal(frame.url,layer.frames[0].url);
+    frame.resolve(Response.json({values:[1,1,1,1],north:[1,1,1,1]}));
+    await confirm(requests,model);
+  }
+  t.mock.timers.tick(300001);
+  await flush();
+  assert.equal(requests.at(-1).url,manifest);
+  assert.equal(requests.length,14);
+});
+
+test('runless local wind warms only for its original manifest instance', async t => {
+  const {requests,stores}=setup(t);
+  const a=feed(undefined,'same-url');
+  const b=feed(undefined,'same-url');
+  const layer=a.layers.wind;
+  focusForecast(a,'wind',0);
+  t.mock.timers.tick(20);
+  await flush();
+  requests[0].resolve(Response.json({values:[1,1,1,1],north:[2,2,2,2]}));
+  await confirm(requests,a);
+  await flush();
+  enableFrameReuse(a);
+  enableFrameReuse(b);
+  assert.equal(readyFrame(layer,0)?.values[0],1);
+  assert.equal(readyFrame(b.layers.wind,0),undefined);
+  assert.equal(stores.get('paloma-forecast-warm-v1')?.size??0,0);
 });

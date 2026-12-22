@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { observation } from './observation-cache';
   import type { ChartSession } from './chart-session.svelte';
   import type { Point } from './traffic';
   import { weatherTime } from './weather';
@@ -45,7 +46,7 @@
         mode === 'Radar'
           ? 'https://api.rainviewer.com/public/weather-maps.json'
             : 'weather/ndbc.txt';
-      const r = await fetch(endpoint, {
+      const r = observation(new URL(endpoint, document.baseURI).href, 'stations') ?? await fetch(endpoint, {
         signal,
         cache: 'no-store',
         referrerPolicy: 'no-referrer',

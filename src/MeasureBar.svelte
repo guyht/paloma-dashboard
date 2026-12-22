@@ -115,7 +115,7 @@
     z-index: 2;
     top: 8px;
     left: 8px;
-    background: #10242b;
+    background: var(--ink);
     color: white;
     border-radius: 10px;
     padding: 5px;
@@ -146,7 +146,7 @@
     min-width: 44px;
     padding: 0 6px;
     min-height: 44px;
-    background: #243e46;
+    background: #264762;
     color: white;
     border: 1px solid #54717a;
     border-radius: 6px;
@@ -175,5 +175,10 @@
     .summary {
       font-size: 12px;
     }
+  }
+  @media(max-height:500px){
+    .measure-result{display:flex;width:calc(100% - 70px);gap:8px;overflow:auto;max-height:19dvh;align-items:center}
+    .summary{flex:auto;gap:10px;white-space:nowrap;padding:2px}
+    .actions{flex:none}
   }
 </style>

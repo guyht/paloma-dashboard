@@ -111,6 +111,8 @@
 
   $effect(() => {
     if (offset > endHour) selectHour(endHour);
+    // Native step=1 rounds the thumb but leaves the application cursor alone.
+    else if (!continuous && !Number.isInteger(offset)) selectHour(Math.round(offset));
   });
 
   $effect(() => {
@@ -148,7 +150,7 @@
 </script>
 
 <section bind:this={bar} class="time-axis" aria-label="Weather and history timeline">
-  <button type="button" class="play" aria-label={playing ? 'Pause' : 'Play'} onclick={() => (playing = !playing)}>
+  <button type="button" class="play" disabled={endHour===0 && offset===0} aria-label={playing ? 'Pause' : 'Play'} onclick={() => (playing = !playing)}>
     {#if playing}<Pause size={18} fill="currentColor"/>{:else}<Play size={18} fill="currentColor"/>{/if}
   </button>
   <div class="rail">
@@ -185,7 +187,7 @@
       <RotateCcw size={16}/>Now
     </button>
   {:else}
-    <span class="horizon" title="Forecast horizon">+{endHour}h</span>
+    <span class="horizon" title={endHour ? 'Forecast horizon' : 'Recorded history'}>{endHour ? '+'+endHour+'h' : 'Past'}</span>
   {/if}
   <Popover.Root bind:open={tools}>
     <Popover.Trigger aria-label="Timeline options" title="Timeline options"
@@ -208,11 +210,11 @@
           </label>
           <div role="group" aria-label="Jump to time"
             class="grid grid-cols-4 gap-1.5 [&_button]:min-h-11 [&_button]:rounded-xl [&_button]:border-0 [&_button]:bg-(--tile) [&_button]:text-inherit [&_button]:text-sm! [&_button]:font-semibold! [&_button]:px-1 [&_button:disabled]:opacity-45">
-            {#each [-6, 6, 24] as jump}
+            {#each endHour ? [-6, 6, 24] : [-24,-6,-1,1] as jump}
               <button type="button" disabled={jump < 0 ? offset === -24 : offset === endHour}
                 onclick={() => selectHour(offset + jump)}>{jump > 0 ? '+' : '−'}{Math.abs(jump)} h</button>
             {/each}
-            <button type="button" disabled={offset === 48 || endHour < 48} onclick={() => selectHour(48)} title="Jump to 48 hours from now">48 h</button>
+            {#if endHour>=48}<button type="button" disabled={offset === 48 || endHour < 48} onclick={() => selectHour(48)} title="Jump to 48 hours from now">48 h</button>{/if}
           </div>
         </div>
     </WorkspaceMenu>

@@ -53,4 +53,5 @@
         </div>
       </div>
     </div>
+    <small>{catalogueStatus}</small>
 </WorkspaceMenu>

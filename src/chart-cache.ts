@@ -27,7 +27,7 @@ export function chartCeiling(chart: RasterChart) {
 
 // MapLibre supplies the actual raster coverage (256px tiles, rounded zoom,
 // bearing and world copies). Rank children and edge neighbours separately.
-export function nearby(chart: RasterChart, visible: Tile[], center: { lng: number; lat: number }, detailLimit = 8) {
+export function nearby(chart: RasterChart, visible: Tile[], center: { lng: number; lat: number }, detailLimit = 8, ahead?: { x: number; y: number }) {
   const min = chart.minzoom ?? 0,
     max = chartCeiling(chart);
   const bounds = chart.bounds ?? [-180, -90, 180, 90];
@@ -45,7 +45,7 @@ export function nearby(chart: RasterChart, visible: Tile[], center: { lng: numbe
     bottom = mercatorY(south);
   const seen = new Set(visible.map(xyz));
   const detail: Tile[] = [],
-    pan: Tile[] = [];
+    pan: Tile[] = [], parents: Tile[] = [];
   function add(list: Tile[], z: number, x: number, y: number) {
     const n = 2 ** z;
     const tile = { z, x: (x + n) % n, y };
@@ -61,6 +61,7 @@ export function nearby(chart: RasterChart, visible: Tile[], center: { lng: numbe
     list.push(tile);
   }
   for (const { x, y, z } of visible) {
+    if (ahead) add(parents, z - 1, Math.floor(x / 2), Math.floor(y / 2));
     for (const dx of [0, 1]) for (const dy of [0, 1]) add(detail, z + 1, 2 * x + dx, 2 * y + dy);
     for (const d of [-1, 1]) {
       add(pan, z, x + d, y);
@@ -71,30 +72,50 @@ export function nearby(chart: RasterChart, visible: Tile[], center: { lng: numbe
     cy = mercatorY(center.lat);
   function distance({ x, y, z }: Tile) {
     const dx = (x + 0.5) / 2 ** z - cx;
-    return Math.hypot(dx - Math.round(dx), (y + 0.5) / 2 ** z - cy);
+    const horizontal = dx - Math.round(dx), vertical = (y + 0.5) / 2 ** z - cy;
+    const bias = ahead ? (horizontal * ahead.x + vertical * ahead.y) * 0.7 : 0;
+    return Math.hypot(horizontal, vertical) - bias;
   }
   const closest = (a: Tile, b: Tile) => distance(a) - distance(b);
-  return [...detail.sort(closest).slice(0, detailLimit), ...pan.sort(closest).slice(0, 4)];
+  detail.sort(closest);
+  pan.sort(closest);
+  if (!ahead) return [...detail.slice(0, detailLimit), ...pan.slice(0, 4)];
+  return [...pan.slice(0, 4), ...detail.slice(0, 8), ...parents.sort(closest).slice(0, 6),
+    ...pan.slice(4, 20), ...detail.slice(8, detailLimit)];
 }
 
 const cacheName = 'paloma-chart-v1';
 const hour = 60 * 60 * 1000;
 const byteLimit = 512 * 1024;
-const tileLimit = 128;
-
-// Cache.keys() is insertion ordered. Share one sweep across a burst of writes;
-// no storage writes sit on the visible tile's path to the renderer.
-let writing = 0;
+const tileLimit = 2048;
+const batchSize = 64;
+// Reserve room in batches. Enumerating every key per tile makes panning
+// progressively more expensive as the persistent store grows.
+const budgets = new WeakMap<CacheStorage, number>();
+const sweeps = new WeakMap<CacheStorage, Promise<void>>();
+function trim(cache: Cache, pressure = false) {
+  const pending = sweeps.get(caches);
+  if (pending) return pending;
+  const sweep = (async () => {
+    const keys = await cache.keys();
+    const remove = Math.max(pressure ? Math.ceil(keys.length / 4) : 0, keys.length - tileLimit + batchSize);
+    for (let i = 0; i < remove; i += 16) {
+      await Promise.all(keys.slice(i, Math.min(remove, i + 16)).map(key => cache.delete(key)));
+    }
+  })().finally(() => sweeps.delete(caches));
+  sweeps.set(caches, sweep);
+  return sweep;
+}
 async function save(cache: Cache, key: string, response: Response) {
-  writing++;
+  const budget = budgets.get(caches) ?? 0;
+  budgets.set(caches, budget ? budget - 1 : batchSize - 1);
+  if (!budget) await trim(cache);
+  else if (sweeps.has(caches)) await sweeps.get(caches);
   try {
     await cache.put(key, response);
-  } finally {
-    if (--writing === 0) {
-      const keys = await cache.keys();
-      const old = keys.slice(0, Math.max(0, keys.length - tileLimit));
-      await Promise.all(old.map((request) => cache.delete(request)));
-    }
+  } catch (error) {
+    if (error instanceof Error && error.name === 'QuotaExceededError') await trim(cache, true);
+    throw error;
   }
 }
 
@@ -148,6 +169,47 @@ async function lookup(key: string) {
   return { cache, hit: await cache?.match(key) };
 }
 
+// A bitmap may be transferred to a worker. Share only the encoded bytes,
+// then decode one bitmap per consumer and cancel when the last pane leaves.
+async function download(url:string,signal:AbortSignal,warm:boolean) {
+  const response = await fetch(url, {
+    signal,
+    mode: 'same-origin',
+    redirect: 'error',
+    cache: 'no-store',
+    priority: warm ? 'low' : 'auto',
+  });
+  if (response.status !== 200 && response.status !== 204)
+    throw Object.assign(Error('Chart tile unavailable'), { status: response.status });
+  const permitted = mayStore(response.headers);
+  const until = expiresAt(response.headers, Date.now(), permitted ? hour : 0);
+  const blob = await response.blob();
+  return {status:response.status, permitted, until, blob};
+}
+const downloads = new Map<string,{controller:AbortController, readers:number, job:ReturnType<typeof download>}>();
+function sharedDownload(url:string,key:string,signal:AbortSignal,warm:boolean) {
+  let entry = downloads.get(key);
+  if (!entry) {
+    const controller = new AbortController();
+    entry = {controller,readers:0,job:download(url,controller.signal,warm)};
+    downloads.set(key,entry);
+  }
+  const flight = entry;
+  flight.readers++;
+  return new Promise<Awaited<typeof flight.job>>((resolve,reject)=>{
+    function abort() {reject(signal.reason); release();}
+    function release() {
+      signal.removeEventListener('abort',abort);
+      if (--flight.readers === 0) {
+        downloads.delete(key);
+        if (signal.aborted) flight.controller.abort();
+      }
+    }
+    signal.addEventListener('abort',abort,{once:true});
+    flight.job.then(resolve,reject).then(()=>{if (!signal.aborted) release();});
+  });
+}
+
 export async function loadTile(chart: RasterChart, tile: Tile, signal: AbortSignal, warm = false, onLateStore?: () => void) {
   signal.throwIfAborted();
   if (!cacheableChart(chart)) throw Error('Not a local chart');
@@ -187,26 +249,15 @@ export async function loadTile(chart: RasterChart, tile: Tile, signal: AbortSign
     pending.then(result => result?.cache),
     new Promise<undefined>(resolve => { timer = setTimeout(() => resolve(undefined), 2500); }),
   ]).finally(() => clearTimeout(timer));
-  const response = await fetch(url, {
-    signal,
-    mode: 'same-origin',
-    redirect: 'error',
-    cache: 'no-store',
-    priority: warm ? 'low' : 'auto',
-  });
-  if (response.status !== 200 && response.status !== 204)
-    throw Object.assign(Error('Chart tile unavailable'), { status: response.status });
-  const permitted = mayStore(response.headers);
-  const until = expiresAt(response.headers, Date.now(), permitted ? hour : 0);
-  const blob = await response.blob();
+  const {status, permitted, until, blob} = await sharedDownload(url,key,signal,warm);
   signal.throwIfAborted();
-  const data = response.status === 204 ? new ArrayBuffer(0) : await decode(blob, signal);
+  const data = status === 204 ? new ArrayBuffer(0) : await decode(blob, signal);
   const fresh = until > Date.now();
   // MapLibre keeps the prior timer if expires is omitted on reload. An epoch
   // Date clears it without feeding the expired-tile retry loop. Fetch again
   // on the next protocol request, never grant stale bytes a fresh hour.
   const expires = new Date(fresh ? until : 0);
-  if (response.status === 204 || !fresh || blob.size > byteLimit || !permitted)
+  if (status === 204 || !fresh || blob.size > byteLimit || !permitted)
     return { data, expires, reusable: false };
   const saved = new Response(blob, { headers: { 'x-chart-until': String(until) } });
   if (!cache) {
@@ -239,12 +290,14 @@ export function installChartCache(
   register: typeof addProtocol,
   unregister: typeof removeProtocol,
   primary: boolean,
+  course?: () => number | undefined,
 ) {
   if (!cacheableChart(chart) || typeof createImageBitmap !== 'function') return;
   const protocol = `paloma-chart-${++nextProtocol}`;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let batch: AbortController | undefined;
   let anchor: ReturnType<HelmMap['getCenter']> | undefined;
+  let lastCenter: { lng: number; lat: number } | undefined;
   let reusable = false;
   let stopped = false;
   const connection = (
@@ -286,13 +339,21 @@ export function installChartCache(
       maxzoom: chart.maxzoom,
     });
     anchor = map.getCenter();
+    const dx = lastCenter ? (anchor.lng - lastCenter.lng) / 360 : 0;
+    const x = dx - Math.round(dx), y = lastCenter ? mercatorY(anchor.lat) - mercatorY(lastCenter.lat) : 0;
+    const length = Math.hypot(x, y);
+    const bearing = course?.();
+    const ahead = length * 512 * 2 ** map.getZoom() > 30 ? { x: x / length, y: y / length }
+      : bearing !== undefined ? { x: Math.sin(bearing), y: -Math.cos(bearing) } : { x: 0, y: 0 };
+    lastCenter = anchor;
     const plan = nearby(
       chart,
       coverage.map((t) => t.canonical),
       anchor,
       // A portrait screen typically straddles three by four XYZ tiles.
       // Cover its corners too, without chasing every off-screen child.
-      Math.min(16, Math.max(8, coverage.length + 4)),
+      Math.min(48, Math.max(16, coverage.length * 3)),
+      ahead,
     );
     const work = new AbortController();
     batch = work;
@@ -310,7 +371,7 @@ export function installChartCache(
   }
   function schedule() {
     if (primary && reusable && !paused() && !timer && !batch)
-      timer = setTimeout(() => void warm().catch(() => {}), 400);
+      timer = setTimeout(() => void warm().catch(() => {}), 240);
   }
   register(protocol, async ({ url }, controller) => {
     const match = /^tiles\/([0-9]+)\/([0-9]+)\/([0-9]+)$/.exec(url.split('://')[1]);

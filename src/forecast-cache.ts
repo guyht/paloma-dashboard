@@ -1,3 +1,4 @@
+import { observation } from './observation-cache';
 import type { Field, Grid, Layer } from './weather';
 
 interface FrameInfo {
@@ -52,7 +53,8 @@ export async function forecastResponse(
 ) {
   let response: Response | undefined;
   try {
-    response = await forecastNetwork(url, signal, speculative);
+    if (frame?.layer.origin?.field === 'radar') response = observation(url, frame.layer.frames[frame.index].valid);
+    response ??= await forecastNetwork(url, signal, speculative);
   } catch (error) {
     if (signal.aborted || speculative) throw error;
   }
@@ -61,7 +63,7 @@ export async function forecastResponse(
       const cache = await globalThis.caches?.open(storeName);
       return cache?.match(frame ? archiveKey(frame.layer, frame.index) : url);
     });
-    if (previous && (!frame || matchesLayer(previous, frame.layer)))
+    if (previous && (!frame || matchesLayer(previous, frame.layer, frame.index)))
       return { response: previous, cached: true };
   }
   if (!response?.ok) throw Error('Forecast request failed');
@@ -69,12 +71,15 @@ export async function forecastResponse(
 }
 
 // Older archive keys did not include geometry. A matching count is insufficient.
-function matchesLayer(response: Response, layer: Layer) {
+function matchesLayer(response: Response, layer: Layer, index: number) {
   const header = response.headers.get(infoHeader);
-  if (!header) return !layer.run;
+  if (!header) return false;
   const info: FrameInfo = JSON.parse(decodeURIComponent(header));
-  return info.manifest === layer.origin?.manifest && info.source === layer.origin.source &&
-    (!info.modified || !layer.origin.modified || info.modified === layer.origin.modified) &&
+  if (!layer.origin || info.valid !== layer.frames[index].valid) return false;
+  if (layer.origin.field !== 'radar' && (!info.run || info.run !== layer.run ||
+      !Number.isFinite(Date.parse(info.run)))) return false;
+  return info.manifest === layer.origin.manifest && info.source === layer.origin.source &&
+    info.modified === layer.origin.modified &&
     info.field === layer.origin.field && info.geometry.width === layer.width &&
     info.geometry.height === layer.height && info.geometry.bounds.every((b, i) => b === layer.bounds[i]);
 }
@@ -83,6 +88,8 @@ function matchesLayer(response: Response, layer: Layer) {
 // A warm grid may outlive its archive entry. Deduplicate only while resident.
 const visited = new Map<string, WeakRef<Grid>>();
 export function visitGrid(layer: Layer, index: number, grid: Grid, info?: FrameInfo) {
+  // Runless forecasts have no verified identity outside their manifest.
+  if (!info) return;
   const key = archiveKey(layer, index);
   if (visited.get(key)?.deref() === grid) return;
   visited.set(key, new WeakRef(grid));
@@ -144,17 +151,23 @@ export async function archivedFrame(
     return { info: match.info, grid: (await match.response.json()) as Grid };
 }
 
-// Only immutable, run-identified files below this mount's weather directory.
+// A missing run ID limits reuse to this exact layer in this document.
+const publications = new WeakMap<Layer,number>();
+let publicationId = 0;
 // Do not follow manifest links to other services (or warm observations).
 export function warmKey(layer: Layer, index: number) {
   const { origin, run, width, height, bounds } = layer;
   const frame = layer.frames[index];
   if (!origin || origin.field === 'radar' || layer.retrieved || !frame || frame.grid ||
-      typeof run !== 'string' || !Number.isFinite(Date.parse(run)) || width * height > 4096) return;
+      width * height > 4096) return;
   const manifest = new URL('weather/manifest.json', document.baseURI);
   if (origin.manifest !== manifest.href || manifest.origin !== location.origin) return;
   const prefix = new URL(origin.field + '/', manifest).href;
   if (!frame.url.startsWith(prefix) || !/^[\w-]+\.json$/.test(frame.url.slice(prefix.length))) return;
+  if (typeof run !== 'string' || !Number.isFinite(Date.parse(run))) {
+    if (!publications.has(layer)) publications.set(layer,++publicationId);
+    return 'memory:' + publications.get(layer) + ':' + index;
+  }
   const key = new URL(frame.url);
   key.searchParams.set('_model', JSON.stringify([origin.source, origin.field, run, frame.valid, width, height, bounds, origin.modified]));
   return key.href;
@@ -188,6 +201,7 @@ async function storageBudget<T>(work: (expired: () => boolean) => Promise<T>): P
 }
 
 export async function storedGrid(key: string): Promise<Grid | undefined> {
+  if (key.startsWith('memory:')) return;
   // Match directly in the named store: avoid an extra trip through the
   // main thread during startup. Bound the body read independently of lookup.
   const hit = await storageBudget(async () => {
@@ -201,7 +215,7 @@ export async function storedGrid(key: string): Promise<Grid | undefined> {
 export async function rememberGrid(key: string, grid: Grid) {
   primed.set(key, grid);
   if (primed.size > warmLimit) primed.delete(primed.keys().next().value!);
-  if (grid.cached) return;
+  if (grid.cached || key.startsWith('memory:')) return;
   return storageBudget(async expired => {
     const cache = await globalThis.caches?.open(warmStore);
     if (!cache || expired()) return;

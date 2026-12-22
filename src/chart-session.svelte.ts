@@ -103,30 +103,13 @@ export class ChartSession {
       }
     };
     chart.on('move', sync);
-    // Keep the coordinate origin shared by MapLibre and HTML annotations.
-    // Only the raster / field extends under the floating panels. MapLibre's
-    // camera padding keeps the target in the unobstructed part of the chart.
-    const host = chart.getContainer();
-    const area = host.parentElement!;
-    const frame = area.closest('main')!;
+    // Each mode now lays out its own unobstructed chart. Keep all map
+    // controls, hit testing and tile coverage inside that same rectangle.
+    const area = chart.getContainer().parentElement!;
     const resize = new ResizeObserver(() => {
-      const rect = area.getBoundingClientRect();
-      if (!rect.width || !rect.height) return;
-      const split = !!area.closest('.map-deck.comparison');
-      const bounds = frame.getBoundingClientRect();
-      const right = split ? 0 : Math.max(0, Math.round(bounds.right - rect.right));
-      const bottom = split ? 0 : Math.max(0, Math.round(bounds.bottom - rect.bottom));
-      host.style.right = `-${right}px`;
-      host.style.bottom = `-${bottom}px`;
-      host.style.setProperty('--rail-space', `${right}px`);
-      host.style.setProperty('--dock-space', `${bottom}px`);
-      chart.resize();
-      const previous = chart.getPadding();
-      if (previous.right !== right || previous.bottom !== bottom) chart.setPadding({right, bottom});
+      if (area.clientWidth && area.clientHeight) chart.resize();
     });
     resize.observe(area);
-    resize.observe(frame);
-    resize.observe(frame.firstElementChild!);
     return () => {
       resize.disconnect();
       chart.off('move', sync);

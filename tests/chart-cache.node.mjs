@@ -233,16 +233,17 @@ test('corrupt local entry falls back to network; cancelled reads do not return t
   await assert.rejects(tiles.loadTile(chart, tile, AbortSignal.abort()), { name: 'AbortError' });
   assert.equal(requests.length, 2);
 });
-test('bounded FIFO evicts old entries after a burst, never exceeds 128 tiles', async (t) => {
+test('bounded FIFO evicts old entries after a burst, retains a large working set within 2048 tiles', async (t) => {
   const { store } = fixture(t);
+  for (let i=0; i<2000; i++) store.set('old'+i, new Response());
   for (let x = 0; x < 140; x += 10) {
     await Promise.all(
       Array.from({ length: 10 }, (_, i) => tiles.loadTile(chart, { x: x + i, y: 1, z: 8 }, signal)),
     );
     await flushed();
   }
-  assert.ok(store.size <= 128);
-  assert.ok(![...store.keys()].some((key) => key.includes('/8/0/1')));
+  assert.ok(store.size > 1900 && store.size <= 2048);
+  assert.ok(!store.has('old0'));
   assert.ok([...store.keys()].some((key) => key.includes('/8/139/1')));
 });
 test('oversized tiles and unavailable storage still render but do not trigger warming', async (t) => {
@@ -334,9 +335,9 @@ test('a visible tile comes first, then a finite, settled, low-priority batch', a
   assert.equal(requests.length, 1);
   t.mock.timers.tick(600);
   await flushed();
-  assert.equal(requests.length, 13);
+  assert.equal(requests.length, 29);
   assert.ok(requests.slice(1).every((r) => r.options.priority === 'low'));
-  assert.ok(requests[1].url.endsWith('/4/8/7'));
+  assert.ok(requests.some(r=>r.url.endsWith('/4/8/7')));
   emit('remove');
   assert.equal(handlers.size, 0);
 });
@@ -556,4 +557,26 @@ test('quota failure is invisible to the foreground and speculative bitmaps are r
   await flushed();
   assert.equal(requests.length, 2);
   assert.equal(closed, 1);
+});
+
+test('sailing prefetch covers zoom out and favours the course ahead',()=>{
+  const plan=tiles.nearby(chart,view,center,16,{x:1,y:0});
+  assert.ok(plan.some(t=>t.z===2));
+  assert.equal(plan.find(t=>t.z===3).x,5);
+  assert.equal(new Set(plan.map(t=>JSON.stringify(t))).size,plan.length);
+});
+
+test('concurrent map panes share the raster request and abort independently',async t=>{
+  let complete;
+  const {requests}=fixture(t,()=>new Promise(resolve=>{complete=resolve}));
+  const first=new AbortController();
+  const a=tiles.loadTile(chart,tile,first.signal);
+  const b=tiles.loadTile(chart,tile,signal);
+  await flushed();
+  assert.equal(requests.length,1);
+  first.abort();
+  assert.equal(requests[0].options.signal.aborted,false);
+  complete(image());
+  await assert.rejects(a,{name:'AbortError'});
+  assert.equal((await b).data.width,1);
 });

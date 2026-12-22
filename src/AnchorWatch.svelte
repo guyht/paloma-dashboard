@@ -203,7 +203,7 @@
   aria-label="Anchor watch"
 >
   <div class="watch-title" role={blindReason || danger ? 'alert' : undefined}>
-    <Anchor size={watch ? 20 : 16} /><strong>{status}</strong>
+    <Anchor size={watch ? 20 : 16} /><strong aria-label={status}>{status==='Anchor watch off' ? 'Watch off' : status==='Watch status unavailable' ? 'Watch unknown' : status}</strong>
   </div>
   {#if watch}
     <div>

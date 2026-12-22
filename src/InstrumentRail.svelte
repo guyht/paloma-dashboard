@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { Navigation, Gauge } from '@lucide/svelte';
   import {
     apparentAnglePath,
     depthPath,
@@ -71,15 +70,9 @@
   const yieldToday = $derived(solarYield(solar, now));
   const production = $derived(yieldToday ?? today.production);
   const windSpeed = 'environment.wind.speedTrue';
-  const trueDirection = $derived(
-    fresh(windDirectionPath)
-      ? formatReading(samples[windDirectionPath]?.value, '°T')
-      : '—',
-  );
   const trueSpeed = $derived(
     fresh(windSpeed) ? formatReading(samples[windSpeed]?.value, 'kn') : '—',
   );
-  let sensorsOpen = $state(false);
   const destination = $derived(course?.next);
   const nextLeg = $derived(
     position && destination ? leg(position, destination) : undefined,
@@ -137,8 +130,7 @@
   });
 </script>
 
-<aside aria-label="Instruments" class={['deck:min-w-0 deck:max-h-[42dvh]',destination && 'deck:grid! deck:grid-cols-[minmax(0,1fr)_auto]! deck:items-start']}>
-  <div class="rail-title"><h1>Instruments</h1></div>
+<aside aria-label="Instruments">
   {#if destination}
     <section class="next-waypoint deck:py-1! deck:gap-y-0! deck:gap-x-2!" aria-label="Next waypoint">
       <h2>{course?.nextName || 'Next waypoint'}</h2>
@@ -166,16 +158,7 @@
       {/if}
     </section>
   {/if}
-  <div class={['instrument-pages deck:justify-between!', destination && 'deck:[&_button]:w-11 deck:[&_button]:px-1! deck:[&_svg]:inline! deck:[&_span]:sr-only']} role="group" aria-label="Instrument readings">
-    <button aria-pressed={!sensorsOpen} onclick={() => (sensorsOpen = false)}>
-      <Navigation class="hidden" size={20}/><span>Navigation</span>
-    </button>
-    <button aria-pressed={sensorsOpen} onclick={() => (sensorsOpen = true)}>
-      <Gauge class="hidden" size={20}/><span>Sensors</span>
-    </button>
-    <span class="self-center ms-auto pe-2 text-[12px] text-[#a7c4c0]" aria-hidden="true">Swipe for more →</span>
-  </div>
-  <div role="group" aria-label="Instrument values" class="readings select-none deck:col-span-full deck:[&_.reading]:mt-0.5! deck:[&_summary]:py-0.5! deck:[&_.instrument-trend]:h-3! deck:grid-flow-col! deck:grid-cols-none! deck:auto-cols-[max(calc((100%-3px)/4),78px)]! deck:overflow-x-auto deck:snap-x deck:snap-proximity deck:[&_article]:snap-start deck:[&_article]:px-1.5! deck:[&_article]:py-1! deck:[&_article]:min-w-0 deck:[&_article]:wrap-anywhere deck:[&_.mobile-rose]:max-w-[76px]!" class:sensors-open={sensorsOpen}>
+  <div role="group" aria-label="Instrument values" class="readings">
     {#each visibleInstrumentGroups(samples, false) as group}
       <section class="instrument-group rounded-xl!" class:wind={group.title === 'Wind'}>
         <h2>{group.title}</h2>
@@ -203,21 +186,7 @@
                   : fresh(path)
                     ? 'Unavailable'
                     : 'Stale'}
-            <article
-              class={['navigation.speedOverGround','navigation.courseOverGroundTrue',depthPath,windSpeed].includes(path) ? 'deck:-order-1' : ''}
-              class:direction={path === windDirectionPath}
-              data-path={path}
-              class:secondary-reading={group.title === 'Climate' ||
-                path === windDirectionPath ||
-                path === apparentAnglePath ||
-                path === houseChargePath ||
-                path === 'navigation.headingTrue'}
-            >
-              {#if path === windSpeed && trueDirection !== '—'}
-                <div class="mobile-rose">
-                  <WindRose direction={trueDirection} speed={trueSpeed} />
-                </div>
-              {/if}
+            <article data-path={path}>
               <h3>{name}</h3>
               <div class="reading">
                 <b>{reading}</b><small>
@@ -314,120 +283,22 @@
     overflow-wrap: anywhere;
     font-size: 0.75rem;
   }
-  .mobile-rose {
-    display: none;
+  aside {padding: 8px}
+  .instrument-group h2 {display:none}
+  .group-values {margin:0;container-type:inline-size}
+  .group-values article:only-child {grid-column:1/-1}
+  .group-values:has(article:nth-child(3):last-child) {grid-template-columns:repeat(3,minmax(0,1fr))!important}
+  .wind .group-values:has(.rose) {position:relative;padding-left:34%;gap:12px 5px}
+  .rose {position:absolute;left:0;top:50%;transform:translateY(-50%);width:32%;max-width:160px;color:var(--text)}
+  .reading {display:flex;align-items:baseline;margin:4px 0 0;gap:2px;white-space:nowrap}
+  .reading small {font-size:12px}
+  .source,.depth-minimum {font:500 11px/1.35 var(--font-ui);color:var(--muted)}
+  h3 {line-height:1.2}
+  @container (max-width:300px) {
+    h3 {font-size:12px!important}
+    .reading b {font-size:21px!important}
   }
-  .rose {
-    width: min(100%, 105px);
-  }
-  @media (min-width: 851px), (orientation: landscape) {
-    aside {
-      padding: 8px;
-    }
-    .rail-title,
-    .instrument-group h2 {
-      display: none;
-    }
-    .instrument-group {
-      padding: 10px;
-    }
-    .group-values {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      margin: 0;
-      gap: 6px;
-    }
-    .group-values:has(article:nth-child(2):last-child) {
-      grid-template-columns: 1fr 1fr;
-    }
-    .instrument-group:has(.solar) .group-values {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .wind .group-values {
-      position: relative;
-    }
-    article {
-      min-width: 0;
-    }
-    .group-values article:only-child {
-      grid-column: 1/-1;
-    }
-    .wind .group-values {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      padding-left: 41%;
-      gap: 10px 4px;
-    }
-    .wind .group-values:not(:has(.rose)) {
-      padding-left: 0;
-      grid-template-columns: repeat(2,minmax(0,1fr));
-      gap: 9px 12px;
-    }
-    .wind .group-values:not(:has(.rose)) h3 {min-height:0}
-    .rose {
-      position: absolute;
-      left: 1%;
-      top: 50%;
-      transform: translateY(-50%);
-      width: 39%;
-      max-width: 148px;
-    }
-    .reading {
-      margin: 4px 0 2px;
-      gap: 2px;
-    }
-    .reading b {
-      font-size: clamp(16px, 1.6vw, 24px);
-      letter-spacing: -0.06em;
-    }
-    .reading small {
-      font-size: 11px;
-    }
-    h3 {
-      font-size: 11px;
-      line-height: 1.15;
-      min-height: 2.3em;
-    }
-    .source,
-    .depth-minimum {
-      font-size: 10px;
-    }
-    .reading-source:not([open]) summary {
-      overflow: hidden;
-      white-space: nowrap;
-      text-overflow: ellipsis;
-    }
-    .readings {
-      gap: 6px;
-    }
-  }
-  @media (max-width: 850px) and (orientation: portrait) {
-    .mobile-rose {
-      display: block;
-      width: min(100%, 86px);
-      margin: auto;
-      color: #c3f9ef;
-    }
-    article:has(.mobile-rose) :is(.reading, .source, h3, .reading-source) {
-      display: none;
-    }
-    .rose {
-      color: #c3f9ef;
-    }
-    .sensors-open .direction {
-      grid-column: span 2;
-    }
-    .sensors-open .direction:has(.rose) {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      align-items: center;
-    }
-    .direction:has(.rose) h3,
-    .direction:has(.rose) .source {
-      display: none;
-    }
-    .direction:has(.rose) .reading {
-      margin: 0;
-      justify-content: center;
-    }
+  @container (max-width:215px) {
+    h3 {min-height:2.4em}
   }
 </style>

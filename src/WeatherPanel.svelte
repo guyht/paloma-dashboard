@@ -2,7 +2,8 @@
   import { windAt, windBracket, type WeatherFrame as DisplayFrame } from './wind-interpolation';
   import { cursorUTC } from './timelineScrub';
   import { Toggle } from 'bits-ui';
-  import { ArrowLeft, ListFilter, RotateCw, ClockArrowUp, X } from '@lucide/svelte';
+  import { recentFrame } from './observations';
+  import { ListFilter, RotateCw, ClockArrowUp, X } from '@lucide/svelte';
   import LayerMenu, { selectableFields } from './LayerMenu.svelte';
   import { densityCovers, densityTime, densityTimes } from './density';
   import { leg } from './routes.svelte';
@@ -26,6 +27,7 @@
     fields,
 
     loadManifest,
+    samePublication,
     loadFrame,
     readyFrame,
     enableFrameReuse,
@@ -63,8 +65,6 @@
     timelineReference,
     onhorizon,
     forecastOpen = $bindable(false),
-    onchart,
-    pages,
     report = $bindable(),
     onreport,
     onhour,
@@ -79,8 +79,6 @@
     instant?: number;
     timelineReference: number;
     forecastOpen?: boolean;
-    onchart: () => void;
-    pages: import('svelte').Snippet;
     report: string;
     onreport: () => void;
     onhour: (h:number)=>void;
@@ -122,6 +120,10 @@
     return source && !source.layers[preferred] ? (Object.keys(source.layers)[0] as Field) : preferred;
   }
   const field = $derived(availableField(manifest, display.field));
+  const scan = $derived(manifest?.satellite && recentFrame(manifest.satellite, now, manifest.satellite.maxAgeMs));
+  const satelliteImage = $derived(scan && manifest?.satellite && display.satellite && !report && instant === undefined
+    ? {layer:manifest.satellite, url:scan.url} : undefined);
+  export function satelliteFrame() { return satelliteImage; }
   export function lightningLayer() {
     return manifest?.lightning;
   }
@@ -352,7 +354,7 @@
       if (session.weatherFallback && next.retrieved && !next.layers[display.field]) {
         onchange({ field: availableField(next, display.field) });
       }
-      if (next !== manifest && (next.retrieved || manifest?.retrieved || JSON.stringify(manifest) !== JSON.stringify(next))) manifest = next;
+      if (!samePublication(manifest, next)) manifest = next;
     } catch (err) {
       if (signal.aborted) return;
       if (!online && !manifest && !localSource) {
@@ -627,8 +629,6 @@
 {/snippet}
 
 <div bind:this={dock} class="stamp sticky top-0 z-[5] flex! flex-nowrap! bg-(--ink)! text-white! p-1 gap-1! mb-0! [&_button]:rounded-xl!">
-  {#if forecastOpen}<div class="grid size-11 [&_button]:size-11">{@render pages()}</div>{:else}
-  <button aria-label="Open Chart" title="Back to chart" class="grid place-items-center size-11 shrink-0 text-white bg-white/10 border-none" onclick={onchart}><ArrowLeft size={21}/></button>{/if}
   <LayerMenu label="Weather field" {field} options={available} choose={selectField} {report} {observe} lightning={density} {toggleLightning}/>
   <div role="status" class="@container mx-0.5 flex-1 min-w-0 text-xs font-semibold tabular-nums">
     {#if report}
@@ -699,13 +699,13 @@
   {#if !point && manifest}<p>Tap the chart to inspect a point.</p>{/if}
 {/if}
 <div class="deck:flex deck:flex-col deck:[&>*]:shrink-0 deck:[&>.reports]:-order-2 deck:[&_.outlook]:order-1">
-{#if manifest && layer && !report}
-  {#if field !== 'radar' && !beyond && point && manifest && cellAt(layer,point)!==null}
+{#if forecastOpen && manifest && layer && !report}
+  {#if forecastOpen && field !== 'radar' && !beyond && point && manifest && cellAt(layer,point)!==null}
     <MarineOutlook load={loadRecent} pinned={!!onresetpoint} {field} source={manifest} {point} {timelineReference} {onhour} {instant}/>
   {/if}
 {/if}
 {#if manifest && layer}
-    {#if !report && boat && manifest?.layers.wind && point && field!=='radar' && !session.measuring && (instant===undefined || instant>=timelineReference)}
+    {#if (forecastOpen || onresetpoint) && !report && boat && manifest?.layers.wind && point && field!=='radar' && !session.measuring && (instant===undefined || instant>=timelineReference)}
       {#key !!onresetpoint}
         <DepartureLens feed={manifest} {boat} pin={onresetpoint ? point : undefined} reference={timelineReference} {instant} {now} load={loadRecent} {onhour} onsamples={points=>session.weatherSamples=points}/>
       {/key}
@@ -713,7 +713,7 @@
 {/if}
 <WeatherReports tab={report} {session} {now} {point} {measuredWind} {climate}/>
 </div>
-{#if manifest && layer && !report}
+{#if forecastOpen && manifest && layer && !report}
   {#if layer.retrieved}
     {#if manifest?.partial}<small>Partial forecast · missing fields disabled</small>{/if}
   {/if}
@@ -732,7 +732,7 @@
 
 {/if}
 
-{#if manifest && layer && !report}
+{#if forecastOpen && manifest && layer && !report}
 
   {#if beyond}{#if field !== 'radar'}<p>
         Forecast window · {weatherTime(layer.frames[0].valid)} – {weatherTime(
@@ -792,6 +792,13 @@
   </section>
   {#if field !== 'radar' && !beyond && point}
     <PointForecast {layer} {index} {point} {stale} unit={fields[field]} load={loadFrame} />
+  {/if}
+  {#if manifest.satellite}
+    <label>
+      <input type="checkbox" checked={display.satellite} disabled={!scan || instant !== undefined}
+        onchange={e=>onchange({satellite:e.currentTarget.checked})}/> Satellite · {instant!==undefined ? 'Available at Now' : scan ? weatherTime(new Date(scan.valid).toISOString()) : 'No recent scan'}
+    </label>
+    {#if satelliteImage}<small>{satelliteImage.layer.attribution}</small>{/if}
   {/if}
   <label>
     Overlay opacity · {Math.round(display.fieldOpacity * 100)}%<input

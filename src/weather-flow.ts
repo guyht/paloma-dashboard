@@ -48,7 +48,7 @@ export function drawWeatherFlow(
     if (canvas.width !== w) canvas.width = w;
     if (canvas.height !== h) canvas.height = h;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    const spacing = Math.max(12, Math.sqrt((width * height) / 5200));
+    const spacing = Math.max(12, Math.sqrt((width * height) / 3800));
     columns = Math.max(1, Math.floor(width / spacing));
     rows = Math.max(1, Math.floor(height / spacing));
     particles = Array.from({ length: columns * rows }, (_, i) => seed(i, true));
@@ -145,9 +145,9 @@ export function drawWeatherFlow(
     }
     // Six strokes for the whole field. Thin, translucent tails build to a
     // sharply cased white head that reads over light charts and satellite.
-    stroke(tails, 1.6, 'rgba(3,24,39,.22)');
-    stroke(bodies, 2, 'rgba(3,24,39,.46)');
-    stroke(heads, 3, 'rgba(3,24,39,.84)');
+    stroke(tails, 1.6, 'rgba(3,24,39,.11)');
+    stroke(bodies, 2, 'rgba(3,24,39,.32)');
+    stroke(heads, 2.7, 'rgba(3,24,39,.61)');
     const ink = current ? '185,255,244' : '255,255,255';
     stroke(tails, 0.75, `rgba(${ink},.36)`);
     stroke(bodies, 1, `rgba(${ink},.74)`);

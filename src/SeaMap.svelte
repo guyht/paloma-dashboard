@@ -5,6 +5,7 @@
   import ContactCard from './ContactCard.svelte';
   import RoutePins from './RoutePins.svelte';
   import MeasureBar from './MeasureBar.svelte';
+  import ChartGrid from './ChartGrid.svelte';
   import ChartHandles from './ChartHandles.svelte';
   import ChartActions, { type ChartAction } from './ChartActions.svelte';
   import { installChartLayers } from './chart-layers';
@@ -55,7 +56,7 @@
   import { feature } from 'topojson-client';
   import type { ChartSession } from './chart-session.svelte';
   let {
-    session, secondary, comparison, onsplit, dock,
+    session, secondary, comparison, onsplit,
     mark,
     markRadius,
     tideSite,
@@ -78,7 +79,6 @@
 
     onroutepick,
     routeLayer,
-    routeSession,
     planning,
     reviewPoints,
     snapMarks,
@@ -113,7 +113,6 @@
     heading,
   }: {
     session: ChartSession;
-    dock?: import('svelte').Snippet;
     secondary: boolean;
     comparison: boolean;
     onsplit: (enabled:boolean)=>void;
@@ -134,7 +133,6 @@
 
     routeLayer: boolean;
     onroutepick:(id:string)=>void;
-    routeSession: boolean;
     planning: boolean;
     reviewPoints?: Point[];
     snapMarks: RouteSnapMark[];
@@ -254,7 +252,7 @@
   });
   const flagRoutes = $derived(routeLayer && session.showSaved && !session.measuring
     ? session.savedRoutes : []);
-  const saved = $derived(dock ? [] : flagRoutes);
+  const saved = $derived(flagRoutes);
   $effect(() => {
     if (!map || !coastReady) return;
     map.getSource<GeoJSONSource>('saved-routes')?.setData({
@@ -349,9 +347,8 @@
   });
   $effect(()=>{
     void trafficViewVersion;
-    if(!map || !weather || secondary)return;
-    // Layer sheets change camera padding, not the area the sailor asked for.
-    // Sample a full canvas around the camera rather than the offset raster.
+    if(!map || secondary)return;
+    // Sample the visible canvas around the chart center.
     // At pitch use MapLibre's horizon-clipped footprint instead.
     const chart = map;
     const canvas = chart.getCanvas();
@@ -488,18 +485,32 @@
   let catalogueStatus = $state('Loading local charts');
   let satelliteError = $state(false);
   let satelliteLoaded = $state(false);
-  $effect(()=>{
-    // The scalar field and UTC change immediately. During a fast drag, remove
-    // old vectors but don't reproject thousands of particles at each stop.
-    const chart = map, frame = overlay;
-    if (!chart || !coastReady || peeking || !frame || !(frame.vectors || frame.windFlow)) return;
-    let arrows: ReturnType<typeof drawWeatherArrows>, flow: ReturnType<typeof drawWeatherFlow>;
-    const timer = setTimeout(() => {
-      if (frame.vectors) arrows = drawWeatherArrows(chart, frame.vectors, !!frame.windFlow);
-      const wind = frame.windFlow;
-      if (wind) flow = drawWeatherFlow(chart, frame.field, wind.layer, wind.grid, wind.isLand);
-    }, 90);
-    return () => { clearTimeout(timer); arrows?.(); flow?.(); };
+  const motionField = $derived(overlay?.field);
+  const flowLayer = $derived(overlay?.windFlow?.layer);
+  const flowMask = $derived(overlay?.windFlow?.isLand);
+  const arrowLayer = $derived(overlay?.vectors?.layer);
+  const arrowMask = $derived(overlay?.vectors?.isLand);
+  let arrows: ReturnType<typeof drawWeatherArrows>;
+  let flow: ReturnType<typeof drawWeatherFlow>;
+
+  // Bind renderers to a map and model geometry, not to individual UTC ticks.
+  $effect(() => {
+    const field = motionField, layer = flowLayer, mask = flowMask;
+    if (!map || !coastReady || peeking || !field || !layer) return;
+    const grid = untrack(() => overlay!.windFlow!.grid);
+    flow = drawWeatherFlow(map, field, layer, grid, mask);
+    return () => { flow?.(); flow = undefined; };
+  });
+  $effect(() => {
+    const layer = arrowLayer, isLand = arrowMask;
+    if (!map || !coastReady || peeking || !layer) return;
+    const grid = untrack(() => overlay!.vectors!.grid);
+    arrows = drawWeatherArrows(map, { layer, grid, isLand }, !!flowLayer);
+    return () => { arrows?.(); arrows = undefined; };
+  });
+  $effect(() => {
+    if (overlay?.windFlow) flow?.update(overlay.windFlow.grid);
+    if (overlay?.vectors) arrows?.update(overlay.vectors.grid);
   });
   $effect(() => {
     const chart = map,
@@ -561,7 +572,7 @@
     if (map.getSource('local-chart')) map.removeSource('local-chart');
     rasterCache?.stop();
     rasterCache = chart
-      ? installChartCache(map, chart, addProtocol, removeProtocol, !secondary)
+      ? installChartCache(map, chart, addProtocol, removeProtocol, !secondary, () => session.following && fresh ? courseRadians : undefined)
       : undefined;
     selected = chart;
     error = '';
@@ -620,6 +631,21 @@
   }
   const markerPosition = $derived(position ?? lastFix?.position);
   const centerLabel = $derived(!fresh && markerPosition ? 'Center on last known position' : 'Center on vessel');
+  export function saveView() {
+    if (!map) return;
+    const chart = map;
+    const camera = { center: chart.getCenter(), zoom: chart.getZoom(), bearing: chart.getBearing(), pitch: chart.getPitch() };
+    const follow = session.following;
+    const inspected = session.inspection;
+    const base = selected, ready = catalogueReady;
+    return () => {
+      if (chart !== map) return;
+      if (ready && selected?.id !== base?.id && catalogueReady) selectChart(base);
+      session.following = follow;
+      chart.jumpTo({...camera, center: follow && position && fresh ? position : camera.center});
+      session.inspection = inspected;
+    };
+  }
   export function centerOnPoint(point: Point) {
     if (!map) return;
     session.following = false;
@@ -956,22 +982,6 @@
       error = 'Map renderer unavailable';
     }
   });
-  $effect(() => {
-    if (!map || !coastReady || !routeSession || secondary) return;
-    const chart = map;
-    const previous = {
-      center: chart.getCenter(),
-      zoom: chart.getZoom(),
-      bearing: chart.getBearing(),
-      pitch: chart.getPitch(),
-    };
-    const followedBoat = untrack(() => session.following);
-    return () => {
-      session.following = followedBoat;
-      chart.jumpTo(previous);
-    };
-  });
-
   export function locateTideStation() {
     if (!map || !tideSite) return;
     const target: Point = [tideSite.longitude, tideSite.latitude];
@@ -1210,15 +1220,24 @@
         if (map.getSource(id)) map.removeSource(id);
         continue;
       }
-      const source = map.getSource<import('maplibre-gl').ImageSource>(id);
-      if (source)
-        source.updateImage({ url: image.image, coordinates: image.corners });
-      else {
-        map.addSource(id, {
-          type: 'image',
-          url: image.image,
-          coordinates: image.corners,
-        });
+      let source = map.getSource<import('maplibre-gl').ImageSource | import('maplibre-gl').CanvasSource>(id);
+      if (source && ('getCanvas' in source ? source.getCanvas() !== image.image : typeof image.image !== 'string')) {
+        map.removeLayer(id);
+        map.removeSource(id);
+        source = undefined;
+      }
+      if (source) {
+        if ('getCanvas' in source) {
+          // Upload this paint once. An idle chart should never keep rendering.
+          source.play();
+          source.pause();
+        } else if (typeof image.image === 'string') {
+          source.updateImage({ url: image.image, coordinates: image.corners });
+        }
+      } else {
+        map.addSource(id, typeof image.image === 'string'
+          ? { type: 'image', url: image.image, coordinates: image.corners }
+          : { type: 'canvas', canvas: image.image, animate: false, coordinates: image.corners });
         map.addLayer(
           {
             id,
@@ -1233,11 +1252,8 @@
             : 'watch-fill',
         );
       }
-      map.setPaintProperty(
-        id,
-        'raster-opacity',
-        image.opacity,
-      );
+      if (map.getPaintProperty(id,'raster-opacity') !== image.opacity)
+        map.setPaintProperty(id,'raster-opacity',image.opacity);
     }
   });
   $effect(() => {
@@ -1552,7 +1568,6 @@
       void editor.selected;
       void session.routePreview;
     }
-    void dock;
     const controls = chart.getContainer().closest('.chart')?.querySelectorAll(
       '.chart-dock, .maplibregl-ctrl, .map-caption, .measure, .measure-result, .contact, .active-waypoint-flag, .handles .chosen, .handles .affected'
     );
@@ -1653,8 +1668,9 @@
 </script>
 
 <section
-  class={['chart [&_.active-waypoint-flag]:max-w-[min(17em,calc(100cqw-12px))]! [.night_&_:is(.center,.measure,.maplibregl-ctrl-group_button)]:bg-(--ink)! [.night_&_:is(.center,.measure,.maplibregl-ctrl-group_button)]:text-(--mint)! [.night_&_:is(.center,.measure,.maplibregl-ctrl-group_button)]:border-white/20! [.night_&_.maplibregl-ctrl-icon]:invert [.night_&_.measure[aria-pressed=true]]:ring-2 [.night_&_.measure[aria-pressed=true]]:ring-(--mint) [&_.map-caption]:rounded-2xl! [&_.map-caption]:shadow-(--lift)! [&_.map-caption]:border-0! [&_.chart-switch_button]:rounded-xl! [&_.chart-switch_button]:text-sm! [&_.chart-switch_button]:font-semibold [&_.map-caption]:bg-(--ink)! [&_.map-caption]:text-white! [&_.chart-switch_button[aria-pressed=true]]:bg-(--mint)! [&_.chart-switch_button[aria-pressed=true]]:text-(--ink)! [&_.peek-toggle]:bg-(--mint)! [&_.peek-toggle]:text-(--ink)! [&_.peek-toggle]:rounded-xl! [&_.weather-legend]:rounded-xl! [&_.center]:rounded-2xl! [&_.center]:shadow-(--lift)! [&_.measure]:rounded-2xl! [&_.measure]:shadow-(--lift)!', !dock && '[&_.maplibregl-ctrl-bottom-left]:bottom-(--dock-space)! [&_.maplibregl-ctrl-top-right]:right-(--rail-space)! deck:[&_.measure-result]:top-[66px]! deck:[&_.map-caption]:top-[max(66px,calc(60px+env(safe-area-inset-top)))]! deck:[&_.map-caption]:max-h-[calc(100%-70px)]! [.expanded_&_.maplibregl-ctrl-top-right]:top-[66px]! deck:[.expanded_&_.maplibregl-ctrl-top-right]:top-[env(safe-area-inset-top)]! [.expanded_&_.map-caption]:max-w-[calc(100%-var(--rail)-30px)]! deck:[.expanded_&_.map-caption]:max-w-[calc(100%-66px)]!', dock && '[&_.maplibregl-ctrl-bottom-right]:hidden! [&_.maplibregl-ctrl-bottom-left]:bottom-[calc(62px_+_max(10px,env(safe-area-inset-bottom)))]! [&_.maplibregl-ctrl-bottom-left]:left-[env(safe-area-inset-left)]! [&_.maplibregl-ctrl-top-right]:top-[env(safe-area-inset-top)]! [&_.maplibregl-ctrl-top-right]:right-[env(safe-area-inset-right)]! [&_.traffic-render-count]:bottom-[calc(98px_+_env(safe-area-inset-bottom))]! [&_.imagery-credit]:bottom-[calc(90px_+_env(safe-area-inset-bottom))]!']}
+  class="chart"
   data-ready={coastReady}
+  data-camera={trafficViewVersion >= 0 && map ? [map.getCenter().lng,map.getCenter().lat,map.getZoom(),map.getBearing()].join(',') : undefined}
   data-swing-sectors={showSwing ? swingHistory?.size : 0}
   data-satellite-loaded={satelliteLoaded}
   data-visible-strikes={visibleStrikes}
@@ -1669,7 +1685,7 @@
   data-saved-leg-visible={savedLegVisible}
   aria-label="Vessel position map"
 >
-  {#if !coastReady && !error && !dock}
+  {#if !coastReady && !error}
     <span class="absolute z-10 pointer-events-none left-1/2 -translate-x-1/2 top-1/4 bg-[#142f34] text-white px-3 py-1 text-xs rounded-md" role="status">Loading chart…</span>
   {/if}
   {#if chartTrafficVisible && chartTargets.length < targets.length}<div class="traffic-render-count tight:text-[10px]! tight:py-0.5! tight:max-w-[48%]! tight:bottom-[34px]!">
@@ -1688,8 +1704,14 @@
     </div>
   </div>
   <div class="canvas">
-    <div class="absolute! inset-0 [&_.maplibregl-ctrl-bottom-right]:right-(--rail-space)! [&_.maplibregl-ctrl-bottom-right]:bottom-(--dock-space)! [&_.maplibregl-ctrl-group]:rounded-2xl! [&_.maplibregl-ctrl-group]:overflow-hidden [&_.maplibregl-ctrl-group]:shadow-(--lift)!"
+    <div class="absolute! inset-0 [&_.maplibregl-ctrl-group]:rounded-2xl! [&_.maplibregl-ctrl-group]:overflow-hidden [&_.maplibregl-ctrl-group]:shadow-(--lift)!"
       bind:this={host}></div>
+    {#if map && coastReady && !weather && !overlay && !comparison && (!selected || selected.url.includes('/chart-tiles/colon/'))}
+      <ChartGrid {map}/>
+    {/if}
+    {#if sailChart && position && fresh && !session.measuring && !comparison && !inspectorOpen && selected?.url !== onlineImagery.url}
+      <output class="position" aria-label="Vessel position" aria-live="off">{formatPosition(position)}</output>
+    {/if}
   </div>
   {#if map && coastReady && reviewPoints?.length && session.routeProbe && !session.measuring && !chooser && !inspected}
     <RouteProbe {map} probe={session.routeProbe} />
@@ -1723,29 +1745,31 @@
   </div>
   <Popover.Root bind:open={chooser}>
   {#snippet children()}
-    {#snippet chartOptions(compact:boolean)}
+    {#snippet chartOptions()}
       <Popover.Trigger disabled={comparison}>
         {#snippet child({props})}
-          <button {...props} aria-label={compact?'Map options':undefined}
-            class={compact?'map-options absolute z-[3] bottom-[calc(104px+env(safe-area-inset-bottom))] left-[max(10px,env(safe-area-inset-left))] grid place-items-center size-11 rounded-2xl bg-(--ink) text-white border-0 shadow-(--lift)':'chart-source rounded-xl aria-expanded:bg-white/15'}>
+          <button {...props} class="chart-source">
             <Layers size={20} />
-            {#if !compact}<span class="source-description">
+            <span class="source-description">
               <b>{selected?.name ?? 'Position plot'}</b>
               <small>{selected?.url === onlineImagery.url ? 'Online · Esri and contributors' : selected ? 'Signal K · Local raster chart' : 'Natural Earth · General coastline'}</small>
             </span>
-            <span class="visually-hidden">Chart sources</span>{/if}
+            <span class="visually-hidden">Chart sources</span>
           </button>
         {/snippet}
       </Popover.Trigger>
     {/snippet}
-      <ChartSources {charts} {selected} {catalogueStatus} choose={selectChart}
+      <ChartSources charts={charts.some(c=>c.id===pair.satellite.id) ? charts : [...charts,pair.satellite]} {selected} {catalogueStatus} choose={selectChart}
         onCloseAutoFocus={event => {
           event.preventDefault();
           // The rail and compact dock swap triggers, but not the open menu.
           void tick().then(() => host?.closest('.chart')
-            ?.querySelector<HTMLButtonElement>(dock ? '.map-options' : '.chart-source')
+            ?.querySelector<HTMLButtonElement>('.chart-source')
             ?.focus({ preventScroll: true }));
         }}>
+        {#if oncontextaction && !comparison && !weather}
+          <button class="layer-split" disabled={!catalogueReady} onclick={()=>{chooser=false;onsplit(true)}}>Split chart</button>
+        {/if}
         {#if weather}
           <button class="flex w-full items-center min-h-11 border-0 bg-transparent text-inherit gap-2" onclick={()=>{chooser=false;session.resetMeasure(true)}}><Ruler size={18}/>Measure distance and bearing</button>
         {/if}
@@ -1757,7 +1781,7 @@
             <Radar size={17}/><input type="checkbox" checked={chartTrafficEnabled}
               onchange={event => setChartTraffic(event.currentTarget.checked)} /> AIS contacts on chart
           </label>
-          {#if routeLayer && !dock}
+          {#if routeLayer}
             <label><Route size={17}/><input type="checkbox" bind:checked={session.showSaved} /> Saved routes</label>
           {/if}
           <label><CircleDot size={17}/><input type="checkbox" bind:checked={rangeRingsEnabled} /> AIS range rings</label>
@@ -1790,22 +1814,11 @@
       </ChartSources>
   {#if session.measuring && !secondary}
     <MeasureBar {session} {fresh} {speed} />
-  {:else if dock}
-    {#if !inspectorOpen}{@render dock()}{@render chartOptions(true)}{/if}
-    {#if !selected || (!fresh && lastFix) || !chartTrafficEnabled || ringCenter || visibleObservations.length || showSwing}
-      <div class="absolute pointer-events-none top-[max(10px,env(safe-area-inset-top))] left-[max(10px,env(safe-area-inset-left))] max-w-[60%] rounded-lg px-2 py-1 text-[11px] bg-white/95 text-[#142f34]">
-        {#if !selected}{catalogueReady ? 'Position plot · General coastline only' : 'Loading chart…'}{/if}
-        {#if !chartTrafficEnabled}<div>AIS contacts hidden</div>{/if}
-        {#if !fresh && lastFix}<div>Last fix {Math.max(0, Math.floor((now - lastFix.time) / 1000))} s ago</div>{/if}
-        {#if showSwing}<div>Observed swing</div>{/if}
-        {#if ringCenter}<div>AIS range rings · {rangeRadii.join(' / ')} nm</div>{/if}
-        {#each visibleObservations as tiles (tiles.id)}<div role={failedObservations.includes(tiles.id) ? 'status' : undefined}>{observationLabel(tiles)}</div>{/each}
-      </div>
-    {/if}
   {:else}
-  {#if chooser}<div class="absolute inset-0 z-[1] bg-slate-950/15" aria-hidden="true"></div>{/if}
+
   <div class="map-caption" class:weather class:planning class:comparison class:peekable={canPeek} class:switchable={!!oncontextaction && !comparison}>
-    {@render chartOptions(false)}
+    {@render chartOptions()}
+    {#if !chartTrafficEnabled && !weather}<small>AIS hidden</small>{/if}
     {#if canPeek}
       <button class="peek-toggle" aria-label={peeking?'Restore forecast':'Peek at chart'} aria-pressed={peeking} onclick={()=>hiddenField=peeking?undefined:overlay?.field}>
         {#if peeking}<Eye size={19}/>{:else}<EyeOff size={19}/>{/if}
@@ -1816,12 +1829,6 @@
     {/if}
     {#if comparison}
       <button class="exit-compare" onclick={()=>onsplit(false)}>Single chart</button>
-    {:else if oncontextaction && !chooser}
-      <div class="chart-switch">
-        <button disabled={!catalogueReady} aria-pressed={selected?.id === pair.base?.id} onclick={() => selectChart(pair.base)}>{pair.sonar ? 'Sonar' : 'Chart'}</button>
-        <button disabled={!catalogueReady} title="Online satellite imagery" aria-pressed={selected?.id === pair.satellite.id} onclick={() => selectChart(pair.satellite)}>Satellite</button>
-        <button disabled={!catalogueReady} onclick={()=>onsplit(true)}>Split</button>
-      </div>
     {/if}
     {#if densityNotice}<small class="observation-caption" role="status">{densityNotice}</small>{/if}
     {#if showSwing}<small class="swing-legend">Observed swing</small>{/if}
@@ -1849,7 +1856,7 @@
     </div>
   {/if}
   {#if overlay || fieldMenu}
-    <div class={['field-legend weather-legend bottom-[72px]!', forecastSummaryVisible && 'tight:bottom-[60px]! short:text-[10px]! tight:left-2! tight:w-auto! tight:max-w-[55%]! tight:py-1! tight:px-2! tight:[&>strong]:hidden! tight:[&>small:not(.area-note)]:hidden! tight:[&:has(.legend-ramp)]:w-[46%]!']} aria-label={overlay ? 'Weather field legend' : 'Weather layer selection'}>
+    <div class="field-legend weather-legend" class:compact={forecastSummaryVisible} aria-label={overlay ? 'Weather field legend' : 'Weather layer selection'}>
       {#if fieldMenu && fieldMenu.options.length > 0}
         <LayerMenu label="Map layer" field={fieldMenu.field} options={fieldMenu.options} choose={onfield} lightning={fieldMenu.lightning} toggleLightning={fieldMenu.toggleLightning}/>
       {:else if overlay}
@@ -1891,7 +1898,7 @@
       Satellite tile unavailable
     </p>{/if}
   {#if error || coastMissing}<p class="map-error" role="alert">{error || 'Coastline unavailable'}</p>{/if}
-  {#if !dock && (!weather || session.measuring)}
+  {#if !weather || session.measuring}
   <button
     class="measure min-h-11!"
     aria-pressed={session.measuring}
@@ -1901,14 +1908,13 @@
       session.resetMeasure(!session.measuring);
     }}
   >
-    Measure
+    <Ruler size={20}/><span class="visually-hidden">Measure</span>
   </button>
   {/if}
   {#if map && flagRoutes.length && !inspected && !chooser}
     <!-- Folding the dock hides passive flags, not a route menu already in use. -->
-    <RoutePins {map} choices={flagRoutes} choose={onroutepick} compact showFlags={!dock} />
+    <RoutePins {map} choices={flagRoutes} choose={onroutepick} compact showFlags={true} />
   {/if}
-  {#if !dock}
   {#if map && planning && !session.measuring && !editor.busy}
     <ChartHandles {map} route selected={editor.selected} points={session.routePreview ?? editor.points} marks={snapMarks.map(m=>m.position)}
       onpreview={pts=>session.routePreview=pts}
@@ -1937,10 +1943,17 @@
   >
     <Crosshair size={20} />
   </button>
-  {/if}
 </section>
 
 <style>
+  .position {position:absolute;bottom:9px;left:50%;transform:translateX(-50%);white-space:nowrap;pointer-events:none;
+    color:var(--text);background:color-mix(in srgb,var(--paper) 88%,transparent);padding:4px 8px;border-radius:5px;font:600 11px var(--font-ui)}
+  @container helm-chart (width < 366px) or (height < 250px) { .position{display:none} }
+  @container helm-chart (width < 750px) {
+    .weather-legend.compact small:not(.area-note){display:none}
+    .weather-legend.compact {font:500 11px var(--font-ui)}
+    .weather-legend.compact strong{font-size:11px;text-transform:none}
+  }
   .visually-hidden {
     position: absolute;
     width: 1px;
@@ -1991,12 +2004,7 @@
   .imagery-credit {position:absolute;bottom:2px;left:50%;transform:translateX(-50%);font-size:10px;color:#15252c;background:#fffd;padding:1px 5px;pointer-events:none;white-space:nowrap}
   .switchable .chart-source {min-width:44px; padding: 8px 10px}
   .switchable .source-description {max-width:165px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-  .switchable .chart-switch {flex-shrink:0}
   @media(max-width:1050px) {
     .switchable .source-description {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
-    .switchable .chart-switch button {font-size:12px;padding:0 6px}
   }
-  .chart-switch {display:flex;gap:3px;padding:4px}
-  .chart-switch button {background:transparent;color:inherit;min-height:44px;border:none;border-radius:5px;flex:1;padding:0 10px}
-  .chart-switch button[aria-pressed=true] {color:white;background:#13665f}
 </style>

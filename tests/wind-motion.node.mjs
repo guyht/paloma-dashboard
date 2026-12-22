@@ -45,3 +45,43 @@ test('permit a confirmed change of cadence, never a lone gap or extrapolation', 
   mixed.cadenceMinutes = 60;
   assert.equal(windBracket(mixed, 10*hour), undefined);
 });
+
+import { registerHooks } from 'node:module';
+const hooks = registerHooks({
+  resolve(id, context, next) {
+    if (id === './weather-coast') return next('data:text/javascript,export const clearForecastOverLand = undefined');
+    return next(/^\.\/[^.]+$/.test(id) ? id + '.ts' : id, context);
+  },
+});
+const { samePublication, loadFrame, fieldImage } = await import('../src/weather.ts');
+hooks.deregister();
+
+test('identical runless JSON starts a new publication and cannot recover another instance’s archived grid', async t => {
+  const wind = { ...layer, origin: { source:'test', field:'wind', manifest:'https://helm.invalid/weather/manifest.json' },
+    frames: [{ valid: layer.frames[0].valid, url:'https://helm.invalid/weather/wind/shared.json' }] };
+  const feed = { layers: { wind } };
+  const previous = globalThis.caches;
+  const stale = Response.json({ values:[5,5,5,5], north:[1,1,1,1] });
+  globalThis.caches = { open: async () => ({match: async () => stale.clone()}) };
+  t.after(() => previous ? globalThis.caches = previous : delete globalThis.caches);
+  t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 503 }));
+  await assert.rejects(loadFrame(wind, 0, new AbortController().signal), /Forecast request failed/);
+  assert.equal(samePublication(feed, structuredClone(feed)), false);
+  wind.run = '2026-01-01T12:00:00Z';
+  assert.equal(samePublication(feed, structuredClone(feed)), true);
+});
+
+test('3×3 live wind raster uses endpoint-centred samples and clears the full missing middle cell', () => {
+  const calls = [];
+  const ctx = {
+    createImageData: () => ({data:new Uint8ClampedArray(36)}), putImageData() {},
+    drawImage: (...args) => calls.push(args), clearRect: (...args) => calls.push(args),
+  };
+  const live = { cells: { getContext: () => ctx }, surface: { getContext: () => ctx } };
+  const coast = { mask: () => ({canvas:{width:768,height:384}}) };
+  const grid = { values:Array(9).fill(10), north:Array(9).fill(0) };
+  grid.north[4] = null;
+  fieldImage({ ...layer, width:3, height:3 }, grid, 'wind', false, coast, live);
+  assert.deepEqual(calls[0].slice(1), [.5,.5,2,2,0,0,768,384]);
+  assert.deepEqual(calls[1], [192,96,384,192]);
+});

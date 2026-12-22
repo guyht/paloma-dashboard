@@ -55,7 +55,7 @@ test('visible Signal K chart and adjacent zoom are reused after reload', async (
     .poll(async () => (await stored(page)).filter(detail).length, { timeout: 15000 })
     .toBeGreaterThan(0);
   const previous = await stored(page);
-  expect(previous.filter(detail).length).toBeLessThanOrEqual(16);
+  expect(previous.filter(detail).length).toBeLessThanOrEqual(48);
   expect(previous.every((path) => path.startsWith(prefix))).toBe(true);
 
   // Disable speculative work on reload so only real MapLibre requests can hit.

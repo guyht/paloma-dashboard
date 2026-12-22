@@ -4,9 +4,10 @@
   import { MediaQuery } from 'svelte/reactivity';
   import ChartDock from './ChartDock.svelte';
   import { warmForecast } from './forecast-warm';
-  import { PanelRightClose, PanelRightOpen } from '@lucide/svelte';
+  import { PanelRightClose, PanelRightOpen, Sailboat } from '@lucide/svelte';
+  import LegStrip from './LegStrip.svelte';
+  import { apparentAnglePath, crossTrackPaths } from './telemetry';
   import { appendTrends, appendSounding, minimumObservedDepth, type Sounding, type Trends } from './instrument-trends';
-  import UnderwayStrip from './UnderwayStrip.svelte';
   import InstrumentRail from './InstrumentRail.svelte';
   import AnchorWatch from './AnchorWatch.svelte';
   import type { Watch } from './anchor';
@@ -79,24 +80,31 @@
   let expanded = $state(false);
   const instruments = $derived(page === 'Boat' || page === 'Energy' || page === 'Vessel');
   const phone = new MediaQuery('(max-width: 600px), (max-height: 500px) and (max-width: 960px)');
-  let controlsOpen = $state(false);
+  let dashboard = $state(false);
+  let restoreView: (()=>void) | undefined;
+  let restoreSplit = false;
+  let restoreExpanded = false;
+  function rememberChart() {
+    if (destination !== 'Chart' || restoreView) return;
+    restoreView = seaMap?.saveView();
+    restoreSplit = comparison;
+    restoreExpanded = expanded;
+  }
+  function returnToChart() {
+    const restore = restoreView;
+    restoreView = undefined;
+    if (!restore) return;
+    expanded = restoreExpanded;
+    session.split = restoreSplit;
+    void tick().then(restore);
+  }
   function togglePanel() {
-    if (phoneChart && !session.measuring && !expanded) {
-      menu = null;
-      controlsOpen = false;
-      return;
-    }
     session.split = false;
     expanded = !expanded;
   }
   let splitRatio = $state(50);
   let forecastOpen = $state(false);
 
-  let workspaceHeight = $state(0);
-  let viewportHeight = $state(0);
-  // Leave room for chart controls and the timeline. Only grow beyond the docked 40dvh cap.
-  const sheetHeight = $derived(Math.min(viewportHeight * 0.66, workspaceHeight - 186));
-  const growable = $derived(!expanded && sheetHeight > viewportHeight * 0.4);
   const comparison = $derived(session.split && expanded && page === 'Chart' && !routing);
   let notePanel = $state<ReturnType<typeof NotesPanel>>();
   let waypointPanel = $state<ReturnType<typeof WaypointPanel>>();
@@ -110,7 +118,7 @@
       routeOnChart = true;
     } else if (action === 'Weather here') {
       picked = point;
-      openPage('Weather');
+      if (page !== 'Weather') openPage('Weather');
     } else {
       openPage(action === 'Add note' ? 'Chart notes' : 'Waypoints');
       await tick();
@@ -157,47 +165,12 @@
       return;
     }
     if (page !== destination || showTraffic || routing) return openPage(destination);
-    if (expanded) togglePanel();
+    if (expanded && !comparison) togglePanel();
     menu = null;
   }
-  /* Screens you flip between with a horizontal swipe. The chart is the working
-     screen; Boat is the full-screen boat information dashboard. A swipe is
-     ignored when it starts on the chart canvas (that is a map pan) or inside a
-     control, so only deliberate gestures on the rail, the footer or the
-     dashboard itself page the deck. */
-  const deck = ['Chart', 'Boat'] as const;
-  let swipe: { x: number; y: number; moved: boolean } | null = null;
-  function deckDown(event: PointerEvent) {
-    const target = event.target as Element | null;
-    if (!target || event.button !== 0) return;
-    const readings = target.closest('.readings');
-    if (
-      (readings && readings.scrollWidth > readings.clientWidth + 1) ||
-      target.closest(
-        '.chart-dock, .maplibregl-canvas, canvas, input, select, textarea, .time-inspector, .plot, .bd-bars, .bd-bar, .quick-pages, .time-axis',
-      )
-    ) {
-      swipe = null;
-      return;
-    }
-    swipe = { x: event.clientX, y: event.clientY, moved: false };
-  }
-  function deckUp(event: PointerEvent) {
-    const start = swipe;
-    swipe = null;
-    if (!start) return;
-    const dx = event.clientX - start.x;
-    const dy = event.clientY - start.y;
-    if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx)) return;
-    const index = deck.indexOf(page as (typeof deck)[number]);
-    if (index < 0) return;
-    const next = index + (dx < 0 ? 1 : -1);
-    if (next < 0 || next >= deck.length) return;
-    openPage(deck[next]);
-  }
-
-  function openPage(destination: PageName) {
-    controlsOpen = false;
+  function openPage(destination: PageName, restore = true) {
+    if (destination !== 'Chart') rememberChart();
+    dashboard = false;
     if (destination === 'History' && page !== 'History') {
       historyLightning = weatherPanel?.lightningLayer();
       historyField = weatherPanel?.activeField() ?? weatherView.field;
@@ -218,19 +191,21 @@
     expanded = false;
     routing = false;
     routeOnChart = false;
+    if (destination === 'Chart' && restore) returnToChart();
   }
   function scrub(hours: number) {
     offset = hours;
     timelineOrigin = hours === 0 ? undefined : (timelineOrigin ?? Date.now());
     // A Weather cursor selects a frame, not a navigation destination. Recorded
     // track browsing/replay starts only from the explicit History page.
-    if (page === 'History' && hours >= 0) { page = 'Weather'; expanded = false; }
+
   }
   // Keep the chart usable when Signal K resources are unavailable.
   // The editor reports catalogue errors and offers a retry.
   onMount(() => { void session.refreshRoutes().catch(() => {}); });
   function openRouting() {
-    openPage('Chart');
+    rememberChart();
+    openPage('Chart', false);
     routing = true;
   }
   async function editOnChart(fit = true) {
@@ -261,6 +236,7 @@
     reviewRoute = undefined;
     routing = false;
     routeOnChart = false;
+    returnToChart();
   }
   function routeKey(event: KeyboardEvent) {
     if (session.measuring && event.key === 'Escape' && !menu && !event.defaultPrevented &&
@@ -344,7 +320,8 @@
     try { localStorage.setItem('paloma-watched-contacts', JSON.stringify(watchedContacts)); } catch {}
   }
   function openTraffic() {
-    openPage('Chart');
+    rememberChart();
+    openPage('Chart', false);
     showTraffic = true;
   }
   let inspectContact: ((id: string) => Promise<void>) | undefined;
@@ -355,6 +332,7 @@
     void inspectContact?.(id);
   }
   async function locateContact(point: Point) {
+    restoreView = undefined;
     openPage('Chart');
     trafficMapSelection = selected;
     await tick();
@@ -456,10 +434,12 @@
     : `Traffic · ${activeTargets.length} reported`);
   const destination = $derived(routing ? 'Routes' : showTraffic ? 'Traffic' : page);
   const fullWorkspace = $derived(showTraffic || (routing && !routeOnChart));
-  const phoneChart = $derived(phone.current && page === 'Chart' && !routing && !showTraffic && !comparison);
-  const focused = $derived(phoneChart && !controlsOpen && !menu && !session.measuring);
+  const sailing = $derived(destination === 'Chart');
+  const focused = $derived(sailing && (phone.current || comparison));
+  const crossTrack = $derived(crossTrackPaths.map(([,path]) => currentNumber(path)).find(value => value !== undefined));
+  const secondaryMap = $derived(['Waypoints','Chart notes','Tides','History'].includes(page));
   onMount(() => notes.connect());
-  onMount(() => warmForecast());
+  onMount(() => warmForecast(() => session.viewport));
   onMount(() => {
     trafficLogTask = loadTrafficLog().then(entries => { trafficLog = entries; }).catch(() => { trafficLogUnavailable = true; });
     try {
@@ -533,20 +513,18 @@
 </script>
 
 <svelte:window onkeydown={routeKey}/>
-<main class:night class="relative isolate overflow-clip grid-cols-[minmax(0,1fr)] [--rail:clamp(304px,26vw,376px)] [--ink:#0a222c] [--mint:#79ebd2] [--lift:0_4px_16px_#041d3038,0_1px_3px_#001c3030]"
-  bind:clientHeight={viewportHeight} class:weatherMode={page==='Weather'} class:focused class:boat={instruments}>
-  <div class="helm-safety relative z-20 px-[max(env(safe-area-inset-left),env(safe-area-inset-right))]">
-    <header class={['absolute! top-[calc(100%+max(6px,env(safe-area-inset-top)))] right-[max(8px,env(safe-area-inset-right))] w-auto! deck:left-2 deck:right-auto! flex! bg-(--ink)! text-white! p-1! pl-2.5! gap-2! rounded-2xl shadow-(--lift) ring-1 ring-white/15 [&_button]:min-h-11! [&_button]:min-w-11!', (focused || fullWorkspace || page==='Weather') && 'hidden!']}>
-      <div class="ml-auto min-w-0 text-[11px] max-[360px]:text-[10px] leading-tight tabular-nums">
-        <span class="connection block min-w-0 text-[10px]! [&:before]:mr-1!" class:live={status === 'Connected'}>
-          Signal K · {status}
-        </span>
-        <b class={!fresh(positionPath) ? 'text-amber-300' : 'text-[#b4d5d8]'}><span class="sr-only">GPS FIX</span><span aria-hidden="true">GPS · </span>{position && fresh(positionPath) ? 'Current' : position ? 'Stale' : 'Waiting'}</b>
-      </div>
-      {#if page!=='Weather'}{@render pagePicker()}{/if}
+<main class:night class="helm" data-screen={destination} class:weatherMode={page==='Weather'} class:boat={instruments} class:focused>
+  <div class="helm-safety">
+    <header class="status-bar">
+      <span class="brand"><Sailboat size={17} strokeWidth={2.2}/>Paloma</span>
+      <span class="signal" class:live={status==='Connected' && fresh(positionPath) && !!position}>
+        <span class="sr-only">Signal K · {status} GPS FIX </span>
+        {status!=='Connected' ? status : fresh(positionPath) && position ? 'GPS fix' : position ? 'GPS stale' : 'No GPS'}
+      </span>
+      <time>{new Date(now).toISOString().slice(11,16)} UTC</time>
     </header>
     {#if status!=='Connected' || !position || !fresh(positionPath)}
-      <div role="status" class:menu-status-only={page !== 'Weather' && !fullWorkspace} class="bg-amber-950 text-amber-200 text-center text-sm py-1">{status!=='Connected' ? `Signal K · ${status}` : position ? 'Stale GPS fix' : 'Waiting for GPS'}</div>
+      <div role="status" class="fix-warning">{status!=='Connected' ? 'Signal K · '+status : position ? 'Stale GPS fix' : 'Waiting for GPS'}</div>
     {/if}
     <AnchorWatch
       fix={!!position && fresh(positionPath)}
@@ -579,42 +557,40 @@
         {#if trafficCounts.caution}{trafficCounts.caution} caution{/if} →
       </button>
     {/if}
+    {#if sailing && course?.next && (focused || expanded)}
+      <LegStrip {course} position={fresh(positionPath)?position:undefined} {speed} cog={courseRadians} xte={crossTrack} {now} open={openRouting}/>
+    {/if}
   </div>
   {#if instruments}
-  <div role="group" class="screen-boat min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] motion-safe:transition-opacity starting:opacity-0 relative z-10 col-start-1 row-start-2 mt-[max(66px,calc(60px+env(safe-area-inset-top)))] min-[851px]:mt-[max(6px,env(safe-area-inset-top))] mb-2 mx-2 rounded-2xl" onpointerdown={deckDown} onpointerup={deckUp} onpointercancel={() => (swipe = null)}>
+  <div role="group" class="screen-boat" class:boat-instruments={page==='Boat'}>
     {#if page === 'Boat'}
-      <BoatDashboard {now} {vessel} />
+      <div class="boat-tabs">
+        <button aria-pressed={!dashboard} onclick={()=>dashboard=false}>Underway</button>
+        <button aria-pressed={dashboard} onclick={()=>dashboard=true}>House</button>
+        <button onclick={()=>openPage('Energy')}>Energy</button>
+        <button onclick={()=>openPage('Vessel')}>Systems</button>
+      </div>
+      {#if dashboard}<BoatDashboard {now} {vessel} />{:else}{@render readings()}{/if}
     {:else}
       {#key page}
-        <SystemsPanel energy={page === 'Energy'} ondashboard={() => openPage('Boat')}
+        <SystemsPanel energy={page === 'Energy'} ondashboard={() => {openPage('Boat');dashboard=true}}
           position={fresh(positionPath) ? position : undefined} {vessel} {now}/>
       {/key}
     {/if}
   </div>
   {/if}
   <div role="group" inert={instruments} class:invisible={instruments} class:study={page==='Weather' && forecastOpen}
-    class="workspace
-      deck:shallow:[&:has(.sheet-body)_.maplibregl-ctrl-bottom-right_.maplibregl-ctrl-group]:flex!
-      deck:shallow:[&:has(.sheet-body)_.center]:right-[106px]! deck:shallow:[&:has(.sheet-body)_.center]:bottom-2.5!
-      deck:shallow:[&:has(.sheet-body)_.measure]:right-[158px]! deck:shallow:[&:has(.sheet-body)_.measure]:bottom-2.5!
-      deck:shallow:[&:has(.sheet-body)_.map-caption_.source-description]:sr-only!
-      deck:shallow:[&:has(.sheet-body)_.map-caption_.chart-source]:min-w-11!
-      deck:shallow:[&:has(.sheet-body)_.map-caption_.chart-switch]:hidden!
-      deck:short:[&:not(.expanded,.timed):has(.sheet-body)]:grid-rows-[minmax(120px,1fr)_minmax(0,auto)]!
-      deck:[&.routing.growable:has([data-tall=true])]:grid-rows-[minmax(132px,1fr)_auto]!
-      [&.routing.expanded_.panel-slot>.sheet-body]:m-0! max-[1340px]:[&.routing.expanded_.panel-slot:has(.sheet-body)]:bottom-16!
-      [&_.panel-slot>aside]:overscroll-contain [&_.panel-slot>aside:not(.weather-panel)]:motion-safe:transition-opacity [&_.panel-slot>aside:not(.weather-panel)]:starting:opacity-0 [&_.time-inspector]:motion-safe:transition-opacity [&_.time-inspector]:starting:opacity-0 row-start-2 col-start-1 min-w-0 [--gap:8px] short:[--gap:4px] [&:not(.expanded)]:grid-cols-[minmax(0,1fr)_var(--rail)]! short:landscape:[&:not(.expanded)]:grid-cols-[minmax(0,1fr)_min(280px,47vw)]! [&_.panel-slot>aside:not(.weather-panel)]:relative [&_.panel-slot>aside:not(.weather-panel)]:z-[4] [&_.panel-slot>aside:not(.weather-panel)]:rounded-2xl [&_.panel-slot>aside:not(.weather-panel)]:shadow-(--lift) [&_.panel-slot>aside:not(.weather-panel)]:border-0! [&_.panel-slot>aside:not(.weather-panel)]:m-(--gap) [&_.time-inspector]:relative [&_.time-inspector]:z-[4] [&_.time-inspector]:rounded-2xl [&_.time-inspector]:shadow-(--lift) [&_.time-inspector]:isolate [&_.panel-slot>aside:not(.weather-panel)]:isolate [&_.time-inspector]:m-(--gap) [&_.time-axis]:relative [&_.time-axis]:z-[4] [&_.time-axis]:mx-2 [&_.time-axis]:rounded-2xl [&_.time-axis]:shadow-(--lift) deck:[&:not(.expanded)]:grid-cols-[minmax(0,1fr)]!  deck:grid-cols-[minmax(0,1fr)]! deck:[&.timed:not(.expanded)]:grid-rows-[minmax(0,1fr)_auto_auto]! deck:[&.timed:not(.expanded)_.time-axis]:row-start-3!" bind:clientHeight={workspaceHeight}
-    class:growable={growable && !fullWorkspace && !routeOnChart} style:--sheet={sheetHeight + 'px'}
-    style:--workspace-height={workspaceHeight + 'px'} class:measuring={session.measuring} class:routing={routing} class:workspace-page={fullWorkspace} class:timed={page === "Weather" || page === "History"} class:expanded={expanded || focused || routeOnChart || fullWorkspace} onpointerdown={deckDown} onpointerup={deckUp} onpointercancel={() => (swipe = null)}>
-    <!-- In portrait the open AIS inspector takes the instrument slot below the map. -->
+    class="workspace" class:secondary={secondaryMap} class:measuring={session.measuring} class:routing={routing}
+    class:workspace-page={fullWorkspace} class:timed={page === "Weather" || page === "History"}
+    class:expanded={expanded || focused || routeOnChart || fullWorkspace}>
     <div class={['map-deck [&.comparison]:overflow-clip deck:[.workspace:not(.expanded):has(.readings)_&:has(.contact)]:overflow-visible!',
       page === 'History' && !expanded && 'deck:[@container_helm-chart_(max-height:119px)]:[&_:is(.map-caption,.measure,.center,.maplibregl-ctrl-bottom-right)]:hidden!']} class:comparison inert={fullWorkspace} style:--ratio={splitRatio+'%'}>
     {#each comparison ? [0,1] : [0] as pane (pane)}
     <SeaMap
       bind:this={maps[pane]}
       {session} {comparison} secondary={pane===1}
-      onsplit={(enabled)=>{session.split=enabled; expanded=true}}
-      oncontextaction={page === 'Chart' && !routing ? actAt : undefined}
+      onsplit={(enabled)=>{session.split=enabled; expanded=enabled}}
+      oncontextaction={(page === 'Chart' && !routing) || (page === 'Weather' && !report) ? actAt : undefined}
       onmarkpick={page === 'Waypoints' || page === 'Chart notes'
         ? pickWaypoint
         : undefined}
@@ -624,6 +600,7 @@
       noteFocus={page === 'Chart notes' ? noteFocus : undefined}
       onnoteselect={(id) => {
         if (page === 'Chart notes' && noteEditorOpen) return;
+        rememberChart();
         selectedNote = id;
         page = 'Chart notes';
         expanded = false;
@@ -631,17 +608,16 @@
       mark={page === 'Waypoints' ? inspectedMark : undefined}
       markRadius={inspectedRadius}
       reviewPoints={routing && routeOnChart && reviewRoute ? passagePoints : undefined}
-      routeSession={routing}
       {snapMarks}
       onroutepick={pickRoute}
       routeLayer={page === 'Chart' && !routing && !showTraffic}
-      dock={focused ? mobileDock : undefined}
       planning={routing && routeOnChart && !reviewRoute}
       browseTracks={page === 'History' && selectedInstant === undefined}
       onrecordpick={(index) => historyPanel?.seek(index)}
       tideSite={page === 'Tides' ? tideSite : undefined}
       {replay}
       {cursor}
+      satellite={page==='Weather' ? weatherPanel?.satelliteFrame() : undefined}
       satelliteOpacity={weatherView.satelliteOpacity}
       strikes={(page === 'Weather' && !report) || (page === 'History' && selectedInstant !== undefined) ? strikes : []}
       overlay={(page === 'Weather' && !report) || (page === 'History' && selectedInstant)
@@ -691,7 +667,7 @@
       <button class="absolute bottom-2 left-1/2 z-10 min-h-11 -translate-x-1/2 rounded-xl border-0 bg-(--ink) px-3 font-semibold text-white shadow-(--lift)" onclick={backToRoutes}>Back to passage</button>
     {/if}
     </div>
-    <div class="panel-slot [&>aside:not(.weather-panel)]:mt-[max(66px,calc(60px+env(safe-area-inset-top)))]! [&_.time-inspector]:mt-[max(66px,calc(60px+env(safe-area-inset-top)))]! deck:[&>aside:not(.weather-panel)]:mt-0! deck:[&_.time-inspector]:mt-0! [.expanded_&>aside]:mt-0!" hidden={focused || (expanded && !routing && page !== "Weather" && page !== "History")}>
+    <div class="panel-slot" hidden={focused || (expanded && !routing && page !== "Weather" && page !== "History")}>
       {#if page === 'History' || page === 'Weather'}
         <aside
           class="plan-panel weather-panel"
@@ -705,11 +681,11 @@
             {:else}
               <section class="time-axis report-bar h-[52px]! py-1! text-xs!" aria-label="Observations">
                 <span>{report==='Stations'?'Station reports':report==='Radar'&&session.radarPending?'Loading radar…':'No scan to play'}</span>
-                <button aria-label="Forecast" class="min-h-11!" onclick={() => {report = '';forecastOpen=false}}>Forecast{offset ? ' · ' + (offset > 0 ? '+' : '') + offset + ' h' : ''}</button>
+                <button aria-label="Forecast" class="min-h-11!" onclick={() => {report = '';forecastOpen=false}}>Forecast{offset ? ' · ' + (offset > 0 ? '+' : '') + Number(offset.toFixed(2)) + ' h' : ''}</button>
               </section>
             {/if}
           {:else}
-          <TimeAxis {now} {offset} {forecastHours} instant={selectedInstant} bind:playing={timelinePlaying} onchange={scrub} />
+          <TimeAxis continuous={page === 'Weather' && !report && (weatherPanel?.activeField() ?? weatherView.field) === 'wind'} {now} {offset} forecastHours={page==='History'?0:forecastHours} instant={selectedInstant} bind:playing={timelinePlaying} onchange={scrub} />
           {/if}
           <div
             class:forecast={page === 'Weather'}
@@ -750,7 +726,7 @@
               }}
             />
           {:else}<WeatherPanel
-              bind:this={weatherPanel} bind:forecastOpen onchart={() => openPage('Chart')} pages={pagePicker} bind:report onreport={() => timelinePlaying = false}
+              bind:this={weatherPanel} bind:forecastOpen bind:report onreport={() => timelinePlaying = false}
               {session} onhour={h=>{timelinePlaying=false;scrub(h)}} measuredWind={currentNumber('environment.wind.speedTrue')}
               climate={outsideClimate}
               coast={weatherCoast}
@@ -853,8 +829,41 @@
           ownSpeed={trafficFrame.speed}
           onselect={selectTarget}
           onlocate={locateContact}
-          onclose={() => (showTraffic = false)}
-        />{:else if !instruments}<InstrumentRail {vessel}
+          onclose={() => openPage('Chart')}
+        />{:else if !instruments}{@render readings()}{/if}
+    </div>
+  </div>
+  <footer class="helm-footer">
+    {#if sailing && (focused || expanded)}
+      <ChartDock {speed} course={courseRadians} depth={currentNumber(depthPath)}
+        angle={currentNumber(apparentAnglePath)} apparent={currentNumber('environment.wind.speedApparent')} open={()=>openPage('Boat')}/>
+    {/if}
+    <div class="navigation-bar">
+      <nav aria-label="Helm">
+        {#each quickLinks as [name, Icon]}
+          <button class="nav-item" aria-label={'Open '+name} aria-current={destination === name ? 'page' : undefined}
+            onclick={() => selectPage(name)}><Icon size={22}/>{name}</button>
+        {/each}
+        <button class="nav-item" aria-current={showTraffic ? 'page' : undefined} aria-label={trafficLabel}
+          onclick={() => selectPage('Traffic')}>
+          <Radar size={22}/>AIS
+          {#if trafficCounts.danger || trafficCounts.caution}
+            <span class="ais-count" class:danger={trafficCounts.danger>0}>{trafficCounts.danger+trafficCounts.caution}</span>
+          {/if}
+        </button>
+        <HelmPages bind:menu current={destination} {night} select={selectPage} {changeDisplay}/>
+      </nav>
+      {#if (sailing && !phone.current && !comparison) || secondaryMap}
+        <button class="panel-toggle" aria-expanded={!expanded} onclick={togglePanel}>
+          {#if expanded}<PanelRightOpen size={19}/>{sailing ? 'Instruments' : 'Details'}
+          {:else}<PanelRightClose size={19}/>Full chart{/if}
+        </button>
+      {/if}
+    </div>
+  </footer>
+</main>
+{#snippet readings()}
+  <InstrumentRail {vessel}
           {speed}
           {courseRadians}
           {course}
@@ -864,80 +873,5 @@
           {trends}
           depthMinimum={minimumObservedDepth(soundings, now)}
           {now}
-        />{/if}
-    </div>
-  </div>
-  {#if !focused && page !== 'Weather'}
-  <footer class="relative z-10 row-start-3 col-start-1 justify-self-center max-w-[calc(100%-12px)] w-[min(600px,calc(100%-12px))] mb-[max(8px,env(safe-area-inset-bottom))] mt-2 short:my-1 gap-1! rounded-[20px] p-1! flex-nowrap! bg-(--ink)! shadow-(--lift) ring-1 ring-white/15 [&_button]:transition-colors [&_button]:duration-150 motion-reduce:[&_button]:transition-none [&_button]:m-0! [&_button]:border-0! [&_button]:rounded-2xl! [&_button]:h-12! [&_.panel-toggle]:w-12! [&_.panel-toggle]:min-w-11! [&_.panel-toggle]:px-0! [&_.panel-toggle]:bg-white/10! [&_.panel-toggle]:text-[0px]! [&_.panel-toggle]:gap-0! max-[355px]:max-w-full max-[355px]:w-full max-[355px]:gap-0! max-[355px]:px-0!" onpointerdown={deckDown} onpointerup={deckUp} onpointercancel={() => (swipe = null)}>
-
-    {#if expanded && page === 'Chart'}
-      <div class="absolute bottom-full mb-2 min-[1340px]:mb-0 min-[1340px]:bottom-0 min-[1340px]:right-full min-[1340px]:mr-3 flex rounded-2xl bg-(--ink) p-2 shadow-(--lift) pointer-events-none"><UnderwayStrip {speed} course={courseRadians} depth={currentNumber(depthPath)}
-        wind={currentNumber('environment.wind.speedTrue')} direction={currentNumber('environment.wind.directionTrue')} /></div>
-    {:else}
-    <div class="coords absolute right-full mr-3 rounded-2xl bg-(--ink) px-3 py-2 shadow-(--lift) whitespace-nowrap max-[1110px]:hidden!">
-      <small>POSITION</small><b>
-        {position
-          ? position
-              .slice()
-              .reverse()
-              .map((v) => v.toFixed(4) + '°')
-              .join(' / ')
-          : '—'}
-      </b>
-    </div>
-    {/if}
-    <nav class="quick-pages grid! grid-cols-6! flex-1! min-w-0! gap-0.5! m-0! border-0! order-none! [&_button]:relative! [&_button]:flex! [&_button]:flex-col! [&_button]:items-center! [&_button]:justify-center! [&_button]:gap-0.5! [&_button]:px-0! [&_button]:font-semibold! [&_button]:text-xs! max-[480px]:[&_button]:text-[10px]! [&_button]:bg-transparent! [&_button]:text-[#d6e7ea]! [&_button]:shadow-none! [&_button:hover]:bg-white/10! [&_button:is([aria-current=page]:not([data-underlay]),[aria-pressed=true],[aria-expanded=true])]:bg-(--mint)! [&_button:is([aria-current=page]:not([data-underlay]),[aria-pressed=true],[aria-expanded=true])]:text-(--ink)! [&_.quick-icon]:block! [&_.traffic-count]:absolute! [&_.traffic-count]:top-0! [&_.traffic-count]:right-[max(0px,calc(50%-26px))]! [&_.traffic-count]:min-w-4! [&_.traffic-count]:min-h-4! [&_.traffic-count]:text-[10px]! [&_.traffic-reported]:hidden!" aria-label="Quick navigation">
-      {#each quickLinks as [destination, Icon]}
-        {#if destination === 'Routes'}
-          <button class="quick-link" aria-label={routeOnChart ? 'Back to Routes' : routing ? 'Close Routes' : 'Open Routes'}
-            aria-pressed={routing} onclick={() => routeOnChart ? backToRoutes() : routing ? leaveRoute() : openRouting()}>
-            <Icon size={20} aria-hidden="true" />Routes
-          </button>
-        {:else}
-        <button class="quick-link" aria-label={'Open ' + destination} aria-current={page === destination && !showTraffic && !routing ? 'page' : undefined}
-          onclick={() => selectPage(destination)}>
-          <Icon size={20} aria-hidden="true" />{destination}
-        </button>
-        {/if}
-      {/each}
-      <button
-        class="traffic-toggle"
-        aria-pressed={showTraffic}
-        aria-label={trafficLabel}
-        onclick={() => {
-          if (showTraffic && !expanded) openPage('Chart');
-          else openTraffic();
-        }}
-      >
-        <pageIcons.Traffic class="quick-icon" size={20} aria-hidden="true" />Traffic{' '}
-        {#if trafficCounts.danger || trafficCounts.caution}
-          <span class="traffic-count" data-assessment={trafficCounts.danger ? 'danger' : 'caution'}
-          >{trafficCounts.danger + trafficCounts.caution}</span>
-        {:else}<span class="traffic-reported"> · {activeTargets.length}</span>{/if}
-      </button>
-      <HelmPages origin="More" bind:menu current={destination} {night} {now} select={selectPage} {changeDisplay}/>
-    </nav>
-    {#if instruments}
-    <button class="panel-toggle" aria-label="Full chart" onclick={() => {openPage('Chart'); expanded = !phone.current}}><PanelRightClose size={18}/> Full chart</button>
-    {:else if !routing && !showTraffic}
-    <button class="panel-toggle" aria-expanded={!expanded} title={expanded ? "Show panel" : "Full chart"} onclick={togglePanel}>
-      {#if expanded}<PanelRightOpen size={18} />
-        {page === 'Chart'
-          ? routing ? 'Dock editor' : showTraffic ? 'AIS traffic' : 'Instruments'
-          : page}{:else}<PanelRightClose size={18} /> Full chart{/if}
-    </button>
-    {/if}
-  </footer>
-  {/if}
-</main>
-
-{#snippet mobileDock()}
-  <ChartDock {speed} depth={currentNumber(depthPath)} {status} current={!!position && fresh(positionPath)}
-    course={courseRadians} heading={currentNumber('navigation.headingTrue')}
-    wind={currentNumber('environment.wind.speedTrue')} direction={currentNumber('environment.wind.directionTrue')}
-    hasPosition={!!position || !!lastFix} oncenter={()=>seaMap?.recenter()}
-    onweather={()=>openPage('Weather')} onshow={()=>{expanded=false;controlsOpen=true}} />
-{/snippet}
-{#snippet pagePicker()}
-  <HelmPages origin="Pages" bind:menu current={destination} {night} {now} select={selectPage} {changeDisplay}/>
+        />
 {/snippet}

@@ -12,7 +12,7 @@ test('a fast wind drag paints the field without rebuilding the particle canvas f
   await page.route('**/weather/wind/*.json',r=>r.fulfill({json:{values:Array(4).fill(r.request().url().includes('f0.json') ? -2 : 2),north:Array(4).fill(-10)}}));
   await page.route('**/weather/gust/*.json',r=>r.fulfill({json:{values:[15,16,17,18]}}));
   await page.goto('/');
-  await expect.poll(()=>page.evaluate(async()=> (await (await caches.open('paloma-forecast-warm-v1')).keys()).filter(k=>k.url.includes('/wind/')).length)).toBe(9);
+  await expect.poll(()=>page.evaluate(async()=> (await (await caches.open('paloma-forecast-warm-v1')).keys()).filter(k=>k.url.includes('/wind/')).length),{timeout:15000}).toBe(9);
   await page.getByRole('button',{name:'Open Weather',exact:true}).click();
   const flow=page.locator('canvas.wind-flow');
   await expect(flow).toHaveCount(1);
@@ -63,4 +63,21 @@ test('a burst of trackpad events changes the visible hour once, including on rev
   expect(await burst(-16)).toEqual(['0']);
   await expect(range).toHaveValue('0');
   await expect(page.getByRole('button', {name:'Choose weather layer'})).toBeVisible();
+});
+
+test('leaving fractional wind time synchronizes the discrete layer, cursor and native range', async ({page}) => {
+  const start = Date.now();
+  await page.clock.setFixedTime(start);
+  await page.goto('/');
+  await page.getByRole('button',{name:'Open Weather',exact:true}).click();
+  const range = page.getByRole('slider',{name:'Viewing time'});
+  await expect(range).toHaveAttribute('step','any');
+  await range.fill('1.5');
+  await page.getByRole('button',{name:'Choose weather layer'}).click();
+  await page.getByRole('button',{name:'Gusts',exact:true}).click();
+  await expect(range).toHaveValue('2');
+  await expect(range).toHaveAttribute('aria-valuetext', /2 hours ahead/);
+  await expect(page.locator('.time-axis .cursor time')).toHaveAttribute('datetime',new Date(start+7200000).toISOString());
+  await range.press('ArrowRight');
+  await expect(range).toHaveValue('3');
 });

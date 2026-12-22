@@ -96,7 +96,7 @@
   <Popover.Portal to="main">
   <Popover.Content customAnchor={anchor} strategy="fixed" side="bottom" sideOffset={10}
     collisionBoundary={boundary} collisionPadding={8} trapFocus={false} aria-label="Chart location"
-    class="chart-popup relative z-[15] flex w-64 max-w-[calc(100vw-16px)] max-h-[min(216px,24dvh,var(--bits-popover-content-available-height,24dvh))] flex-col overflow-hidden rounded-xl bg-(--ink) text-[#e9f3f4] shadow-(--lift) ring-1 ring-white/20"
+    class="chart-popup relative z-[15] flex w-64 max-w-[calc(100vw-16px)] max-h-[min(380px,65dvh,var(--bits-popover-content-available-height,65dvh))] flex-col overflow-hidden rounded-xl bg-(--ink) text-[#e9f3f4] shadow-(--lift) ring-1 ring-white/20"
     onOpenAutoFocus={event => {event.preventDefault(); close?.focus({preventScroll:true});}}
     onCloseAutoFocus={event => {
       event.preventDefault();

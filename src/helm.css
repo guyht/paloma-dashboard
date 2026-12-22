@@ -1,15 +1,9 @@
+@layer baseHelm {
 :root {
-  /* Type roles carried over from the previous helm: Space Grotesk sets the
-     numerals and letterspaced caps labels, Chivo Mono carries units and
-     secondary values. Nothing reads a raw family name. */
-  --font-ui: 'Space Grotesk', ui-sans-serif, system-ui, -apple-system,
-    'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
-  /* Three roles, as on the helm that this replaces: Silkscreen for labels and
-     chips, Chivo Mono for every number and unit, Space Grotesk for headings. */
-  --font-label: 'Silkscreen', var(--font-ui);
-  --font-mono: 'Chivo Mono', ui-monospace, SFMono-Regular, Menlo, Consolas,
-    'Liberation Mono', monospace;
-  --font-num: var(--font-mono);
+  --font-ui: 'Space Grotesk', system-ui, sans-serif;
+  --font-label: var(--font-ui);
+  --font-num: var(--font-ui);
+  --font-mono: 'Chivo Mono', ui-monospace, monospace;
   --t-label: 400 10px/1.2 var(--font-label);
   --t-num: 600 40px/1 var(--font-num);
   font-family: var(--font-ui);
@@ -35,20 +29,6 @@ main {
   height: 100dvh;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
-}
-header,
-footer {
-  background: #0d191e;
-  color: #f1f6f5;
-  display: flex;
-  align-items: center;
-  gap: 1.25rem;
-  padding: 0.75rem 1.15rem;
-}
-header strong {
-  font-family: var(--font-label);
-  font-size: 0.78rem;
-  letter-spacing: 0.06em;
 }
 i {
   color: #60c4b5;
@@ -206,28 +186,6 @@ h2 {
 .reading small {
   color: #506468;
 }
-footer small {
-  display: block;
-  font-family: var(--font-label);
-  color: #9eafaf;
-  font-size: 0.6rem;
-  letter-spacing: 0.04em;
-}
-footer b {
-  font-size: 0.88rem;
-}
-footer button {
-  margin-left: auto;
-  background: #182a30;
-  color: white;
-  border: 1px solid #45575c;
-  border-radius: 7px;
-  padding: 0 12px;
-  height: 44px;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
 .chart-source {
   border: 0;
   background: transparent;
@@ -269,47 +227,7 @@ h3 {
   font-size: 0.73rem;
   font-weight: 550;
 }
-.instrument-pages { display: none; }
 @media (max-width: 850px) and (orientation: portrait) {
-  .instrument-pages {
-    display: flex;
-    padding-inline: 6px;
-    background: #101f24;
-    border-bottom: 1px solid #35464a;
-  }
-  .instrument-pages button {
-    min-height: 44px;
-    padding-inline: 12px;
-    border: 0;
-    border-bottom: 2px solid transparent;
-    color: #b8c8c8;
-    background: transparent;
-  }
-  .instrument-pages button[aria-pressed='true'] {
-    color: white;
-    border-bottom-color: #67cbbb;
-  }
-  .readings .instrument-group,
-  .readings .group-values {
-    display: contents;
-  }
-  .readings .instrument-group h2 {
-    display: none;
-  }
-  h3 {
-    font-size: 0.65rem;
-    min-height: 2.4em;
-  }
-  :is(.source, .depth-minimum) {
-    display: block;
-    font-size: 0.6rem;
-    color: #a7bcb8;
-  }
-  .readings:not(.sensors-open) .secondary-reading,
-  .readings.sensors-open article:not(.secondary-reading) {
-    display: none;
-  }
-
   .workspace {
     grid-template-columns: 1fr;
     grid-template-rows: minmax(132px, 1fr) minmax(0, auto);
@@ -329,57 +247,6 @@ h3 {
     background: #101f24;
     color: white;
     border: 0;
-  }
-  .rail-title {
-    display: none;
-  }
-  .readings {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 1px;
-    background: #35464a;
-  }
-  .group-values article {
-    border: 0;
-    border-radius: 0;
-    background: #142328;
-    padding: 9px;
-  }
-  h2 {
-    font-size: 0.67rem;
-  }
-  .reading {
-    margin: 0.35rem 0 0;
-  }
-  .reading small {
-    color: #afc1bf;
-  }
-  .reading b {
-    font-size: 1.45rem;
-  }
-}
-@media (max-width: 540px) {
-  header,
-  footer {
-    padding: 0.5rem;
-    gap: 0.5rem;
-  }
-  header strong {
-    font-size: 0.72rem;
-  }
-  .mode {
-    padding: 0.3rem 0.5rem;
-  }
-  .connection {
-    font-size: 0.69rem;
-  }
-  time {
-    display: none;
-  }
-  .coords b {
-    font-size: 0.68rem;
-  }
-  footer button {
-    font-size: 0.8rem;
   }
 }
 header nav {
@@ -1362,99 +1229,11 @@ footer .panel-toggle {width: 9rem; flex-shrink: 0;justify-content: center}
   cursor: pointer;
 }
 
-/* Menus use the entire screen below the safety row. Nothing behind them
-   takes keyboard focus, and late warnings resize the workspace naturally. */
-.helm-menu {
-  grid-area: 2 / 1 / -1 / -1;
-  position:absolute; inset:0; z-index:40;
-  display:flex; flex-direction:column; overflow:hidden;
-  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  background:#f3f5f2; color:var(--ink); --tile:#e1eae8;
-}
-.night .helm-menu { background:#142328; color:#d5e5e6; --tile:#233f48 }
-.helm-menu-head { display:flex; align-items:center; flex:none; gap:8px; min-height:56px; padding:6px 6px 6px 12px }
-.helm-menu-scroll { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain }
-.helm-menu-body { width:min(100%,700px); margin-inline:auto; padding:8px }
 .helm-menu-action {
   display:flex; align-items:center; gap:8px; min-height:44px; padding:6px 12px; border:0; border-radius:12px;
   color:inherit; background:var(--tile,#e1eae8); text-align:left; font-weight:650; cursor:pointer;
 }
 .night .helm-menu-action { background:var(--tile,#233f48) }
 .helm-menu-action:hover { box-shadow:inset 0 0 0 2px #599c96 }
-main:has(> .helm-menu[data-state=open]) :is(.workspace,footer,header,.screen-boat) { visibility:hidden }
-main:not(:has(> .helm-menu[data-state=open])) .menu-status-only { display:none }
-.helm-safety:has(> :not(header, .menu-status-only)),
-main:has(> .helm-menu[data-state=open]) > .helm-safety:has(> .menu-status-only) {
-  padding-top:env(safe-area-inset-top);
+
 }
-/* Geometry shares the utility layer with the dock rules; otherwise layered
-   important utilities outrank even a more specific unlayered override. */
-@layer utilities {
-/* Weather is a chart mode, not the inspector column of the dashboard. */
-main.weatherMode .workspace.timed:not(.expanded) {
-  grid-template-columns:minmax(0,1fr)!important;
-  grid-template-rows:minmax(0,1fr)!important;
-  position:relative;
-  --bar-width:calc(100% - 16px - env(safe-area-inset-left) - env(safe-area-inset-right));
-}
-.weatherMode .workspace .map-deck {grid-area:1 / 1; min-height:0}
-main.weatherMode .workspace.timed .panel-slot :is(.time-inspector,.time-axis) {
-  position:absolute!important; grid-area:auto!important; margin:0!important; inset:auto!important;
-  left:50%!important; transform:translateX(-50%); border:0; min-width:0;
-}
-main.weatherMode .workspace .panel-slot .time-inspector.forecast {
-  top:max(8px,env(safe-area-inset-top))!important; width:min(440px,var(--bar-width))!important; padding:0!important;
-  max-height:none!important; background:var(--ink);color:white;
-}
-main.weatherMode .workspace.timed .panel-slot .time-axis {
-  bottom:max(8px,env(safe-area-inset-bottom))!important; width:min(720px,var(--bar-width))!important;
-}
-main.weatherMode .workspace.study .panel-slot .time-inspector.forecast {
-  inset:0!important; transform:none; width:100%!important; height:100%; overflow:auto;
-  border-radius:0!important; background:#f3f5f2!important; color:var(--ink)!important; z-index:15;
-  padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)!important;
-}
-main.weatherMode.night .workspace.study .time-inspector.forecast {background:#142328!important; color:#d5e5e6!important}
-.weatherMode .study :is(.map-deck,.time-axis) {visibility:hidden}
-.weatherMode .stamp {height:52px}
-.weatherMode .workspace .forecast.time-inspector {transition:none!important}
-.weatherMode .workspace .chart .map-error {top:114px}
-.weatherMode .workspace .chart .imagery-credit {bottom:68px}
-.weatherMode .stamp [role=status] {line-height:1.12}
-.weatherMode .workspace .chart .map-caption.weather {
-  top:max(68px,calc(60px + env(safe-area-inset-top)))!important;left:max(8px,env(safe-area-inset-left));
-  max-width:calc(100% - 76px);overflow:auto;
-}
-.weatherMode .chart-source .source-description {display:none}
-.weatherMode .chart .chart-source { min-width:44px; min-height:44px; justify-content:center }
-main.weatherMode .workspace .chart .maplibregl-ctrl-top-right {top:max(60px,calc(52px + env(safe-area-inset-top)))!important}
-main.weatherMode .workspace .chart .maplibregl-ctrl-bottom-right,main.weatherMode .workspace .chart .maplibregl-ctrl-bottom-left {bottom:max(60px,calc(52px + env(safe-area-inset-bottom)))!important}
-.weatherMode .chart .center {bottom:calc(166px + env(safe-area-inset-bottom))!important;right:10px!important}
-.weatherMode .chart .measure {bottom:calc(216px + env(safe-area-inset-bottom));right:10px}
-main.weatherMode .workspace .map-deck .chart .weather-legend {bottom:calc(104px + env(safe-area-inset-bottom))!important; width:min(160px,45%);padding:4px 9px}
-.weatherMode .chart .weather-legend :is(strong,small:not(.area-note)) {display:none!important}
-@media(max-height:560px) and (min-width:540px) {
-  main.weatherMode .workspace.timed .panel-slot .time-inspector.forecast {width:min(62vw,440px)!important}
-  main.weatherMode .workspace.timed .panel-slot .time-axis {width:min(49vw,430px)!important}
-  main.weatherMode .workspace.timed.study .panel-slot .time-inspector.forecast {width:100%!important}
-  main.weatherMode .workspace .chart .maplibregl-ctrl-top-right {top:env(safe-area-inset-top)!important}
-  main.weatherMode .workspace .chart .maplibregl-ctrl-bottom-right {bottom:env(safe-area-inset-bottom)!important}
-  .weatherMode .chart .center {bottom:106px!important;right:10px!important}
-  .weatherMode .chart .measure {bottom:156px;right:10px}
-  main.weatherMode .workspace .map-deck .chart .weather-legend {bottom:96px!important;max-width:32%!important}
-  main.weatherMode .workspace .chart .map-caption.weather {top:6px!important;max-width:calc(19vw - 10px)!important}
-  main.weatherMode .workspace .chart .map-caption.weather:has(.observation-caption) {top:62px!important;max-width:210px!important}
-}
-@media(max-height:540px) and (max-width:539px) {
-  main.weatherMode .workspace.timed:not(.study) .panel-slot .time-inspector.forecast {width:min(304px,var(--bar-width))!important}
-  main.weatherMode .workspace.timed:not(.study) .stamp {height:44px;padding:0!important;gap:2px!important}
-  main.weatherMode .workspace.timed:not(.study) .stamp [role=status] b {line-height:14px!important}
-  main.weatherMode .workspace.timed:not(.study) .stamp [role=status] time {line-height:13px!important}
-  main.weatherMode .workspace.timed .panel-slot .time-axis {width:204px!important; height:44px!important; padding:0!important;gap:0!important}
-  main.weatherMode .workspace .chart .maplibregl-ctrl-bottom-right {bottom:48px!important}
-  main.weatherMode .workspace .chart .maplibregl-ctrl-top-right {top:48px!important}
-  .weatherMode .chart .center {bottom:150px!important}
-  main.weatherMode .workspace .map-deck .chart .weather-legend {bottom:90px!important}
-  main.weatherMode .workspace .chart .map-caption.weather {top:56px!important}
-}}
-.timeline-options .helm-menu-body { max-width:480px }

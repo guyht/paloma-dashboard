@@ -1,0 +1,1119 @@
+/* Shared helm surfaces. Declare first so state rules take precedence over
+   component utilities, including in an installed offline build. */
+@layer helm {
+  main.helm {
+    --ink: #102940;
+    --text: #102940;
+    --muted: #405d70;
+    --paper: #fff;
+    --deck: #edf3f8;
+    --line: #ccdae3;
+    --accent: #075da8;
+    --tint: #deedfb;
+    --mint: #9edcff;
+    --tile: var(--deck);
+    --rail: clamp(310px, 26vw, 384px);
+    --lift: 0 2px 8px #09274321, 0 0 0 1px #10294020;
+    --gap: 8px;
+    isolation: isolate;
+    position: relative;
+    overflow: clip;
+    grid-template-columns: minmax(0, 1fr);
+    color: var(--text);
+    background: var(--deck);
+    font-family: var(--font-ui);
+    font-variant-numeric: tabular-nums;
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  }
+  main.helm.night {
+    color-scheme: dark;
+    --ink: #071523;
+    --text: #cbdde9;
+    --muted: #97b1c3;
+    --deck: #0b1e2d;
+    --paper: #142c3f;
+    --accent: #93c5ed;
+    --tint: #243f56;
+    --line: #2a475c;
+    --mint: #9ac9e8;
+  }
+  .helm :is(button, input, select, summary) {
+    touch-action: manipulation;
+  }
+  .helm :focus-visible {
+    outline: 3px solid #e68f15 !important;
+    outline-offset: -3px !important;
+  }
+  .helm button:disabled {
+    opacity: 0.52;
+  }
+  .helm-safety {
+    position: relative;
+    z-index: 20;
+    grid-area: 1/1;
+    min-width: 0;
+    padding-top: env(safe-area-inset-top);
+    background: var(--ink);
+  }
+  .status-bar {
+    position: static;
+    display: flex;
+    align-items: center;
+    background: var(--ink);
+    color: #e3eef7;
+    padding: 0 12px;
+    gap: 14px;
+    height: 32px;
+    font-size: 12px;
+    font-weight: 550;
+  }
+  .status-bar time {
+    font: inherit;
+    white-space: nowrap;
+  }
+  .brand,
+  .signal {
+    display: flex;
+    gap: 5px;
+    align-items: center;
+  }
+  .brand {
+    margin-right: auto;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+  }
+  .brand svg {
+    color: var(--mint);
+  }
+  .signal:before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #ffbc47;
+  }
+  .signal.live:before {
+    background: #66dbb0;
+  }
+  .helm-safety {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    align-items: center;
+  }
+  .helm-safety > * {
+    grid-column: 1/-1;
+  }
+  .status-bar {
+    display: contents;
+  }
+  .brand,
+  .signal,
+  .status-bar time {
+    grid-row: 1;
+    padding: 0 9px;
+    line-height: 32px;
+  }
+  .brand {
+    grid-column: 1;
+  }
+  .signal {
+    grid-column: 3;
+  }
+  .status-bar time {
+    grid-column: 4;
+  }
+  .helm .watch-idle:not(.alarm) .watch-title {
+    color: inherit;
+  }
+  .helm .watch-idle:not(.alarm) {
+    grid-area: 1/2;
+    justify-self: center;
+    height: 32px;
+    padding: 0 !important;
+    border: 0;
+    color: #bfd2df;
+    background: transparent;
+  }
+  .watch-idle .watch-title {
+    gap: 4px;
+  }
+  .watch-idle strong {
+    font-weight: 500;
+  }
+  .fix-warning {
+    background: #ffdb90;
+    color: #522d02;
+    font-size: 13px;
+    text-align: center;
+    padding: 4px;
+  }
+  .helm .traffic-alarm {
+    font-family: var(--font-ui);
+    min-height: 44px;
+    padding: 3px 12px !important;
+    justify-content: center;
+  }
+  .helm .traffic-alarm .incident {
+    font-size: 14px !important;
+    align-items: center;
+  }
+  .helm .traffic-alarm button {
+    font-family: inherit;
+    border-radius: 6px;
+    min-height: 44px;
+  }
+  .helm .watch-settings-panel {
+    max-height: min(19dvh, calc(100dvh - 100% - 12px));
+    border-radius: 8px;
+  }
+  .helm:has(.helm-menu[data-state='open'])
+    :is(.watch-settings-panel, .contact, .probe-card) {
+    display: none !important;
+  }
+  .workspace {
+    grid-area: 2/1;
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    grid-template-columns: minmax(0, 1fr) var(--rail);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .workspace:is(.expanded, .workspace-page),
+  .weatherMode .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .workspace.invisible {
+    visibility: hidden !important;
+  }
+  .helm .map-deck {
+    grid-area: 1/1;
+    overflow: hidden;
+  }
+  .helm .map-deck .chart {
+    min-width: 0;
+  }
+  .helm .map-caption,
+  .helm .center,
+  .helm .measure,
+  .helm .maplibregl-ctrl-group {
+    border: 0 !important;
+    box-shadow: var(--lift) !important;
+    background: var(--paper) !important;
+    color: var(--text) !important;
+    border-radius: 10px !important;
+  }
+  .helm .map-caption {
+    top: 10px;
+    left: 10px;
+    max-width: calc(100% - 76px);
+    overflow: auto;
+  }
+  .helm .map-caption:has(.peek-toggle) {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .helm .chart-source {
+    font-size: 13px;
+    min-width: 44px;
+    padding: 5px 10px;
+    justify-content: center;
+  }
+  .helm .chart-source svg {
+    color: var(--accent);
+  }
+  .helm .chart-source small {
+    color: var(--muted);
+    font-size: 11px;
+    margin: 0;
+  }
+  .helm .peek-toggle {
+    background: var(--tint);
+    color: var(--accent);
+    border: 0;
+  }
+  .helm .maplibregl-ctrl-group button {
+    height: 44px !important;
+    width: 44px !important;
+  }
+  .night .maplibregl-ctrl-icon {
+    filter: invert(1);
+  }
+  .helm .center,
+  .helm .measure {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0;
+    right: 10px;
+    left: auto;
+    bottom: 110px;
+  }
+  .helm .center,
+  .helm .measure[aria-pressed='true'] {
+    background: var(--accent) !important;
+    color: var(--paper) !important;
+  }
+  .helm .measure {
+    bottom: 162px;
+  }
+  .helm .maplibregl-ctrl-scale {
+    border-color: #102940 !important;
+    background: #ffffffcb !important;
+    color: #102940 !important;
+    font: 600 11px var(--font-ui) !important;
+  }
+  .helm .active-waypoint-flag {
+    max-width: min(17em, calc(100cqw - 12px)) !important;
+  }
+  .helm .traffic-render-count {
+    bottom: 32px;
+  }
+  .helm-footer {
+    grid-area: 3/1;
+    position: relative;
+    z-index: 10;
+    display: block;
+    padding: 0 0 env(safe-area-inset-bottom);
+    background: var(--paper);
+    border-top: 1px solid var(--line);
+    min-width: 0;
+    color: var(--text);
+  }
+  .navigation-bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+  .helm-footer button {
+    margin: 0;
+    width: auto;
+    height: auto;
+    border-radius: 0;
+  }
+  .helm-footer nav {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    width: min(100%, 640px);
+    margin: 0;
+  }
+  .helm-footer .nav-item,
+  .helm-footer .panel-toggle {
+    min-height: 56px;
+    display: flex;
+    position: relative;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    font: 600 12px/1.15 var(--font-ui);
+    gap: 3px;
+    cursor: pointer;
+    padding: 4px 0;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+  }
+  .helm-footer .panel-toggle {
+    position: absolute;
+    right: 12px;
+    flex-direction: row;
+    gap: 7px;
+    width: auto;
+  }
+  .nav-item:is([aria-current='page'], [aria-expanded='true']) {
+    color: var(--accent) !important;
+  }
+  .nav-item:is([aria-current='page'], [aria-expanded='true']):before {
+    content: '';
+    position: absolute;
+    inset: 0 12% auto;
+    height: 3px;
+    background: currentColor;
+    border-radius: 0 0 4px 4px;
+  }
+  .nav-item[aria-current='page'] svg {
+    stroke-width: 2.4;
+  }
+  .ais-count {
+    position: absolute;
+    top: 3px;
+    left: calc(50% + 6px);
+    background: #ffbc47;
+    color: #102940;
+    min-width: 17px;
+    padding: 2px;
+    border-radius: 8px;
+    font-size: 11px;
+  }
+  .ais-count.danger {
+    background: #b32632;
+    color: white;
+  }
+  @media (hover: hover) {
+    .nav-item:hover,
+    .helm-menu button:hover {
+      background: var(--tint) !important;
+      color: var(--accent) !important;
+    }
+  }
+  .helm button:active:not(:disabled) {
+    filter: brightness(0.89);
+  }
+  @media (max-width: 880px) {
+    .helm-footer .panel-toggle {
+      position: relative;
+      right: 0;
+      flex-direction: column;
+      width: 17%;
+      font-size: 11px;
+    }
+    .helm-footer nav {
+      flex: 1;
+    }
+  }
+  @media (max-width: 385px) {
+    .helm .watch-idle:not(.alarm) {
+      font-size: 10px !important;
+    }
+    .status-bar {
+      font-size: 11px;
+      gap: 8px;
+      padding-inline: 7px;
+    }
+    .brand {
+      font-size: 13px;
+    }
+  }
+  @media (max-width: 346px) {
+    .brand,
+    .signal,
+    .status-bar time {
+      padding-inline: 5px;
+    }
+    .watch-idle svg,
+    .brand svg {
+      display: none;
+    }
+  }
+  @media (max-height: 500px) {
+    .helm-footer .nav-item,
+    .helm-footer .panel-toggle {
+      min-height: 44px;
+      flex-direction: row;
+      gap: 6px;
+    }
+    .helm .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group {
+      display: flex;
+    }
+    .helm .center {
+      right: 108px;
+      bottom: 10px;
+    }
+    .helm .measure {
+      right: 160px;
+      bottom: 10px;
+    }
+  }
+}
+
+@layer helm {
+  /* One menu strip above the dock. A single horizontal axis stays usable
+     on short phones, without a scrim or a nested scrolling sheet. */
+  .helm-menu {
+    grid-area: 2/1/3/2;
+    position: absolute;
+    inset: auto 10px 8px;
+    z-index: 40;
+    display: flex;
+    align-items: stretch;
+    justify-self: center;
+    width: min(760px, calc(100% - 20px));
+    overflow: hidden;
+    background: var(--paper);
+    color: var(--text);
+    box-shadow:
+      0 4px 20px #0c284642,
+      0 0 0 1px #10294024;
+    max-height: 19.8dvh;
+    border-radius: 12px;
+    isolation: isolate;
+  }
+  .helm-menu-head {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    background: var(--ink);
+    color: white;
+    padding: 4px;
+  }
+  .helm-menu-head > :not(button),
+  .helm-menu-head button:not(:last-child) {
+    display: none;
+  }
+  .helm-menu-head button:last-child {
+    width: 44px;
+    height: 44px;
+    background: transparent;
+    border: 0;
+    color: #fff;
+  }
+  .helm-menu-scroll {
+    min-width: 0;
+    overflow-x: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scroll-snap-type: x proximity;
+  }
+  .helm-menu-body {
+    display: flex;
+    align-items: center;
+    min-width: 100%;
+    width: max-content;
+    height: 100%;
+    padding: 5px;
+    gap: 5px;
+  }
+  .helm-menu-body :is(div, section):has(button, label),
+  .helm-menu .destinations {
+    display: flex !important;
+    align-items: center !important;
+    gap: 5px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+  }
+  .helm-menu-body :is(button, label) {
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 48px !important;
+    min-width: 52px;
+    padding: 5px 12px !important;
+    border: 0 !important;
+    border-radius: 8px !important;
+    font: 600 14px var(--font-ui) !important;
+    background: var(--deck) !important;
+    color: var(--text) !important;
+    flex: none !important;
+    scroll-snap-align: start;
+    white-space: nowrap;
+  }
+  .helm-menu-body button[aria-pressed='true'],
+  .helm-menu-body label:has(input:checked) {
+    background: var(--tint) !important;
+    color: var(--accent) !important;
+    box-shadow: inset 0 0 0 1.5px var(--accent);
+  }
+  .helm-menu-body input[type='checkbox'] {
+    width: 20px;
+    height: 20px;
+    accent-color: var(--accent);
+  }
+  .helm-menu-body :is(button, label) svg {
+    flex: none;
+  }
+  .helm-menu-body .destinations button,
+  .helm-menu.layers [role='group'] button {
+    min-width: 74px;
+    flex-direction: column;
+    font-size: 12px !important;
+    gap: 4px !important;
+    min-height: 54px !important;
+  }
+  .helm-menu.layers [role='group'] > div:first-child,
+  .helm-menu.layers button span,
+  .helm-menu.layers button svg:not(:first-child),
+  .helm-menu.source-list [aria-label='Chart overlays'] > div:first-child {
+    display: none !important;
+  }
+  .helm-menu-body :is(p, small) {
+    font: 500 12px/1.25 var(--font-ui);
+    display: block;
+    max-width: 320px;
+    white-space: normal;
+    color: var(--muted);
+    margin: 0;
+  }
+  .helm-menu-body p {
+    width: 315px;
+  }
+  .helm-menu-body select {
+    height: 44px;
+    border: 1px solid var(--line);
+    background: var(--paper) !important;
+    padding: 0 10px;
+    color: var(--text);
+  }
+  .helm-menu-body .helm-menu-action {
+    width: auto;
+  }
+  .helm-menu[aria-label='Route point actions'] button:last-child {
+    color: #b32632 !important;
+  }
+  .night .helm-menu[aria-label='Route point actions'] button:last-child {
+    color: #ffacb3 !important;
+  }
+  .helm-menu-scroll:focus-within {
+    scroll-behavior: auto;
+  }
+
+  @media (max-width: 850px), (max-height: 500px) {
+    .helm .contact {
+      max-height: 19.5dvh !important;
+      position: absolute !important;
+      inset: auto auto 6px 6px !important;
+      width: calc(100% - 12px) !important;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      overflow: auto;
+      padding: 5px 8px !important;
+      white-space: nowrap;
+      z-index: 8;
+      border-radius: 9px;
+      background: var(--ink);
+    }
+    .contact .line:first-child {
+      display: contents !important;
+    }
+    .contact .line:first-child button {
+      order: -1;
+      min-width: 44px;
+      min-height: 44px;
+    }
+    .contact .line:first-child strong {
+      display: block;
+      max-width: 120px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .contact .line small,
+    .contact .status span,
+    .contact .readout svg,
+    .contact dl > div:not(:nth-child(4), :nth-child(5)) {
+      display: none;
+    }
+    .contact .readout,
+    .contact dl,
+    .contact .actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      padding: 0;
+      margin: 0;
+    }
+    .contact .actions {
+      order: 4;
+    }
+    .contact .actions button:last-child {
+      order: -1;
+    }
+    .contact .status {
+      order: 3;
+    }
+    .contact button {
+      min-height: 44px;
+      flex: none;
+    }
+    .helm dialog {
+      max-height: 19.5dvh;
+      overflow: auto;
+      padding: 4px 10px;
+    }
+    .helm dialog::backdrop {
+      background: transparent;
+    }
+  }
+  @media (min-height: 640px) and (min-width: 355px) {
+    .helm-menu.pages {
+      width: min(490px, calc(100% - 16px));
+    }
+    .helm-menu.pages .helm-menu-body {
+      width: 100%;
+    }
+    .helm-menu.pages .helm-menu-body .destinations {
+      display: grid !important;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      width: 100%;
+    }
+    .helm-menu.pages .helm-menu-body .destinations button {
+      min-width: 0;
+      padding: 4px 0 !important;
+      font-size: clamp(11px, 2.85vw, 13px) !important;
+      white-space: normal;
+      line-height: 1.1 !important;
+    }
+  }
+  @media (max-height: 365px) {
+    .helm-menu-body {
+      padding: 3px;
+    }
+    .helm-menu-body :is(button, label),
+    .helm-menu-body .destinations button,
+    .helm-menu.layers [role='group'] button {
+      min-height: 44px !important;
+      padding: 0 10px !important;
+      flex-direction: row;
+    }
+  }
+  .screen-boat {
+    grid-area: 2/1;
+    position: relative;
+    z-index: 4;
+    min-width: 0;
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .screen-boat.boat-instruments {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .boat-tabs {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    padding: 5px;
+    background: var(--paper);
+    border-bottom: 1px solid var(--line);
+  }
+  .boat-tabs button {
+    border: none;
+    background: none;
+    font: 600 13px var(--font-ui);
+    color: var(--muted);
+    flex: 1;
+    max-width: 155px;
+    min-height: 44px;
+    border-radius: 7px;
+    padding: 0 4px;
+  }
+  .boat-tabs button[aria-pressed='true'] {
+    background: var(--tint);
+    color: var(--accent);
+  }
+  .helm .screen-boat :is(.bd-head, .system-panel > div:first-child) {
+    margin: 0 !important;
+    border-radius: 0 !important;
+  }
+  .helm .screen-boat .bd-grid {
+    padding: 8px;
+  }
+  .helm .workspace-page > .panel-slot :is(.sheet-body, .passage-view aside),
+  .helm .screen-boat > aside {
+    width: 100%;
+    max-width: 1080px;
+    justify-self: center;
+  }
+  .helm .sheet-body,
+  .helm .time-inspector,
+  .helm aside[aria-label='Instruments'] {
+    background: var(--deck) !important;
+    color: var(--text) !important;
+    --action: var(--tint) !important;
+    --field: var(--paper) !important;
+  }
+  .helm .sheet-head,
+  .helm .bd-head,
+  .helm .system-panel > div:first-child {
+    background: var(--ink) !important;
+    box-shadow: none !important;
+  }
+  .helm
+    :is(.sheet-body, .forecast-body, .system-panel, .bd-head, .stamp)
+    :is(button, input, select, textarea) {
+    border-radius: 7px !important;
+    font-family: var(--font-ui) !important;
+  }
+  .helm :is(.sheet-body, .forecast-body, .system-panel) button.primary,
+  .helm .sheet-head button.primary {
+    color: var(--paper) !important;
+    background: var(--accent) !important;
+  }
+  .helm .sheet-head button.primary {
+    background: var(--mint) !important;
+    color: var(--ink) !important;
+  }
+  .helm .sheet-body :is(label, h2, h3),
+  .helm .forecast-body label {
+    color: var(--text);
+  }
+  .helm
+    :is(.instrument-group, .bd-tile, .sheet-body .target-row, .next-waypoint) {
+    background: var(--paper) !important;
+    color: var(--text) !important;
+    border-radius: 9px !important;
+    box-shadow: 0 1px 2px #09274312;
+    border: 1px solid var(--line) !important;
+  }
+  .helm .sheet-body .target-row[aria-pressed='true'] {
+    background: var(--tint) !important;
+    box-shadow: inset 3px 0 var(--accent);
+  }
+  .helm .sheet-body .plan-actions {
+    gap: 6px;
+  }
+  .helm .watch-band button,
+  .helm .watch-band summary {
+    min-height: 44px;
+  }
+
+  .helm .screen-boat aside[aria-label='Instruments'] {
+    display: block !important;
+    max-height: none !important;
+    overflow: auto;
+    padding: 10px;
+  }
+
+  .helm aside[aria-label='Instruments'] .readings {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-auto-flow: row !important;
+    gap: 8px;
+    background: transparent;
+    overflow: visible;
+  }
+  .helm .screen-boat .readings {
+    grid-template-columns: repeat(
+      auto-fit,
+      minmax(min(330px, 100%), 1fr)
+    ) !important;
+    align-items: start;
+  }
+  .helm aside[aria-label='Instruments'] .instrument-group {
+    display: block !important;
+    margin: 0;
+    padding: 12px;
+    min-width: 0;
+  }
+  .helm aside[aria-label='Instruments'] .group-values {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .helm aside[aria-label='Instruments'] .group-values article {
+    display: block !important;
+    min-width: 0;
+    background: transparent !important;
+    color: var(--text) !important;
+    padding: 2px !important;
+  }
+  .helm aside[aria-label='Instruments'] .group-values h3 {
+    color: var(--muted);
+    font-size: 13px;
+    text-transform: none;
+    letter-spacing: 0;
+  }
+  .helm aside[aria-label='Instruments'] .reading b {
+    font-size: 25px;
+    letter-spacing: -0.04em;
+  }
+  .helm aside[aria-label='Instruments'] .reading small {
+    color: var(--muted);
+  }
+  .helm aside[aria-label='Instruments'] .next-waypoint {
+    padding: 12px !important;
+    margin: 0 0 8px;
+  }
+  .helm .next-waypoint h2,
+  .helm .next-waypoint small,
+  .helm .next-waypoint span {
+    color: var(--muted);
+  }
+  .helm .next-waypoint b {
+    color: var(--accent);
+  }
+  .helm .workspace.secondary:not(.expanded) {
+    grid-template-columns: minmax(0, 1fr) min(38%, 480px);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .helm .workspace.secondary.timed {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .helm .secondary .time-inspector {
+    max-height: none !important;
+  }
+  .helm .workspace.secondary > .panel-slot > aside:not(.weather-panel) {
+    max-height: none !important;
+  }
+  @media (max-width: 850px) and (orientation: portrait) {
+    .helm .workspace.secondary:not(.expanded) {
+      grid-template-columns: 1fr;
+      grid-template-rows: minmax(0, 1fr) minmax(0, 52%);
+    }
+    .helm .workspace.secondary.timed:not(.expanded) {
+      grid-template-rows: minmax(0, 1fr) minmax(0, 45%) auto;
+    }
+    .helm .secondary.timed .time-inspector {
+      grid-area: 2/1 !important;
+    }
+    .helm .secondary.timed .time-axis {
+      grid-area: 3/1 !important;
+    }
+    .helm
+      .workspace:not(.secondary, .routing, .timed, .workspace-page, .expanded) {
+      grid-template-columns: minmax(0, 1fr) 300px;
+      grid-template-rows: minmax(0, 1fr);
+    }
+  }
+  .helm .routing:has(.compact.pilotage) {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .helm .routing .compact.pilotage {
+    grid-area: 2/1;
+    margin: 0 !important;
+    width: 100%;
+    max-height: 34dvh;
+    border-radius: 0 !important;
+  }
+  .helm .weatherMode .stamp {
+    background: var(--ink);
+  }
+  .weatherMode .workspace.timed {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .weatherMode .workspace.timed .map-deck {
+    grid-area: 2/1;
+  }
+  .helm .workspace.timed .time-inspector.forecast {
+    grid-area: 1/1 !important;
+    min-height: 0;
+    max-height: none !important;
+    position: relative;
+    z-index: 4;
+    color: white !important;
+    background: var(--ink) !important;
+    overflow: visible;
+    border: 0;
+    padding: 0 !important;
+  }
+  .weatherMode .workspace.study .time-inspector.forecast {
+    grid-area: 1/1/-1/2 !important;
+    overflow: auto;
+    color: var(--text) !important;
+    background: var(--deck) !important;
+  }
+  .weatherMode .workspace.study :is(.map-deck, .time-axis) {
+    visibility: hidden;
+  }
+  .weatherMode .stamp {
+    height: 56px;
+    width: min(100%, 840px);
+    margin-inline: auto;
+    padding-inline: 8px !important;
+  }
+  .weatherMode .stamp [role='status'] {
+    line-height: 1.12;
+  }
+  .helm .workspace.timed .time-axis {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    background: var(--ink);
+    border: none;
+    border-radius: 0;
+  }
+  .helm.weatherMode .workspace.timed .time-axis {
+    grid-area: 3/1;
+  }
+  .helm .time-axis .rail {
+    max-width: 820px;
+  }
+  .helm .time-axis {
+    justify-content: center;
+  }
+  .weatherMode .chart-source .source-description {
+    display: none;
+  }
+  .helm.weatherMode .weather-legend {
+    left: 10px !important;
+    bottom: 38px !important;
+    width: min(200px, 51%) !important;
+    border-radius: 7px !important;
+  }
+  @media (max-height: 500px) {
+    .helm.weatherMode .weather-legend {
+      bottom: 6px !important;
+      width: 155px !important;
+      max-height: 60px;
+      overflow: auto;
+      left: 88px !important;
+    }
+    .helm.weatherMode .stamp {
+      height: 48px;
+    }
+  }
+}
+
+@layer helm {
+  .helm-menu-head {
+    padding-inline: 1px;
+  }
+  .helm-menu .strip-next {
+    flex: 0 0 44px;
+    display: grid;
+    place-items: center;
+    border: none;
+    background: var(--paper);
+    color: var(--accent);
+    box-shadow: -3px 0 8px #10294018;
+    position: relative;
+  }
+  .helm-menu.source-list [aria-label='Base chart'] button {
+    white-space: normal;
+    max-width: min(240px, 58vw);
+    line-height: 1.13 !important;
+    font-size: 13px !important;
+  }
+  .helm-menu.source-list [aria-label='Base chart'] button span span {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-size: 11px;
+    line-height: 1.13;
+  }
+  .helm-menu.source-list [aria-label='Chart overlays'] label {
+    font-size: 13px !important;
+  }
+  .helm-menu.source-list .helm-menu-body > small {
+    width: 170px;
+  }
+  .helm-menu-scroll {
+    scrollbar-width: none;
+  }
+  .helm:has(
+      .helm-menu[data-state='open'],
+      details[open] > .watch-settings-panel
+    )
+    :is(.contact, .probe-card, .measure-result) {
+    visibility: hidden;
+  }
+  .helm:has(details[open] > .watch-settings-panel) .contact {
+    display: none !important;
+  }
+  .helm .watch-settings-panel {
+    max-height: 19dvh !important;
+  }
+  .helm:has(.time-axis):not(:has(.study)) .helm-menu {
+    bottom: calc(8px + var(--axis-size, 56px));
+  }
+  .helm .time-axis {
+    border-radius: 0 !important;
+  }
+  .helm .weather-legend {
+    background: #102940eb;
+    color: white;
+  }
+  .helm .map-caption .peek-toggle {
+    background: var(--ink) !important;
+    color: white !important;
+  }
+  .helm .routing .compact.pilotage {
+    background: var(--ink) !important;
+  }
+  @media (max-width: 850px), (max-height: 500px) {
+    .helm .contact .line small,
+    .helm .contact .status span,
+    .helm .contact .readout svg,
+    .helm .contact dl > div:not(:nth-child(4), :nth-child(5)) {
+      display: none !important;
+    }
+    .helm .contact .readout,
+    .helm .contact dl {
+      display: flex !important;
+      gap: 8px !important;
+      align-items: center !important;
+      padding: 0 !important;
+      margin: 0 !important;
+    }
+    .helm .contact .actions button {
+      flex: none;
+    }
+  }
+  @media (max-height: 500px) {
+    .helm-menu.source-list [aria-label='Base chart'] button span span {
+      -webkit-line-clamp: 1;
+    }
+    .helm .routing .compact.pilotage .route-bar {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+      overflow: auto;
+    }
+    .route-info {
+      min-width: 300px;
+    }
+    .helm .routing .compact.pilotage .route-bar .plan-actions {
+      flex-wrap: nowrap;
+    }
+    .helm.weatherMode .weather-legend.compact {
+      bottom: 8px !important;
+      left: 10px !important;
+      font-size: 11px;
+      max-width: 38% !important;
+    }
+    .helm .weather-legend.compact strong {
+      display: none;
+    }
+    .helm.weatherMode .maplibregl-ctrl-bottom-left {
+      left: 165px;
+    }
+  }
+}
+
+@layer helm {
+  .helm .chart-source .source-description {
+    display: none;
+  }
+  .helm .chart-source {
+    display: flex;
+    align-items: center;
+  }
+  .helm .screen-boat .system-panel > div:not(:first-child) {
+    padding-inline: 10px;
+  }
+  .helm .screen-boat .system-panel article h3 {
+    color: var(--muted) !important;
+  }
+  .helm .screen-boat .system-panel article b {
+    font-size: 19px;
+  }
+  .helm .weather-legend.compact .legend-ramp {
+    margin-top: 3px;
+  }
+  .helm .weather-panel .forecast-body button:not(:disabled) {
+    font-family: var(--font-ui) !important;
+  }
+  .helm .field-legend .legend-limits {
+    font-variant-numeric: tabular-nums;
+  }
+  .helm .chart .maplibregl-ctrl-compass .maplibregl-ctrl-icon {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='36' viewBox='0 0 32 36'%3E%3Ctext x='16' y='10' text-anchor='middle' font-size='11' font-weight='700' font-family='sans-serif' fill='%23102940'%3EN%3C/text%3E%3Cpath fill='%23c43444' d='M16 12L9 24L16 21L23 24Z'/%3E%3Cpath fill='%23405d70' d='M16 33L9 25L16 22L23 25Z'/%3E%3C/svg%3E") !important;
+  }
+  .helm .sheet-body .plan-actions button {
+    min-height: 44px;
+  }
+  @media (max-width: 850px), (max-height: 500px) {
+    .helm .chart .contact .actions {
+      display: contents !important;
+    }
+    .helm .chart .contact .actions button:last-child {
+      order: 1;
+    }
+    .helm .chart .contact .actions button:not(:last-child) {
+      order: 4;
+    }
+    .helm .chart .contact .readout {
+      flex: none;
+    }
+    .helm .chart .contact .line:first-child > div {
+      flex: none;
+    }
+  }
+}

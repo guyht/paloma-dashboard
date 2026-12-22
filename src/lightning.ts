@@ -1,3 +1,4 @@
+import { observation } from './observation-cache';
 import type { ObservationLayer, ObservationFrame } from './observations';
 import type { Point } from './traffic';
 
@@ -11,7 +12,7 @@ export async function loadStrikes(
   frame: ObservationFrame,
   signal: AbortSignal,
 ) {
-  const response = await fetch(frame.url, { signal, cache: 'no-store' });
+  const response = observation(frame.url, String(frame.valid)) ?? await fetch(frame.url, { signal, cache: 'no-store' });
   if (!response.ok) throw Error('Strike feed unavailable');
   const { points } = await response.json();
   if (!Array.isArray(points) || points.length > 3000)

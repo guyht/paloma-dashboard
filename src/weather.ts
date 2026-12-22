@@ -140,6 +140,16 @@ export function forecastCellDegrees(layer: Layer): [number, number] {
   return [(east - west) / (layer.width - 1), (north - south) / (layer.height - 1)];
 }
 
+// Without a run ID even a byte-identical manifest can publish new grids
+// behind the same URLs. Only its original layer objects can share frames.
+export function samePublication(current: Manifest | undefined, next: Manifest) {
+  if (current === next) return true;
+  return !!current && !current.retrieved && !next.retrieved &&
+    Object.values(next.layers).every(layer => layer.origin?.field === 'radar' ||
+      (typeof layer.run === 'string' && Number.isFinite(Date.parse(layer.run)))) &&
+    JSON.stringify(current) === JSON.stringify(next);
+}
+
 // Only foreground reads update the offline manifest, in request order.
 let manifestRequest = 0;
 let lastSavedRequest = 0;
@@ -604,21 +614,28 @@ export function fieldImage(
   const image = field==='precip' ? rainImage(canvas,grid) : arrows && grid.north ? vectorImage(canvas, grid, field) : canvas;
   const mask = coast && field !== 'precip' && field !== 'pressure' ? coast.mask(layer.bounds) : undefined;
   let masked = image;
-  if (live && mask) {
+  if (live) {
     masked = live.surface;
-    if (masked.width !== mask.canvas.width) masked.width = mask.canvas.width;
-    if (masked.height !== mask.canvas.height) masked.height = mask.canvas.height;
+    const width = mask?.canvas.width ?? 768;
+    const height = mask?.canvas.height ?? 768;
+    if (masked.width !== width) masked.width = width;
+    if (masked.height !== height) masked.height = height;
     const paint = masked.getContext('2d')!;
     paint.globalCompositeOperation = 'copy';
-    paint.drawImage(image, 0, 0, masked.width, masked.height);
+    // Grid bounds describe sample centres. Trim the outer half texels so
+    // the same coordinates drive colour, nearest-cell probes and motion.
+    const nx = layer.width - 1, ny = layer.height - 1;
+    paint.drawImage(image, .5, .5, nx, ny, 0, 0, width, height);
     // Bilinear upscaling otherwise fills missing cells from their neighbours.
-    const dx = masked.width / layer.width, dy = masked.height / layer.height;
+    const dx = width / nx, dy = height / ny;
     for (let i = 0; i < grid.values.length; i++) {
       if (grid.values[i] == null || grid.north?.[i] === null)
-        paint.clearRect(i % layer.width * dx, Math.floor(i / layer.width) * dy, dx, dy);
+        paint.clearRect((i % layer.width - .5) * dx, (Math.floor(i / layer.width) - .5) * dy, dx, dy);
     }
-    paint.globalCompositeOperation = 'destination-out';
-    paint.drawImage(mask.canvas, 0, 0);
+    if (mask) {
+      paint.globalCompositeOperation = 'destination-out';
+      paint.drawImage(mask.canvas, 0, 0);
+    }
   } else if (mask) masked = clearForecastOverLand(image, mask);
   const result: ChartImage = {
     image: live ? masked : masked.toDataURL(),

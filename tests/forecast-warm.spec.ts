@@ -4,10 +4,7 @@ import { test } from './cache-browser';
 test.use({ serviceWorkers: 'block' });
 
 async function openWeather(page: Page) {
-  const controls = page.getByRole('button', { name: 'Show controls', exact: true });
-  if (await controls.isVisible()) await controls.click();
-  await page.getByRole('button', { name: 'Pages', exact: true }).click();
-  await page.getByRole('button', { name: 'Weather', exact: true }).click();
+  await page.getByRole('button', { name: 'Open Weather', exact: true }).click();
 }
 
 test('prime on Chart, scrub both ways without a loading frame, reuse on reload and isolate the next run', async ({ page }) => {
@@ -79,4 +76,27 @@ test('prime on Chart, scrub both ways without a loading frame, reuse on reload a
   await openWeather(page);
   await expect(page.locator('.stamp')).toContainText('Weather frame unavailable');
   await expect(legend).toHaveCount(0);
+});
+
+test('opening Chart requests the current local model and observations before opening any weather tool',async ({page})=>{
+  const requested:string[]=[];
+  const now = new Date(Date.now()-10000).toISOString();
+  const layer = (name:string)=>({run:now,width:2,height:2,bounds:[-81,8,-78,11],frames:[{valid:now,url:name+'/now.json'}]});
+  const fields=['wind','wave','waveDirection','wavePeriod','cloud','current','pressure','sst'];
+  const layers = Object.fromEntries(fields.map(name=>[name,layer(name)]));
+  await page.route('**/weather/**',route=>{
+    const name = route.request().url().split('/weather/')[1];
+    if(name==='manifest.json')return route.fulfill({json:{v:1,source:'Onboard',maxAgeMinutes:60,layers:{
+      ...layers, radar:layer('radar'), lightning:layer('observations'),
+      satellite:{bounds:[-180,-80,180,80],minzoom:0,maxzoom:5,frames:[{valid:now,url:'satellite/now/{z}/{x}/{y}.png'}]},
+    }}});
+    requested.push(name);
+    return route.fulfill({json:{values:[1,2,3,4],north:[5,6,7,8]}});
+  });
+  await page.goto('/');
+  await expect.poll(()=>requested,{timeout:20000}).toEqual(expect.arrayContaining([
+    ...fields.map(field=>field+'/now.json'),'radar/now.json','observations/now.json','ndbc.txt','satellite/now/0/0/0.png',
+  ]));
+  expect(requested[0]).toBe('wind/now.json');
+  await expect(page.locator('main')).toHaveAttribute('data-screen','Chart');
 });

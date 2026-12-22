@@ -12,11 +12,19 @@
   const structured = $derived(
     sensor.value !== null && typeof sensor.value === 'object',
   );
+  const names:Record<string,string> = {
+    'design.bowAnchorRollerHeight':'Bow roller height',
+    'design.anchorChainLength':'Anchor chain length',
+    'design.totalAnchorChainLength':'Total anchor chain',
+    'electrical.batteries.house.voltage':'House voltage',
+    'electrical.batteries.house.current':'House current',
+    'electrical.batteries.house.capacity.stateOfCharge':'House charge',
+  };
   const age = $derived(Math.floor((now - sensor.time) / 1000));
 </script>
 
 <article class="instrument-group">
-  <h3>{label ?? sensor.path.split('.').join(' / ')}</h3>
+  <h3 title={sensor.path}>{label ?? names[sensor.path] ?? sensor.path.split('.').join(' / ')}</h3>
   {#if position}
     <b>
       {position[1].toFixed(5)}° latitude · {position[0].toFixed(5)}° longitude
@@ -41,7 +49,8 @@
     {Number.isFinite(age)
       ? age < 0
         ? 'Timestamp ahead of clock'
-        : 'updated ' + age + ' s ago'
+        : age < 60 ? 'updated ' + age + ' s ago'
+        : age < 3600 ? Math.floor(age/60)+' min ago' : Math.floor(age/3600)+' h ago'
       : 'Update time unavailable'}
   </small>
 </article>

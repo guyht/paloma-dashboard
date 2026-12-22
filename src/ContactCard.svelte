@@ -155,7 +155,7 @@
         <Maximize size={16} />Fit both
       </button>
     {/if}
-    <button onclick={inspect}>Open in Traffic</button>
+    <button onclick={inspect} aria-label="Open in Traffic">Details</button>
   </div>
 </div>
 
@@ -281,5 +281,15 @@
     :global(.workspace:not(.expanded):has(.contact) aside:has(.readings)) {
       visibility: hidden;
     }
+  }
+  @media(max-width:850px),(max-height:500px){
+    .contact{display:flex;background:var(--ink);overflow-x:auto}
+    .contact>.line:first-child>div{max-width:24vw}
+    .line:first-child button{position:sticky;left:0;z-index:1}
+    .contact .actions{display:contents!important}
+    .actions button:last-child{order:1;background:var(--mint);color:var(--ink)}
+    .actions button:not(:last-child){order:4}
+    .contact>small{order:3}
+    .readout dd{margin:0;font-size:13px}
   }
 </style>

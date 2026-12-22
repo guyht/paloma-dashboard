@@ -51,7 +51,7 @@
     <span class="flex w-full justify-between items-center text-[10px] leading-3 font-semibold">{kind}<ChevronDown size={14}/></span>
     <span class="text-[13px] leading-[18px] whitespace-nowrap font-bold">{name}</span>
   </Popover.Trigger>
-  <WorkspaceMenu title="Weather layers" closeLabel="Close layers">
+  <WorkspaceMenu class="layers" title="Weather layers" closeLabel="Close layers">
       {#snippet leading()}<Layers size={19} class="text-(--mint)"/>{/snippet}
       <div class="space-y-3">
         {#each groupLayers as group}

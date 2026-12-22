@@ -1,0 +1,7 @@
+{
+  "name": "paloma-test-sensors",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.cjs",
+  "keywords": ["signalk-node-server-plugin"]
+}

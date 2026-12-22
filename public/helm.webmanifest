@@ -1,0 +1,24 @@
+{
+  "id": "./",
+  "name": "Paloma Helm",
+  "short_name": "Paloma",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#101d22",
+  "theme_color": "#101d22",
+  "icons": [
+    {
+      "src": "helm-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "helm-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

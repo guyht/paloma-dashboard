@@ -1,62 +1,180 @@
-export function flowBudget(screenWidth:number,screenHeight:number,pixelRatio=1) {
-  if(screenWidth<16||screenHeight<16) return null
-  const portrait=screenHeight>screenWidth
-  const scale=Math.min(Math.max(1,Math.min(pixelRatio,1.65)),(portrait?680:960)/screenWidth,(portrait?1240:690)/screenHeight,Math.sqrt(780_000/(screenWidth*screenHeight)))
-  return {
-    width:Math.floor(screenWidth*scale),height:Math.floor(screenHeight*scale),
-    count:Math.min(150,Math.max(75,Math.ceil(screenWidth*screenHeight/4500)))
+import type { Map } from 'maplibre-gl';
+import type { Field, Grid, Layer } from './weather';
+import { sampleVector, screenVector } from './weather-vector';
+import type { Point } from './traffic';
+
+export function drawWeatherFlow(
+  map: Map,
+  field: Field | boolean,
+  layer: Layer,
+  grid: Grid,
+  isLand?: (position: Point) => boolean,
+) {
+  // Keep the boolean wind/current API for standalone map renderers.
+  const current = field === true || field === 'current';
+  const sea = field === 'wave' || field === 'swell';
+  const canvas = document.createElement('canvas');
+  canvas.className = sea ? `${field}-flow` : current ? 'current-flow' : 'wind-flow';
+  canvas.setAttribute('aria-hidden', 'true');
+  canvas.style.cssText =
+    'position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
+  const context = canvas.getContext('2d');
+  if (!context || !grid.north) return;
+  const ctx = context;
+  map.getCanvas().after(canvas);
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let width = 0,
+    height = 0,
+    frame = 0,
+    previous = 0;
+  // One origin per tile avoids clusters obscuring chart symbols.
+  let columns = 1,
+    rows = 1;
+  function seed(index: number, initial = false) {
+    return {
+      x: (((index % columns) + Math.random()) * width) / columns,
+      y: ((Math.floor(index / columns) + Math.random()) * height) / rows,
+      age: initial ? Math.random() * 1.4 : 0,
+      life: (initial ? 0 : 1) + Math.random() * 1.9,
+    };
   }
-}
-
-// Screen-relative displacement visualizes the data direction, not distance
-// traveled in simulated time. Bounding both elapsed time and displacement
-// keeps fast winds from leaping over NoData cells or across the screen.
-export function advanceParticle(x:number,y:number,velocity:readonly [number,number],dt:number,width:number,height:number,gain=1):[number,number]|null {
-  const [east,north]=velocity
-  const speed=Math.hypot(east,north)
-  if(!Number.isFinite(speed)||speed===0||dt<=0) return null
-  const step=Math.min(dt,60)*Math.min(.08, speed*.008*gain)
-  const nextX=x+ease(east/speed)*step, nextY=y-ease(north/speed)*step
-  return nextX<0||nextY<0||nextX>=width||nextY>=height?null:[nextX,nextY]
-}
-function ease(n:number){return Math.min(1,Math.max(-1,n))}
-
-export type FlowPoint = [number,number]
-type FlowVector = readonly [number,number]
-type Field = (x:number,y:number)=>FlowVector|null
-
-// A midpoint step uses the local direction rather than chopping the visible
-// head into straight stamps from the previous timestep.
-export function advanceThroughField(x:number,y:number,field:Field,dt:number,width:number,height:number,gain=1):FlowPoint|null {
-  const start=field(x,y)
-  if(!start)return null
-  const half=advanceParticle(x,y,start,dt*.5,width,height,gain)
-  if(!half)return null
-  const mid=field(...half)
-  if(!mid)return null
-  const next=advanceParticle(x,y,mid,dt,width,height,gain)
-  if(!next||!field(...next)||!field((x+next[0])*.5,(y+next[1])*.5))return null
-  return next
-}
-
-// Integrate against the field to draw one coherent streamline behind a head.
-// Direction is normalized because trail length is a display-space budget.
-export function traceTail(x:number,y:number,field:Field,length:number,steps:number):FlowPoint[] {
-  const trail:FlowPoint[]=[[x,y]]
-  const spacing=length/steps
-  for(let i=0;i<steps;i++){
-    const start=field(x,y)
-    if(!start)break
-    const speed=Math.hypot(...start)
-    if(!speed)break
-    const mid=field(x-start[0]*spacing/(2*speed),y+start[1]*spacing/(2*speed))
-    if(!mid)break
-    const middleSpeed=Math.hypot(...mid)
-    if(!middleSpeed)break
-    const nextX=x-mid[0]*spacing/middleSpeed,nextY=y+mid[1]*spacing/middleSpeed
-    if(!field(nextX,nextY)||!field((x+nextX)*.5,(y+nextY)*.5))break
-    x=nextX;y=nextY
-    trail.push([x,y])
+  let particles: ReturnType<typeof seed>[] = [];
+  function resize() {
+    const rect = map.getCanvas().getBoundingClientRect();
+    width = rect.width;
+    height = rect.height;
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.round(width * ratio), h = Math.round(height * ratio);
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    const spacing = Math.max(12, Math.sqrt((width * height) / 5200));
+    columns = Math.max(1, Math.floor(width / spacing));
+    rows = Math.max(1, Math.floor(height / spacing));
+    particles = Array.from({ length: columns * rows }, (_, i) => seed(i, true));
   }
-  return trail
+  // Unproject once per camera change. A masked sample stays masked even when
+  // the neighbouring screen samples carry an otherwise valid flow.
+  const step = 9;
+  const vector = { x: 0, y: 0 };
+  let stride = 0, vx = new Float32Array(0), vy = new Float32Array(0);
+  function projectFlow() {
+    const project = screenVector(map, { layer, grid, isLand });
+    stride = Math.ceil(width / step) + 1;
+    const count = stride * (Math.ceil(height / step) + 1);
+    vx = new Float32Array(count).fill(NaN);
+    vy = new Float32Array(count).fill(NaN);
+    let covered = false;
+    for (let i = 0; i < count; i++) {
+      if (!project((i % stride) * step, Math.floor(i / stride) * step, vector)) continue;
+      vx[i] = vector.x;
+      vy[i] = vector.y;
+      covered = true;
+    }
+    return covered;
+  }
+  function sample(x: number, y: number) {
+    return x >= 0 && y >= 0 && x < width && y < height &&
+      sampleVector(vx, vy, stride, x / step, y / step, vector);
+  }
+  function clear() {
+    ctx.clearRect(0, 0, width, height);
+  }
+  function stroke(path: Path2D, width: number, color: string) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.stroke(path);
+  }
+  function draw(time: number) {
+    frame = requestAnimationFrame(draw);
+    const dt = Math.max(0, Math.min((time - previous) / 1000, 0.05));
+    previous = time;
+    clear();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const tails = new Path2D(), bodies = new Path2D(), heads = new Path2D();
+    for (let i = 0; i < particles.length; i++) {
+      const p = particles[i];
+      p.life -= dt;
+      if (p.life <= 0) {
+        particles[i] = seed(i);
+        continue;
+      }
+      if (!sample(p.x, p.y)) continue;
+      const speed = Math.sqrt(vector.x * vector.x + vector.y * vector.y);
+      // Seas: constant visual cue, never a speed inferred from height,
+      // period or the magnitude of blended unit directions.
+      const rate = sea ? 28 : current
+        ? Math.min(74, 19 + speed * 20)
+        : Math.min(105, 12 + speed * 2.4);
+      p.age += dt;
+      p.x += vector.x * dt * rate / speed;
+      p.y += vector.y * dt * rate / speed;
+      // Recycle off-screen heads at the opposite edge. Only the new local
+      // field is traced, never a segment joining the two edges.
+      if (p.x < 0 || p.x >= width) p.x = (p.x + width) % width;
+      if (p.y < 0 || p.y >= height) p.y = (p.y + height) % height;
+      const length = Math.min(37, 0.52 * rate) * Math.min(1, p.age * 3, p.life * 3);
+      if (length < 1 || !sample(p.x, p.y)) continue;
+
+      // Follow the field back from the bright head in short steps. A single
+      // tangent would swivel the whole trail at turns and cut across land.
+      let x = p.x, y = p.y;
+      const tip = Math.min(3.5, length * 0.2);
+      const middle = length * 0.55;
+      let distance = 0;
+      trace: for (let part = 0; part < 3; part++) {
+        const path = part === 0 ? heads : part === 1 ? bodies : tails;
+        const end = part === 0 ? tip : part === 1 ? middle : length;
+        path.moveTo(x, y);
+        while (distance < end) {
+          const next = Math.min(end, distance + 7);
+          const scale = (next - distance) / Math.sqrt(vector.x * vector.x + vector.y * vector.y);
+          x -= vector.x * scale;
+          y -= vector.y * scale;
+          if (!sample(x, y)) break trace;
+          path.lineTo(x, y);
+          distance = next;
+        }
+      }
+    }
+    // Six strokes for the whole field. Thin, translucent tails build to a
+    // sharply cased white head that reads over light charts and satellite.
+    stroke(tails, 1.6, 'rgba(3,24,39,.22)');
+    stroke(bodies, 2, 'rgba(3,24,39,.46)');
+    stroke(heads, 3, 'rgba(3,24,39,.84)');
+    const ink = current ? '185,255,244' : '255,255,255';
+    stroke(tails, 0.75, `rgba(${ink},.36)`);
+    stroke(bodies, 1, `rgba(${ink},.74)`);
+    stroke(heads, 1.35, '#fff');
+  }
+  function pause() {
+    cancelAnimationFrame(frame);
+    canvas.hidden = true;
+    clear();
+  }
+  function updateMotion() {
+    pause();
+    if (reduced.matches || document.hidden || map.isMoving()) return;
+    resize();
+    if (!width || !height || !projectFlow()) return;
+    canvas.hidden = false;
+    previous = performance.now();
+    frame = requestAnimationFrame(draw);
+  }
+  updateMotion();
+  map.on('resize', updateMotion);
+  map.on('movestart', pause);
+  map.on('moveend', updateMotion);
+  reduced.addEventListener('change', updateMotion);
+  document.addEventListener('visibilitychange', updateMotion);
+  return () => {
+    cancelAnimationFrame(frame);
+    map.off('resize', updateMotion);
+    map.off('movestart', pause);
+    map.off('moveend', updateMotion);
+    reduced.removeEventListener('change', updateMotion);
+    document.removeEventListener('visibilitychange', updateMotion);
+    canvas.remove();
+  };
 }

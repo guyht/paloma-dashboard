@@ -1,0 +1,17 @@
+/* Utilities only: preserve MapLibre controls and the helm's instrument skin. */
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@source "./*.svelte";
+@custom-variant deck {
+  @media (max-width: 850px) and (orientation: portrait) { @slot; }
+}
+@custom-variant tight {
+  @media (max-width: 850px), (max-height: 500px) { @slot; }
+}
+@custom-variant short (@media (max-height: 500px));
+/* Shared form controls, excluding chart gestures and actions with their own state. */
+@custom-variant sheet-field (& :is(select, textarea, input:not([type=checkbox], [type=radio], [type=range])));
+@custom-variant sheet-action (& button:not(.sheet-head *, .reorder-grip, .target-row, .primary, .danger, [aria-pressed=true], [aria-current]));
+@custom-variant shallow {
+  @container helm-chart (max-height: 218px) { @slot; }
+}

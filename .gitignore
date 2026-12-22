@@ -1,8 +1,20 @@
 node_modules/
-*.tgz
-.env*
-.DS_Store
-*.pem
-*.key
-public/build/
-public/boat.json
+dist/
+test-results/
+playwright-report/
+test-server/data/serverState/
+test-server/data/unitpreferences/
+test-server/data/baseDeltas.json
+test-server/data/plugin-config-data/**/voyage-simulator-state.json
+test-server/data/
+dist-test/
+release/
+
+test-reviews/
+
+# Local QA captures, design archives and vessel telemetry are not source files.
+/evidence/
+/references/
+/dev/paloma-sample/
+/PROJECT.md
+/REFERENCES.md

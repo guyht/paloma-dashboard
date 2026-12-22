@@ -58,15 +58,20 @@ export function drawWeatherFlow(
   const step = 9;
   const vector = { x: 0, y: 0 };
   let stride = 0, vx = new Float32Array(0), vy = new Float32Array(0);
+  let project: ReturnType<typeof screenVector> | undefined;
   function projectFlow() {
-    const project = screenVector(map, { layer, grid, isLand });
+    if (!project) return false;
     stride = Math.ceil(width / step) + 1;
     const count = stride * (Math.ceil(height / step) + 1);
-    vx = new Float32Array(count).fill(NaN);
-    vy = new Float32Array(count).fill(NaN);
+    if (vx.length !== count) {
+      vx = new Float32Array(count);
+      vy = new Float32Array(count);
+    }
+    vx.fill(NaN);
+    vy.fill(NaN);
     let covered = false;
     for (let i = 0; i < count; i++) {
-      if (!project((i % stride) * step, Math.floor(i / stride) * step, vector)) continue;
+      if (!project((i % stride) * step, Math.floor(i / stride) * step, vector, i, grid)) continue;
       vx[i] = vector.x;
       vy[i] = vector.y;
       covered = true;
@@ -150,6 +155,7 @@ export function drawWeatherFlow(
   }
   function pause() {
     cancelAnimationFrame(frame);
+    project = undefined;
     canvas.hidden = true;
     clear();
   }
@@ -157,7 +163,19 @@ export function drawWeatherFlow(
     pause();
     if (reduced.matches || document.hidden || map.isMoving()) return;
     resize();
-    if (!width || !height || !projectFlow()) return;
+    if (!width || !height) return;
+    project = screenVector(map, { layer, grid, isLand });
+    refresh();
+  }
+  function refresh() {
+    if (!project) return;
+    if (!projectFlow()) {
+      cancelAnimationFrame(frame);
+      clear();
+      canvas.hidden = true;
+      return;
+    }
+    if (!canvas.hidden) return;
     canvas.hidden = false;
     previous = performance.now();
     frame = requestAnimationFrame(draw);
@@ -168,7 +186,7 @@ export function drawWeatherFlow(
   map.on('moveend', updateMotion);
   reduced.addEventListener('change', updateMotion);
   document.addEventListener('visibilitychange', updateMotion);
-  return () => {
+  function stop() {
     cancelAnimationFrame(frame);
     map.off('resize', updateMotion);
     map.off('movestart', pause);
@@ -176,5 +194,12 @@ export function drawWeatherFlow(
     reduced.removeEventListener('change', updateMotion);
     document.removeEventListener('visibilitychange', updateMotion);
     canvas.remove();
-  };
+  }
+  return Object.assign(stop, {
+    update(next: Grid) {
+      if (next === grid) return;
+      grid = next;
+      refresh();
+    },
+  });
 }

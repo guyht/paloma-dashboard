@@ -1,5 +1,5 @@
 import type { Map } from 'maplibre-gl';
-import type { Overlay } from './weather';
+import type { Grid, Overlay } from './weather';
 import { nearLongitude } from './navigation';
 import type { Point } from './traffic';
 
@@ -37,13 +37,20 @@ export function screenVector(map: Map, { layer, grid, isLand }: NonNullable<Over
   const [west, south, east, north] = layer.bounds;
   const angle = map.getBearing() * Math.PI / 180;
   const c = Math.cos(angle), s = Math.sin(angle);
-  return (x: number, y: number, out: Vector) => {
-    const pos = map.unproject([x, y]).wrap();
-    const p: Point = [nearLongitude(pos.lng, (west + east) / 2), pos.lat];
-    if (!grid.north || p[0] < west || p[0] > east || p[1] < south || p[1] > north || isLand?.(p)) return false;
-    const column = (p[0] - west) / (east - west) * (layer.width - 1);
-    const row = (north - p[1]) / (north - south) * (layer.height - 1);
-    if (!sampleVector(grid.values, grid.north, layer.width, column, row, out)) return false;
+  // Renderers visit the same screen lattice until resize, motion or a camera
+  // change. Keep the corresponding model coordinates, including coast masks.
+  const columns: number[] = [], rows: number[] = [];
+  return (x: number, y: number, out: Vector, index: number, data: Grid = grid) => {
+    if (!data.north) return false;
+    if (columns[index] === undefined) {
+      const pos = map.unproject([x, y]).wrap();
+      const p: Point = [nearLongitude(pos.lng, (west + east) / 2), pos.lat];
+      const masked = p[0] < west || p[0] > east || p[1] < south || p[1] > north || isLand?.(p);
+      columns[index] = masked ? NaN : (p[0] - west) / (east - west) * (layer.width - 1);
+      rows[index] = (north - p[1]) / (north - south) * (layer.height - 1);
+    }
+    if (!Number.isFinite(columns[index]) ||
+        !sampleVector(data.values, data.north, layer.width, columns[index], rows[index], out)) return false;
     const { x: u, y: v } = out;
     out.x = u * c - v * s;
     out.y = -(u * s + v * c);

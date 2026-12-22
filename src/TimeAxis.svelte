@@ -9,6 +9,7 @@
     now,
     instant,
     forecastHours = 48,
+    continuous = false,
     playing = $bindable(false),
     onchange,
   }: {
@@ -16,6 +17,7 @@
     now: number;
     instant?: number;
     forecastHours?: number;
+    continuous?: boolean;
     playing?: boolean;
     onchange: (hours: number) => void;
   } = $props();
@@ -32,7 +34,7 @@
   const cursor = $derived(cursorUTC(instant ?? now));
   const selectedDate = $derived(instant === undefined ? '' : dateFormat.format(instant) + ' UTC');
   const period = $derived(offset < 0 ? 'History' : 'Forecast');
-  const hourCount = $derived(Math.abs(offset));
+  const hourCount = $derived(Number(Math.abs(offset).toFixed(2)));
   const accessibleTime = $derived(
     offset === 0 ? 'Now' :
       period + ', ' + hourCount + (hourCount === 1 ? ' hour' : ' hours') +
@@ -50,13 +52,25 @@
     { label: '48 h in 48 s', delay: 3000 },
   ];
   const playbackKey = 'paloma-timeline-pace';
+  let reduced = $state(false);
+  let hidden = $state(false);
   let playbackDelay = $state(playbackPaces[0].delay);
   onMount(() => {
     try {
       const saved = Number(localStorage.getItem(playbackKey));
       if (playbackPaces.some(pace => pace.delay === saved)) playbackDelay = saved;
     } catch {}
-    return attachScrubbing(bar, slider, () => { playing = false; });
+    const preference = matchMedia('(prefers-reduced-motion: reduce)');
+    const update = () => { reduced = preference.matches; hidden = document.hidden; };
+    update();
+    preference.addEventListener('change', update);
+    document.addEventListener('visibilitychange', update);
+    const detach = attachScrubbing(bar, slider, () => { playing = false; });
+    return () => {
+      preference.removeEventListener('change', update);
+      document.removeEventListener('visibilitychange', update);
+      detach();
+    };
   });
   const dayFormat = new Intl.DateTimeFormat('en-GB', {
     weekday: 'short', day: 'numeric', timeZone: 'UTC',
@@ -100,9 +114,25 @@
   });
 
   $effect(() => {
-    if (!playing) return;
-    const hours = offset;
+    if (!playing || hidden) return;
     const end = endHour;
+    const delay = playbackDelay;
+    if (continuous && !reduced) {
+      let previous = performance.now();
+      let frame = requestAnimationFrame(advance);
+      function advance(time: number) {
+        const elapsed = Math.max(0, time - previous);
+        previous = time;
+        const step = offset < 0 ? 1 : longRange && offset >= 48 ? 6 : 3;
+        const next = offset >= end ? 0 :
+          Math.min(offset < 0 ? 0 : end, offset + step * elapsed / delay);
+        if (offset < 0 && next === 0) playing = false;
+        onchange(next);
+        if (playing) frame = requestAnimationFrame(advance);
+      }
+      return () => cancelAnimationFrame(frame);
+    }
+    const hours = offset;
     const t = setTimeout(() => {
       const next =
         hours < 0
@@ -144,7 +174,7 @@
         {/each}
       </div>
       <input bind:this={slider} aria-label="Viewing time" aria-valuetext={accessibleTime}
-        type="range" min="-24" max={endHour} step="1" value={offset}
+        type="range" min="-24" max={endHour} step={continuous ? 'any' : 1} value={offset}
         oninput={event => selectHour(event.currentTarget.valueAsNumber)} />
     </div>
   </div>

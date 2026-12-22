@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { windAt, windBracket, type WeatherFrame as DisplayFrame } from './wind-interpolation';
   import { cursorUTC } from './timelineScrub';
   import { Toggle } from 'bits-ui';
   import { ArrowLeft, ListFilter, RotateCw, ClockArrowUp, X } from '@lucide/svelte';
@@ -93,7 +94,8 @@
     onresetpoint?: () => void;
     onoverlay: (overlay: Overlay | null) => void;
   } = $props();
-  type DisplayFrame = { layer: Layer; index: number; grid: Grid };
+  let windFrames = $state.raw<[DisplayFrame, DisplayFrame]>();
+  let windPaint = $state.raw<{ layer: Layer; grid: Grid; valid: string }>();
   let manifest = $state.raw<Manifest>(),
     displayFrame = $state.raw<DisplayFrame>(),
     pressure = $state.raw<ChartImage & { cached?: boolean }>(),
@@ -136,17 +138,26 @@
             : -1
           : nearestFrame(layer, instant ?? now),
     ),
+    windTime = $derived(Math.round(instant ?? now)),
+    bracket = $derived(field === 'wind' && layer ? windBracket(layer, windTime) : undefined),
+    left = $derived(bracket?.[0]),
+    right = $derived(bracket?.[1]),
     beyond = $derived(
       !!layer &&
         (field === 'radar'
           ? index < 0
-          : !coversForecastTime(layer, instant ?? now)),
+          : field === 'wind' ? !bracket : !coversForecastTime(layer, instant ?? now)),
     ),
-    valid = $derived(layer?.frames[index]?.valid);
+    painted = $derived(!beyond && field === 'wind' && windPaint?.layer === layer ? windPaint : undefined),
+    valid = $derived(field === 'wind' ? painted?.valid : layer?.frames[index]?.valid),
+    loadingWind = $derived(!!painted && Date.parse(painted.valid) !== windTime),
+    // Companions and contours remain discrete and carry their own valid time.
+    sourceValid = $derived(painted && layer
+      ? layer.frames[nearestFrame(layer, Date.parse(painted.valid))].valid : valid);
   // Never sample an old grid with the new feed's dimensions or bounds.
-  const grid = $derived(!beyond && displayFrame && displayFrame.layer === layer && displayFrame.index === index
+  const grid = $derived(field === 'wind' ? painted?.grid : !beyond && displayFrame && displayFrame.layer === layer && displayFrame.index === index
     ? displayFrame.grid : undefined);
-  const availableHour = $derived(layer && beyond && field !== 'radar'
+  const availableHour = $derived(layer && beyond && field !== 'radar' && !coversForecastTime(layer, instant ?? now)
     ? nearestForecastHour(layer, timelineReference, instant ?? now) : undefined);
   const coverageMessage = $derived(
     field !== 'radar' ? 'No forecast for this time' :
@@ -191,14 +202,15 @@
   const stalePressure = $derived(
     staleForecast(manifest?.layers.pressure, manifest?.maxAgeMinutes, now),
   );
+  const windLand = $derived(field === 'wind' && layer ? coast?.mask(layer.bounds).contains : undefined);
   const picked = $derived(
-    point && grid && layer ? sample(layer, grid, point) : null,
+    point && grid && layer && !windLand?.(point) ? sample(layer, grid, point) : null,
   );
   const pickedReading = $derived(picked === null ? '' :
     weatherNumber(picked, fields[field]) + (fields[field] === '°' ? '' : ' ') + fields[field],
   );
   const bearing = $derived(
-    point && grid && layer ? pointDirection(layer, grid, point, field) : null,
+    point && grid && layer && !windLand?.(point) ? pointDirection(layer, grid, point, field) : null,
   );
   let feedController = new AbortController();
   let refreshingFeed = $state<'boat' | 'public'>();
@@ -252,7 +264,7 @@
   const areaId = $derived(area && [area.step,...area.centre].join('/'));
   const localSource = $derived(session.localWeatherSource);
   let requested = '';
-  type RecoveryFrame = DisplayFrame & { field: Field };
+  type RecoveryFrame = DisplayFrame & { field: Field; pair?: [DisplayFrame, DisplayFrame] };
   // Don't replace a working public grid with an offline index, an uncovered
   // hour or a publication whose selected frame isn't available yet.
   async function boatForecast(signal: AbortSignal): Promise<{ feed: Manifest; frame?: RecoveryFrame } | undefined> {
@@ -263,6 +275,18 @@
       const candidate = next.layers[selected];
       const time = instant ?? now;
       if (next.cached || !candidate || !coversForecastTime(candidate, time)) return;
+      if (selected === 'wind') {
+        const pair = windBracket(candidate, Math.round(time));
+        if (!pair) return;
+        const frame = async (index: number) => ({
+          layer: candidate, index, grid: await loadRecent(candidate, index, signal),
+        });
+        const a = await frame(pair[0]);
+        const b = pair[1] === pair[0] ? a : await frame(pair[1]);
+        signal.throwIfAborted();
+        if (a.grid.cached || b.grid.cached) return;
+        return { feed: next, frame: { ...a, field: selected, pair: [a, b] } };
+      }
       const i = nearestFrame(candidate, time);
       const data = await loadRecent(candidate, i, signal);
       signal.throwIfAborted();
@@ -291,14 +315,18 @@
         // Recheck at commit: the user can change fields, location or hour
         // while the probe is downloading or the publication is confirmed.
         const time = instant ?? now;
-        if (boat && (!frame || (field === frame.field &&
-            coversForecastTime(frame.layer, time) && nearestFrame(frame.layer, time) === frame.index &&
-            (!point || sample(frame.layer, frame.grid, point) !== null)))) {
+        const candidate = frame?.pair
+          ? windAt(frame.pair[0], frame.pair[1], Math.round(time))
+          : frame && nearestFrame(frame.layer, time) === frame.index ? frame.grid : undefined;
+        if (boat && (!frame || (field === frame.field && candidate &&
+            coversForecastTime(frame.layer, time) &&
+            (!point || sample(frame.layer, candidate, point) !== null)))) {
           next = boat.feed;
           enableFrameReuse(next);
           if (frame) {
             // Paint the validated grid directly, regardless of cache eligibility.
-            displayFrame = frame;
+            if (frame.pair) windFrames = frame.pair;
+            else displayFrame = frame;
             // A partial public feed may display Waves with Wind still preferred.
             if (display.field !== frame.field) onchange({ field: frame.field });
           }
@@ -385,7 +413,70 @@
     }
     return data;
   }
+  // Only the endpoints invalidate a pending read. Fractional playhead updates
+  // consume the same pair without aborting it on every animation frame.
   $effect(() => {
+    if (field !== 'wind') {
+      windFrames = undefined;
+      windPaint = undefined;
+      return;
+    }
+    frameAttempt;
+    const l = layer, first = left, last = right;
+    error = '';
+    if (!l || first === undefined || last === undefined) {
+      windFrames = undefined;
+      windPaint = undefined;
+      return;
+    }
+    const prior = untrack(() => [displayFrame, ...(windFrames ?? [])]);
+    const ready = (i: number) => {
+      const grid = prior.find(f => f?.layer === l && f.index === i)?.grid ??
+        l.frames[i].grid ?? readyFrame(l, i) ?? recent.get(l.frames[i]);
+      return grid && { layer: l, index: i, grid };
+    };
+    const a = ready(first), b = first === last ? a : ready(last);
+    if (a && b) {
+      windFrames = [a,b];
+      return;
+    }
+    windFrames = undefined;
+    const cancel = new AbortController();
+    const paint = requestAnimationFrame(async () => {
+      const signal = AbortSignal.any([cancel.signal, AbortSignal.timeout(8000)]);
+      try {
+        const [start, end] = await Promise.all([
+          a?.grid ?? loadRecent(l, first, signal),
+          b?.grid ?? (first !== last ? loadRecent(l, last, signal) : undefined),
+        ]);
+        if (!cancel.signal.aborted) windFrames = [
+          { layer: l, index: first, grid: start },
+          { layer: l, index: last, grid: end ?? start },
+        ];
+      } catch {
+        if (!cancel.signal.aborted) {
+          windPaint = undefined;
+          error = 'Weather frame unavailable';
+        }
+      }
+    });
+    return () => { cancelAnimationFrame(paint); cancel.abort(); };
+  });
+  $effect(() => {
+    if (!windFrames || field !== 'wind' || !layer) return;
+    const [a,b] = windFrames;
+    if (a.layer !== layer || a.index !== left || b.index !== right) return;
+    const grid = windAt(a, b, windTime);
+    if (!grid) {
+      windPaint = undefined;
+      error = 'Wind components unavailable';
+      return;
+    }
+    windPaint = { layer, grid, valid: a.index === b.index
+      ? layer.frames[a.index].valid : new Date(windTime).toISOString() };
+  });
+  $effect(() => {
+    if (field === 'wind') return;
     frameAttempt;
     const l = layer,
       i = index;
@@ -422,12 +513,12 @@
     const source = manifest?.layers.pressure;
     pressure = undefined;
     pressureError = '';
-    if (!contours || !source || beyond || !valid) return;
+    if (!contours || !source || beyond || !sourceValid) return;
     if (field !== 'radar' && forecastRunsDiffer(layer?.run, source.run)) {
       pressureError = 'Pressure contours unavailable for this model run';
       return;
     }
-    const frame = frameAt(source, valid);
+    const frame = frameAt(source, sourceValid);
     if (frame < 0) {
       pressureError = 'No pressure frame for this time';
       return;
@@ -498,15 +589,17 @@
   const from=$derived(point&&directionGrid&&layer&&sea ? sample(layer,directionGrid,point):null);
   const arrowGrid = $derived(field==='gust' ? (directionGrid?.north ? directionGrid : undefined) : grid?.north ? grid : grid&&sea ? waveVectors(grid,directionGrid) : undefined);
   const motion=$derived(display.windFlow && !stale && !!arrowGrid?.north);
+  const windCanvas = $derived(field === 'wind' && layer
+    ? { cells: document.createElement('canvas'), surface: document.createElement('canvas') } : undefined);
   const image = $derived(
-    layer && grid ? fieldImage(layer, grid, field, false, field === 'radar' ? undefined : coast) : null,
+    layer && grid ? fieldImage(layer, grid, field, false, field === 'radar' ? undefined : coast, windCanvas) : null,
   );
   $effect(() => {
     onoverlay(
       image && layer
         ? {
             ...image,
-            picker: grid ? { layer, grid, period:sea ? periodGrid : undefined, origin:sea ? directionGrid : undefined } : undefined,
+            picker: grid ? { layer, grid, isLand:windLand, period:sea ? periodGrid : undefined, origin:sea ? directionGrid : undefined } : undefined,
             forecastCellDegrees: field === 'radar' ? undefined : forecastCellDegrees(layer),
             vectors: display.arrows && arrowGrid && display.fieldOpacity > 0
               ? {layer,grid:arrowGrid,isLand:coast?.mask(layer.bounds).contains} : undefined,
@@ -561,7 +654,7 @@
       </button>
     {:else if manifest && layer}
       {@const storage = manifest.cached || grid?.cached ? 'Cached' : ''}
-      {@const flags = [stale && 'Stale', storage, onresetpoint && 'Picked'].filter(Boolean).join(' · ')}
+      {@const flags = [loadingWind && 'Loading…', stale && 'Stale', storage, onresetpoint && 'Picked'].filter(Boolean).join(' · ')}
       {@const hasReading = !beyond && !!point && !!pickedReading}
       <div class={['text-[13px] leading-4 @max-[176px]:text-xs @max-[176px]:leading-[14px] @max-[176px]:[&_b]:font-(family-name:--font-ui)! @max-[176px]:[&_b]:text-[13px]!', sea && flags && '@max-[176px]:text-[11px]! @max-[176px]:[&_b]:text-[11px]!']}>
         {#if hasReading}
@@ -677,13 +770,14 @@
     <p>{field === 'wind' ? 'Wind from' : 'Current toward'} {bearing}° true</p>
   {/if}
   {#if field !== 'radar' && !beyond && point}
-    {#if valid && (field === 'wind' || field === 'wave' || field === 'swell')}
+    {#if sourceValid && (field === 'wind' || field === 'wave' || field === 'swell')}
+      {#if sourceValid !== valid}<p>Other fields · {weatherTime(sourceValid)}</p>{/if}
       {#each companions[field] as [key, label] (key)}
         {@const source = manifest.layers[key]}
         {#if source}
           <PointReading
             layer={source}
-            {valid}
+            valid={sourceValid}
             run={layer.run}
             stale={staleForecast(source, manifest.maxAgeMinutes, now)}
             {label}
@@ -730,7 +824,7 @@
       disabled={!manifest.layers.pressure}
     /> Pressure isobars · hPa
   </label>
-  {#if pressure}<small>Pressure contours · 1 hPa interval{stalePressure ? ' · Stale run' : ''}{pressure.cached ? ' · cached' : ''}</small>{/if}
+  {#if pressure}<small>Pressure contours · 1 hPa interval{sourceValid !== valid ? ' · '+weatherTime(sourceValid) : ''}{stalePressure ? ' · Stale run' : ''}{pressure.cached ? ' · cached' : ''}</small>{/if}
   {#if pressureError}<p role="status">{pressureError}</p>{/if}
 {/if}
 </div>

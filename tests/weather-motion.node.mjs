@@ -206,3 +206,28 @@ test('strong wind replenishes the inlet edge without drawing a line across the c
   assert.ok(strokes.every(path => path.lines.every(([x,,tx]) => Math.abs(tx-x) < 12)));
   stop();
 });
+
+test('reversing time changes active vectors without restarting particles or reprojecting', t => {
+  const { map, strokes, tick, frames } = scene(t);
+  t.mock.method(Math, 'random', () => 0.5);
+  const stop = drawWeatherFlow(map, 'wind', layer, uniform(14, 0));
+  tick(16);
+  const [x, y] = strokes.at(-1).lines[0];
+  const samples = map.samples;
+  stop.update(uniform(0, 14));
+  tick(16);
+  const [turnedX, turnedY] = strokes.at(-1).lines[0];
+  assert.equal(turnedX, x);
+  assert.ok(turnedY < y);
+  stop.update(uniform(14, 0));
+  tick(16);
+  const [nx, ny] = strokes.at(-1).lines[0];
+  assert.ok(nx > x && ny === turnedY);
+  assert.equal(map.samples, samples);
+  assert.equal(frames.size, 1);
+  stop.update(uniform(0,0));
+  assert.equal(frames.size, 0);
+  stop.update(uniform(14,0));
+  assert.equal(frames.size, 1);
+  stop();
+});

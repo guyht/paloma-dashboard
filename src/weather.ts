@@ -89,6 +89,7 @@ export function weatherDisplay(field: Field): WeatherDisplay {
   };
 }
 export interface Layer {
+  cadenceMinutes?: number;
   retrieved?: number;
   origin?: { manifest: string; source: string; field: Field; modified?: string };
   bounds: [number, number, number, number];
@@ -116,14 +117,14 @@ export interface Grid {
   north?: (number | null)[];
 }
 export interface ChartImage {
-  image: string;
+  image: string | HTMLCanvasElement;
   corners: [Point, Point, Point, Point];
 }
 export interface Overlay extends ChartImage {
   retrieved?: number;
   vectors?: Overlay['windFlow'];
   windFlow?: { layer: Layer; grid: Grid; isLand?: (point: Point) => boolean };
-  picker?: { layer: Layer; grid: Grid; period?: Grid; origin?: Grid };
+  picker?: { isLand?: (point: Point) => boolean; layer: Layer; grid: Grid; period?: Grid; origin?: Grid };
   forecastCellDegrees?: [number, number];
   archivedSource?: string;
   cached?: boolean;
@@ -560,20 +561,28 @@ function rainImage(input:HTMLCanvasElement, grid:Grid) {
 }
 // A reverse scrub should not have to re-mask and PNG-encode every frame.
 // Keep only small boat rasters, not public packs, radar or archived layers.
+type WindCanvas = { cells: HTMLCanvasElement; surface: HTMLCanvasElement };
 const rasters = new Map<Grid, { layer: Layer; field: Field; coast?: WeatherCoast; result: ChartImage }>();
+export function fieldImage(
+  layer: Layer, grid: Grid, field: Field, arrows?: boolean, coast?: WeatherCoast,
+): ChartImage & { image: string };
+export function fieldImage(
+  layer: Layer, grid: Grid, field: Field, arrows: boolean, coast: WeatherCoast | undefined, live: WindCanvas | undefined,
+): ChartImage;
 export function fieldImage(
   layer: Layer,
   grid: Grid,
   field: Field,
   arrows = false,
   coast?: WeatherCoast,
+  live?: WindCanvas,
 ): ChartImage {
-  const reusable = !arrows && layer.origin && !layer.retrieved && field !== 'radar' && grid.values.length <= 4096;
+  const reusable = !live && !arrows && layer.origin && !layer.retrieved && field !== 'radar' && grid.values.length <= 4096;
   const hit = reusable && rasters.get(grid);
   if (hit && hit.layer === layer && hit.field === field && hit.coast === coast) return hit.result;
-  const canvas = document.createElement('canvas');
-  canvas.width = layer.width;
-  canvas.height = layer.height;
+  const canvas = live?.cells ?? document.createElement('canvas');
+  if (canvas.width !== layer.width) canvas.width = layer.width;
+  if (canvas.height !== layer.height) canvas.height = layer.height;
   const ctx = canvas.getContext('2d')!,
     pixels = ctx.createImageData(layer.width, layer.height);
   const [lo, hi] = limits[field];
@@ -593,9 +602,26 @@ export function fieldImage(
   ctx.putImageData(pixels, 0, 0);
   const [w, s, e, n] = layer.bounds;
   const image = field==='precip' ? rainImage(canvas,grid) : arrows && grid.north ? vectorImage(canvas, grid, field) : canvas;
-  const masked = coast && field !== 'precip' && field !== 'pressure' ? clearForecastOverLand(image, coast.mask(layer.bounds)) : image;
+  const mask = coast && field !== 'precip' && field !== 'pressure' ? coast.mask(layer.bounds) : undefined;
+  let masked = image;
+  if (live && mask) {
+    masked = live.surface;
+    if (masked.width !== mask.canvas.width) masked.width = mask.canvas.width;
+    if (masked.height !== mask.canvas.height) masked.height = mask.canvas.height;
+    const paint = masked.getContext('2d')!;
+    paint.globalCompositeOperation = 'copy';
+    paint.drawImage(image, 0, 0, masked.width, masked.height);
+    // Bilinear upscaling otherwise fills missing cells from their neighbours.
+    const dx = masked.width / layer.width, dy = masked.height / layer.height;
+    for (let i = 0; i < grid.values.length; i++) {
+      if (grid.values[i] == null || grid.north?.[i] === null)
+        paint.clearRect(i % layer.width * dx, Math.floor(i / layer.width) * dy, dx, dy);
+    }
+    paint.globalCompositeOperation = 'destination-out';
+    paint.drawImage(mask.canvas, 0, 0);
+  } else if (mask) masked = clearForecastOverLand(image, mask);
   const result: ChartImage = {
-    image: masked.toDataURL(),
+    image: live ? masked : masked.toDataURL(),
     corners: [
       [w, n],
       [e, n],
@@ -603,7 +629,7 @@ export function fieldImage(
       [w, s],
     ],
   };
-  if (reusable && result.image.length <= 160000) {
+  if (reusable && typeof result.image === 'string' && result.image.length <= 160000) {
     rasters.set(grid, { layer, field, coast, result });
     if (rasters.size > 32) rasters.delete(rasters.keys().next().value!);
   }

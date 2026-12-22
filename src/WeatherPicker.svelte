@@ -64,7 +64,7 @@
     return { x, y, left, top };
   });
   const reading = $derived.by(() => {
-    if (!overlay?.picker) return;
+    if (!overlay?.picker || overlay.picker.isLand?.(location)) return;
     const { layer, grid, period, origin } = overlay.picker;
     const { field } = overlay;
     const value = sample(layer, grid, location);

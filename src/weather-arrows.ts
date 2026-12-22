@@ -35,6 +35,8 @@ export function drawWeatherArrows(
   const ctx = context;
   map.getCanvas().after(canvas);
   const preference = matchMedia('(prefers-reduced-motion: reduce)');
+  let sample: ReturnType<typeof screenVector> | undefined;
+  let grid = vectors.grid;
   function paint() {
     canvas.hidden = map.isMoving();
     if (canvas.hidden) return;
@@ -45,8 +47,15 @@ export function drawWeatherArrows(
     ctx.scale(ratio, ratio);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
+    sample = screenVector(map, vectors);
+    redraw();
+  }
+  function redraw() {
+    if (!sample || canvas.hidden) return;
+    const { clientWidth: w, clientHeight: h } = map.getCanvas();
+    ctx.clearRect(0, 0, w, h);
     const arrows = new Path2D();
-    const sample = screenVector(map, vectors);
+    let index = 0;
     const v = { x: 0, y: 0 };
     // Stagger the rows so the cues don't read as model grid points. Give
     // static mode a closer spacing and slightly larger, still fine heads.
@@ -55,7 +64,7 @@ export function drawWeatherArrows(
     const size = subtle ? 0.78 : 1;
     for (let row = 0, y = space / 2; y < h; row++, y += space) {
       for (let x = space * (row % 2 ? 0.75 : 0.25); x < w; x += space) {
-        if (!sample(x, y, v)) continue;
+        if (!sample(x, y, v, index++, grid)) continue;
         const scale = size / Math.hypot(v.x, v.y);
         const dx = v.x * scale, dy = v.y * scale;
         arrows.moveTo(x - 7 * dx, y - 7 * dy);
@@ -78,11 +87,18 @@ export function drawWeatherArrows(
   map.on('resize', paint);
   preference.addEventListener('change', paint);
   paint();
-  return () => {
+  function stop() {
     map.off('movestart', hide);
     map.off('moveend', paint);
     map.off('resize', paint);
     preference.removeEventListener('change', paint);
     canvas.remove();
-  };
+  }
+  return Object.assign(stop, {
+    update(next: Grid) {
+      if (grid === next) return;
+      grid = next;
+      redraw();
+    },
+  });
 }

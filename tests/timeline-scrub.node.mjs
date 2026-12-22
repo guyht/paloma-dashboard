@@ -235,3 +235,16 @@ test('a collapsed rail during a resize cannot select a bogus time', t => {
   point('pointerup', 13);
   assert.deepEqual(hours, [5]);
 });
+
+test('a continuous range preserves sub-hour wind time forward and back', t => {
+  const { range, point, hours, tick } = timeline(t);
+  range.step = 'any';
+  point('pointerdown', 1.5);
+  tick();
+  point('pointermove', 2.75);
+  tick();
+  point('pointerup', 1.25);
+  assert.deepEqual(hours, [1.5, 2.75, 1.25]);
+  range.dispatchEvent(Object.assign(new Event('keydown', {cancelable: true}), {key:'ArrowRight'}));
+  assert.equal(range.valueAsNumber, 2.25);
+});

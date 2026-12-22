@@ -56,6 +56,18 @@ export function attachScrubbing(bar: HTMLElement, range: HTMLInputElement, pause
     if (event !== scrubInput) reset();
   }, { signal });
 
+  // A native range with step="any" otherwise chooses an arbitrary arrow step.
+  range.addEventListener('keydown', event => {
+    if (range.step !== 'any') return;
+    const step = event.key === 'ArrowRight' || event.key === 'ArrowUp' ? 1 :
+      event.key === 'ArrowLeft' || event.key === 'ArrowDown' ? -1 : 0;
+    if (!step) return;
+    event.preventDefault();
+    reset();
+    pause();
+    seek(clamp(range.valueAsNumber + step));
+  }, { signal });
+
   function seekPointer() {
     const { left, width } = range.getBoundingClientRect();
     // The thumb centre travels between the two inset ends of the track.
@@ -63,7 +75,8 @@ export function attachScrubbing(bar: HTMLElement, range: HTMLInputElement, pause
     if (width <= thumb) return;
     const x = (clientX - left - thumb / 2) / (width - thumb);
     const min = Number(range.min);
-    seek(clamp(min + Math.round(x * (Number(range.max) - min))));
+    const hours = x * (Number(range.max) - min);
+    seek(clamp(min + (range.step === 'any' ? hours : Math.round(hours))));
   }
 
   function drag(event: PointerEvent) {

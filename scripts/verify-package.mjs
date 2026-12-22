@@ -82,7 +82,8 @@ try {
   const context = page.context();
   await context.setOffline(true);
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await expect(page.locator('.connection')).toContainText('Disconnected');
+  const connection = page.locator('.status-bar .signal');
+  await expect(connection).toContainText('Signal K · Disconnected');
   await expect(
     page.locator('[data-path="navigation.speedOverGround"] .reading b'),
   ).toHaveText('—');
@@ -91,7 +92,7 @@ try {
     if (response?.ok) throw new Error('Unexpected offline vessel identity');
   });
   await context.setOffline(false);
-  await expect(page.locator('.connection')).toContainText('Connected', {
+  await expect(connection).toContainText('Signal K · Connected', {
     timeout: 15000,
   });
   await expect(
